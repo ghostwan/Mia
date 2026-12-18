@@ -581,8 +581,10 @@ reconnaît pas nettement n'est pas attribuée.
 **Qui parle d'après Teams** (expérimental, Réglages → Transcription, décoché par défaut) : si la réunion se tient
 dans **Teams web** (un onglet de Chrome), Mia lit pendant l'enregistrement le nom de la personne qui parle : les
 sous-titres en direct s'ils sont activés (le plus fiable), sinon l'indicateur de prise de parole autour de sa
-vignette. Ce nom vaut un clic sur son bouton ; une ligne sous les boutons dit ce que Mia voit (« Teams : Zoé Martin
-parle »). Quand Teams ne tranche pas (personne, plusieurs voix, onglet fermé), la reconnaissance des voix reprend.
+vignette. Ce nom vaut un clic sur son bouton. Sous les boutons, la ligne **« Qui parle via Teams »** dit ce que Mia
+voit (« Zoé Martin parle ») ; son interrupteur arrête ou relance la lecture de Teams en pleine réunion (les passages
+déjà rangés gardent leur attribution). Cochée dans les réglages pendant un enregistrement, la fonction y apparaît
+aussitôt, interrupteur décoché. Quand Teams ne tranche pas (personne, plusieurs voix, onglet fermé), la reconnaissance des voix reprend.
 Une personne vue dans Teams rejoint les participants, et sa voix est apprise sur ses prises de parole d'au moins
 4 s (sur l'ordinateur seulement). Un clic sur un bouton reste prioritaire 5 s. Limites : pas l'application Teams de
 bureau ; une salle de réunion n'est qu'un participant pour Teams (ses voix sont alors séparées par la reconnaissance).

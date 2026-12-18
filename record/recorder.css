@@ -182,4 +182,7 @@ body.embed main { padding-top: 0; }
 button.with-icon { display: inline-flex; align-items: center; gap: 6px; }
 button.with-icon svg, #view-close svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 #view-close { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; }
-.teams-state { margin: 4px 0 0; }
+.teams-row { align-items: center; gap: 10px; flex-wrap: nowrap; }
+.teams-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.teams-toggle input { margin: 0; }
+.teams-state { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

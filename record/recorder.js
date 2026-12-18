@@ -1027,7 +1027,7 @@ function changeSpeaker(next, src = 'click') {
 
 /** Teams désigne la personne qui parle (expérimental) : participant ajouté au besoin, puis comme un clic. */
 async function teamsSpeaker(session, raw) {
-  if (rec !== session || session.paused) return;
+  if (rec !== session || session.paused || !session.teams) return;
   // Un clic récent sur un bouton « qui parle » prime sur Teams pendant 5 s.
   if (session.speakerSrc === 'click' && Date.now() - (session.clickedAt || 0) < 5000) return;
   if (!raw) { if (session.speakerSrc === 'teams') { changeSpeaker('', 'teams'); renderSpeakers(); } return; }
@@ -1039,21 +1039,46 @@ async function teamsSpeaker(session, raw) {
   if (session.speaker !== name) { changeSpeaker(name, 'teams'); renderSpeakers(); }
 }
 
+/**
+ * Ligne « Qui parle via Teams » de l'enregistreur : affichée tant que la fonction expérimentale est cochée (ou que
+ * la lecture tourne). Son interrupteur démarre ou arrête la lecture de Teams en pleine réunion ; les passages déjà
+ * rangés gardent leur attribution.
+ */
+function paintTeamsRow(session) {
+  const row = $('rec-teams-row');
+  row.hidden = !(state.mia?.experimental?.teamsSpeaker || session?.teams);
+  $('rec-teams-on').checked = !!session?.teams;
+  if (!session?.teams) $('rec-teams').textContent = 'Désactivé : vos clics et les voix décident';
+}
+
 function startTeamsWatch(session) {
-  if (!state.mia?.experimental?.teamsSpeaker) return;
-  $('rec-teams').hidden = false;
-  $('rec-teams').textContent = 'Teams : recherche de la réunion…';
+  if (session.teams) return;
+  $('rec-teams').textContent = 'Recherche de la réunion…';
   session.teams = watchTeams({
     onSpeaker: (raw) => teamsSpeaker(session, raw),
     onState: ({ tab, call, speakers, via }) => {
-      if (rec !== session) return;
-      $('rec-teams').textContent = !tab ? 'Teams : aucun onglet Teams ouvert (la réunion doit être dans Teams web)'
-        : !call ? 'Teams : pas de réunion en cours dans l’onglet Teams'
-          : speakers.length === 1 ? `Teams : ${cleanTeamsName(speakers[0])} parle${via === 'captions' ? ' (sous-titres)' : ''}`
-            : speakers.length > 1 ? `Teams : ${speakers.length} personnes parlent, la voix décide` : 'Teams : réunion suivie';
+      if (rec !== session || !session.teams) return;
+      $('rec-teams').textContent = !tab ? 'Aucun onglet Teams ouvert (la réunion doit être dans Teams web)'
+        : !call ? 'Pas de réunion en cours dans l’onglet Teams'
+          : speakers.length === 1 ? `${cleanTeamsName(speakers[0])} parle${via === 'captions' ? ' (sous-titres)' : ''}`
+            : speakers.length > 1 ? `${speakers.length} personnes parlent, la voix décide` : 'Réunion suivie';
     },
   });
+  paintTeamsRow(session);
 }
+
+/** Arrête la lecture de Teams : la personne qu'elle avait désignée est rendue aux voix. */
+function stopTeamsWatch(session) {
+  session.teams?.stop();
+  session.teams = null;
+  if (rec === session && session.speakerSrc === 'teams') { changeSpeaker('', 'teams'); renderSpeakers(); }
+  paintTeamsRow(session);
+}
+
+$('rec-teams-on').addEventListener('change', (e) => {
+  if (!rec) return;
+  if (e.target.checked) startTeamsWatch(rec); else stopTeamsWatch(rec);
+});
 
 /** Le moteur a lâché en cours de réunion : on continue d'enregistrer, la transcription se fera après. */
 function degrade(session, error) {
@@ -1178,7 +1203,7 @@ async function startRecording() {
   state.meetings.unshift(meeting);
   await persist();
   setupAsk(session);
-  startTeamsWatch(session);
+  if (state.mia?.experimental?.teamsSpeaker) startTeamsWatch(session); else paintTeamsRow(session);
   $('rec-idle').hidden = true;
   $('rec-live').hidden = false;
   $('rec-live').classList.remove('paused');
@@ -1195,7 +1220,8 @@ async function stopRecording() {
   session.stopping = true;
   session.voice?.stop();
   session.teams?.stop();
-  $('rec-teams').hidden = true;
+  session.teams = null;
+  $('rec-teams-row').hidden = true;
   $('rec-ask').hidden = true;
   $('rec-stop').disabled = true;
   if (session.transcriber) $('rec-status').textContent = 'Fin de la transcription…';
@@ -1389,7 +1415,7 @@ async function followMeetings(list) {
 
 // Combinaisons modifiées ailleurs (réglages, page Sprint, synchronisation).
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); });
+  if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); if (rec) paintTeamsRow(rec); });
   if (area === 'local' && changes.githubSyncStatus && state.meetings) loadSynced().then(() => { renderMeetings(); if (state.shownId) showMeeting(state.shownId); });
   if (area === 'local' && changes.recMeetings && state.meetings) followMeetings(changes.recMeetings.newValue || []);
   // Compte rendu publié par le chat (publication automatique ou non) : le lien est relevé sans attendre un clic.

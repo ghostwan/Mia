@@ -1,7 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
-- Réunions (expérimental) : si la réunion se tient dans Teams web, Mia lit qui parle dans l'onglet Teams (sous-titres ou indicateur de parole) et s'en sert en plus de la reconnaissance des voix ; les personnes vues rejoignent les participants et leur voix s'apprend.
+- Réunions (expérimental) : si la réunion se tient dans Teams web, Mia lit qui parle dans l'onglet Teams (sous-titres ou indicateur de parole) et s'en sert en plus de la reconnaissance des voix ; les personnes vues rejoignent les participants et leur voix s'apprend. Un interrupteur dans l'enregistreur l'active ou l'arrête en pleine réunion.
 - Réglages : champ « Rechercher un réglage… » (ou touche /) qui filtre tous les onglets à la fois, mots surlignés.
 - To-do : une tâche demandée dans le chat (« rappelle-moi de… ») a un lien « Ouvrir la conversation » qui rouvre la conversation d'origine ; « Traiter avec Mia » la relit aussi.
 - Réglages → Mémoire & skills : bouton « Modifier » sur chaque souvenir, pour corriger ce que Mia a retenu.
