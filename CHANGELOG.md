@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Réglages : champ « Rechercher un réglage… » (ou touche /) qui filtre tous les onglets à la fois, mots surlignés.
 - To-do : une tâche demandée dans le chat (« rappelle-moi de… ») a un lien « Ouvrir la conversation » qui rouvre la conversation d'origine ; « Traiter avec Mia » la relit aussi.
 - Réglages → Mémoire & skills : bouton « Modifier » sur chaque souvenir, pour corriger ce que Mia a retenu.
 - Réglages → Mémoire & skills : bouton « Modifier » sur chaque skill (perso, intégré ou du dépôt partagé), pour changer ses consignes sans passer par le chat.

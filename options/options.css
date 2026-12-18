@@ -59,6 +59,17 @@ kbd { font: inherit; font-weight: 600; padding: 2px 8px; border: 1px solid curre
 .toptabs button { background: none; border: 1px solid transparent; border-radius: 8px; padding: 7px 14px; font-size: 14px; color: var(--muted); cursor: pointer; }
 .toptabs button:hover { color: var(--text); background: var(--soft); }
 .toptabs button.on { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+/* Recherche dans les réglages (options/search.js) */
+.settings-search { position: relative; margin: 0 0 12px; }
+.settings-search svg.i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
+.settings-search input#settings-search { margin: 0; padding-left: 34px; }
+.settings-search-empty { color: var(--muted); margin: 0 0 12px; }
+body.sf-on .tabpane { display: block; }
+body.sf-on .tabpane[data-title]::before { content: attr(data-title); display: block; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+body.sf-on .sf-hide { display: none !important; }
+body.sf-on .toptabs button.on { color: var(--muted); background: none; border-color: transparent; font-weight: 400; }
+body.sf-on .toptabs button.sf-none { opacity: .45; }
+::highlight(sf) { background: #ffe58a; color: #1c1b22; }
 .tabpane { display: none; }
 .tabpane.on { display: block; }
 /* Deux sections sous le même onglet (Mémoire + Skills) : léger espace entre elles */

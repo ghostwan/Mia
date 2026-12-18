@@ -780,6 +780,15 @@ les **connecteurs MCP** que vous avez branchés (Atlassian, Notion, Google, Micr
 Copilot CLI), en plus des onglets, des skills et de la mémoire. Il n'a aucune notion préconçue du travail,
 mais apprend et applique tout ce que vous lui enseignez.
 
+## Chercher dans les réglages
+
+Le champ **« Rechercher un réglage… »**, en haut des réglages (ou la touche `/`), cherche dans tous les onglets à la
+fois, sans accents ni majuscules : chaque mot tapé doit commencer un mot du libellé, d'une option ou du texte
+d'aide. Restent affichés les réglages trouvés, sous le nom de leur onglet et leur titre de section, mots surlignés ;
+les aides repliées qui contiennent les mots s'ouvrent. Un titre trouvé montre toute sa section. Les onglets sans
+résultat sont estompés. Échap, ou un clic sur un onglet, efface la recherche. Un réglage masqué par un autre (le
+détail d'une case décochée, un fournisseur non choisi) n'apparaît qu'une fois ce réglage activé.
+
 ## Nouveautés
 
 Un clic sur le numéro de version (en haut des réglages, de l'enregistreur, ou de l'onglet Mia en pleine page quand il y a la place) ouvre la liste des nouveautés de

@@ -19,6 +19,7 @@ import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill } from '../lib
 import { cachedRepoSkills, refreshRepoSkills, saveRepoSkill, saveSummary } from '../lib/skillsrepo.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
+import { initSettingsSearch } from './search.js';
 import { pickVoice, localVoices } from '../lib/meetask.js';
 import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
 import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES } from '../lib/routines.js';
@@ -1352,6 +1353,7 @@ async function reloadFromStorage() {
   const tabs = document.getElementById('toptabs');
   if (!tabs) return;
   const panes = [...document.querySelectorAll('.tabpane')];
+  initSettingsSearch({ input: $('settings-search'), empty: $('settings-search-empty'), tabs, panes });
   const show = (name) => {
     panes.forEach((p) => p.classList.toggle('on', p.dataset.tab === name));
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
