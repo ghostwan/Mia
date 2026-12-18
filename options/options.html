@@ -401,12 +401,12 @@
         <p class="hint">Mia apprend une voix quand vous cliquez sur un prénom pendant un enregistrement, ou quand vous corrigez un prénom dans la transcription juste après ; elle attribue ensuite seule les prises de parole. Une empreinte vocale est une donnée biométrique : elle reste sur cet appareil, n'est ni synchronisée ni envoyée à un modèle, et vous devez avoir l'accord des personnes concernées. Relancez la commande d'installation ci-dessus si la reconnaissance n'a pas encore été installée.</p>
         <p class="hint keep">Les voix apprises se gèrent avec les personnes : <a href="#people-sec">Personnes</a>, plus bas.</p>
         <div class="row">
-          <button id="voices-import" class="small">Importer des voix (depuis Mia Lite)…</button>
+          <button id="voices-import" class="small">Importer des voix…</button>
           <button id="voices-export" class="small">Exporter les voix</button>
           <input id="voices-file" type="file" accept="application/json,.json" hidden>
           <span id="voices-io" class="hint"></span>
         </div>
-        <p class="hint">Mia Lite enregistre les voix dans sa propre extension : exportez-les depuis Mia Lite, puis importez le fichier ici pour que Mia reconnaisse les mêmes personnes. Les empreintes restent sur cet appareil.</p>
+        <p class="hint">Export et import des voix apprises (fichier JSON), par exemple pour les reprendre sur un autre ordinateur sans synchronisation. Les empreintes restent sur cet appareil.</p>
       </div>
       <div id="asr-api">
         <label>URL de base <input id="asr-url" spellcheck="false" placeholder="http://localhost:8000/v1"></label>

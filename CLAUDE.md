@@ -100,15 +100,13 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
 - Le dépôt ne contient aucun nom de collègue, nom d'entreprise, identifiant interne ni jeton. Les skills
   personnels de l'utilisateur (noms, ID de pages) ne sont jamais committés.
 
-## Deux extensions
+## Extension
 
 - Mia à la racine du dépôt. Son `manifest.json` porte la `key` de release : identifiant fixe
   `miaaejifbjokdhceagmhfddbdpnogpop` sur tous les ordinateurs, dépôt comme zip (sinon Chrome Sync mélange les
   raccourcis de deux identifiants). Ne pas retirer ni changer cette `key` : les données de Mia y sont liées. Le
   mode développement se reconnaît à `DEV_COPY` (`lib/config.js`, mis à false par `release/build.sh`), pas à l'identifiant.
-- Mia Lite dans `mia-lite/` : voir `mia-lite/CLAUDE.md`. Elle embarque des copies de `lib/transcribe.js`,
-  `lib/voices.js`, `lib/people.js` et des icônes : toute modification de ces fichiers est à recopier dans `mia-lite/`.
-- `native/` (hôte natif, moteur de transcription) sert aux deux.
+- `native/` : hôte natif (pont ACP, outils MCP de Mia, moteur de transcription).
 
 ## Reprendre le projet
 

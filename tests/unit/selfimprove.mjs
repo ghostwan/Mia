@@ -73,8 +73,6 @@ const other = mkdtempSync(join(tmpdir(), 'mia-self-'));
 const wrong = await host({ selfDir: { dir: other } }, 'selfDirResult');
 assert.strictEqual(wrong.ok, false);
 assert.match(wrong.error, /pas une copie du dépôt de Mia/);
-const lite = await host({ selfDir: { dir: join(REPO, 'mia-lite') } }, 'selfDirResult');
-assert.strictEqual(lite.ok, false, 'Mia Lite n\'est pas Mia');
 
 // --add-dir : dossiers existants seulement (la fausse CLI note ses arguments puis s'arrête).
 if (process.platform !== 'win32') {

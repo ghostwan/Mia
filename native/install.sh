@@ -156,7 +156,7 @@ esac
 install_for() {
   [ -d "$BASE/$1" ] || return 0
   mkdir -p "$BASE/$1/NativeMessagingHosts"
-  # Les extensions déjà autorisées le restent (Mia et Mia Lite, ou la même extension chargée depuis deux dossiers).
+  # Les extensions déjà autorisées le restent (par exemple une autre copie de Mia à un autre identifiant).
   ORIGINS="$("$NODE" -e 'const fs=require("fs");let o=[];try{o=JSON.parse(fs.readFileSync(process.argv[1],"utf8")).allowed_origins||[]}catch{}const id="chrome-extension://"+process.argv[2]+"/";console.log(JSON.stringify([...new Set([...o.filter((x)=>/^chrome-extension:\/\/[a-p]{32}\/$/.test(x)),id])]))' "$BASE/$1/NativeMessagingHosts/com.mia.host.json" "$EXT_ID")"
   cat > "$BASE/$1/NativeMessagingHosts/com.mia.host.json" <<JSON
 {

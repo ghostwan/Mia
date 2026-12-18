@@ -16,11 +16,6 @@ const KEY = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'))
 const ID = [...crypto.createHash('sha256').update(KEY ? Buffer.from(KEY, 'base64') : EXT).digest('hex').slice(0, 32)]
   .map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
 
-/** Dossier de Mia Lite, seconde extension du dépôt, et son identifiant. */
-const LITE = path.join(EXT, 'mia-lite');
-const LITE_ID = [...crypto.createHash('sha256').update(LITE).digest('hex').slice(0, 32)]
-  .map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
-
 /** Fixtures (audio, documents, données de capacité, faux agent Copilot). */
 const FIX = path.join(__dirname, 'fixtures');
 
@@ -60,4 +55,4 @@ function todayAgo(ms) {
 /** Rend todayAgo disponible dans le service worker (pour les dates écrites depuis sw.evaluate). */
 const withTodayAgo = (sw) => sw.evaluate(`globalThis.todayAgo = ${todayAgo.toString()}; true`);
 
-module.exports = { EXT, ID, LITE, LITE_ID, FIX, PYTHON, hasPython, tmp, shot, certs, todayAgo, withTodayAgo };
+module.exports = { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, todayAgo, withTodayAgo };

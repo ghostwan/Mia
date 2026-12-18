@@ -6,7 +6,7 @@
 #     publique, identifiant fixe miaaejifbjokdhceagmhfddbdpnogpop) est déjà dans le manifest.json du dépôt.
 #   - dépôt des releases injecté dans lib/config.js s'il est fourni (variable MIA_RELEASE_REPO), sinon celui
 #     déjà committé.
-#   - sans les tests, Mia Lite, la documentation interne ni ce dossier.
+#   - sans les tests, la documentation interne ni ce dossier.
 set -eu
 cd "$(dirname "$0")/.."
 VERSION=$(node -p "require('./manifest.json').version")
@@ -15,7 +15,7 @@ ZIP="dist/mia-$VERSION.zip"
 rm -rf "$STAGE" "$ZIP"
 mkdir -p "$STAGE"
 
-git ls-files --cached --others --exclude-standard | grep -Ev '^(tests|mia-lite|release|\.github)/|^(CLAUDE|AGENTS|PASSATION)\.md$|^\.gitignore$|(^|/)\.DS_Store$' |
+git ls-files --cached --others --exclude-standard | grep -Ev '^(tests|release|\.github)/|^(CLAUDE|AGENTS|PASSATION)\.md$|^\.gitignore$|(^|/)\.DS_Store$' |
   while IFS= read -r f; do
     [ -f "$f" ] || continue
     mkdir -p "$STAGE/$(dirname "$f")"

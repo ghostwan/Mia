@@ -6,7 +6,7 @@ const path = require('path');
 const { EXT, tmp } = require('../lib');
 (async () => {
   const copy = tmp('dev-reload-ext');
-  const skip = new Set(['.git', 'tests', 'native', 'mia-lite', 'release', 'dist', 'node_modules']);
+  const skip = new Set(['.git', 'tests', 'native', 'release', 'dist', 'node_modules']);
   fs.cpSync(EXT, copy, { recursive: true, filter: (src) => !skip.has(path.basename(src)) || path.dirname(src) !== EXT });
   const ctx = await chromium.launchPersistentContext(tmp('dev-reload'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${copy}`, `--load-extension=${copy}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');

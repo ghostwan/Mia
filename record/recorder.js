@@ -1387,7 +1387,6 @@ $('test').addEventListener('click', async () => {
   if (toolsInstaller()) {
     $('install-intro').textContent = "À installer une fois avec les outils de Mia : lancez l'installateur et acceptez la transcription locale (environ 1 Go). Déjà installés : relancez-le.";
     $('install-row').replaceChildren(Object.assign(document.createElement('a'), { href: toolsInstaller(), target: '_blank', rel: 'noopener', textContent: 'Télécharger les outils de Mia ↗' }));
-    $('install-lite').hidden = true;
   }
   chrome.storage.local.get('recEngineOk').then(({ recEngineOk }) => showEngineState(recEngineOk ?? null)).catch(() => {});
   badge('off'); // une pastille restée d'une session interrompue

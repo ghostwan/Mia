@@ -93,7 +93,7 @@ $origins = @()
 if (Test-Path $Manifest) {
   try { $origins = @((Get-Content $Manifest -Raw | ConvertFrom-Json).allowed_origins | Where-Object { $_ -match '^chrome-extension://[a-p]{32}/$' }) } catch { $origins = @() }
 }
-# Les extensions déjà autorisées le restent (Mia et Mia Lite, ou la même extension chargée depuis deux dossiers).
+# Les extensions déjà autorisées le restent (par exemple une autre copie de Mia à un autre identifiant).
 $origins = @($origins + "chrome-extension://$ExtId/" | Select-Object -Unique)
 $json = [ordered]@{
   name = 'com.mia.host'

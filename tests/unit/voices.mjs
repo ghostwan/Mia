@@ -9,7 +9,7 @@ globalThis.chrome = { storage: { local: {
 
 const { learnVoice, getVoices, exportVoices, importVoices } = await import('../../lib/voices.js');
 
-// Deux voix apprises dans « Mia Lite »
+// Deux voix apprises sur un autre ordinateur
 const A = Array.from({ length: 32 }, (_, i) => (i === 0 ? 1 : 0));
 const B = Array.from({ length: 32 }, (_, i) => (i === 1 ? 1 : 0));
 await learnVoice('Camille', A);

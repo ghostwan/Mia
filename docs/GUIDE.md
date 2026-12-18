@@ -6,13 +6,6 @@ Extension Chrome qui apporte au navigateur les fonctions d'IA du navigateur Dia
 
 Aucune étape de build, aucune dépendance : JavaScript natif, Manifest V3.
 
-Le dépôt contient deux extensions, à charger séparément :
-
-- **Mia** (racine du dépôt) : la version complète décrite ici.
-- **Mia Lite** (dossier [`mia-lite/`](../mia-lite/README.md)) : uniquement l'enregistrement de réunions et leur
-  transcription sur l'ordinateur (NVIDIA Parakeet ou Canary), sans réseau ni modèle de langage, pour coller
-  le texte où vous voulez.
-
 ## Installation
 
 1. Ouvrir `chrome://extensions`, activer le **mode développeur**.
@@ -740,7 +733,7 @@ navigateur pour ajuster. Tempo Cloud (api.tempo.io, avec jeton) n'est pas encore
 - le **chat lié à l'onglet actif** et le **chat global en plein écran** (bouton ⤢, ouvre le chat dans un onglet) ;
 - les **skills** (`/`) et la **mémoire** — c'est là qu'on recrée soi-même les usages, comme sur Dia ;
 - un **enregistreur simple** (bouton 🎙 du panneau → page `record/`) : il enregistre une réunion et la
-  transcrit sur l'ordinateur (mêmes moteurs que Mia Lite), pour **coller la transcription dans le chat**,
+  transcrit sur l'ordinateur (NVIDIA Parakeet ou Canary), pour **coller la transcription dans le chat**,
   la publier ou laisser un skill en faire le compte rendu ;
 - l'**action sur le navigateur**, comme Dia : charger une page dans l'onglet affiché ou dans le côté voulu de la vue
   scindée (`navigate_tab` : « ouvre-la à gauche ») — le chat de la page suit, et se retrouve aussi en rouvrant l'adresse

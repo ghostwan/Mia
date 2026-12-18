@@ -31,7 +31,7 @@ dans l'ordre où les fichiers se terminent, puis la liste des échecs.
   les plus longs en premier.
 - **Mode rapide** (`--quick`) : ignore les tests du moteur de transcription local (`hasPython()`), ceux qui
   rejouent un enregistrement audio en temps réel (`--use-file-for-fake-audio-capture`, ≈ 2 min chacun :
-  `lite-flow`, `dictation`…) et la vraie CLI Copilot. Pour itérer ; lancer `npm test`
+  `dictation`…) et la vraie CLI Copilot. Pour itérer ; lancer `npm test`
   avant de committer un changement qui touche la transcription ou les réunions.
 - Si un test devient instable en parallèle (délai dépassé sous charge), le relancer seul pour trancher.
 - Préférer `waitForSelector` / `waitForFunction` à `waitForTimeout` : un délai fixe ralentit toute la suite
@@ -55,7 +55,7 @@ sans faire échouer la suite.
 
 | Tests | Prérequis |
 | --- | --- |
-| `lite-real-engine` | Moteur de transcription local : `sh native/install.sh <id> --transcription` (l'id est affiché par `node -e "console.log(require('./lib').ID)"` depuis `tests/`), ou `MIA_PYTHON=/chemin/vers/python`. Ignorés sinon. |
+| Moteur de transcription réel (`hasPython()`) | Moteur de transcription local : `sh native/install.sh <id> --transcription` (l'id est affiché par `node -e "console.log(require('./lib').ID)"` depuis `tests/`), ou `MIA_PYTHON=/chemin/vers/python`. Ignorés sinon. |
 | `copilot-cli` | La partie « vraie CLI » utilise `copilot` dans le PATH, ou `MIA_COPILOT_CLI`. |
 | `m365-session*` | Ils détournent `teams.cloud.microsoft` et `outlook.office.com` vers un faux serveur local (`--host-resolver-rules`) et utilisent `openssl` pour un certificat de test. Ils ne passent pas dans un environnement dont le proxy redirige ces domaines vers le vrai Microsoft (cas du bac à sable cloud où ils ont été écrits). |
 
