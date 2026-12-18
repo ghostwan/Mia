@@ -2076,6 +2076,10 @@ mountDictation($('btn-dictate'), {
   },
 });
 
+$('btn-translate').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, windowId: state.windowId });
+  if (tab?.id != null) chrome.runtime.sendMessage({ type: 'mia:translate-page', tabId: tab.id }).catch(() => {});
+});
 $('btn-shot').addEventListener('click', async () => {
   const btn = $('btn-shot');
   if (btn.disabled) return;
@@ -2753,6 +2757,9 @@ function applyDiaMode() {
   const on = (f) => feature(state.settings, f);
   $('btn-dash').hidden = !state.settings?.experimental?.dashboard;
   $('btn-topics').hidden = !state.settings?.experimental?.topics;
+  // Traduction de la page (expérimental) : un clic traduit l'onglet affiché, un autre revient à l'original.
+  $('btn-translate').hidden = !state.settings?.experimental?.pageTranslate;
+  $('btn-translate').title = `Traduire la page en ${(state.settings?.translate?.lang || '').trim() || 'français'} ; cliquer à nouveau pour revenir à l'original (expérimental)`;
   document.body.classList.toggle('no-todo', !on('todo'));
   document.body.dataset.width = state.settings?.fullPageWidth || 'normal';
   document.body.style.setProperty('--chat-bottom', `${state.settings?.fullPageBottom ?? 10}px`);

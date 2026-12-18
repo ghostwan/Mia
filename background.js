@@ -15,6 +15,7 @@ import { getRoutines, dueRoutines, runRoutine } from './lib/routines.js';
 import { isDevMode } from './lib/selfimprove.js';
 import { refreshDue } from './lib/topics.js';
 import { answerCrAsk, parseCrAskId } from './lib/publish.js';
+import { translateTab, DEFAULT_LANG } from './lib/pagetranslate.js';
 
 initSwitcher(); // sélecteur d'onglets (expérimental) : ordre récent et miniatures
 
@@ -245,7 +246,7 @@ async function installOriginRule() {
 }
 installOriginRule().catch((e) => console.warn('Règle réseau non installée', e));
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.settings) { installOriginRule().catch(() => {}); scheduleDashboard().catch(() => {}); scheduleWatch().catch(() => {}); scheduleRoutines().catch(() => {}); }
+  if (area === 'local' && changes.settings) { syncTranslateMenu(); installOriginRule().catch(() => {}); scheduleDashboard().catch(() => {}); scheduleWatch().catch(() => {}); scheduleRoutines().catch(() => {}); }
 });
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
@@ -254,6 +255,7 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
     chrome.contextMenus.create({ id: 'expliquer', title: 'Expliquer avec Mia', contexts: ['selection'] });
     chrome.contextMenus.create({ id: 'resumer', title: 'Résumer cette page avec Mia', contexts: ['page'] });
     devMode.then((dev) => { if (dev) { chrome.contextMenus.create({ id: RELOAD_MENU, title: 'Recharger Mia', contexts: ['action'] }); checkDiskVersion(); } });
+    syncTranslateMenu();
   });
   // Installation neuve : l'assistant de configuration (les réglages complets restent à un clic).
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
@@ -279,6 +281,41 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'expliquer') openPanel(tab, { mode: 'page', text: '/expliquer', selection: info.selectionText, autoSend: true });
   if (info.menuItemId === 'resumer') openPanel(tab, { mode: 'page', text: '/resumer', autoSend: true });
   if (info.menuItemId === RELOAD_MENU) chrome.runtime.reload();
+  if (info.menuItemId === TRANSLATE_MENU && tab?.id != null) translatePage(tab.id).catch(() => {});
+});
+
+// ---------- Traduction de la page en place (expérimental, lib/pagetranslate.js) ----------
+// Lancée par le bouton du panneau (message mia:translate-page) ou le clic droit ; elle se poursuit ici, panneau
+// fermé ou non. La page montre son avancement dans un bandeau.
+const TRANSLATE_MENU = 'mia-translate';
+function syncTranslateMenu() {
+  getSettings().then((s) => {
+    const on = !!s.experimental?.pageTranslate;
+    chrome.contextMenus.remove(TRANSLATE_MENU, () => {
+      void chrome.runtime.lastError;
+      if (on) chrome.contextMenus.create({ id: TRANSLATE_MENU, title: 'Traduire cette page avec Mia', contexts: ['page'] }, () => void chrome.runtime.lastError);
+    });
+  }).catch(() => {});
+}
+syncTranslateMenu();
+async function translatePage(tabId) {
+  const s = await getSettings();
+  if (!s.experimental?.pageTranslate) return { error: 'Traduction de la page désactivée dans les réglages' };
+  const lang = (s.translate?.lang || '').trim() || DEFAULT_LANG;
+  try {
+    return await translateTab(tabId, lang, ({ messages, signal }) => chatStream({ messages, signal, onDelta: () => {} }));
+  } catch (e) {
+    const error = /Cannot access|cannot be scripted|chrome:\/\/|extensions gallery/i.test(e.message) ? 'Chrome ne permet pas de modifier cette page' : e.message;
+    chrome.notifications.create({ type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Traduction impossible', message: error });
+    return { error };
+  }
+}
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  // Pages de Mia seulement (panneau, y compris ouvert en onglet), pas les scripts injectés dans les sites.
+  if (msg?.type !== 'mia:translate-page' || msg.tabId == null || !sender.url?.startsWith(chrome.runtime.getURL(''))) return;
+  // Réponse immédiate : la traduction se poursuit, son avancement s'affiche dans la page.
+  translatePage(msg.tabId).catch(() => {});
+  reply({ ok: true });
 });
 
 // Barre d'adresse : « mia <question> ».

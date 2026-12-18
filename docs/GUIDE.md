@@ -782,6 +782,21 @@ s'affiche à côté de la version quand il y a la place : « synchro 18:42 », �
 
 ## Fonctions expérimentales
 
+### Traduire la page
+
+Réglages → Personnalisation → « Traduire la page » (décoché par défaut), avec la **langue de traduction** (français
+par défaut ; une langue de la liste ou n'importe laquelle, en toutes lettres). Le bouton **Traduire** de la barre de
+saisie du panneau (à côté de la capture), ou le clic droit **« Traduire cette page avec Mia »**, remplace le texte de
+l'onglet par une traduction du modèle choisi dans Mia, paragraphe par paragraphe, en commençant par ce qui est à
+l'écran. Ce n'est pas du mot à mot : Mia reçoit aussi le titre et le plan de la page, et traduit le sens, le ton et
+le vocabulaire du domaine, avec les mêmes termes d'un paragraphe à l'autre ; noms propres, noms de produits et code
+restent tels quels. Liens, gras et éléments de la page sont gardés (un lien traduit fonctionne comme avant).
+Un bandeau en bas à droite montre l'avancement (« Lot 3 sur 8 », temps écoulé), puis **« Afficher l'original »** ;
+survoler un paragraphe traduit montre son texte d'origine ; un nouveau clic sur le bouton ou le menu bascule aussi
+entre traduction et original, sans nouvel appel au modèle. Une page longue est traduite jusqu'à environ 120 000
+caractères ; un passage que le modèle n'a pas su rendre reste d'origine et le bandeau le signale. Le contenu ajouté
+par la page après la traduction (défilement infini, application qui se redessine) n'est pas traduit.
+
 ### Agir dans les pages
 
 Réglages → Personnalisation → « Agir dans les pages » (décoché par défaut). Mia peut alors vous assister pas à
@@ -1318,6 +1333,8 @@ si le modèle choisi décline une demande, l'API la rejoue sur un autre modèle 
   LanguageTool choisi — le service public par défaut, ou un serveur installé sur l'ordinateur.
 - Routines planifiées (option expérimentale) : la demande de la routine et ce que ses outils trouvent sont envoyés
   au fournisseur de modèles, comme pour une question posée dans le chat.
+- Traduire la page (option expérimentale) : le texte de la page, son titre et son plan sont envoyés au
+  fournisseur de modèles.
 - Surveiller une page (option expérimentale) : les lignes qui ont changé sur une page surveillée sont envoyées
   au fournisseur de modèles pour en faire le résumé.
 - L'extension demande l'accès à tous les sites : c'est ce qui permet de lire un onglet cité avec `@`.

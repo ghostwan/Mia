@@ -108,7 +108,8 @@ Réglages → Expérimental.
 - **Favoris et suggestions** façon Dia : quelques lettres dans le champ de Mia ouvrent le bon favori ou le bon
   site, sans appel au modèle.
 - **Lecture à voix haute** des réponses, avec une voix locale.
-- **Expérimental** (à activer dans les réglages) : routines planifiées, surveillance d'une page, applications
+- **Expérimental** (à activer dans les réglages) : traduction de la page en place, contextuelle plutôt que mot à
+  mot, routines planifiées, surveillance d'une page, applications
   locales plus riches que les pages, questions posées à Mia pendant une réunion enregistrée.
 
 ### Retrouver Mia sur vos autres ordinateurs
