@@ -1,17 +1,18 @@
 #!/bin/sh
 # Installe l'hôte natif de Mia pour Chrome (macOS et Linux).
-# Usage : native/install.sh <identifiant-de-l-extension> [--transcription]
+# Usage : native/install.sh [identifiant-de-l-extension] [--transcription]
+#   identifiant      facultatif : par défaut celui de Mia (fixé par la « key » du manifeste), le même partout
 #   --transcription  installe aussi la transcription locale des réunions (Parakeet v3, Python 3.10 à 3.13)
-# L'identifiant est affiché dans les réglages de Mia.
 set -eu
 
-EXT_ID="${1:-}"
-case "$EXT_ID" in
-  [a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p]) ;;
-  *) echo "Usage : $0 <identifiant-de-l-extension> [--transcription] (identifiant de 32 lettres, affiché dans les réglages de Mia)" >&2; exit 1 ;;
+EXT_ID="miaaejifbjokdhceagmhfddbdpnogpop"
+case "${1:-}" in
+  [a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p]) EXT_ID="$1"; shift ;;
+  ""|--transcription) ;;
+  *) echo "Usage : $0 [identifiant-de-l-extension] [--transcription] (identifiant de 32 lettres ; par défaut celui de Mia)" >&2; exit 1 ;;
 esac
 WITH_ASR=0
-[ "${2:-}" = "--transcription" ] && WITH_ASR=1
+[ "${1:-}" = "--transcription" ] && WITH_ASR=1
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 NODE="$(command -v node || true)"

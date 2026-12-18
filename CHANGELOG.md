@@ -1,5 +1,8 @@
 # Nouveautés de Mia
 
+## Prochaine version
+- Installation depuis le dépôt : `sh native/install.sh` suffit, l'identifiant de Mia est pris par défaut.
+
 ## 2.0.0 — 18/12/2026
 Première version publique de Mia : voici ce qu'elle sait faire.
 - Chat « Cette page » : résumer, expliquer, répondre, extraire un tableau, relire un diff ; la conversation suit l'onglet et se retrouve en rouvrant la même adresse. Une bulle propose de confier à Mia le texte sélectionné.

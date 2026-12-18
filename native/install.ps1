@@ -1,13 +1,14 @@
 ﻿# Installe l'hôte natif de Mia pour Chrome, Edge, Brave et Chromium sous Windows (équivalent de install.sh).
-# Usage : powershell -ExecutionPolicy Bypass -File native\install.ps1 <identifiant-de-l-extension> [-Transcription]
+# Usage : powershell -ExecutionPolicy Bypass -File native\install.ps1 [identifiant-de-l-extension] [-Transcription]
+#   identifiant     facultatif : par défaut celui de Mia (fixé par la « key » du manifeste), le même partout
 #   -Transcription  installe aussi la transcription locale des réunions (Parakeet v3, Python 3.12 fourni par uv)
 #   -Copilot <chemin>  CLI Copilot à utiliser (copilot.cmd, .exe ou script .js) ; sinon celle du PATH
 #   -Node <chemin>     node.exe à utiliser ; sinon celui du PATH
 #   -Claude <chemin>, -ClaudeAcp <chemin>  Claude Code et son adaptateur ACP installés par les outils de Mia
-# L'identifiant est affiché dans les réglages de Mia. Rien n'est écrit hors du profil de l'utilisateur
+# Rien n'est écrit hors du profil de l'utilisateur
 # (registre HKCU), aucun droit administrateur n'est demandé.
 param(
-  [Parameter(Position = 0)][string]$ExtId = '',
+  [Parameter(Position = 0)][string]$ExtId = 'miaaejifbjokdhceagmhfddbdpnogpop',
   [switch]$Transcription,
   [string]$Copilot = $env:MIA_COPILOT_PATH,
   [string]$Node = '',
@@ -21,7 +22,7 @@ $PSDefaultParameterValues = @{ '*:ErrorAction' = 'Stop' }
 Set-StrictMode -Version 2
 
 if ($ExtId -notmatch '^[a-p]{32}$') {
-  Write-Host -ForegroundColor Red "Usage : install.ps1 <identifiant-de-l-extension> [-Transcription] (identifiant de 32 lettres, affiché dans les réglages de Mia)"
+  Write-Host -ForegroundColor Red "Usage : install.ps1 [identifiant-de-l-extension] [-Transcription] (identifiant de 32 lettres ; par défaut celui de Mia)"
   exit 1
 }
 $Dir = $PSScriptRoot

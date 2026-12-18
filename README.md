@@ -156,9 +156,9 @@ Pour suivre la dernière version du code, ou y contribuer :
 1. Clonez le dépôt : `git clone https://github.com/ghostwan/Mia.git` (dans un dossier qui ne bougera plus).
 2. Dans `chrome://extensions`, mode développeur, **Charger l'extension non empaquetée** et choisissez le dossier
    du dépôt (celui qui contient `manifest.json`).
-3. Outils pour GitHub Copilot ou Claude Code : l'assistant affiche la commande à lancer depuis le dossier du dépôt,
-   `sh native/install.sh <identifiant>` (ajoutez `--transcription` pour la transcription locale ; Windows :
-   `native\install.ps1`). Il faut **Node.js 18+**, la **CLI Copilot** ou **Claude Code** déjà installés et connectés,
+3. Outils pour GitHub Copilot ou Claude Code, depuis le dossier du dépôt : `sh native/install.sh` (ajoutez
+   `--transcription` pour la transcription locale ; Windows :
+   `powershell -ExecutionPolicy Bypass -File native\install.ps1 [-Transcription]`). Il faut **Node.js 18+**, la **CLI Copilot** ou **Claude Code** déjà installés et connectés,
    et [uv](https://docs.astral.sh/uv/) pour la transcription.
 4. **Mise à jour** : `git pull`. L'icône de Mia affiche alors « MAJ » : clic droit sur l'icône → **Recharger Mia**.
 

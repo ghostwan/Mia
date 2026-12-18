@@ -642,7 +642,7 @@ exécuté sur le processeur par [onnx-asr](https://github.com/istupakov/onnx-asr
 fois (macOS et Linux, Node 18+, environ 1 Go ; Python 3.12 fourni par uv, ou un Python 3.10 à 3.13 déjà installé) :
 
 ```sh
-sh native/install.sh <identifiant-de-l-extension> --transcription   # commande exacte dans les réglages
+sh native/install.sh --transcription   # identifiant de Mia par défaut ; commande exacte dans les réglages
 ```
 
 Le modèle est téléchargé pendant l'installation ; ensuite la transcription fonctionne sans réseau.
@@ -1184,7 +1184,7 @@ Chrome ne pouvant pas lancer un programme local, un petit hôte natif fait le po
 une fois, depuis le dossier de l'extension (macOS et Linux, Node 18+) :
 
 ```sh
-sh native/install.sh <identifiant-de-l-extension>   # commande exacte dans les réglages de Mia
+sh native/install.sh   # identifiant de Mia par défaut ; commande exacte dans les réglages
 ```
 
 (Ajouter `--transcription` pour installer aussi la transcription locale des réunions.)
