@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- « Discuter de cette réunion » rouvre la discussion déjà menée sur la réunion, comme le chat d'un onglet (bouton « Reprendre la discussion »).
 - Capture de la page entière (expérimental, réglages) : le bouton Capture fait défiler la page, ou la zone principale de Jira, Confluence…, et joint toute la page au message, en-têtes fixes compris une seule fois.
 
 ## 2.0.0 — 18/12/2026

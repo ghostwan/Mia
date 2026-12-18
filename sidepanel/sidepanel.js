@@ -1981,7 +1981,8 @@ input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
   return undefined;
 });
-input.addEventListener('blur', () => setTimeout(closePopup, 150));
+// Fermeture différée (un clic dans le menu passe d'abord), sauf si la saisie a repris le focus entre-temps.
+input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) closePopup(); }, 150));
 
 $('btn-send').addEventListener('click', () => (state.conv.abort ? state.conv.abort.abort() : send()));
 document.querySelectorAll('#mode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));

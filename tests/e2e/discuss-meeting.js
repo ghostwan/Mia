@@ -67,6 +67,19 @@ const lastUser = () => {
   const conv = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.messages?.length));
   console.log('conversation titrée', JSON.stringify(conv?.title));
 
+  // Deuxième clic : la discussion précédente est rouverte (comme le chat d'un onglet), sans nouvelle transcription jointe.
+  await panel.click('#btn-new');
+  await rec.bringToFront();
+  await rec.click('#meetings .meeting[data-id="m2"]'); await rec.waitForSelector('#view-publish button.discuss');
+  await rec.click('#meetings .meeting[data-id="m1"]');
+  await rec.waitForSelector('#view-publish button.discuss:has-text("Reprendre la discussion")');
+  await rec.click('#view-publish button.discuss');
+  await panel.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Quelles décisions ?')));
+  console.log('discussion rouverte : même conversation', conv?.id === 'reunion-m1', '| pas de nouvelle pièce jointe', (await panel.$$('#chips .chip')).length === 0);
+  const convCount = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.filter((c) => c.id.startsWith('reunion-m1')).length);
+  console.log('une seule conversation pour la réunion', convCount === 1);
+  await panel.bringToFront();
+
   // Menu @ du panneau : réunions transcrites proposées (pas celle en cours), jointes à l'envoi.
   await panel.click('#btn-new');
   await panel.fill('#input', ''); await panel.type('#input', '@budg');

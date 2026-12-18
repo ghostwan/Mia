@@ -394,7 +394,8 @@ n'affiche plus de bouton de publication : les corrections se font dans sa conver
 
 **Discuter d'une réunion précise** : sur toute réunion transcrite, **« Discuter de cette réunion »** ouvre une
 nouvelle conversation avec sa transcription jointe (corrigée par le lexique, précisions comprises) ; rien n'est
-envoyé, la saisie attend votre question. Dans le panneau, **`@` propose aussi les réunions transcrites** (les plus
+envoyé, la saisie attend votre question. Comme le chat d'un onglet, la discussion se retrouve : une fois lancée,
+le bouton devient **« Reprendre la discussion »** et rouvre la même conversation. Dans le panneau, **`@` propose aussi les réunions transcrites** (les plus
 récentes, ou celles dont le titre correspond aux lettres tapées) : leur transcription est jointe à votre message.
 
 Une fois la page publiée, Mia termine par le lien et un **résumé en cinq lignes** (décisions, ce qui vous

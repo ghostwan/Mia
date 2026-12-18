@@ -17,7 +17,7 @@ import {
   ensureCombos, fillComboSelect, asDefault, DEFAULT_MODEL,
   combosOf, defaultCombo as defaultComboOf, comboById as comboByIdOf, comboLabel as comboLabelOf,
 } from '../lib/asrcombos.js';
-import { publishTargets, transcriptName, publishedUrl, docUrl, afterTranscript, meetingConv, meetingMessages, confluenceParent, publishPending, crAskButtons, crAskId, clearCrAsk, discussPending } from '../lib/publish.js';
+import { publishTargets, transcriptName, publishedUrl, docUrl, afterTranscript, meetingConv, meetingMessages, confluenceParent, publishPending, crAskButtons, crAskId, clearCrAsk, discussPending, discussConvId } from '../lib/publish.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -565,10 +565,12 @@ async function renderPublish(meeting) {
   if (found) { meeting.crUrl = found; persist(); }
   const ask = el('button', { textContent: 'Conversation du compte rendu', title: 'Rouvre la conversation de Mia où le compte rendu a été rédigé, avec la transcription' });
   ask.addEventListener('click', () => openChat({ id: crypto.randomUUID(), convId: conv.id }));
-  // Nouvelle conversation sur cette réunion seule : transcription jointe, saisie prête, rien n'est envoyé.
-  const discuss = el('button', { className: 'with-icon discuss', title: 'Ouvre une nouvelle conversation de Mia avec la transcription de cette réunion jointe' });
-  discuss.append(icon('sparkles'), 'Discuter de cette réunion');
-  discuss.addEventListener('click', () => openChat({ id: crypto.randomUUID(), ...discussPending(meeting, mia || {}, state.settings || {}) }));
+  // Discussion sur cette réunion seule : rouvre la précédente s'il y en a une, sinon une nouvelle avec la
+  // transcription jointe et la saisie prête (rien n'est envoyé).
+  const again = convs.some((c) => c.id === discussConvId(meeting) && c.messages?.length);
+  const discuss = el('button', { className: 'with-icon discuss', title: again ? 'Rouvre la conversation de Mia déjà menée sur cette réunion' : 'Ouvre une nouvelle conversation de Mia avec la transcription de cette réunion jointe' });
+  discuss.append(icon('sparkles'), again ? 'Reprendre la discussion' : 'Discuter de cette réunion');
+  discuss.addEventListener('click', async () => openChat({ id: crypto.randomUUID(), ...discussPending(meeting, mia || {}, state.settings || {}, await getConversations().catch(() => convs)) }));
   // Compte rendu déjà publié : plus de bouton de publication (une correction se fait dans sa conversation).
   box.replaceChildren(...askCard(meeting, mia), ...crLink(meeting), ...(ready ? [discuss] : []), ...(conv ? [ask] : []), ...(mia && ready && !meeting.crUrl ? publishTargets(mia).map((t) => {
     const skill = mia.publish?.[t.id]?.skill;
