@@ -840,7 +840,7 @@ async function send(raw, { onQueued, meta } = {}) {
     const fromPage = state.mode === 'page' && readable(tab);
     const { added } = await addTodos([{ title: rest, details: state.selection.slice(0, 500) }], fromPage
       ? { source: 'page', sourceLabel: tab.title, url: tab.url }
-      : { source: 'chat', sourceLabel: conv.title || 'Chat Mia' });
+      : { source: 'chat', sourceLabel: conv.title || 'Chat Mia', convId: conv.id });
     const reply = added.length
       ? `✅ Ajouté à votre to-do : **${added[0].title}**${fromPage ? ` (depuis « ${tab.title} »)` : ''} — [Ouvrir ma to-do](${todoPageUrl()})`
       : `Cette tâche figure déjà dans votre to-do — [Ouvrir ma to-do](${todoPageUrl()})`;

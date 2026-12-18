@@ -72,6 +72,21 @@ const server = http.createServer((req, res) => {
   console.log('3. relance ->', (await panel.$$eval('.msg.assistant .body', (e) => e.at(-1).textContent)).slice(0, 60), '| total:', (await todos()).length, '| liste vue par le modèle:', requests[1].messages.at(-1).content.split('\n').map((l) => l.split(' | ')[1]).join(','));
   await todoPage.bringToFront(); await todoPage.waitForTimeout(300); await dump();
 
+  // Conversation d'origine : gardée sur les tâches nées dans le chat, rouverte depuis la to-do.
+  const all = await todos();
+  const convs = (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations || [];
+  const todoConv = convs.find((c) => c.messages?.some((m) => m.text === '/todo'));
+  const chatTodo = all.find((x) => x.title === 'Relancer Léa sur le planning');
+  const pageTodo = all.find((x) => x.title === 'Valider la spec avec le design');
+  console.log('   conversation d’origine gardée: todo_add', !!todoConv && chatTodo?.convId === todoConv.id, '| pas pour une tâche de page ou de ticket', !pageTodo?.convId && !all.find((x) => x.source === 'jira')?.convId);
+  await todoPage.reload(); await todoPage.waitForSelector('.todo');
+  const link = todoPage.locator('.todo', { hasText: 'Relancer Léa' }).locator('a.conv-link');
+  console.log('   lien « Ouvrir la conversation »:', await link.count() === 1);
+  await panel.click('#btn-new');
+  await link.click();
+  await panel.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.trim() === '/todo'), null, { timeout: 5000 }).then(() => console.log('   conversation rouverte dans le panneau: true'), () => console.log('   conversation rouverte dans le panneau: false'));
+  console.log('   tâche passée en cours:', !!(await todos()).find((x) => x.title === 'Relancer Léa sur le planning')?.doing);
+
   // 4. semaine suivante : la tâche cochée passe aux archives ; suppression définitive
   await sw.evaluate(async () => { const { todos } = await chrome.storage.local.get('todos'); for (const x of todos) if (x.done) x.doneAt -= 8 * 86400000; await chrome.storage.local.set({ todos }); });
   await todoPage.waitForTimeout(400); await dump();

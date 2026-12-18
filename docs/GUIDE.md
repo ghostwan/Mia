@@ -461,7 +461,9 @@ Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quat
 
 Chaque tâche affiche sa **provenance** (Jira, Teams, Réunion, Confluence, Mail, Chat Mia, Page web,
 Manuel), le repère dans la source (clé du ticket, nom de la réunion…), le demandeur, l'échéance et,
-quand il existe, un lien **« Voir la source ↗ »**. Le champ **« Chercher ou ajouter une tâche »** filtre la liste pendant la saisie (titre,
+quand il existe, un lien **« Voir la source ↗ »**. Une tâche née dans le chat (« Chat Mia » : « rappelle-moi de… », `/tache`)
+porte **« Ouvrir la conversation »**, qui rouvre dans le panneau la conversation où vous l'avez demandée (et la
+passe « En cours ») ; « Traiter avec Mia » la donne aussi à lire au modèle. Le champ **« Chercher ou ajouter une tâche »** filtre la liste pendant la saisie (titre,
 détails, repère, demandeur ; sans accents ni casse ; Échap efface) ; Entrée n'ajoute la tâche que si elle n'existe
 pas déjà, sinon Mia indique celle qui existe. **« Traiter avec Mia »** (tâches ouvertes) ouvre une nouvelle
 conversation avec la tâche, sa source et son demandeur : Mia lit la source, propose la suite et prépare ce qui

@@ -24,3 +24,19 @@ assert.equal(isArchived({ done: true, doneAt: new Date(2026, 10, 8, 22).getTime(
 assert.equal(isArchived({ done: false }, tue), false);
 assert.deepEqual(['2026-11-09', '2026-11-10', '2026-11-15', '2026-11-16', ''].map((due) => bucketOf({ due }, tue)), ['late', 'week', 'week', 'later', 'none']);
 console.log('unit todo OK');
+
+// Conversation d'origine d'une tâche « Chat Mia » : champ convId, sinon (tâches anciennes) le seul titre identique.
+{
+  const { todoConv } = await import('../../lib/todos.js');
+  const convs = [{ id: 'c1', title: 'Planning' }, { id: 'c2', title: 'Daily' }, { id: 'c3', title: 'Daily' }, { id: 'c4', title: 'Secret', private: true }];
+  assert.equal(todoConv({ convId: 'c2', source: 'chat' }, convs)?.id, 'c2');
+  assert.equal(todoConv({ convId: 'disparue', source: 'chat', sourceLabel: 'Planning' }, convs), null);
+  assert.equal(todoConv({ source: 'chat', sourceLabel: 'Planning' }, convs)?.id, 'c1');
+  assert.equal(todoConv({ source: 'chat', sourceLabel: 'Daily' }, convs), null, 'titre ambigu : pas de lien');
+  assert.equal(todoConv({ source: 'jira', sourceLabel: 'Planning' }, convs), null);
+  assert.equal(todoConv({ convId: 'c4', source: 'chat' }, convs), null, 'conversation privée : pas de lien');
+  const { added } = await addTodos([{ title: 'Rappeler Paul', source: 'chat' }, { title: 'Corriger MIA-7', source: 'jira', url: 'https://j/browse/MIA-7' }], { convId: 'c9' });
+  assert.equal(added.find((t) => t.source === 'chat').convId, 'c9');
+  assert.equal(added.find((t) => t.source === 'jira').convId, undefined);
+  console.log('conversation d’origine : ok');
+}

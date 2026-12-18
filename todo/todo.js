@@ -1,7 +1,7 @@
 // Page de la to-do list : tâches ouvertes par urgence, faites cette semaine, archives par semaine.
-import { SOURCES, getTodos, addTodos, updateTodo, weekStart, isArchived, bucketOf, treatPrompt, startTodo, stopTodo, similar, pinTodo, isPinned, PRIORITIES, priorityOf, priorityRank } from '../lib/todos.js';
+import { SOURCES, getTodos, addTodos, updateTodo, todoConv, weekStart, isArchived, bucketOf, treatPrompt, startTodo, stopTodo, similar, pinTodo, isPinned, PRIORITIES, priorityOf, priorityRank } from '../lib/todos.js';
 import { icon } from '../sidepanel/icons.js';
-import { getSettings, serviceOn } from '../lib/storage.js';
+import { getSettings, serviceOn, getConversations } from '../lib/storage.js';
 import { askPanel } from '../lib/panel.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,6 +46,17 @@ function row(todo) {
     if (!todo.done && !todo.doing) link.addEventListener('click', () => startTodo(todo.id));
     meta.append(link);
   }
+  // Conversation Mia d'où vient la tâche : rouverte dans le panneau, comme depuis l'historique.
+  const conv = todoConv(todo, convs);
+  if (conv) {
+    const open = el('a', { href: '#', className: 'conv-link', textContent: 'Ouvrir la conversation', title: `Rouvre dans Mia la conversation « ${conv.title || 'sans titre'} »` });
+    open.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!todo.done && !todo.doing) startTodo(todo.id);
+      askPanel(windowId, { convId: conv.id });
+    });
+    meta.append(open);
+  }
   // Corriger la tâche dans le chat : elle y est citée, on écrit la correction, Mia la reporte (todo_update).
   const fix = el('button', { className: 'fix', title: 'Corriger… : la tâche est citée dans le chat de Mia, écrivez la correction', ariaLabel: 'Corriger…' }, icon('pen'));
   fix.addEventListener('click', () => askPanel(windowId, { mode: 'global', fresh: true, quotes: [{ text: todo.title, todoId: todo.id }] }));
@@ -85,8 +96,11 @@ function section(title, todos, cls = '') {
   return todos.length ? [el('h2', { className: cls, textContent: `${title} · ${todos.length}` }), ...todos.map(row)] : [];
 }
 
+// Conversations Mia, pour le lien « Ouvrir la conversation » des tâches nées dans le chat.
+let convs = [];
 async function render() {
   const all = (await getTodos()).filter((t) => !t.deleted);
+  convs = await getConversations().catch(() => []);
   const live = all.filter((t) => !isArchived(t));
   const open = live.filter((t) => !t.done);
 
