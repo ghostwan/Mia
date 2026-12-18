@@ -1,10 +1,5 @@
 # Nouveautés de Mia
 
-## Prochaine version
-- Installation depuis le dépôt : `sh native/install.sh` suffit, l'identifiant de Mia est pris par défaut.
-- Réglages → Synchronisation : un lien ouvre le dépôt GitHub de synchronisation.
-- Mia Lite, l'extension sœur limitée à l'enregistrement, n'est plus maintenue : l'enregistreur de Mia fait la même chose. Les voix apprises s'importent toujours d'un fichier JSON.
-
 ## 2.0.0 — 18/12/2026
 Première version publique de Mia : voici ce qu'elle sait faire.
 - Chat « Cette page » : résumer, expliquer, répondre, extraire un tableau, relire un diff ; la conversation suit l'onglet et se retrouve en rouvrant la même adresse. Une bulle propose de confier à Mia le texte sélectionné.
@@ -28,4 +23,4 @@ Première version publique de Mia : voici ce qu'elle sait faire.
 - Favoris et suggestions : quelques lettres dans le champ de Mia ouvrent le bon favori ou le bon site, sans appel au modèle ; recherche web en option.
 - Raccourcis : ouvrir Mia (`⌘E` / `Alt+M`), copier l'adresse de l'onglet, panneau par onglet, vue scindée.
 - Synchronisation facultative dans votre dépôt GitHub privé : conversations, pages, skills, mémoire, réglages, favoris, transcriptions et comptes rendus en Markdown ; jetons et empreintes vocales seulement si vous le cochez. Restauration proposée à l'installation.
-- Outils de Mia pour macOS, Windows et Linux : un installateur pose la CLI Copilot, Claude Code et la transcription locale (avec son propre Python), sans droits administrateur, et dit pourquoi en cas d'échec.
+- Outils de Mia pour macOS, Windows et Linux : un installateur pose la CLI Copilot, Claude Code et la transcription locale (avec son propre Python), sans droits administrateur, et dit pourquoi en cas d'échec ; depuis le code source, `sh native/install.sh` suffit.
