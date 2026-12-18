@@ -81,6 +81,12 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
   depuis un fork). Tout le travail du mainteneur s'y fait et s'y pousse ; pas de branche `dev`.
   Toute session part de `master` à jour, même si l'espace de travail est sur une autre branche (y
   revenir avant de coder), sauf demande contraire explicite de l'utilisateur.
+- **Contributeur (pas le mainteneur)** : seul le mainteneur pousse sur `master`. Avant de coder, vérifier le droit
+  d'écriture (`gh api repos/ghostwan/Mia --jq .permissions.push`) ; s'il n'est pas `true` (ou invérifiable), ne pas
+  travailler sur `master` : partir de `master` à jour, créer une branche `mia/<sujet>`, y committer (même règles,
+  sans monter le build ni la version : le mainteneur le fait à la fusion), la pousser sur son fork et proposer une
+  pull request vers `ghostwan/Mia`. Vaut aussi pour l'auto-amélioration de Mia : la copie locale tourne sur la
+  branche, rien n'est bloqué en attendant la fusion.
 - **Après chaque fonctionnalité ou correction** : lancer les tests touchés, **monter le numéro de build** (4ᵉ nombre
   de la version de `manifest.json` : `2.0.0` → `2.0.0.1` → `2.0.0.2`… ; il s'affiche « 2.0.0 · build 2 » et
   déclenche le badge « MAJ » des copies du dépôt), **mettre à jour `CHANGELOG.md`** (puces courtes rédigées pour

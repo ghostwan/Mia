@@ -201,7 +201,9 @@ La prise en charge de Windows est récente : n'hésitez pas à signaler ce qui c
 
 ## Contribuer
 
-Les propositions sont les bienvenues (issues et pull requests). Avant de coder :
+Les propositions sont les bienvenues (issues et pull requests). Seul le mainteneur pousse sur `master` : travaillez
+sur une branche de votre fork, puis ouvrez une pull request. Claude Code, GitHub Copilot et l'auto-amélioration de
+Mia le font d'eux-mêmes (règle de `CLAUDE.md`), sans vous bloquer : votre copie tourne sur votre branche. Avant de coder :
 
 - [`CLAUDE.md`](CLAUDE.md) : conventions du projet (JavaScript natif sans build ni dépendance, interface et
   messages en français, données des utilisateurs à préserver, écritures externes toujours validées) ; lu aussi
