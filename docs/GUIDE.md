@@ -273,6 +273,12 @@ réglages. Modifier un **skill intégré** crée un skill perso du même nom qui
 « modifié » dans *Mémoire & skills → Skills intégrés*, avec « Rétablir l'original ». Mia peut aussi supprimer
 un skill perso (après validation). Le dépôt de skills n'est utilisé que si vous le demandez.
 
+Sans passer par le chat : *Réglages → Mémoire & skills*, bouton **Modifier** sur un skill perso, un skill intégré
+ou un skill du dépôt. Le formulaire du bas se remplit (nom, description, consignes, contexte) ; l'identifiant
+(`/nom`) ne change pas. **Enregistrer les modifications** le met à jour, **Annuler** n'enregistre rien. Un skill
+intégré modifié devient une version perso qui le remplace (« Rétablir l'original » la retire) ; un skill du dépôt
+est réécrit dans son `SKILL.md`, puis commit et push après confirmation.
+
 ### Dépôt de skills partagé avec Copilot
 
 Vos skills peuvent vivre dans un **dépôt git privé** (sur votre compte d'entreprise), lu à la fois par Mia
@@ -284,7 +290,7 @@ racine). Une clé facultative `mia-context` (`tabs`, `history`, `none`) règle l
 - **Lecture** : ces skills apparaissent dans le menu `/` (icône livre). Le panneau fait un `git pull` au plus
   une fois par heure à son ouverture ; le bouton « Mettre à jour » le fait tout de suite. Priorité : skills
   créés dans Mia, puis dépôt, puis skills intégrés.
-- **Écriture** : « → Dépôt » sur un skill de Mia, ou en demandant au chat de l'enregistrer **dans le dépôt** : Mia
+- **Écriture** : « → Dépôt » sur un skill de Mia, « Modifier » sur un skill du dépôt, ou en demandant au chat de l'enregistrer **dans le dépôt** : Mia
   montre le `SKILL.md` et attend votre validation, puis fait le commit et le push.
 - **Côté Copilot** : la CLI lit le même dossier (déclarez-le comme dossier de skills, ou liez-le depuis
   `~/.copilot/skills`) ; sur github.com et mobile, un Copilot Space qui inclut le dépôt.

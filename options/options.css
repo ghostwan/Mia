@@ -36,6 +36,9 @@ details { margin-top: 14px; } summary { cursor: pointer; color: var(--muted); }
 .list li > span { flex: 1; min-width: 0; } .list li small { color: var(--muted); display: block; }
 .list .empty { color: var(--muted); }
 .skill-form { display: grid; gap: 2px; }
+.list li svg.i { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; color: var(--muted); }
+.skill-editing { margin: 6px 0 4px; font-weight: 600; }
+.skill-editing small { display: block; font-weight: 400; color: var(--muted); }
 h3 { font-size: 14px; margin: 18px 0 4px; }
 label .row { margin-top: 5px; }
 .warn { color: var(--danger); }

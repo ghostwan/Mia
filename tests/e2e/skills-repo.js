@@ -46,6 +46,17 @@ const sh = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: 'pipe' }).t
   console.log('   commit poussé sur le distant:', sh(remote, 'log', '-1', '--format=%s') === 'Ajout du skill standup (depuis Mia)',
     '| fichier', fs.existsSync(path.join(repo, '.github/skills/standup/SKILL.md')));
 
+  // Modifier un skill du dépôt depuis les réglages : SKILL.md réécrit, commit + push après confirmation.
+  await opt.click('#repo-skills li:has-text("/compte-rendu") button:has-text("Modifier")');
+  console.log('modifier un skill du dépôt : formulaire rempli', (await opt.inputValue('#skill-prompt')).includes('CONSIGNES_DU_DEPOT'),
+    '| bouton', await opt.textContent('#skill-add'));
+  await opt.fill('#skill-prompt', `${await opt.inputValue('#skill-prompt')}\nNOUVELLE_CONSIGNE`);
+  await opt.click('#skill-add');
+  await opt.waitForFunction(() => /mis à jour|✗/.test(document.getElementById('skills-repo-result').textContent));
+  console.log('   réécrit et poussé:', await opt.textContent('#skills-repo-result'));
+  const md = fs.readFileSync(path.join(repo, sh(repo, 'ls-files', '*compte-rendu/SKILL.md')), 'utf8');
+  console.log('   SKILL.md mis à jour', md.includes('NOUVELLE_CONSIGNE') && md.includes('CONSIGNES_DU_DEPOT'), '| distant à jour', sh(repo, 'rev-parse', 'HEAD') === sh(remote, 'rev-parse', 'HEAD'));
+
   // Panneau : le skill du dépôt est proposé et s'applique.
   const panel = await ctx.newPage(); panel.on('pageerror', (e) => errors.push(e.message));
   await panel.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);

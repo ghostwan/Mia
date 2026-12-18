@@ -361,8 +361,13 @@ $('memory-clear').addEventListener('click', async () => {
 
 // ---------- Skills ----------
 
-const skillRow = (s, onDelete) => {
+const skillRow = (s, onDelete, onEdit) => {
   const row = el('li', {}, el('span', {}, `/${s.id} — ${s.name}`, el('small', { textContent: s.description || s.prompt.slice(0, 120) })));
+  if (onEdit) {
+    const edit = el('button', { className: 'small', textContent: 'Modifier', title: `Modifier le skill « /${s.id} »` });
+    edit.addEventListener('click', onEdit);
+    row.append(edit);
+  }
   if (onDelete) {
     const del = el('button', { className: 'small', textContent: 'Supprimer' });
     del.addEventListener('click', onDelete);
@@ -400,8 +405,8 @@ async function renderSkills() {
   const overridden = new Set(list.map((s) => s.id));
   // Skills intégrés : un skill perso du même identifiant les remplace ; le supprimer rétablit l'original.
   $('builtin').replaceChildren(...BUILTIN_SKILLS.map((s) => {
-    if (!overridden.has(s.id)) return skillRow(s);
-    const row = skillRow({ ...s, name: `${s.name} · modifié` });
+    if (!overridden.has(s.id)) return skillRow(s, null, () => editSkill('builtin', s));
+    const row = skillRow({ ...s, name: `${s.name} · modifié` }, null, () => editSkill('custom', list.find((x) => x.id === s.id)));
     const restore = el('button', { className: 'small', textContent: 'Rétablir l’original', title: `Supprimer le skill perso « /${s.id} » qui remplace ce skill intégré` });
     restore.addEventListener('click', async () => {
       if (!confirm(`Rétablir le skill intégré « /${s.id} » ? Votre version modifiée sera supprimée.`)) return;
@@ -414,8 +419,9 @@ async function renderSkills() {
   $('skills').replaceChildren(...(list.length ? list.map((s) => {
     const row = skillRow(BUILTIN_SKILLS.some((b) => b.id === s.id) ? { ...s, name: `${s.name} · remplace l’intégré` } : s, async () => {
       await saveCustomSkills(list.filter((x) => x.id !== s.id));
+      if (editing?.id === s.id && editing.kind === 'custom') endSkillEdit();
       renderSkills();
-    });
+    }, () => editSkill('custom', s));
     if (hasRepo) {
       // Publier un skill de Mia dans le dépôt partagé (commit + push), après confirmation.
       const up = el('button', { className: 'small', textContent: '→ Dépôt', title: 'Enregistrer ce skill dans le dépôt partagé avec Copilot (commit + push)' });
@@ -433,11 +439,15 @@ async function renderSkills() {
   }) : [el('li', { className: 'empty', textContent: 'Aucun skill personnalisé.' })]));
 }
 
-// Skills lus dans le dépôt (cache local) : lecture seule ici, ils se modifient dans le dépôt.
+// Skills lus dans le dépôt (cache local) ; « Modifier » réécrit leur SKILL.md (commit + push après confirmation).
 async function renderRepoSkills() {
   const list = await cachedRepoSkills(settings);
   $('repo-skills').replaceChildren(...(list.length
-    ? list.map((s) => el('li', {}, el('span', {}, `📚 /${s.id} — ${s.name}`, el('small', { textContent: `${s.description || s.prompt.slice(0, 120)} · ${s.path}` }))))
+    ? list.map((s) => {
+      const row = skillRow({ ...s, description: `${s.description || s.prompt.slice(0, 120)} · ${s.path}` }, null, () => editSkill('repo', s));
+      row.firstChild.prepend(icon('book'), ' ');
+      return row;
+    })
     : settings.skillsRepo?.dir?.trim() ? [el('li', { className: 'empty', textContent: 'Aucun skill lu dans le dépôt pour l’instant : cliquez sur « Mettre à jour ».' })] : []));
 }
 $('skills-repo-pull').addEventListener('click', async () => {
@@ -453,14 +463,58 @@ $('skills-repo-pull').addEventListener('click', async () => {
   renderSkills();
 });
 $('skills-repo-dir').addEventListener('change', () => setTimeout(renderSkills, 300));
+// Modification d'un skill dans le formulaire : { kind: 'custom' | 'builtin' | 'repo', id, skill }, sinon création.
+// Un skill intégré modifié devient un skill perso du même identifiant (« Rétablir l'original » le retire) ; un skill
+// du dépôt est réécrit dans le dépôt. L'identifiant (/nom) ne change pas, seul le nom affiché suit le champ Nom.
+let editing = null;
+function editSkill(kind, s) {
+  if (!s) return;
+  editing = { kind, id: s.id, skill: s };
+  $('skill-name').value = s.name || s.id;
+  $('skill-desc').value = s.description || '';
+  $('skill-prompt').value = s.prompt || '';
+  $('skill-context').value = ['tabs', 'history'].includes(s.context) ? s.context : '';
+  const note = { builtin: 'votre version remplacera le skill intégré ; « Rétablir l’original » la retire', repo: `dépôt partagé (${s.path || 'SKILL.md'}) : commit + push après confirmation`, custom: '' }[kind];
+  $('skill-editing').replaceChildren(`Modifier /${s.id}`, ...(note ? [el('small', { textContent: note })] : []));
+  $('skill-editing').hidden = false;
+  $('skill-add').textContent = kind === 'repo' ? 'Enregistrer dans le dépôt' : 'Enregistrer les modifications';
+  $('skill-cancel').hidden = false;
+  $('skill-prompt').rows = 10;
+  $('skill-editing').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  $('skill-prompt').focus();
+}
+function endSkillEdit() {
+  editing = null;
+  for (const f of ['skill-name', 'skill-desc', 'skill-prompt']) $(f).value = '';
+  $('skill-context').value = '';
+  $('skill-editing').hidden = true;
+  $('skill-add').textContent = 'Enregistrer le skill';
+  $('skill-cancel').hidden = true;
+  $('skill-prompt').rows = 3;
+}
+$('skill-cancel').addEventListener('click', endSkillEdit);
 $('skill-add').addEventListener('click', async () => {
   const name = $('skill-name').value.trim();
   const prompt = $('skill-prompt').value.trim();
-  const id = slugify(name);
+  const description = $('skill-desc').value.trim();
+  const context = $('skill-context').value;
+  const id = editing ? editing.id : slugify(name);
   if (!id || !prompt) return;
-  const { list } = upsertCustomSkill(await getCustomSkills(), { id, name, description: $('skill-desc').value.trim(), prompt, context: $('skill-context').value });
+  if (editing?.kind === 'repo') {
+    if (!confirm(`Réécrire « /${id} » dans le dépôt de skills, puis faire commit + push sur GitHub ?`)) return;
+    const out = $('skills-repo-result');
+    $('skill-add').disabled = true;
+    try {
+      const { context: _old, ...rest } = editing.skill;
+      out.textContent = saveSummary(await saveRepoSkill(settings, { ...rest, name: name || id, description, prompt, ...(context ? { context } : {}) }), id);
+      endSkillEdit();
+      renderSkills();
+    } catch (e) { out.textContent = `✗ ${e.message}`; } finally { $('skill-add').disabled = false; }
+    return;
+  }
+  const { list } = upsertCustomSkill(await getCustomSkills(), { id, name, description, prompt, context });
   await saveCustomSkills(list);
-  for (const f of ['skill-name', 'skill-desc', 'skill-prompt']) $(f).value = '';
+  endSkillEdit();
   renderSkills();
 });
 
