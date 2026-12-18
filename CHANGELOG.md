@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Réglages → Mémoire & skills : bouton « Modifier » sur chaque souvenir, pour corriger ce que Mia a retenu.
 - Réglages → Mémoire & skills : bouton « Modifier » sur chaque skill (perso, intégré ou du dépôt partagé), pour changer ses consignes sans passer par le chat.
 - Traduire la page (expérimental, réglages) : bouton du panneau ou clic droit, la page est traduite en place dans la langue choisie par le modèle de Mia, selon le sens, le ton et le vocabulaire du domaine plutôt que mot à mot ; un clic revient à l'original.
 - « Discuter de cette réunion » rouvre la discussion déjà menée sur la réunion, comme le chat d'un onglet (bouton « Reprendre la discussion »).

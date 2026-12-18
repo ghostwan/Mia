@@ -8,7 +8,7 @@ import { getTodos, clearTodos, lastCleared, restoreCleared } from '../lib/todos.
 import { getDirectory, saveDirectory, knownFullNames, autoLink, importPeople, exportVoicesWithPeople, importVoicesWithPeople } from '../lib/directory.js';
 import { datadogMonitors } from '../lib/analytics.js';
 import {
-  getSettings, saveSettings, getMemories, addMemories, deleteMemory, clearMemories,
+  getSettings, saveSettings, getMemories, addMemories, updateMemory, deleteMemory, clearMemories,
   getCustomSkills, saveCustomSkills, feature, SERVICES, serviceOn, saveMcpSeen, mcpSeenAt, TASK_MODELS, taskModel,
 } from '../lib/storage.js';
 
@@ -345,8 +345,35 @@ async function renderMemories() {
   $('memories').replaceChildren(...(list.length ? list.map((m) => {
     const del = el('button', { className: 'small', textContent: 'Oublier' });
     del.addEventListener('click', async () => { await deleteMemory(m.id); renderMemories(); });
-    return el('li', {}, el('span', { textContent: m.text }), del);
+    const edit = el('button', { className: 'small', textContent: 'Modifier' });
+    const row = el('li', {}, el('span', { textContent: m.text }), edit, del);
+    edit.addEventListener('click', () => editMemory(row, m));
+    return row;
   }) : [el('li', { className: 'empty', textContent: 'Aucun souvenir pour le moment.' })]));
+}
+// Modification sur place : le texte devient un champ ; Entrée ou « Enregistrer » garde, Échap ou « Annuler » renonce.
+// Un texte vidé oublie le souvenir.
+function editMemory(row, m) {
+  const field = el('textarea', { className: 'memory-edit', value: m.text, rows: 1 });
+  const fit = () => { field.style.height = 'auto'; field.style.height = `${field.scrollHeight}px`; };
+  const save = el('button', { className: 'small primary', textContent: 'Enregistrer' });
+  const cancel = el('button', { className: 'small', textContent: 'Annuler' });
+  const done = async (keep) => {
+    if (keep) await updateMemory(m.id, field.value);
+    renderMemories();
+  };
+  save.addEventListener('click', () => done(true));
+  cancel.addEventListener('click', () => done(false));
+  field.addEventListener('input', fit);
+  field.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); done(true); }
+    if (e.key === 'Escape') { e.preventDefault(); done(false); }
+  });
+  row.classList.add('editing');
+  row.replaceChildren(el('span', {}, field), cancel, save);
+  requestAnimationFrame(fit);
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
 }
 $('memory-add').addEventListener('click', async () => {
   const v = $('memory-new').value.trim();
