@@ -476,6 +476,7 @@ $('usage-token').addEventListener('change', () => chrome.storage.local.remove('c
 function paintLabs() {
   paintUsage();
   $('exp-page-actions').checked = !!settings.experimental?.pageActions;
+  $('exp-full-shot').checked = !!settings.experimental?.fullShot;
   $('exp-open-url').checked = !!settings.experimental?.openUrl;
   $('exp-split-view').checked = !!settings.experimental?.splitView;
   $('exp-mcp-suggest').checked = !!settings.experimental?.mcpSuggest;
@@ -550,7 +551,7 @@ $('dash-weekdays').addEventListener('change', async (e) => { settings = await sa
 for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], ['dash-week', 'week'], ['dash-calendar', 'openCalendar'], ['dash-teams', 'openTeams']]) {
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { [key]: e.target.checked } }); });
 }
-for (const [id, key] of [['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-meeting-ask', 'meetingAsk'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+for (const [id, key] of [['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-meeting-ask', 'meetingAsk'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-full-shot', 'fullShot'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
   $(id).addEventListener('change', async (e) => {
     settings = await saveSettings({ experimental: { [key]: e.target.checked } });
     paintLabs();

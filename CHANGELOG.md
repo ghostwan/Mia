@@ -1,5 +1,8 @@
 # Nouveautés de Mia
 
+## Prochaine version
+- Capture de la page entière (expérimental, réglages) : le bouton Capture fait défiler la page, ou la zone principale de Jira, Confluence…, et joint toute la page au message, en-têtes fixes compris une seule fois.
+
 ## 2.0.0 — 18/12/2026
 Première version publique de Mia : voici ce qu'elle sait faire.
 - Chat « Cette page » : résumer, expliquer, répondre, extraire un tableau, relire un diff ; la conversation suit l'onglet et se retrouve en rouvrant la même adresse. Une bulle propose de confier à Mia le texte sélectionné.

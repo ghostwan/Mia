@@ -1143,7 +1143,7 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
 | **Chat avec la sélection** | ✅ Le texte sélectionné devient une puce de contexte ; clic droit → « Demander à Mia » |
 | **Chat avec l'historique** | ✅ `@Historique` ou `/recap` (7 derniers jours : titres et URL, pas le contenu des pages) |
 | **Résumé de vidéos** YouTube | ✅ La transcription est lue quand YouTube la fournit ; sinon repli sur le texte de la page |
-| **Pièces jointes** (fichiers, images) | ✅ Trombone, coller, glisser-déposer, capture de l'onglet 📷 (images : modèles avec vision) ; texte, `.docx` et PDF (texte extrait dans Mia, page par page ; pas les PDF scannés ni chiffrés) |
+| **Pièces jointes** (fichiers, images) | ✅ Trombone, coller, glisser-déposer, capture de l'onglet 📷, ou de la page entière en expérimental (images : modèles avec vision) ; texte, `.docx` et PDF (texte extrait dans Mia, page par page ; pas les PDF scannés ni chiffrés) |
 | **Skills** — raccourcis `/` et skills personnalisés | ✅ 17 skills intégrés + skills personnalisés dans les réglages |
 | **Mémoire** — retient vos préférences, activable et effaçable | ✅ Stockée localement ; liste, « Oublier », « Tout oublier », désactivable |
 | **Personnalisation** des réponses | ✅ Instructions personnalisées et langue des réponses |

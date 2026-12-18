@@ -27,6 +27,7 @@ import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, 
 import { publishedUrl, meetingAttachment } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
+import { captureFullPage } from '../lib/fullshot.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -2075,12 +2076,26 @@ mountDictation($('btn-dictate'), {
 });
 
 $('btn-shot').addEventListener('click', async () => {
+  const btn = $('btn-shot');
+  if (btn.disabled) return;
   try {
-    const dataUrl = await chrome.tabs.captureVisibleTab(state.windowId, { format: 'jpeg', quality: 75 });
-    state.attachments.push({ kind: 'image', name: 'Capture de l’onglet', dataUrl });
+    if (!state.settings?.experimental?.fullShot) {
+      const dataUrl = await chrome.tabs.captureVisibleTab(state.windowId, { format: 'jpeg', quality: 75 });
+      state.attachments.push({ kind: 'image', name: 'Capture de l’onglet', dataUrl });
+      return renderChips();
+    }
+    // Page entière (expérimental) : défilement écran par écran, puis une image par tranche d'écrans.
+    const [tab] = await chrome.tabs.query({ active: true, windowId: state.windowId });
+    if (!tab) throw new Error('aucun onglet actif');
+    btn.disabled = true;
+    const shots = await captureFullPage(tab, { onProgress: (i, n) => showBanner(`Capture de la page entière… écran ${i} sur ${n}`) });
+    showBanner('');
+    shots.forEach((dataUrl, i) => state.attachments.push({ kind: 'image', name: shots.length > 1 ? `Capture de la page (${i + 1}/${shots.length})` : 'Capture de la page', dataUrl }));
     renderChips();
   } catch (e) {
     showBanner(`Capture impossible sur cette page (${e.message}).`);
+  } finally {
+    btn.disabled = false;
   }
 });
 
