@@ -76,7 +76,7 @@ const changelogPage = (ctx) => new Promise((resolve) => {
     if (!(await full.isVisible('#app-version'))) break;
   }
   console.log('   s’efface avant la version', syncFirst);
-  console.log('pleine page: version', (shown === `v${version}` || shown.startsWith(`v${version}+`)), '| ouvre les nouveautés', log2.url().endsWith('changelog/changelog.html'), '| s’efface avant tout bouton', squeezedFirst && !together);
+  console.log('pleine page: version', (shown === `v${version}` || shown.startsWith(`v${version} · build `)), '| ouvre les nouveautés', log2.url().endsWith('changelog/changelog.html'), '| s’efface avant tout bouton', squeezedFirst && !together);
   await log2.close(); await full.close();
   // Version couverte par une plage (« 1.27.0 → 1.27.2 ») : le module découpe et repère bien.
   const p = await ctx.newPage(); await p.goto(`chrome-extension://${ID}/changelog/changelog.html`);

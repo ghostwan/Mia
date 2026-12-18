@@ -2655,7 +2655,7 @@ chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
   // Pleine page (onglet Mia) : version affichée à côté du nom, cliquable vers les nouveautés.
   if (state.fullPage) {
     const v = $('app-version');
-    v.textContent = `v${versionLabel(undefined, { short: true })}`;
+    v.textContent = `v${versionLabel()}`;
     v.hidden = false;
     v.addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('changelog/changelog.html') }));
     paintSyncAge();
