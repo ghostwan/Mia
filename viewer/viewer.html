@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Mia</title>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header>
+    <span class="brand">✦ Mia</span>
+    <select id="pages" title="Pages générées"></select>
+    <span class="spacer"></span>
+    <button id="external" hidden></button>
+    <button id="edit" title="Ouvrir le chat de Mia pour modifier cette page">Retoucher avec Mia</button>
+    <button id="download">Télécharger en .html</button>
+    <button id="delete" class="danger">Supprimer</button>
+    <a id="all" class="button" href="pages.html" title="Toutes les pages générées par Mia">Mes pages</a>
+  </header>
+  <iframe id="frame" title="Page générée"></iframe>
+  <p id="empty" hidden>Cette page n'existe plus. <a href="pages.html">Voir toutes mes pages</a></p>
+  <script type="module" src="viewer.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

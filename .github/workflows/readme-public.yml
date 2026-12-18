@@ -1,0 +1,38 @@
+# Captures du README (docs/*.png) : refaites par tests/tools/readme-shots.js (contenus fictifs) sur macOS, pour les
+# polices du Mac, puis committées sur master si elles ont changé. Lancé à la fin de chaque « Release officielle », ou
+# seul (Actions → « Captures du README »). Une capture en échec garde l'ancienne.
+name: Captures du README
+on:
+  workflow_dispatch:
+  workflow_call:
+jobs:
+  readme:
+    if: github.ref == 'refs/heads/master'
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Captures
+        id: shots
+        continue-on-error: true
+        env:
+          MIA_RELEASE_REPO: ${{ github.repository }}
+        run: |
+          sh release/build.sh
+          cd tests && npm ci && npx playwright install chromium
+          node tools/readme-shots.js ../dist/readme-shots ../dist/Mia
+      - name: Publication
+        run: |
+          version="$(node -p "require('./manifest.json').version")"
+          if ls dist/readme-shots/*.png >/dev/null 2>&1; then cp dist/readme-shots/*.png docs/
+          else echo "::warning::Captures en échec : anciennes captures gardées."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add docs/*.png
+          if git diff --cached --quiet; then echo "Captures inchangées."; exit 0; fi
+          git commit -qm "Captures du README de Mia $version"
+          git pull -q --rebase && git push -q

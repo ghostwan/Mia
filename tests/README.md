@@ -1,0 +1,70 @@
+# Tests de Mia
+
+Deux familles, sans aucun compte réel :
+
+- **`unit/`** : les modules de `lib/` exécutés directement dans Node (capacité, to-do, synchronisation,
+  numéros de semaine…).
+- **`e2e/`** : Chromium piloté par Playwright, l'extension chargée depuis ce dépôt, et des **services
+  simulés** (faux modèle compatible OpenAI, faux Jira, Confluence, GitLab, Datadog, console BigQuery,
+  pages Teams et Outlook, cache MSAL…). Chaque scénario lance son propre profil de navigateur temporaire.
+
+## Lancer
+
+```sh
+cd tests
+npm install                     # Playwright, une fois
+npx playwright install chromium # le navigateur de test, une fois
+npm test                        # tout (≈ 2 min 20 sur 8 cœurs, contre ≈ 14 min en série)
+npm run quick                   # mode rapide (≈ 1 min) : voir ci-dessous
+node run.js dia watch           # seulement les fichiers dont le nom contient « dia » ou « watch »
+node run.js -j 1 watch          # en série (défaut : nombre de cœurs − 2 fichiers à la fois)
+VERBOSE=1 node run.js watch     # afficher le détail même quand le test passe
+```
+
+`run.js` affiche ✓ (réussi), ✗ (échec : le détail suit) ou ○ (ignoré, prérequis absent ou mode rapide),
+dans l'ordre où les fichiers se terminent, puis la liste des échecs.
+
+- **Parallèle** : chaque scénario a son propre profil et ses faux serveurs sur un port libre (`listen(0)`).
+  Les fichiers qui écoutent un **port fixe** (faux Outlook/Teams derrière `--host-resolver-rules`, port de
+  débogage…) sont repérés dans leur source et ne tournent jamais en même temps qu'un autre fichier sur le
+  même port. Les durées du dernier passage (`mia-tests-durees.json` dans le dossier temporaire) font partir
+  les plus longs en premier.
+- **Mode rapide** (`--quick`) : ignore les tests du moteur de transcription local (`hasPython()`), ceux qui
+  rejouent un enregistrement audio en temps réel (`--use-file-for-fake-audio-capture`, ≈ 2 min chacun :
+  `lite-flow`, `dictation`…) et la vraie CLI Copilot. Pour itérer ; lancer `npm test`
+  avant de committer un changement qui touche la transcription ou les réunions.
+- Si un test devient instable en parallèle (délai dépassé sous charge), le relancer seul pour trancher.
+- Préférer `waitForSelector` / `waitForFunction` à `waitForTimeout` : un délai fixe ralentit toute la suite
+  et devient faux sous charge.
+
+## Lire un résultat
+
+Les scénarios de bout en bout **affichent leurs vérifications** (« lien de contexte : … », « tâche faite :
+true »…) plutôt que d'utiliser des assertions. `run.js` ne signale donc que les plantages et les
+« ECHEC ». **Lancez avec `VERBOSE=1` et relisez les lignes** : un `false` n'est pas forcément une erreur
+(beaucoup de contrôles vérifient qu'une donnée privée n'a **pas** fuité, qu'une option désactivée ne fait
+**rien**), mais un `false` là où le libellé attend un succès en est une. Transformer ces affichages en
+assertions est une amélioration utile.
+
+Derrière un proxy HTTPS (variable `HTTPS_PROXY`), Chromium y envoie aussi les domaines redirigés par
+`--host-resolver-rules` vers les faux serveurs locaux : ces tests doivent lancer Chromium avec
+`--no-proxy-server`, sinon ils atteignent les vrais sites et leurs vérifications affichent `false`
+sans faire échouer la suite.
+
+## Prérequis particuliers
+
+| Tests | Prérequis |
+| --- | --- |
+| `lite-real-engine` | Moteur de transcription local : `sh native/install.sh <id> --transcription` (l'id est affiché par `node -e "console.log(require('./lib').ID)"` depuis `tests/`), ou `MIA_PYTHON=/chemin/vers/python`. Ignorés sinon. |
+| `copilot-cli` | La partie « vraie CLI » utilise `copilot` dans le PATH, ou `MIA_COPILOT_CLI`. |
+| `m365-session*` | Ils détournent `teams.cloud.microsoft` et `outlook.office.com` vers un faux serveur local (`--host-resolver-rules`) et utilisent `openssl` pour un certificat de test. Ils ne passent pas dans un environnement dont le proxy redirige ces domaines vers le vrai Microsoft (cas du bac à sable cloud où ils ont été écrits). |
+
+## Écrire un test
+
+Partir d'un scénario proche. `lib.js` fournit `EXT` (dossier de l'extension), `ID` (identifiant de
+l'extension, dérivé du chemin comme le fait Chrome), `tmp(nom)`, `FIX` (fixtures), `shot(nom)` (captures
+dans le dossier temporaire, ou `MIA_SHOTS`), `certs()` et `PYTHON`/`hasPython()`.
+
+Les pages de l'extension s'ouvrent à `chrome-extension://${ID}/…` ; les modules se testent depuis une page
+de l'extension avec `page.evaluate(() => import('/lib/…'))`. Pour une donnée datée, figer l'horloge avec
+`page.clock.install({ time })`.

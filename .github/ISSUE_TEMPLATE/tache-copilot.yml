@@ -1,0 +1,35 @@
+name: Tâche pour Copilot
+description: Une fonctionnalité ou une correction à confier à Copilot (cloud ou CLI).
+labels: [copilot]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Besoin
+      description: Ce que je veux, et pourquoi.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Comportement attendu
+      description: Ce qui doit se passer une fois fait (critère de fin).
+    validations:
+      required: true
+  - type: dropdown
+    id: activation
+    attributes:
+      label: Activation (nouvelle fonctionnalité)
+      options:
+        - Correction ou amélioration d'une fonction existante
+        - Visible par défaut
+        - Liée à un module (sprint, to-do, services)
+        - Case à cocher dans les réglages
+        - Expérimental (Réglages → Expérimental)
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Précisions
+      description: Captures, pages concernées, cas limites… (facultatif)

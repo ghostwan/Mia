@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bienvenue — Mia</title>
+  <link rel="stylesheet" href="../options/options.css">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <main class="wiz">
+    <h1>✦ Mia <small>Configuration</small></h1>
+    <ol class="dots" id="dots" aria-label="Étapes"></ol>
+
+    <section class="step" data-step="intro">
+      <h2>Bienvenue dans Mia</h2>
+      <p class="lead">Trois questions et Mia est prête : la reprise de vos réglages (si vous utilisez déjà Mia ailleurs), le modèle d'IA et les fonctions utiles.
+        Tout se change ensuite dans les réglages.</p>
+      <div class="nav"><button class="primary" data-next>Commencer</button></div>
+    </section>
+
+    <section class="step" data-step="sync">
+      <h2>Avez-vous déjà un dépôt Mia avec vos réglages&nbsp;?</h2>
+      <p class="lead">Si vous utilisez Mia sur un autre ordinateur, vos réglages, skills et conversations sont dans votre dépôt GitHub privé :
+        indiquez-le pour les restaurer ici, sans qu'ils soient écrasés par cet ordinateur.</p>
+      <div class="cards" id="sync-choices">
+        <label class="card"><input type="radio" name="sync" value="github"><b>Oui, restaurer depuis mon dépôt</b><span>Réglages, skills et conversations repris de votre dépôt GitHub privé.</span></label>
+        <label class="card"><input type="radio" name="sync" value="none"><b>Non, nouvelle installation</b><span>Tout reste sur cet ordinateur ; la synchronisation s'active plus tard dans les réglages.</span></label>
+      </div>
+      <div class="detail" id="sync-github" hidden>
+        <label>Dépôt <input id="gh-repo" spellcheck="false" placeholder="utilisateur/mia-data"></label>
+        <label>Jeton GitHub <input id="gh-token" type="password" spellcheck="false" autocomplete="off" placeholder="github_pat_…"></label>
+        <p class="lead">Pas encore de dépôt ? Créez-en un <b>privé et vide</b> sur GitHub : Mia y enregistrera vos réglages, et vos autres ordinateurs pourront les reprendre.</p>
+        <p class="lead"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton ↗</a>
+          à grain fin, limité à ce dépôt, permission « Contents : Read and write ». Il reste sur cet ordinateur.</p>
+      </div>
+      <p class="lead warn">Vos conversations contiennent des extraits de pages, tickets et mails : choisissez un compte où votre entreprise l'autorise.</p>
+      <div class="row" id="sync-connect-row" hidden><button class="primary" id="sync-connect">Se connecter</button><span id="sync-status" class="status"></span></div>
+      <div class="nav"><button data-prev>Retour</button><button class="primary" data-next>Continuer</button></div>
+    </section>
+
+    <section class="step" data-step="model">
+      <h2>Quel modèle d'IA ?</h2>
+      <p class="lead" id="model-recovered" hidden>Réglages récupérés. Il reste à installer sur cet ordinateur les outils du modèle choisi, puis à vérifier.</p>
+      <div class="cards" id="providers">
+        <label class="card"><input type="radio" name="provider" value="copilot-cli">
+          <b>GitHub Copilot <span class="badge">Recommandé</span></b>
+          <span>Votre abonnement Copilot, par la CLI Copilot installée sur cet ordinateur.</span></label>
+        <label class="card"><input type="radio" name="provider" value="claude-code">
+          <b>Claude Code</b><span>Votre abonnement Claude (Pro, Max) ou votre clé, par Claude Code installé sur cet ordinateur.</span></label>
+        <label class="card"><input type="radio" name="provider" value="anthropic">
+          <b>API Claude</b><span>Une clé d'API de la Console Claude, facturée à l'usage.</span></label>
+        <label class="card"><input type="radio" name="provider" value="models">
+          <b>GitHub Models</b><span>Un jeton GitHub avec la permission « Models : lecture ».</span></label>
+        <label class="card"><input type="radio" name="provider" value="custom">
+          <b>Compatible OpenAI</b><span>Passerelle interne, Ollama, LM Studio…</span></label>
+      </div>
+
+      <div class="detail" data-for="copilot-cli claude-code">
+        <div id="cli-release">
+          <ol class="todo-steps">
+            <li><span id="tools-what"></span>
+              <a class="button primary" id="tools-download" target="_blank" rel="noopener"></a></li>
+            <li><span id="tools-open"></span></li>
+            <li><span>Revenez ici et vérifiez.</span></li>
+            <li class="for-claude"><span>Dans l'installateur, cochez <b>Claude Code</b> : il l'installe s'il manque, puis ouvre sa connexion (<code>/login</code>).</span></li>
+          </ol>
+          <p class="lead warn" id="tools-unsupported" hidden>Les outils de Mia existent pour macOS, Windows et Linux. Sur cet ordinateur, choisissez un autre modèle.</p>
+        </div>
+        <div id="cli-dev" hidden>
+          <p class="lead">Installation depuis le dépôt : lancez dans un terminal, depuis le dossier de l'extension :</p>
+          <p class="lead for-claude">Claude Code doit être installé et connecté (<code>claude</code> puis <code>/login</code>).</p>
+          <p><code id="cli-command"></code> <button class="small" id="cli-copy">Copier</button></p>
+        </div>
+      </div>
+      <div class="detail" data-for="anthropic">
+        <label>Clé d'API Claude <input id="anthropic-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+        <p class="lead"><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Créer une clé ↗</a></p>
+      </div>
+      <div class="detail" data-for="models">
+        <label>Jeton GitHub <input id="models-pat" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+        <p class="lead"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton ↗</a> à grain fin, permission « Models : lecture ».</p>
+      </div>
+      <div class="detail" data-for="custom">
+        <label>URL de base <input id="custom-url" spellcheck="false" placeholder="http://localhost:11434/v1"></label>
+        <label>Clé d'API (facultatif) <input id="custom-key" type="password" autocomplete="off"></label>
+      </div>
+
+      <div class="row check-row"><button id="check">Vérifier</button><span id="check-status" class="status"></span></div>
+      <div class="nav"><button data-prev>Retour</button><button class="primary" data-next>Continuer</button></div>
+    </section>
+
+    <section class="step" data-step="modules">
+      <h2>Quelles fonctions ?</h2>
+      <p class="lead">Sans rien cocher, Mia est un chat lié à vos onglets, avec skills, mémoire et enregistreur de réunion.</p>
+      <div class="cards">
+        <label class="card"><input type="checkbox" id="feat-todo"><b>Liste de tâches</b>
+          <span>To-do, tâches dictées en réunion.</span></label>
+      </div>
+      <p class="lead">Jira, Confluence, Microsoft 365 et les autres services s'activent dans les réglages.</p>
+      <div class="nav"><button data-prev>Retour</button><button class="primary" data-next>Continuer</button></div>
+    </section>
+
+    <section class="step" data-step="done">
+      <h2>Mia est prête</h2>
+      <p class="lead">Ouvrez Mia sur n'importe quelle page avec <kbd id="shortcut"></kbd> ou l'icône de la barre d'outils.</p>
+      <div class="nav"><button id="open-settings">Tous les réglages</button><button class="primary" id="open-mia">Ouvrir Mia</button></div>
+    </section>
+
+    <p class="skip"><a href="#" id="skip">Passer et ouvrir les réglages</a></p>
+  </main>
+  <script type="module" src="welcome.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

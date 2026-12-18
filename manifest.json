@@ -1,0 +1,126 @@
+{
+  "manifest_version": 3,
+  "name": "Mia — assistant IA du navigateur (GitHub Copilot)",
+  "short_name": "Mia",
+  "version": "2.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp5Sn7bLUl6LxXOQr/s7TjJY9ezBdBZnPONRxwKiAwUFaUIgCMM41oEAy7Cp4rEaz9ERIk24YtrnWKLhAj5haK5K5eKWn0ldGqy9xEm+rH+anzYV6ny3US779IiNkci8GkPS8BFuB8GAhQN8v2UixU6WMlRTNMtlJK+ypmgKbaTU+fADu+0Np88+3iVIT26kC5a9+2wu9cFB/OvJKnF4tJl3LurgWJ05slF7yuqdA7WDWlAT+qtE9Tp6zpHXpvg4wJZ5IGcfQgZ2g5JSij2I2l8zDDju4SeA69HFLRI45NQHJTqPS9bESzeK8d5iCLLuLet57uvBpq58Ex3StQNDasQIDAQAB",
+  "description": "Discutez avec vos onglets, vos sélections et votre historique. Skills, mémoire et aide à l'écriture, propulsés par votre abonnement GitHub Copilot.",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Ouvrir Mia",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "sidePanel",
+    "tabGroups",
+    "notifications",
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "scripting",
+    "history",
+    "contextMenus",
+    "declarativeNetRequestWithHostAccess",
+    "identity", "nativeMessaging", "search",
+    "alarms", "favicon", "offscreen", "clipboardWrite"
+  ],
+  "optional_permissions": ["bookmarks"],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "omnibox": {
+    "keyword": "mia"
+  },
+  "chrome_url_overrides": {
+    "newtab": "newtab/newtab.html"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+M",
+        "mac": "Command+E"
+      },
+      "description": "Ouvrir / fermer Mia"
+    },
+    "open-full": {
+      "suggested_key": {
+        "default": "Alt+Shift+M",
+        "mac": "Command+Shift+E"
+      },
+      "description": "Ouvrir Mia en pleine page dans un nouvel onglet"
+    },
+    "toggle-tabbar": {
+      "description": "Afficher / masquer la barre d'onglets de Mia"
+    },
+    "copy-url": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+C",
+        "mac": "Command+Shift+C"
+      },
+      "description": "Copier l'adresse de l'onglet actif"
+    },
+    "open-todo": {
+      "suggested_key": {
+        "default": "Alt+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
+      "description": "Afficher ma liste de tâches"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content/selection.js",
+        "content/tabbar.js",
+        "content/switcher.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content/grammar.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["tabbar/tabbar.html", "switcher/switcher.html"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "sandbox": {
+    "pages": [
+      "viewer/sandbox.html"
+    ]
+  },
+  "content_security_policy": {
+    "sandbox": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline' https: http:; style-src 'unsafe-inline' https: http:; img-src data: https: http:; font-src data: https: http:; media-src https: http:; connect-src https: http:"
+  }
+}

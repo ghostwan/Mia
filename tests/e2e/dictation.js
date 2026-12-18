@@ -1,0 +1,51 @@
+// Dictée dans le chat : le micro est transcrit par le moteur local (hôte natif factice) et le texte
+// s'insère dans la saisie, sans être envoyé.
+const { chromium } = require('playwright');
+const fs = require('fs'); const path = require('path');
+const { EXT, ID, FIX, tmp, shot } = require('../lib');
+
+(async () => {
+  const profile = tmp('dictation');
+  const launcher = path.join(tmp('launcher'), 'host.sh');
+  const launches = path.join(tmp('launches'), 'count');
+  fs.writeFileSync(launcher, `#!/bin/sh\necho x >> "${launches}"\nexec "${process.execPath}" "${path.join(FIX, 'fake-host.mjs')}"\n`, { mode: 0o755 });
+  const launchCount = () => { try { return fs.readFileSync(launches, 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } };
+  const dir = path.join(profile, 'NativeMessagingHosts'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'com.mia.host.json'), JSON.stringify({ name: 'com.mia.host', description: 'test', path: launcher, type: 'stdio', allowed_origins: [`chrome-extension://${ID}/`] }));
+  const ctx = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, viewport: { width: 380, height: 700 },
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${path.join(FIX, 'daily.wav')}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  await sw.evaluate(() => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: 'http://127.0.0.1:9/v1' }, model: { custom: 'm' } } }));
+  const errors = [];
+  const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
+  await page.waitForSelector('#btn-dictate');
+  console.log('1. bouton micro visible par défaut', await page.isVisible('#btn-dictate'));
+  await page.fill('#input', 'Note :');
+  // Survol du micro : le moteur se prépare avant le clic.
+  await page.hover('#btn-dictate');
+  for (let i = 0; i < 30 && !launchCount(); i++) await page.waitForTimeout(100);
+  console.log('1b. survol : moteur lancé à l\'avance', launchCount() === 1);
+  await page.click('#btn-dictate');
+  await page.waitForSelector('#btn-dictate.on');
+  console.log('2. à l\'écoute', (await page.getAttribute('#input', 'placeholder')).includes('écoute'));
+  await page.waitForFunction(() => new Set([...document.querySelectorAll('#dictate-wave i')].map((b) => b.style.height)).size > 2, null, { timeout: 15000 }).catch(() => {});
+  const heights = await page.$$eval('#dictate-wave i', (b) => b.map((x) => parseInt(x.style.height) || 3));
+  console.log('2b. vaguelette : visible et animée par le son', await page.isVisible('#dictate-wave'), new Set(heights).size > 2, heights.join(' '));
+  console.log('2c. barre d\'outils sans débordement', await page.$eval('.toolbar', (t) => t.scrollWidth <= t.clientWidth + 1));
+  await page.waitForFunction(() => /Parole/.test(document.getElementById('input').value), null, { timeout: 30000 });
+  console.log('3. texte inséré pendant la dictée', /^Note : Parole \d+\./.test(await page.inputValue('#input')));
+  await page.screenshot({ path: shot('dictation-380.png') });
+  await page.setViewportSize({ width: 470, height: 700 }); await page.screenshot({ path: shot('dictation-470.png') });
+  await page.click('#btn-dictate');
+  await page.waitForSelector('#btn-dictate:not(.on):not(.busy)', { timeout: 30000 });
+  // Deuxième dictée : même moteur, pas de nouveau chargement.
+  await page.click('#btn-dictate'); await page.waitForSelector('#btn-dictate.on');
+  await page.waitForTimeout(500);
+  await page.click('#btn-dictate'); await page.waitForSelector('#btn-dictate:not(.on):not(.busy)', { timeout: 30000 });
+  console.log('5. deuxième dictée : moteur réutilisé', launchCount() === 1);
+  console.log('4b. vaguelette masquée à l\'arrêt', await page.isHidden('#dictate-wave'));
+  console.log('4. arrêtée, rien envoyé', !(await page.locator('.msg.user').count()), '| saisie:', JSON.stringify(await page.inputValue('#input')));
+  console.log('ERRORS:', errors);
+  await ctx.close(); process.exit(0);
+})().catch((e) => { console.error('ECHEC', e); process.exit(1); });

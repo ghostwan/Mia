@@ -1,0 +1,74 @@
+#!/bin/sh
+# Paquet « Outils de Mia » pour macOS : lancé en root par Installer, tout est fait pour l'utilisateur
+# connecté (dossier ~/Library/Application Support/Mia/outils, agent launchd de l'utilisateur).
+# Journal : ~/Library/Logs/mia-outils-install.log
+USER_NAME="$(stat -f%Su /dev/console)"
+[ -n "$USER_NAME" ] && [ "$USER_NAME" != root ] || { echo "Aucun utilisateur connecté." >&2; exit 1; }
+USER_ID="$(id -u "$USER_NAME")"
+USER_HOME="$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory | awk '{print $2}')"
+LOG="$USER_HOME/Library/Logs/mia-outils-install.log"
+as_user() { launchctl asuser "$USER_ID" sudo -u "$USER_NAME" -H "$@"; }
+dialog() { as_user osascript -e "button returned of (display dialog \"$1\" buttons {$2} default button $3 with title \"Outils de Mia\")" 2>/dev/null; }
+
+# PATH du terminal de l'utilisateur (Homebrew, nvm…), pour réutiliser Node et la CLI Copilot déjà installés.
+USER_SHELL="$(dscl . -read "/Users/$USER_NAME" UserShell | awk '{print $2}')"
+USER_PATH="$(as_user "${USER_SHELL:-/bin/zsh}" -lc 'printf %s "$PATH"' 2>/dev/null | tail -1)"
+USER_PATH="${USER_PATH:+$USER_PATH:}/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+SRC="$(cd "$(dirname "$0")" && pwd)"
+STAGE="$(mktemp -d /tmp/mia-outils.XXXXXX)"
+cp -R "$SRC/native" "$SRC/install-tools.sh" "$STAGE/"
+chown -R "$USER_NAME" "$STAGE"
+
+# Modèles à installer : choisis par l'utilisateur (plusieurs possibles, un par profil Chrome par exemple).
+PICK="$(as_user osascript -e 'set r to choose from list {"GitHub Copilot", "Claude Code"} with title "Outils de Mia" with prompt "Quels modèles d’IA installer pour Mia ? (⌘-clic pour en choisir plusieurs)" default items {"GitHub Copilot"} with multiple selections allowed and empty selection allowed' -e 'if r is false then return "annulé"' -e 'set AppleScript'"'"'s text item delimiters to ","' -e 'r as text' 2>/dev/null)"
+[ "$PICK" = "annulé" ] && exit 0
+ENGINE=""
+case "$PICK" in *"GitHub Copilot"*) ENGINE="copilot" ;; esac
+case "$PICK" in *"Claude Code"*) ENGINE="${ENGINE:+$ENGINE,}claude" ;; esac
+ENGINE="${ENGINE:-none}"
+
+ASR=""
+[ "$(dialog 'Installer aussi la transcription locale des réunions ? Le son reste sur cet ordinateur (environ 700 Mo à télécharger).' '"Non", "Oui"' '"Non"')" = "Oui" ] && ASR="--transcription"
+
+mkdir -p "$USER_HOME/Library/Logs"
+as_user env PATH="$USER_PATH" /bin/sh "$STAGE/install-tools.sh" --engine "$ENGINE" $ASR > "$LOG" 2>&1
+code=$?
+chown "$USER_NAME" "$LOG"
+rm -rf "$STAGE"
+
+DEST="$USER_HOME/Library/Application Support/Mia/outils"
+# Transcription demandée mais impossible (réseau, proxy…) : le reste est installé, on dit pourquoi.
+if [ -n "$ASR" ] && [ -s "$DEST/transcription-erreur.txt" ] && [ "$code" != 1 ]; then
+  WHY="$(tr '"\\' "''" < "$DEST/transcription-erreur.txt" | tr '\n' ' ')"
+  dialog "La transcription locale n’a pas pu être installée : $WHY\n\nLe reste des outils est installé. Relancez ce paquet plus tard pour l’ajouter. Détails : $LOG" '"OK"' '"OK"' >/dev/null
+fi
+
+# Connexions à faire (3 Copilot, 4 Claude Code, 5 les deux) : une fenêtre Terminal les enchaîne.
+if [ "$code" = 3 ] || [ "$code" = 4 ] || [ "$code" = 5 ]; then
+  which_bin() { [ -x "$DEST/bin/$1" ] && echo "$DEST/bin/$1" || as_user env PATH="$USER_PATH" /bin/sh -c "command -v $1"; }
+  WHAT="la CLI Copilot à votre compte GitHub"
+  [ "$code" = 4 ] && WHAT="Claude Code à votre compte Claude"
+  [ "$code" = 5 ] && WHAT="la CLI Copilot à GitHub, puis Claude Code à votre compte Claude"
+  if [ "$(dialog "Dernière étape : connecter $WHAT. Une fenêtre Terminal va s’ouvrir : suivez ses instructions." '"Plus tard", "Se connecter"' '"Se connecter"')" = "Se connecter" ]; then
+    LOGIN="$DEST/Connexion des modèles.command"
+    {
+      echo '#!/bin/sh'
+      if [ "$code" != 4 ]; then printf '"%s" login\necho\n' "$(which_bin copilot)"; fi
+      if [ "$code" != 3 ]; then
+        echo 'echo "Claude Code : tapez /login, suivez les instructions, puis /exit."'
+        printf '"%s"\necho\n' "$(which_bin claude)"
+      fi
+      echo 'echo "Vous pouvez fermer cette fenêtre et revenir dans Mia (bouton Vérifier)."'
+    } > "$LOGIN"
+    chmod +x "$LOGIN"
+    chown "$USER_NAME" "$LOGIN"
+    as_user open "$LOGIN"
+  fi
+  exit 0
+fi
+if [ "$code" != 0 ]; then
+  dialog "L'installation des outils de Mia a échoué. Détails : $LOG" '"OK"' '"OK"' >/dev/null
+  exit 1
+fi
+exit 0

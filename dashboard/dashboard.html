@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mia — tableau de bord</title>
+  <link rel="icon" href="../icons/icon48.png">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand"><span class="logo">✦</span>Mia <small>tableau de bord</small></span>
+    <span class="spacer"></span>
+    <a id="to-day" href="dashboard.html" hidden>← Aujourd'hui</a>
+  </header>
+
+  <main>
+    <!-- Liste du jour -->
+    <section id="day" hidden>
+      <div class="row">
+        <h1 id="day-title">Aujourd'hui</h1>
+        <span class="spacer"></span>
+        <span id="source" class="muted small"></span>
+        <button id="refresh" class="ghost">Actualiser</button>
+      </div>
+      <nav id="week" class="week" aria-label="Jours de la semaine"></nav>
+      <p id="day-note" class="note" hidden></p>
+      <div id="events" class="events"></div>
+    </section>
+
+    <!-- Onglet sur mesure d'une réunion -->
+    <section id="meeting" hidden>
+      <div class="hero">
+        <div>
+          <p id="m-when" class="muted"></p>
+          <h1 id="m-subject"></h1>
+          <p id="m-meta" class="muted small"></p>
+        </div>
+        <div class="hero-actions">
+          <span id="m-countdown" class="pill"></span>
+          <a id="m-join" class="button primary" target="_blank" rel="noopener" hidden>Rejoindre</a>
+          <button id="m-chat" class="button">Discuter avec Mia</button>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <div class="row"><h2>Préparation</h2><span class="spacer"></span><button id="m-prep-again" class="ghost small">Refaire</button></div>
+          <div id="m-prep" class="prep"></div>
+        </article>
+        <aside class="card">
+          <div class="row"><h2>Participants</h2><span class="spacer"></span><button id="m-read-people" class="ghost small" hidden>Lire dans Outlook</button></div>
+          <div id="m-people" class="chips"></div>
+          <p id="m-people-note" class="muted small" hidden></p>
+          <div id="m-desc-box" hidden><h2>Description</h2><p id="m-desc" class="desc"></p></div>
+        </aside>
+      </div>
+      <article class="card">
+        <div class="row"><h2>Transcription</h2><span class="spacer"></span><a id="m-rec-open" class="small" target="_blank">Ouvrir à part ↗</a></div>
+        <p class="muted small">Titre et participants pré-remplis depuis l'invitation. Le son et le texte restent sur cet ordinateur.</p>
+        <iframe id="m-rec" title="Enregistrement de la réunion" allow="microphone; display-capture"></iframe>
+      </article>
+    </section>
+  </main>
+  <script type="module" src="dashboard.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

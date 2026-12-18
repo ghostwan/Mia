@@ -1,0 +1,14 @@
+{
+  "name": "mia-tests",
+  "private": true,
+  "description": "Tests de Mia : unitaires (Node) et de bout en bout (Chromium + Playwright, services simulés).",
+  "scripts": {
+    "test": "node run.js",
+    "quick": "node run.js --quick",
+    "unit": "node run.js unit/",
+    "e2e": "node run.js e2e/"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

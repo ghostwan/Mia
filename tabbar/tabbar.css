@@ -1,0 +1,35 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f3fd; --text: #1c1b22; --muted: #6f6b7d; --line: #e0daf0; --hover: #e9e2fb; --active: #fff; --accent: #6d3df5;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1a22; --text: #ece9f5; --muted: #9c97ad; --line: #34313f; --hover: #2a2735; --active: #37324a; --accent: #a585ff; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; border-radius: 7px; }
+button:hover { background: var(--hover); }
+header { display: flex; gap: 6px; padding: 10px 10px 8px; }
+#filter { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--active); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; outline: none; }
+#filter:focus { border-color: var(--accent); }
+#new { width: 32px; font-size: 16px; }
+#pinned { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; padding: 0 10px 8px; }
+#pinned:empty { display: none; }
+#pinned button { height: 40px; background: var(--active); border: 1px solid var(--line); display: grid; place-items: center; }
+#pinned button.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+main { flex: 1; overflow-y: auto; padding: 0 6px 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.tab { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 8px; cursor: pointer; }
+.tab:hover, .tab.cursor { background: var(--hover); }
+.tab.active { background: var(--active); box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
+.tab .title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab .acts { display: none; gap: 2px; }
+.tab:hover .acts { display: flex; }
+.tab .acts button { width: 22px; height: 22px; color: var(--muted); font-size: 12px; padding: 0; }
+img.fav, span.fav { width: 16px; height: 16px; flex: none; border-radius: 3px; }
+span.fav { background: var(--line); display: inline-block; }
+.sound { font-size: 11px; }
+.none { color: var(--muted); padding: 14px 10px; }
+footer { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+#mia { color: var(--accent); font-weight: 600; padding: 3px 8px; }

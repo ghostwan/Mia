@@ -1,0 +1,2743 @@
+import { chatTurn, listModels } from '../lib/providers.js';
+import { getToolkit, splitSide } from '../lib/tools.js';
+import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
+import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
+import {
+  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, feature,
+  saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, serviceOn, cliConnector,
+} from '../lib/storage.js';
+import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
+import { getAllSkills, skillPrompt, todoSources, builtinSkill } from '../lib/skills.js';
+import { icon, skillIcon } from './icons.js';
+import { mountDictation } from './dictate.js';
+import { refreshRepoSkillsIfStale } from '../lib/skillsrepo.js';
+import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
+import { favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
+import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
+import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from '../lib/selfimprove.js';
+import { renderMarkdown, enableImagePreviews } from '../lib/markdown.js';
+import { versionLabel } from '../lib/config.js';
+import { copyText } from '../lib/clipboard.js';
+enableImagePreviews(); // images des réponses : chargées au clic seulement
+import { docxToText } from '../lib/docx.js';
+import { pdfToText } from '../lib/pdf.js';
+import { addTodos, todoPageUrl, getTodos, reminders } from '../lib/todos.js';
+import { speakText } from '../lib/voice.js';
+import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
+import { publishedUrl, meetingAttachment } from '../lib/publish.js';
+import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
+import { requestSync } from '../lib/sync.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const messagesEl = $('messages');
+const input = $('input');
+
+const MAX_STEPS = 14;
+const newConv = (mode = 'page') => ({ id: crypto.randomUUID(), mode, title: '', messages: [], sent: {}, pageKeys: [] });
+// Mode développement (copie du dépôt chargée dans Chrome) : condition de l'auto-amélioration.
+const devMode = isDevMode();
+
+const state = {
+  settings: null, skills: [], windowId: null,
+  mode: 'page',          // 'page' : une conversation par onglet — 'global' : recherche partout
+  conv: newConv(),
+  globalConv: newConv('global'),
+  tabConvs: new Map(),   // tabId -> conversation (objets vivants, y compris en cours de réponse)
+  liveConvs: new Map(),  // id -> objet partagé entre les URL et les onglets
+  deletedConvs: new Set(),
+  activeTab: null, includeTab: true,
+  splitTabs: [],         // autres onglets affichés à côté de l'onglet actif (vue scindée de Chrome)
+  excluded: new Set(),   // onglets de la vue scindée retirés du contexte par l'utilisateur
+  selection: '',
+  quotes: [],        // passages cités d'une réponse de Mia : { convId, text, action: 'cite'|'remove'|'fix' }
+  mentions: [],      // { tabId, title, url, favIconUrl } | { history: true } | { convId, title }
+  attachments: [],   // { kind: 'image', name, dataUrl } | { kind: 'text', name, text }
+  popup: null,       // { kind, items, index }
+  lastPending: null,
+  started: false,         // démarrage terminé : les demandes reçues avant sont lues à la fin du démarrage
+  providerReady: null,    // liste des modèles en cours de chargement (attendue avant d'interroger le modèle)
+};
+
+const readable = (tab) => /^https?:|^file:/.test(tab?.url || '');
+// Clé stable d'une page : sert à retrouver sa conversation quand on la rouvre.
+const pageKey = (tab) => (readable(tab) ? tab.url.split('#')[0] : null);
+function rememberConv(conv) {
+  const existing = state.liveConvs.get(conv.id);
+  if (existing) return existing;
+  state.liveConvs.set(conv.id, conv);
+  return conv;
+}
+
+// ---------- Rendu des messages ----------
+
+function scrollToEnd(force) {
+  const nearEnd = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 120;
+  if (force || nearEnd) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function renderEmpty() {
+  const global = state.mode === 'global';
+  // Suggestions selon les modules activés (sans module : celles du socle façon Dia).
+  const on = (f) => feature(state.settings, f);
+  const suggestions = (global ? [
+    on('services') && ['Sur quoi ai-je travaillé cette semaine ? Cherche dans mes tickets, mes pages et mes messages.', 'Mon point de la semaine', 'Jira, Confluence, Outlook, Teams, historique'],
+    on('services') && ['Quels sont mes tickets Jira en cours, et lesquels sont bloqués ?', 'Mes tickets en cours', 'Recherche dans Jira'],
+    on('todo') && ['/todo', 'Mettre à jour ma to-do', 'Collecte les nouvelles tâches dans tous mes outils'],
+    ['/recap', 'Récap de ma navigation', 'D’après mon historique des 7 derniers jours'],
+    !on('services') && ['/comparer', 'Comparer mes onglets', 'Tableau comparatif des onglets ouverts'],
+    !on('services') && !on('todo') && ['Retrouve la page que j’ai consultée sur ', 'Retrouver une page', 'Dans vos onglets et votre historique', true],
+  ] : [
+    ['/resumer', 'Résumer cette page', 'Les points clés de l’onglet actif'],
+    ['/expliquer', 'Expliquer cette page', 'Version simple, avec un exemple'],
+    ['/actions', 'Actions à mener', 'Ce que cette page me demande de faire'],
+    on('services')
+      ? ['Cherche dans mes autres sources ce qui se rapporte à cette page.', 'Trouver le contexte lié', 'Tickets, pages, mails et messages en rapport']
+      : ['/traduire', 'Traduire cette page', 'En français, ou dans la langue de votre choix'],
+  ]).filter(Boolean);
+  messagesEl.replaceChildren(el('div', { className: 'empty' },
+    ...newTabShortcuts(),
+    ...newTabTodos(),
+    el('h2', { textContent: global ? 'Que cherchez-vous ?' : 'Une question sur cette page ?' }),
+    el('p', { textContent: global
+      ? 'Je cherche dans vos onglets, votre historique, vos conversations précédentes et vos services connectés.'
+      : 'Cette conversation est liée à cet onglet : vous la retrouverez en y revenant ou en rouvrant la page.' }),
+    ...suggestions.map(([cmd, title, sub, draft]) => {
+      const b = el('button', { className: 'suggest' }, title, el('small', { textContent: sub }));
+      // Une suggestion « à compléter » pré-remplit la saisie au lieu de partir tout de suite.
+      b.addEventListener('click', () => { if (!draft) return send(cmd); input.value = cmd; input.focus(); input.dispatchEvent(new Event('input')); });
+      return b;
+    }),
+  ));
+}
+
+/** Raccourcis du chat pleine page (nouvel onglet) vers les pages des fonctions activées, cochés dans les réglages. */
+function newTabShortcuts() {
+  if (!state.fullPage) return [];
+  const want = state.settings?.newTabShortcuts || {};
+  const list = [
+    want.todo && feature(state.settings, 'todo') && ['todo', 'To-do', 'todo', todoPageUrl()],
+    want.dashboard && state.settings?.experimental?.dashboard && ['dashboard', 'Tableau de bord', 'calendar', chrome.runtime.getURL('dashboard/dashboard.html')],
+    want.record && ['record', 'Enregistrer', 'mic', chrome.runtime.getURL('record/recorder.html')],
+  ].filter(Boolean);
+  if (!list.length) return [];
+  return [el('nav', { className: 'nt-shortcuts', ariaLabel: 'Raccourcis' }, ...list.map(([id, label, ico, url]) => {
+    const b = el('button', { className: 'nt-shortcut', title: label }, icon(ico), el('span', { textContent: label }));
+    b.dataset.shortcut = id;
+    b.addEventListener('click', () => openPage(url));
+    return b;
+  }))];
+}
+
+/**
+ * Rappel des tâches pressantes (retard, aujourd'hui, priorité haute, demain) sur le chat du nouvel onglet, tant
+ * qu'aucune conversation n'est lancée. Option settings.newTabTodos (module to-do). Rempli après coup (lecture des
+ * tâches), puis raccourci tant que l'accueil déborde : il ne prend que la place libre de l'onglet.
+ */
+function newTabTodos() {
+  if (!state.fullPage || !state.settings?.newTabTodos || !feature(state.settings, 'todo')) return [];
+  const box = el('section', { className: 'nt-todos', hidden: true, ariaLabel: 'Tâches à ne pas oublier' });
+  (async () => {
+    const list = reminders(await getTodos());
+    if (!list.length || !box.isConnected) return;
+    const open = () => openPage(todoPageUrl());
+    const more = el('button', { className: 'nt-todos-all', textContent: 'Toute la to-do' });
+    more.addEventListener('click', open);
+    const head = el('div', { className: 'nt-todos-head' }, el('h3', { textContent: 'À ne pas oublier' }), more);
+    // 5 au plus, même sur un grand écran : un rappel, pas la liste.
+    const rows = list.slice(0, 5).map(({ todo, why, level }) => {
+      const b = el('button', { className: `nt-todo ${level}`, title: `${todo.title}\n${why}` }, icon(level === 'high' ? 'flag' : 'calendar'),
+        el('span', { className: 'nt-todo-title', textContent: todo.title }), el('small', { textContent: why }));
+      b.dataset.id = todo.id;
+      b.addEventListener('click', open);
+      return b;
+    });
+    box.replaceChildren(head, ...rows);
+    box.hidden = false;
+    // Place libre seulement : on retire les dernières tâches tant que l'accueil défile ; sans place, rien.
+    const overflow = () => messagesEl.scrollHeight > messagesEl.clientHeight + 1;
+    while (rows.length && overflow()) rows.pop().remove();
+    if (!rows.length) { box.hidden = true; return; }
+    const left = list.length - rows.length;
+    if (left) more.textContent = `+ ${left} · toute la to-do`;
+  })().catch(() => {});
+  return [box];
+}
+
+// Fenêtre redimensionnée : le rappel des tâches se recalcule pour la nouvelle place libre.
+let ntResize = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(ntResize);
+  ntResize = setTimeout(() => { if (document.querySelector('.nt-todos') && !state.conv?.messages.length && !state.conv?.live) renderEmpty(); }, 150);
+});
+
+function userNode(msg) {
+  const node = el('div', { className: 'msg user' });
+  if (msg.ctx?.length) node.append(el('div', { className: 'ctx' }, ...msg.ctx.map((c) => el('span', { textContent: c, title: c }))));
+  for (const src of msg.images || []) node.append(el('img', { src }));
+  if (msg.text) node.append(el('div', { className: 'bubble', textContent: msg.text }));
+  if (msg.precision) node.classList.add('precision');
+  return node;
+}
+
+// ---------- Étapes d'une réponse ----------
+// Une étape est un texte (ancien format, toujours lu) ou { text, detail, state, tech, id } : state 'run' (en
+// cours), 'ok', 'err' ; detail = arguments, commande ou résultat, affichés avec le réglage « Détail technique » ;
+// tech = étape technique (réflexion, plan, lancement), visible seulement avec ce réglage.
+const DETAIL_MAX = 2000;
+const openSteps = new WeakSet(); // réponses dont l'utilisateur a déplié les étapes (non enregistré)
+const stepText = (st) => (typeof st === 'string' ? st : st?.text || '');
+const clipDetail = (t) => { const s = String(t ?? ''); return s.length > DETAIL_MAX ? `${s.slice(0, DETAIL_MAX)}\n[…]` : s; };
+const asJson = (v) => { try { return JSON.stringify(v, null, 1); } catch { return String(v); } };
+function addStep(msg, text, { detail, state, tech, id } = {}) {
+  // at : début d'une étape en cours, pour afficher le temps écoulé (champ facultatif).
+  const step = { text, ...(detail ? { detail: clipDetail(detail) } : {}), ...(state ? { state, at: Date.now() } : {}), ...(tech ? { tech: true } : {}), ...(id ? { id } : {}) };
+  msg.steps.push(step);
+  return step;
+}
+function finishStep(step, { ok = true, result } = {}) {
+  if (!step) return;
+  step.state = ok ? 'ok' : 'err';
+  delete step.at;
+  if (result != null && result !== '') step.detail = clipDetail(`${step.detail ? `${step.detail}\n` : ''}→ ${result}`);
+}
+function stepNodes(msg) {
+  const details = !!state.settings?.showDetails;
+  return (msg.steps || []).filter((s) => details || typeof s === 'string' || !s.tech).map((s) => {
+    const step = typeof s === 'string' ? { text: s } : s;
+    const cls = `step${step.state === 'run' && msg === state.conv?.live ? ' run' : ''}${step.state === 'err' ? ' err' : ''}`;
+    if (details && step.detail) {
+      return el('details', { className: cls }, el('summary', { textContent: `› ${step.text}` }), el('pre', { textContent: step.detail }));
+    }
+    return el('div', { className: cls, textContent: `› ${step.text}` });
+  });
+}
+
+/**
+ * Ligne d'état d'une réponse en cours : ce que Mia fait (l'étape en cours, sinon le statut), avec le temps écoulé dès
+ * 5 s. Une tâche longue ne doit jamais avoir l'air bloquée : la ligne change chaque seconde (voir le minuteur plus bas).
+ */
+const elapsed = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`);
+function liveStatus(msg) {
+  const running = (msg.steps || []).filter((s) => typeof s === 'object' && s.state === 'run' && (!s.tech || state.settings?.showDetails)).at(-1);
+  const text = running ? `${running.text.replace(/…$/, '')}…` : msg.status;
+  if (!text) return null;
+  // Statut changé : le compteur repart (une étape en cours porte son propre début).
+  if (msg.status !== msg.statusSeen) { msg.statusSeen = msg.status; msg.statusAt = Date.now(); }
+  const since = running ? running.at : msg.statusAt;
+  const s = since ? Math.floor((Date.now() - since) / 1000) : 0;
+  return s >= 5 ? [text, `${elapsed(s)}${s >= 60 ? ' · toujours en cours' : ''}`] : [text, ''];
+}
+/** Remplit la ligne d'état : le texte se coupe (…) si besoin, le temps écoulé reste toujours visible. */
+function paintLiveStatus(node, msg) {
+  const [text, time] = liveStatus(msg) || ['', ''];
+  if (!text) return false;
+  node.replaceChildren(el('span', { className: 'ls-text', textContent: text, title: text }), ...(time ? [el('span', { className: 'ls-time', textContent: time })] : []));
+  return true;
+}
+// Chaque seconde, la ligne d'état de la réponse en cours se met à jour (temps écoulé, étape en cours).
+setInterval(() => {
+  const live = state.conv?.live;
+  const line = live && document.querySelector('.msg.assistant.live .live-status');
+  if (line) paintLiveStatus(line, live);
+}, 1000);
+
+function assistantNode(msg, { streaming = false } = {}) {
+  const body = el('div', { className: `body${streaming ? ' cursor' : ''}` });
+  body.innerHTML = renderMarkdown(msg.text || '');
+  const node = el('div', { className: `msg assistant${msg.error ? ' error' : ''}${streaming ? ' live' : ''}` });
+  const steps = stepNodes(msg);
+  if (steps.length === 1) node.append(el('div', { className: 'steps' }, ...steps));
+  else if (steps.length > 1) {
+    // Plusieurs étapes : repliées sous une ligne de résumé, dépliables (état gardé pendant la réponse).
+    const box = el('details', { className: 'steps-box' },
+      el('summary', { textContent: `${steps.length} étapes · ${stepText(msg.steps.filter((x) => state.settings?.showDetails || typeof x === 'string' || !x.tech).at(-1))}` }),
+      el('div', { className: 'steps' }, ...steps));
+    box.open = openSteps.has(msg);
+    box.addEventListener('toggle', () => { if (box.open) openSteps.add(msg); else openSteps.delete(msg); });
+    node.append(box);
+  }
+  if (streaming) { const line = el('div', { className: 'live-status' }); if (paintLiveStatus(line, msg)) node.append(line); }
+  node.append(body);
+  // Le même nœud est réattaché à chaque rendu pour ne pas perdre les corrections en cours.
+  if (msg.confirmNode) { body.classList.remove('cursor'); node.append(msg.confirmNode); }
+  if (msg.note) node.append(el('div', { className: 'note', textContent: msg.note }));
+  if (!streaming) {
+    const copy = el('button', { className: 'copy', title: 'Copier', ariaLabel: 'Copier' }, icon('copy'));
+    const copied = async (format) => {
+      await copyReply(msg.text, format);
+      copy.replaceChildren(icon('check')); copy.title = 'Copié'; copy.classList.add('done');
+      setTimeout(() => { copy.replaceChildren(icon('copy')); copy.title = 'Copier'; copy.classList.remove('done'); }, 1500);
+    };
+    copy.addEventListener('click', (e) => {
+      if (!state.settings?.copyChoice) return copied('rich');
+      e.stopPropagation();
+      toggleCopyMenu(copy, copied);
+    });
+    const speak = el('button', { title: 'Lire à voix haute', ariaLabel: 'Lire à voix haute' }, icon('speaker'));
+    speak.addEventListener('click', () => readAloud(msg, speak));
+    const actions = el('div', { className: 'actions' }, copy, speak);
+    if (state.conv.messages[state.conv.messages.length - 1] === msg) {
+      const redo = el('button', { title: 'Régénérer', ariaLabel: 'Régénérer' }, icon('refresh'));
+      redo.addEventListener('click', regenerate);
+      actions.append(redo);
+    }
+    if (msg.needsAuth) {
+      const open = el('button', { className: 'text' }, icon('settings'), 'Ouvrir les réglages');
+      open.addEventListener('click', () => chrome.runtime.openOptionsPage());
+      actions.append(open);
+    }
+    if (state.settings?.replyTime && msg.took) {
+      actions.append(el('span', { className: 'took', title: 'Temps de génération de la réponse', textContent: formatTook(msg.took) }));
+    }
+    if (state.settings?.replyTokens && msg.tokens) {
+      const { input, output } = msg.tokens; const nb = new Intl.NumberFormat('fr-FR');
+      actions.append(el('span', { className: 'took', title: `Tokens de l'échange — entrée : ${nb.format(input)} · sortie : ${nb.format(output)}`, textContent: formatTokens(input + output) }));
+    }
+    node.append(actions);
+  }
+  return node;
+}
+
+/** Additionne les tokens de chaque tour d'un échange (appels d'outils compris). */
+function addUsage(msg, usage) {
+  if (!usage) return;
+  msg.tokens = { input: (msg.tokens?.input || 0) + usage.input, output: (msg.tokens?.output || 0) + usage.output,
+    ...(usage.cached || msg.tokens?.cached ? { cached: (msg.tokens?.cached || 0) + (usage.cached || 0) } : {}),
+    ...(usage.thought || msg.tokens?.thought ? { thought: (msg.tokens?.thought || 0) + (usage.thought || 0) } : {}) };
+  // Dernier appel seul : ce qu'occupe la conversation dans le contexte du modèle (jauge d'usage).
+  if (usage.input) { msg.lastInput = usage.input; msg.lastOutput = usage.output || 0; }
+}
+
+/** « 850 tokens », « 12,3 k tokens », « 1,2 M tokens ». */
+function formatTokens(n) {
+  if (n < 1000) return `${n} tokens`;
+  const [v, unit] = n < 1e6 ? [n / 1000, 'k'] : [n / 1e6, 'M'];
+  return `${(v < 100 ? v.toFixed(1) : Math.round(v)).toString().replace('.', ',').replace(/,0$/, '')} ${unit} tokens`;
+}
+
+/** « 0,8 s », « 12 s », « 1 min 05 s ». */
+function formatTook(ms) {
+  const s = ms / 1000;
+  if (s < 10) return `${s.toFixed(1).replace('.', ',')} s`;
+  if (s < 60) return `${Math.round(s)} s`;
+  const r = Math.round(s);
+  return `${Math.floor(r / 60)} min ${String(r % 60).padStart(2, '0')} s`;
+}
+
+/**
+ * Copie d'une réponse. « rich » : HTML mis en forme (Teams, Outlook, Word, Notion…) avec le Markdown en texte
+ * brut pour les éditeurs qui ne lisent pas le HTML ; « markdown » : le Markdown seul.
+ */
+const copyReply = (text, format) => copyText(text, format === 'markdown' ? 'markdown' : 'rich');
+
+function closeCopyMenu() { document.querySelector('.copy-menu')?.remove(); }
+
+function toggleCopyMenu(btn, copied) {
+  const open = btn.parentElement.querySelector('.copy-menu');
+  closeCopyMenu();
+  if (open) return;
+  const item = (format, ico, label, sub) => {
+    const b = el('button', { className: 'item', type: 'button' }, icon(ico), el('span', { className: 't', textContent: label }), el('small', { textContent: sub }));
+    b.dataset.format = format;
+    b.addEventListener('click', (e) => { e.stopPropagation(); closeCopyMenu(); copied(format); });
+    return b;
+  };
+  btn.after(el('div', { className: 'copy-menu', role: 'menu' },
+    item('rich', 'copy', 'Mis en forme', 'Teams, Outlook…'),
+    item('markdown', 'code', 'Markdown', 'texte brut')));
+}
+
+document.addEventListener('click', (e) => { if (!e.target.closest('.copy-menu')) closeCopyMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCopyMenu(); });
+
+/** Titre de l'onglet (pleine page, nouvel onglet) : le sujet de la conversation ouverte. */
+function updateTabTitle() {
+  const t = state.conv?.messages.length && state.conv.title?.replace(/\s+/g, ' ').trim();
+  document.title = t ? `${t} — Mia` : 'Mia';
+}
+
+/** Messages envoyés au modèle : depuis le dernier compactage (son résumé compris). */
+const modelMessages = (conv) => conv.messages.slice(Math.max(0, conv.messages.findLastIndex((m) => m.compact)));
+
+/** Séparateur « Conversation compactée » (date, si connue), avec le résumé repliable. */
+function compactNode(msg) {
+  const body = el('div', { className: 'body' });
+  body.innerHTML = renderMarkdown(msg.text || '');
+  const when = msg.at ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(msg.at) : '';
+  return el('div', { className: 'msg compact-sep', title: 'Les échanges au-dessus restent lisibles mais ne sont plus envoyés au modèle : il repart de ce résumé.' },
+    el('details', {}, el('summary', {}, icon('compact', 'i'), el('span', { textContent: 'Conversation compactée' }),
+      ...(when ? [el('small', { textContent: when })] : []), el('em', { textContent: 'Voir le résumé' })), body));
+}
+
+function renderConversation() {
+  syncModelPicker();
+  renderTrust();
+  renderMeter();
+  const conv = state.conv;
+  updateTabTitle();
+  setSending(!!conv.abort);
+  closeConvMenu();
+  $('btn-conv').hidden = !conv.messages.length;
+  if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
+  const cut = conv.messages.findLastIndex((m) => m.compact);
+  messagesEl.replaceChildren(...conv.messages.map((m, i) => {
+    const node = m.compact ? compactNode(m) : m.role === 'user' ? userNode(m) : assistantNode(m);
+    if (i < cut) node.classList.add('compacted'); // n'est plus envoyé au modèle
+    return node;
+  }));
+  if (conv.live) messagesEl.append(assistantNode(conv.live, { streaming: true }));
+  for (const text of conv.queued || []) {
+    const node = userNode({ text });
+    node.classList.add('queued');
+    node.append(el('div', { className: 'queued-tag', textContent: 'En attente : Mia la lira à sa prochaine étape' }));
+    messagesEl.append(node);
+  }
+  const draft = crValidateCard(conv);
+  if (draft) messagesEl.append(draft);
+  scrollToEnd(true);
+}
+
+function renderLive(conv) {
+  if (state.conv !== conv || !conv.live) return;
+  const node = assistantNode(conv.live, { streaming: true });
+  const current = messagesEl.querySelector('.msg.live');
+  if (current) current.replaceWith(node); else messagesEl.querySelector('.msg.queued')?.before(node) ?? messagesEl.append(node);
+  scrollToEnd();
+}
+
+messagesEl.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.copy-code');
+  if (!btn) return;
+  await navigator.clipboard.writeText(btn.closest('.code').querySelector('code').textContent);
+  btn.textContent = 'Copié ✓';
+  setTimeout(() => { btn.textContent = 'Copier'; }, 1500);
+});
+
+// ---------- Contexte (puces au-dessus de la zone de saisie) ----------
+
+function chip({ label, title, icon: favicon, svg, thumb, off, onRemove, onToggle }) {
+  const node = el('span', { className: `chip${off ? ' off' : ''}`, title: title || label });
+  if (svg) node.append(icon(svg, 'i ci'));
+  if (favicon) {
+    const img = el('img', { className: 'fav', src: favicon });
+    img.addEventListener('error', () => img.remove());
+    node.append(img);
+  }
+  if (thumb) node.append(el('img', { className: 'thumb', src: thumb }));
+  const text = el('span', { className: 'label', textContent: label });
+  if (onToggle) { text.style.cursor = 'pointer'; text.addEventListener('click', onToggle); }
+  node.append(text);
+  if (onRemove) {
+    const x = el('button', { title: 'Retirer', ariaLabel: 'Retirer' }, icon('x', 'i ci'));
+    x.addEventListener('click', onRemove);
+    node.append(x);
+  }
+  return node;
+}
+
+// ---------- Citer un passage d'une réponse de Mia ----------
+// Sélectionner du texte dans une réponse affiche une barre : Citer, Supprimer, Corriger…. Le passage devient une
+// puce au-dessus de la saisie ; à l'envoi, les passages sont joints à la suite du message, numérotés s'il y en a
+// plusieurs. Rien n'est envoyé au moment du choix (on peut citer plusieurs passages, puis écrire).
+const QUOTE_LABELS = { cite: 'Citer', remove: 'Supprimer', fix: 'Corriger' };
+const QUOTE_ICONS = { cite: 'quote', remove: 'trash', fix: 'pen' };
+const QUOTE_NOTES = { cite: '', remove: ' → à supprimer', fix: ' → à corriger' };
+const currentQuotes = () => state.quotes.filter((q) => q.convId === state.conv.id);
+
+/** Bloc ajouté au message : les passages cités, avec ce qu'il faut en faire. '' sans citation. */
+// Une tâche citée depuis la page to-do (« Corriger… ») porte son identifiant (todoId) : Mia la corrige avec todo_update.
+function quotesBlock(quotes) {
+  if (!quotes.length) return '';
+  const one = (q, i) => `${quotes.length > 1 ? `[${i + 1}] ` : ''}${q.todoId ? `Tâche de ma to-do (id ${q.todoId}) : ` : ''}« ${q.text.replace(/\s+/g, ' ').trim()} »${QUOTE_NOTES[q.action]}`;
+  const todos = quotes.filter((q) => q.todoId).length;
+  const head = todos === quotes.length ? `${todos > 1 ? 'Tâches citées' : 'Tâche citée'} (corrige-la avec todo_update, sans rien changer d'autre)`
+    : todos ? 'Passages cités' : quotes.length > 1 ? 'Passages de ta réponse' : 'Passage de ta réponse';
+  return `${head} :\n${quotes.map(one).join('\n')}`;
+}
+
+const quoteBar = el('div', { id: 'quote-bar', hidden: true, role: 'toolbar', ariaLabel: 'Passage sélectionné' });
+for (const action of ['cite', 'remove', 'fix']) {
+  const b = el('button', { title: { cite: 'Citer ce passage dans votre message', remove: 'Demander à Mia de retirer ce passage', fix: 'Citer ce passage et écrire la correction' }[action] },
+    icon(QUOTE_ICONS[action], 'i'), el('span', { textContent: action === 'fix' ? 'Corriger…' : QUOTE_LABELS[action] }));
+  b.addEventListener('mousedown', (e) => e.preventDefault()); // la sélection reste en place
+  b.addEventListener('click', () => {
+    const text = quoteBar.dataset.text;
+    if (!text) return;
+    state.quotes.push({ convId: state.conv.id, text: text.slice(0, 4000), action });
+    window.getSelection()?.removeAllRanges();
+    quoteBar.hidden = true;
+    renderChips();
+    if (action === 'fix') {
+      // Plusieurs passages : la correction commence par son numéro, pour que Mia sache à quoi elle s'applique.
+      const n = currentQuotes().length;
+      if (n > 1) { input.value = `${input.value.replace(/\s*$/, input.value.trim() ? '\n' : '')}[${n}] `; autosize(); }
+    }
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  });
+  quoteBar.append(b);
+}
+document.body.append(quoteBar);
+
+/** Passage sélectionné dans une seule réponse de Mia (affichée, terminée), sinon null. */
+function selectedReply() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const body = (n) => (n?.nodeType === 1 ? n : n?.parentElement)?.closest('.msg.assistant:not(.live) .body');
+  const a = body(sel.anchorNode);
+  if (!a || a !== body(sel.focusNode)) return null;
+  const text = sel.toString().trim();
+  return text.length >= 2 ? { text, rect: sel.getRangeAt(0).getBoundingClientRect() } : null;
+}
+function placeQuoteBar() {
+  const found = state.settings?.quoteBar !== false && selectedReply();
+  if (!found) { quoteBar.hidden = true; return; }
+  quoteBar.dataset.text = found.text;
+  quoteBar.hidden = false;
+  const { width, height } = quoteBar.getBoundingClientRect();
+  const top = found.rect.top - height - 6 >= 4 ? found.rect.top - height - 6 : found.rect.bottom + 6;
+  const left = Math.min(Math.max(4, found.rect.left + found.rect.width / 2 - width / 2), window.innerWidth - width - 4);
+  Object.assign(quoteBar.style, { top: `${Math.round(top)}px`, left: `${Math.round(left)}px` });
+}
+messagesEl.addEventListener('mouseup', () => setTimeout(placeQuoteBar, 0));
+messagesEl.addEventListener('keyup', (e) => { if (e.shiftKey || e.key.startsWith('Arrow')) placeQuoteBar(); });
+document.addEventListener('selectionchange', () => { if (!quoteBar.hidden && !selectedReply()) quoteBar.hidden = true; });
+messagesEl.addEventListener('scroll', () => { quoteBar.hidden = true; }, { passive: true });
+
+function renderChips() {
+  const chips = [];
+  const tab = state.activeTab;
+  if (state.mode === 'page' && tab && readable(tab)) {
+    const toggle = () => { state.includeTab = !state.includeTab; renderChips(); };
+    chips.push(chip({
+      label: tab.title || tab.url, icon: tab.favIconUrl, off: !state.includeTab,
+      title: state.includeTab ? 'Onglet actif inclus — cliquer pour exclure' : 'Onglet actif exclu — cliquer pour inclure',
+      onToggle: toggle, onRemove: state.includeTab ? toggle : null,
+    }));
+  }
+  if (state.mode === 'page') {
+    for (const t of state.splitTabs.filter(readable)) {
+      const off = state.excluded.has(t.id);
+      const toggle = () => { if (off) state.excluded.delete(t.id); else state.excluded.add(t.id); renderChips(); };
+      chips.push(chip({
+        label: t.title || t.url, svg: 'split', icon: t.favIconUrl, off,
+        title: off ? 'Page de la vue scindée exclue — cliquer pour inclure' : 'Page de la vue scindée incluse — cliquer pour exclure',
+        onToggle: toggle, onRemove: off ? null : toggle,
+      }));
+    }
+  }
+  if (state.selection) {
+    chips.push(chip({
+      label: `Sélection · ${state.selection.length} car.`, title: state.selection.slice(0, 400),
+      onRemove: () => { state.selection = ''; renderChips(); },
+    }));
+  }
+  const quotes = currentQuotes();
+  quotes.forEach((q, i) => chips.push(chip({
+    label: `${quotes.length > 1 ? `[${i + 1}] ` : ''}${q.todoId ? 'Tâche' : QUOTE_LABELS[q.action]} · « ${q.text.slice(0, 40)}${q.text.length > 40 ? '…' : ''} »`,
+    svg: QUOTE_ICONS[q.action], title: q.text.slice(0, 600),
+    onRemove: () => { state.quotes.splice(state.quotes.indexOf(q), 1); renderChips(); },
+  })));
+  state.mentions.forEach((m, i) => chips.push(chip({
+    label: m.history ? 'Historique' : m.title || m.url, svg: m.history ? 'history' : m.convId ? 'sparkles' : m.meetingId ? 'mic' : m.favIconUrl ? null : 'at', icon: m.favIconUrl, title: m.url,
+    onRemove: () => { state.mentions.splice(i, 1); renderChips(); },
+  })));
+  state.attachments.forEach((a, i) => chips.push(chip({
+    label: a.name, thumb: a.kind === 'image' ? a.dataUrl : null,
+    onRemove: () => { state.attachments.splice(i, 1); renderChips(); },
+  })));
+  $('chips').replaceChildren(...chips);
+}
+
+async function refreshActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, windowId: state.windowId });
+  // Vue scindée de Chrome : les onglets affichés côte à côte partagent un même splitViewId.
+  const split = tab?.splitViewId;
+  const splitTabs = split != null && split !== -1
+    ? (await chrome.tabs.query({ windowId: state.windowId })).filter((t) => t.splitViewId === split && t.id !== tab.id)
+    : [];
+  const sameGroup = splitTabs.some((t) => t.id === state.activeTab?.id);
+  if (tab?.id !== state.activeTab?.id) {
+    state.selection = '';
+    if (!sameGroup) state.excluded.clear();
+  }
+  state.activeTab = tab || null;
+  state.splitTabs = splitTabs;
+  await syncConversation();
+  renderChips();
+  paintFavStar();
+  paintMcpSuggest();
+}
+
+// ---------- Connecteur MCP du site visité (expérimental) ----------
+// Puce discrète au-dessus de la saisie : ouvre la page du connecteur, ou l'écarte pour de bon.
+function paintMcpSuggest() {
+  const box = $('mcp-suggest');
+  const entry = !state.fullPage && state.activeTab && mcpSuggestion(state.settings, state.activeTab.url);
+  if (!entry) { box.replaceChildren(); return; }
+  if (box.dataset.id === entry.id && box.childElementCount) return;
+  box.dataset.id = entry.id;
+  const link = el('a', { href: mcpPage(entry), target: '_blank', rel: 'noopener', className: 'label', textContent: `Connecteur MCP ${entry.label}`,
+    title: `Connecteur MCP ${entry.label} pour ce site : à installer dans la CLI Copilot (/mcp), pour que Mia lise ce service directement` });
+  const hide = el('button', { className: 'mcp-hide', textContent: 'Ne plus proposer', title: `Ne plus proposer le connecteur ${entry.label}` });
+  hide.addEventListener('click', async () => {
+    box.replaceChildren();
+    await saveSettings({ mcpSuggestHidden: [...new Set([...(state.settings.mcpSuggestHidden || []), entry.id])] }); // réglages relus par onChanged
+  });
+  box.replaceChildren(el('span', { className: 'chip mcp-chip' }, icon('plug', 'i ci'), link, hide));
+}
+
+// ---------- Favoris rapides ----------
+
+const webPage = (t) => /^https?:\/\//.test(t?.url || '');
+const faviconOf = (url) => chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(url)}&size=32`);
+
+async function paintFavStar() {
+  const b = $('btn-fav');
+  const on = favoritesEnabled(state.settings) && state.settings.favorites?.mia !== false && !state.fullPage && webPage(state.activeTab);
+  b.hidden = !on;
+  if (!on) return;
+  const fav = await isFavorite(state.activeTab.url);
+  b.classList.toggle('on', fav);
+  b.title = fav ? 'Retirer cette page des favoris' : 'Ajouter cette page aux favoris';
+}
+$('btn-fav').addEventListener('click', async () => {
+  const t = state.activeTab;
+  if (!webPage(t)) return;
+  if (await isFavorite(t.url)) await removeFavorite(t.url); else await addFavorite({ title: t.title, url: t.url });
+  paintFavStar();
+});
+
+/** Suggestions de favoris, puis recherche Google, pendant la saisie : rien n'est envoyé au modèle. */
+async function openFavPopup(query) {
+  const [found, chats, grant] = await Promise.all([
+    searchFavorites(query, state.settings),
+    state.settings.favorites?.chats ? searchConversations(query, { exclude: state.conv?.id }).catch(() => []) : [],
+    // Favoris de Chrome cochés (réglage synchronisé) sans l'autorisation sur cet ordinateur : la demander d'un clic.
+    state.settings.favorites?.chrome ? chrome.permissions.contains({ permissions: ['bookmarks'] }).then((ok) => !ok, () => false) : false,
+  ]);
+  if (input.value.trim() !== query) return; // saisie modifiée entre-temps
+  const site = state.settings.favorites?.google !== false && goToSite(query, found);
+  const google = state.settings.favorites?.google !== false
+    ? [...(site ? [{ ...site, svg: 'external', tip: site.url }] : []), { label: `Rechercher « ${query} »`, sub: SEARCH_ENGINES[searchEngine(state.settings)].name, svg: 'search', search: query, url: searchUrl(query, state.settings) }]
+    : [];
+  if (!found.length && !chats.length && !google.length && !grant) return closePopup();
+  const day = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' });
+  const kinds = [found.some((f) => f.auto) && 'automatiques', found.some((f) => !f.history && !f.auto) && 'favoris', found.some((f) => f.history) && 'historique', chats.length && 'conversations'].filter(Boolean);
+  const head = kinds.length ? kinds.join(', ').replace(/, ([^,]+)$/, ' et $1') : '';
+  // Entrée devine l'intention (réglage favorites.smartEnter, expérimental, absent = non) : site ou favori probable présélectionné,
+  // visible dans la liste ; une question reste pour le chat (aucune ligne choisie).
+  const intent = state.settings.favorites?.smartEnter ? guessIntent(query, found) : null;
+  const siteRow = found.length + chats.length + (grant ? 1 : 0);
+  const index = intent === 'fav' ? 0 : intent === 'site' && site ? siteRow : -1;
+  state.popup = {
+    kind: 'fav',
+    index,
+    guessed: index >= 0,
+    head: head && head[0].toUpperCase() + head.slice(1),
+    items: [
+      ...found.map((f) => ({ label: f.title, sub: f.history && f.lastOpened ? `${shortUrl(f.url)} · ${day.format(f.lastOpened)}` : shortUrl(f.url), tip: f.url, favIconUrl: faviconOf(f.url), svg: f.auto ? 'zap' : f.history ? 'history' : 'star', fav: f })),
+      ...chats.map(({ conv, snippet }) => ({ label: conv.title || 'Sans titre', sub: snippet || day.format(conv.updatedAt || 0), svg: 'sparkles', conv })),
+      ...(grant ? [{ label: 'Autoriser les favoris de Chrome', sub: 'Sur cet ordinateur', svg: 'star', grant: true }] : []),
+      ...google,
+    ],
+  };
+  renderPopup();
+}
+
+/** Ouvre une adresse : dans cet onglet en pleine page (comme une barre d'adresse), sinon dans un nouvel onglet. */
+async function openUrl(url) {
+  input.value = '';
+  autosize();
+  if (state.fullPage) {
+    const self = await chrome.tabs.getCurrent();
+    if (self) { chrome.tabs.update(self.id, { url }); return; }
+  }
+  chrome.tabs.create({ url, windowId: state.windowId, ...(state.activeTab ? { index: state.activeTab.index + 1 } : {}) });
+}
+/** Recherche avec le moteur par défaut de Chrome : dans cet onglet en pleine page, sinon dans un nouvel onglet. */
+async function openSearch(text) {
+  input.value = '';
+  autosize();
+  const self = state.fullPage ? await chrome.tabs.getCurrent() : null;
+  chrome.search.query(self ? { text, tabId: self.id } : { text, disposition: 'NEW_TAB' });
+}
+/** Adresse seule saisie dans le chat (avec ou sans http(s)://), sinon null. */
+function typedUrl(text) {
+  if (/\s/.test(text)) return null;
+  const withScheme = /^https?:\/\//i.test(text);
+  // Sans schéma : un nom de domaine avec une extension alphabétique (github.com, localhost:3000 exclu).
+  if (!withScheme && !/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(:\d+)?([/?#]|$)/i.test(text)) return null;
+  if (!withScheme && /^[^/?#]+\.(js|mjs|ts|json|md|txt|py|java|kt|html|css|sh|yml|yaml|xml|csv|pdf|png|jpg)$/i.test(text)) return null; // nom de fichier
+  try {
+    const url = new URL(withScheme ? text : `https://${text}`);
+    return /^https?:$/.test(url.protocol) && url.hostname.includes('.') ? url.href : null;
+  } catch { return null; }
+}
+function openFavorite(fav) {
+  if (!fav.history) recordOpen(fav.url).catch(() => {});
+  return openUrl(fav.url);
+}
+
+// En mode « page », affiche la conversation de l'onglet actif : celle déjà en cours dans cet onglet,
+// sinon la dernière tenue sur cette même page, sinon une nouvelle.
+async function syncConversation() {
+  let conv;
+  if (state.mode === 'global') {
+    conv = state.globalConv;
+  } else {
+    const tab = state.activeTab;
+    if (!tab) return;
+    const key = pageKey(tab);
+    const started = (c) => c && (c.messages.length || c.live);
+    conv = state.tabConvs.get(tab.id);
+    // Les pages d'une vue scindée partagent une seule conversation.
+    if (!started(conv)) conv = state.splitTabs.map((t) => state.tabConvs.get(t.id)).find(started) || conv;
+    if (!started(conv)) {
+      const [{ tabConvs = {} }, all] = await Promise.all([chrome.storage.session.get('tabConvs'), getConversations()]);
+      const open = all.filter((c) => !c.archived);
+      const saved = open.find((c) => c.id === tabConvs[tab.id])
+        || open.find((c) => state.splitTabs.some((t) => c.id === tabConvs[t.id]))
+        || (key && open.find((c) => c.mode !== 'global' && c.pageKeys?.includes(key)));
+      conv = saved ? rememberConv({ ...saved, sent: {} }) : conv || newConv('page');
+      state.tabConvs.set(tab.id, conv);
+    }
+    conv = rememberConv(conv);
+  }
+  if (conv !== state.conv) { state.conv = conv; renderConversation(); }
+}
+
+async function bindConvToTab(conv, tab) {
+  if (conv.mode === 'global' || !tab) return;
+  rememberConv(conv);
+  const key = pageKey(tab);
+  if (key && !conv.pageKeys.includes(key)) conv.pageKeys.push(key);
+  const { tabConvs = {} } = await chrome.storage.session.get('tabConvs');
+  for (const t of [tab, ...state.splitTabs]) {
+    state.tabConvs.set(t.id, conv);
+    tabConvs[t.id] = conv.id;
+  }
+  await chrome.storage.session.set({ tabConvs });
+}
+
+function setMode(mode, { conv } = {}) {
+  state.mode = mode;
+  if (conv) state.globalConv = conv;
+  document.querySelectorAll('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+  delete input.dataset.idle; // invite « préciser » remise par renderConversation si la conversation travaille
+  input.placeholder = mode === 'global'
+    ? 'Cherchez dans vos onglets, Jira, Confluence, Outlook, Teams…'
+    : 'Une question sur cette page…  @ pour citer un onglet, / pour un skill';
+  renderChips();
+  return syncConversation().then(() => renderConversation());
+}
+
+// ---------- Envoi ----------
+
+function parseSkill(text) {
+  const m = text.match(/^\/([\w-]+)\s*([\s\S]*)$/);
+  const skill = m && state.skills.find((s) => s.id === m[1]);
+  return skill ? { skill, rest: m[2].trim() } : { skill: null, rest: text };
+}
+
+/** Conversations Mia citées avec @ : jointes en entier (les fils privés ne sont jamais joints). */
+async function mentionedConversations() {
+  const ids = state.mentions.filter((m) => m.convId).map((m) => m.convId);
+  if (!ids.length) return [];
+  const all = await getConversations();
+  return ids.map((id) => all.find((c) => c.id === id && !c.private)).filter(Boolean).map((c) => ({
+    name: `Conversation Mia « ${c.title || 'sans titre'} » (id ${c.id})`,
+    text: c.messages.map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Mia'} : ${m.text}`).join('\n\n').slice(0, 40000),
+  }));
+}
+
+/** Réunions enregistrées citées avec @ : transcription jointe en entier, avec son identifiant. */
+async function mentionedMeetings() {
+  const ids = state.mentions.filter((m) => m.meetingId).map((m) => m.meetingId);
+  if (!ids.length) return [];
+  const { recMeetings = [], recSettings = {} } = await chrome.storage.local.get(['recMeetings', 'recSettings']);
+  const settings = state.settings || await getSettings();
+  return ids.map((id) => recMeetings.find((m) => m.id === id)).filter(Boolean)
+    .map((m) => meetingAttachment(m, settings, recSettings));
+}
+
+async function gatherContext(skill) {
+  const tabs = new Map();
+  const add = (t, active = false) => { if (t?.id != null && !tabs.has(t.id)) tabs.set(t.id, { tab: t, active }); };
+  const active = state.activeTab;
+  if (state.mode === 'page' && skill?.context !== 'none' && state.includeTab && readable(active) && state.conv.sent[active.id] !== active.url) add(active, true);
+  if (state.mode === 'page' && skill?.context !== 'none') {
+    for (const t of state.splitTabs) {
+      if (readable(t) && !state.excluded.has(t.id) && state.conv.sent[t.id] !== t.url) add(t);
+    }
+  }
+  for (const m of state.mentions) if (m.tabId != null) add({ id: m.tabId, title: m.title, url: m.url });
+  if (skill?.context === 'tabs') {
+    const all = await chrome.tabs.query({ windowId: state.windowId });
+    all.filter(readable).slice(0, 12).forEach((t) => add(t, t.id === active?.id));
+  }
+  const wantHistory = skill?.context === 'history' || state.mentions.some((m) => m.history);
+
+  const budget = perPageBudget(tabs.size);
+  const contexts = await Promise.all([...tabs.values()].map(async ({ tab, active: isActive }) => {
+    // L'onglet a pu naviguer depuis sa mention : on relit son état courant.
+    const fresh = await chrome.tabs.get(tab.id).catch(() => tab);
+    // Vue scindée : le côté de chaque onglet, pour que le modèle puisse charger une page « à gauche ».
+    const known = [active, ...state.splitTabs].filter(Boolean);
+    const side = splitSide(known.find((t) => t.id === fresh.id) || fresh, known);
+    return { ...(await getTabContext(fresh, budget)), active: isActive, ...(side ? { side } : {}) };
+  }));
+  for (const c of contexts) if (!c.error) state.conv.sent[c.tabId] = c.url;
+
+  const files = [...state.attachments.filter((a) => a.kind === 'text'), ...await mentionedConversations(), ...await mentionedMeetings()];
+  const labels = [
+    ...contexts.map((c) => c.title || c.url),
+    ...(state.selection ? ['Sélection'] : []),
+    ...(wantHistory ? ['Historique'] : []),
+    ...state.attachments.map((a) => a.name),
+    ...state.mentions.filter((m) => m.convId).map((m) => `Conversation « ${m.title} »`),
+    ...state.mentions.filter((m) => m.meetingId).map((m) => m.title),
+  ];
+  const blocks = renderContextBlocks({
+    tabs: contexts,
+    selection: state.selection,
+    history: wantHistory ? await getHistoryContext() : '',
+    files,
+  });
+  return { blocks, labels };
+}
+
+/**
+ * `onQueued` : appelé dès que la demande est enregistrée dans la conversation (avant la réponse).
+ * `meta` : champs ajoutés au message de l'utilisateur (ex. `crMeeting`, réunion d'une série de comptes rendus).
+ */
+async function send(raw, { onQueued, meta } = {}) {
+  const conv = state.conv;
+  // Passages cités (saisie de l'utilisateur seulement, pas une demande venue d'une autre page) : à la suite du texte.
+  const typed = typeof raw !== 'string';
+  const quotes = typed ? quotesBlock(currentQuotes()) : '';
+  const withQuotes = (t) => [t.trim(), quotes].filter(Boolean).join('\n\n');
+  if (quotes) state.quotes = state.quotes.filter((q) => q.convId !== conv.id);
+  if (conv.abort) { const p = queuePrecision(conv, withQuotes(typed ? input.value : raw)); renderChips(); return p; }
+  const text = withQuotes(typed ? input.value : raw);
+  if (!text && !state.attachments.length) return;
+  const started = Date.now();
+  closePopup();
+  // Expérimental : une adresse seule s'ouvre, sans passer par le modèle.
+  const url = state.settings?.experimental?.openUrl && !state.attachments.length && typedUrl(text);
+  if (url) return openUrl(url);
+  const { skill, rest } = parseSkill(text);
+  const tab = state.activeTab;
+
+  // « /tache <texte> » : ajout immédiat à la to-do, sans passer par le modèle.
+  if (skill?.local === 'todo' && rest && !state.attachments.length) {
+    const fromPage = state.mode === 'page' && readable(tab);
+    const { added } = await addTodos([{ title: rest, details: state.selection.slice(0, 500) }], fromPage
+      ? { source: 'page', sourceLabel: tab.title, url: tab.url }
+      : { source: 'chat', sourceLabel: conv.title || 'Chat Mia' });
+    const reply = added.length
+      ? `✅ Ajouté à votre to-do : **${added[0].title}**${fromPage ? ` (depuis « ${tab.title} »)` : ''} — [Ouvrir ma to-do](${todoPageUrl()})`
+      : `Cette tâche figure déjà dans votre to-do — [Ouvrir ma to-do](${todoPageUrl()})`;
+    conv.messages.push({ role: 'user', text }, { role: 'assistant', text: reply });
+    if (!conv.title) conv.title = text.slice(0, 70);
+    if (state.mode === 'page') await bindConvToTab(conv, tab);
+    state.selection = '';
+    input.value = ''; autosize(); renderChips();
+    await saveConversation(conv);
+    if (state.conv === conv) renderConversation();
+    return;
+  }
+
+  // « /sujets » : ouvre la page de suivi de sujets, sans passer par le modèle.
+  if (skill?.local === 'topics' && !state.attachments.length) {
+    input.value = ''; autosize(); renderChips();
+    return openPage(chrome.runtime.getURL('topics/topics.html'));
+  }
+
+  // « /compact » : la conversation est remplacée, pour le modèle, par son résumé.
+  if (skill?.local === 'compact' && !state.attachments.length) return compactConversation(conv, skill, rest);
+
+  let ctx;
+  try {
+    ctx = await gatherContext(skill);
+  } catch (e) {
+    ctx = { blocks: '', labels: [] };
+    console.warn('Contexte indisponible', e);
+  }
+  const request = skill ? [skillPrompt(skill, state.settings), rest].filter(Boolean).join('\n\n') : rest;
+  const full = [ctx.blocks, request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
+  const images = state.attachments.filter((a) => a.kind === 'image').map((a) => a.dataUrl);
+  // Tableau blanc Confluence : les auteurs des post-it ne se lisent que sur l'image.
+  if (!images.length && tab?.active && boardCapture(state.settings, tab.url)) {
+    try { images.push(await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 85 })); } catch (e) { console.warn('Capture du tableau blanc impossible', e); }
+  }
+  const api = images.length
+    ? [{ type: 'text', text: full }, ...images.map((url) => ({ type: 'image_url', image_url: { url } }))]
+    : full;
+
+  conv.messages.push({ role: 'user', text, api, ctx: ctx.labels, images, ...meta });
+  onQueued?.();
+  if (!conv.title) conv.title = (text || 'Pièces jointes').slice(0, 70);
+  if (state.mode === 'page') {
+    conv.pageTitle ||= tab?.title || '';
+    await bindConvToTab(conv, tab);
+  }
+  state.mentions = []; state.attachments = []; state.selection = '';
+  if (typeof raw !== 'string' || raw === input.value.trim()) { input.value = ''; autosize(); }
+  renderChips();
+  // Conversation de comptes rendus : elle garde le modèle choisi pour eux dans les réglages.
+  if (meta?.crMeeting && !conv.modelProvider && !conv.messages.some((m) => m.role === 'user' && !m.crMeeting)) {
+    const crModel = taskModel(state.settings, 'cr');
+    if (crModel) { Object.assign(conv, { model: crModel, modelProvider: state.settings.provider }); syncModelPicker(); }
+  }
+  const todo = skill?.id === 'todo';
+  await complete(conv, started, { prepare: todo ? openWorkTabs : undefined, task: todo ? 'todo' : undefined });
+}
+
+/**
+ * /todo : annonce d'abord les sources consultées (étapes visibles), puis ouvre en arrière-plan les onglets Teams et
+ * Outlook s'il n'y en a pas (réglage todoTabs, vrai par défaut). Si l'un reste sur la page de connexion Microsoft,
+ * Mia le dit dans le chat et attend que l'utilisateur s'y connecte (voir waitForLogin).
+ */
+async function openWorkTabs(msg, paint, { conv, signal } = {}) {
+  const { recMeetings = [] } = await chrome.storage.local.get('recMeetings');
+  // Réunions que recorded_meeting_actions lira : pas encore parcourues, des 14 derniers jours.
+  const recorded = recMeetings.filter((m) => !m.todoScanned && m.status === 'done' && m.startedAt > Date.now() - 14 * 86400000 && m.segments?.length).length;
+  for (const source of todoSources(state.settings || {}, { recorded })) addStep(msg, `Source : ${source}`);
+  paint();
+  if (state.settings?.todoTabs === false) return;
+  // Microsoft 365 ou Work IQ disponible : pas d'onglet d'avance ; s'il tombe en panne, les outils d'onglet en ouvrent
+  // un à la demande (lib/context.js). Dans tous les cas, ceux que Mia ouvre sont refermés en fin de tâche.
+  const st = state.settings || {};
+  if (serviceOn(st, 'm365') || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
+  const missing = [];
+  const login = [];
+  for (const kind of ['teams', 'outlook']) {
+    if (!(await chrome.tabs.query({})).some((t) => WORK_TABS[kind].match.test(t.url || ''))) missing.push(kind);
+  }
+  await Promise.all(missing.map(async (kind) => {
+    const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} en arrière-plan`, { state: 'run' });
+    paint();
+    const r = await ensureWorkTab(kind).catch(() => null);
+    finishStep(step, { ok: !!r?.tab, result: r?.tab ? '' : r?.login ? 'connexion à faire' : 'pas chargé' });
+    if (r?.login) login.push({ kind, tabId: r.tabId });
+    paint();
+  }));
+  // Connexion demandée : on bascule sur l'onglet concerné, sans attendre que l'utilisateur le cherche.
+  if (login.length) await showTab(login[0].tabId);
+  if (login.length && conv && signal) await waitForLogin(conv, msg, login, signal);
+}
+
+/**
+ * Onglets Teams/Outlook restés sur la page de connexion : carte dans la réponse en cours, qui attend que
+ * l'utilisateur se connecte. Elle se ferme d'elle-même quand les onglets arrivent sur l'application, ou quand il
+ * répond (« C'est bon », un message tapé dans la saisie, « Ignorer »).
+ */
+function waitForLogin(conv, msg, login, signal) {
+  const names = login.map((l) => WORK_TABS[l.kind].label).join(' et ');
+  const title = `Connexion à ${names} nécessaire`;
+  const step = addStep(msg, `En attente de la connexion à ${names}`, { state: 'run' });
+  msg.status = 'En attente de votre connexion…';
+  const asked = Date.now();
+  const note = notifyAsk(conv, { title, heading: 'Mia attend votre connexion' }).catch(() => null);
+  const stop = new AbortController();
+  return new Promise((resolve) => {
+    const show = el('button', { textContent: 'Voir l’onglet' });
+    const skip = el('button', { textContent: 'Ignorer', title: `Continuer sans ${names}` });
+    const ok = el('button', { className: 'primary', textContent: 'C’est bon' });
+    const card = el('div', { className: 'confirm' },
+      el('strong', { textContent: title }),
+      el('p', { className: 'note', textContent: `Pour mettre à jour vos tâches, connectez-vous à ${names} dans ${login.length > 1 ? 'les onglets ouverts' : 'l’onglet ouvert'} par Mia, puis dites-le-moi : je continue dès que c’est bon.` }),
+      el('div', { className: 'confirm-bar' }, skip, show, ok));
+    const finish = (done) => {
+      if (!msg.confirmNode) return;
+      stop.abort();
+      note.then(clearAsk);
+      signal.removeEventListener('abort', onAbort);
+      if (conv.loginWait === onTyped) delete conv.loginWait;
+      msg.waited = (msg.waited || 0) + Date.now() - asked;
+      msg.confirmNode = null;
+      msg.status = '';
+      finishStep(step, { ok: done, result: done ? 'connecté' : 'sans connexion' });
+      renderLive(conv);
+      resolve(done);
+    };
+    const onAbort = () => finish(false);
+    const onTyped = () => finish(true);
+    const connected = new Set();
+    // Affiche le prochain onglet encore sur la page de connexion.
+    show.addEventListener('click', async () => {
+      const next = login.find((l) => !connected.has(l.tabId)) || login[0];
+      const tab = await chrome.tabs.update(next.tabId, { active: true }).catch(() => null);
+      if (tab) chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    });
+    skip.addEventListener('click', () => finish(false));
+    ok.addEventListener('click', () => finish(true));
+    signal.addEventListener('abort', onAbort);
+    conv.loginWait = onTyped;
+    // Connexion détectée (tous les onglets arrivés sur l'application) : la carte se ferme seule.
+    Promise.all(login.map((l) => waitWorkTab(l.kind, l.tabId, stop.signal).then((done) => { if (done) connected.add(l.tabId); return done; })))
+      .then((all) => { if (all.every(Boolean)) finish(true); });
+    msg.confirmNode = card;
+    renderLive(conv);
+  });
+}
+
+/** Résume la conversation ; les échanges précédents restent affichés mais ne sont plus envoyés au modèle. */
+async function compactConversation(conv, skill, focus) {
+  input.value = ''; autosize();
+  const kept = modelMessages(conv).filter((m) => !m.error);
+  if (!kept.some((m) => !m.compact)) {
+    messagesEl.append(assistantNode({ role: 'assistant', text: 'Rien à compacter pour l’instant.', error: true }));
+    return scrollToEnd(true);
+  }
+  const msg = { role: 'assistant', text: '', steps: ['Compactage de la conversation'] };
+  conv.live = msg;
+  conv.abort = new AbortController();
+  const { signal } = conv.abort;
+  if (state.conv === conv) renderConversation();
+  const transcript = kept.map((m) => (m.compact
+    ? `Résumé des échanges précédents :\n${m.text}`
+    : `${m.role === 'user' ? 'Utilisateur' : 'Mia'} : ${m.text}${m.ctx?.length ? `\n(contexte joint : ${m.ctx.join(', ')})` : ''}`)).join('\n\n');
+  const request = [skillPrompt(skill, state.settings), focus && `Consigne de l'utilisateur pour ce résumé : ${focus}`, `<conversation>\n${transcript}\n</conversation>`].filter(Boolean).join('\n\n');
+  try {
+    await state.providerReady?.catch(() => {});
+    const turn = await chatTurn({
+      model: turnModel(conv) || undefined, signal, tools: [],
+      messages: [{ role: 'user', content: request }],
+      onDelta: (_, text) => { msg.text = text; renderLive(conv); },
+    });
+    msg.text = turn.text.trim();
+    if (!msg.text) throw new Error('Le modèle a renvoyé un résumé vide : rien n’a été compacté.');
+    addUsage(msg, turn.usage);
+    Object.assign(msg, { compact: true, at: Date.now(), steps: [], api: `Résumé des échanges précédents (conversation compactée à la demande de l'utilisateur) :\n\n${msg.text}` });
+    conv.messages.push(msg);
+    // CLI Copilot : sa session garde tout l'historique ; la suivante repartira du résumé.
+    acpSessions.delete(conv.id);
+    delete conv.acpSessionId;
+    await saveConversation(conv);
+  } catch (e) {
+    msg.text = signal.aborted ? 'Compactage interrompu : la conversation est inchangée.' : e.message || String(e);
+    msg.error = true;
+  }
+  conv.abort = null;
+  conv.live = null;
+  if (state.conv !== conv) return;
+  renderConversation();
+  if (msg.error) { messagesEl.append(assistantNode(msg)); scrollToEnd(true); }
+}
+
+// ---------- Lecture à voix haute d'une réponse ----------
+// Voix locale de l'ordinateur seulement (jamais une voix en ligne), celle choisie dans les réglages sinon la plus
+// naturelle ; la réponse entière, découpée en phrases. Un second clic (ou une autre lecture) arrête.
+let reading = null; // { button, handle }
+function stopReading() {
+  if (!reading) return;
+  const { button, handle } = reading;
+  reading = null;
+  handle?.stop();
+  button.classList.remove('on');
+  button.replaceChildren(icon('speaker'));
+  button.title = 'Lire à voix haute';
+}
+function readAloud(msg, button) {
+  const was = reading?.button;
+  stopReading();
+  if (was === button) return;
+  button.classList.add('on');
+  button.replaceChildren(icon('stop'));
+  button.title = 'Arrêter la lecture';
+  const entry = { button, handle: null };
+  reading = entry;
+  entry.handle = speakText(msg.text, state.settings, {
+    onEnd: () => { if (reading === entry) { entry.handle = null; stopReading(); } },
+    onError: (message) => { if (message) showBanner(message); },
+  });
+}
+
+// ---------- Précisions envoyées pendant que Mia travaille ----------
+// Elles attendent dans conv.queued (affichées « en attente »), puis sont données au modèle à la prochaine étape
+// (entre deux appels d'outils, ou jointes au résultat d'un outil de Mia en mode Copilot CLI). Celles qui n'ont pas
+// pu être lues partent comme message suivant à la fin de la réponse ; après un arrêt, elles reviennent dans la saisie.
+function queuePrecision(conv, raw) {
+  const text = String(raw || '').trim();
+  if (!text) return;
+  (conv.queued ||= []).push(text);
+  if (typeof raw !== 'string' || raw === input.value) { input.value = ''; autosize(); }
+  if (state.conv === conv) renderConversation();
+  // Mia attendait une connexion (Teams, Outlook) : le message de l'utilisateur vaut « c'est bon ».
+  conv.loginWait?.();
+}
+/** Retire les précisions en attente et les range dans la conversation, avant la réponse en cours. */
+function takePrecisions(conv) {
+  const texts = conv.queued?.splice(0) || [];
+  if (!texts.length) return '';
+  for (const text of texts) conv.messages.push({ role: 'user', text, precision: true, api: `Précision de l'utilisateur, envoyée pendant ta réponse : ${text}` });
+  if (state.conv === conv) renderConversation();
+  return texts.join('\n');
+}
+
+/**
+ * Modèle propre à la conversation (comptes rendus : conv.model, choisi avec le fournisseur conv.modelProvider), ou
+ * null si elle suit le sélecteur du chat. '' = modèle par défaut de l'agent local.
+ */
+const convModel = (conv) => (conv?.modelProvider && conv.modelProvider === state.settings?.provider ? conv.model || '' : null);
+/** Modèle d'un échange : celui de la fonction (`task`), sinon celui de la conversation, sinon le sélecteur du chat. */
+const turnModel = (conv, task) => (task && taskModel(state.settings, task)) || (convModel(conv) ?? ($('model').value || ''));
+
+/** Sélecteur du chat : le modèle de la conversation affichée si elle a le sien, sinon celui du chat. */
+function syncModelPicker() {
+  const select = $('model');
+  const own = convModel(state.conv);
+  if (own !== null) {
+    if (![...select.options].some((o) => o.value === own)) select.append(el('option', { value: own, textContent: own }));
+    select.value = own;
+  } else if (select.dataset.own) {
+    const saved = state.settings?.model?.[state.settings.provider] ?? '';
+    if ([...select.options].some((o) => o.value === saved)) select.value = saved;
+  }
+  select.dataset.own = own !== null ? '1' : '';
+  select.title = own !== null ? 'Modèle de cette conversation de comptes rendus (le changer ne vaut que pour elle)' : '';
+}
+
+// Boucle de réponse : le modèle peut enchaîner plusieurs recherches avant de répondre.
+// started : envoi de la question (pour le temps de réponse affiché, en option, sous la réponse).
+/** `prepare(msg, paint)` : travail fait avant le modèle, montré en étapes (ex. onglets Teams et Outlook de /todo). */
+async function complete(conv, started = Date.now(), { prepare, task } = {}) {
+  const msg = { role: 'assistant', text: '', steps: [] };
+  conv.live = msg;
+  conv.abort = new AbortController();
+  const { signal } = conv.abort;
+  if (state.conv === conv) renderConversation();
+  // La question s'affiche tout de suite ; le modèle choisi n'est connu qu'une fois la liste chargée.
+  await state.providerReady?.catch(() => {});
+  const model = turnModel(conv, task);
+  // Nom du groupe des onglets Teams/Outlook que Mia ouvrirait pendant cette réponse.
+  setWorkTabsTitle(task === 'todo' ? 'Mia · To-do' : 'Mia · Recherche');
+  if (prepare) await prepare(msg, () => renderLive(conv), { conv, signal }).catch((e) => console.warn('Préparation', e));
+
+  let prior = '';
+  let latest = '';
+  let scheduled = false;
+  const paint = () => {
+    scheduled = false;
+    msg.text = splitMemories(prior + latest).text;
+    renderLive(conv);
+  };
+  let memories = [];
+  try {
+    // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
+    const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
+    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName });
+    const selfDir = selfImproveDir(settings, await devMode);
+    const system = await buildSystemPrompt(settings, {
+      selfImprove: selfImprovePrompt(selfDir),
+      global: conv.mode === 'global',
+      tabs: await chrome.tabs.query({}), // la liste complète n'est donnée au modèle qu'en chat global
+      activeTabId: state.activeTab?.id,
+      tools: toolkit.names,
+    });
+    let tools = toolkit.defs;
+    const messages = [
+      { role: 'system', content: system },
+      ...modelMessages(conv).map((m) => ({ role: m.role, content: m.api ?? m.text })),
+    ];
+    const viaCli = settings.provider === 'copilot-cli';
+    if (viaCli) {
+      // CLI Copilot : c'est elle qui enchaîne les appels d'outils, Mia les exécute à sa demande.
+      latest = await completeWithCopilotCli({
+        conv, msg, system, toolkit, signal, paint, model,
+        onText: (text) => { latest = text; if (!scheduled) { scheduled = true; requestAnimationFrame(paint); } },
+      });
+    }
+    for (let step = 0; step < MAX_STEPS && !viaCli; step++) {
+      latest = '';
+      msg.status = step ? 'Le modèle lit les résultats…' : 'Demande envoyée au modèle, en attente de sa réponse…';
+      renderLive(conv);
+      const ask = () => chatTurn({
+        model: model || undefined,
+        signal,
+        messages,
+        tools,
+        // Au dernier tour, on impose une réponse plutôt qu'une recherche de plus.
+        toolChoice: step === MAX_STEPS - 1 ? 'none' : undefined,
+        initiator: step ? 'agent' : 'user',
+        onDelta: (_, text) => { latest = text; msg.status = ''; if (!scheduled) { scheduled = true; requestAnimationFrame(paint); } },
+      });
+      let turn;
+      try {
+        turn = await ask();
+      } catch (e) {
+        // Certains modèles n'acceptent pas les outils : on retombe sur un chat simple.
+        if (step !== 0 || e.status !== 400 || !tools.length) throw e;
+        tools = [];
+        msg.note = 'Ce modèle ne sait pas utiliser les outils de recherche : réponse sans recherche.';
+        turn = await ask();
+      }
+      latest = turn.text;
+      addUsage(msg, turn.usage);
+      if (!turn.toolCalls.length) break;
+      prior += turn.text ? `${turn.text}\n\n` : '';
+      latest = '';
+      messages.push({ role: 'assistant', content: turn.text || null, tool_calls: turn.toolCalls, raw: turn.raw });
+      const calls = await Promise.all(turn.toolCalls.map(async (call) => {
+        let args = {};
+        try { args = JSON.parse(call.function.arguments || '{}'); } catch { /* arguments illisibles */ }
+        return { name: call.function.name, args, confirm: await toolkit.confirmation(call.function.name, args) };
+      }));
+      const results = new Array(calls.length);
+      // Les lectures partent en parallèle ; les créations passent une à une par la validation de l'utilisateur.
+      await Promise.all(calls.map(async (c, i) => {
+        if (c.confirm) return;
+        const step = addStep(msg, await toolkit.label(c.name, c.args), { detail: `${c.name} ${asJson(c.args)}`, state: 'run' });
+        msg.status = `${step.text}…`;
+        paint();
+        results[i] = await toolkit.run(c.name, c.args);
+        finishStep(step, { ok: !/^Erreur/.test(results[i]), result: results[i] });
+      }));
+      for (const [i, c] of calls.entries()) {
+        if (!c.confirm) continue;
+        msg.status = 'En attente de votre validation…';
+        const approved = await askConfirmation(conv, msg, c.confirm, c.args, signal);
+        if (signal.aborted) break;
+        if (!approved) {
+          results[i] = "Annulé par l'utilisateur : rien n'a été créé. Ne réessaie pas ; demande-lui ce qu'il souhaite modifier.";
+          continue;
+        }
+        const step = addStep(msg, `${await toolkit.label(c.name, approved)}${msg.trustedRun ? ` (autorisé : ${msg.trustedRun})` : ''}`, { detail: `${c.name} ${asJson(approved)}`, state: 'run' });
+        delete msg.trustedRun;
+        msg.status = `${step.text}…`;
+        paint();
+        results[i] = await toolkit.run(c.name, approved);
+        finishStep(step, { ok: !/^Erreur/.test(results[i]), result: results[i] });
+      }
+      if (signal.aborted) throw new DOMException('Interrompu', 'AbortError');
+      turn.toolCalls.forEach((call, i) => messages.push({ role: 'tool', tool_call_id: call.id, content: results[i] }));
+      const precision = takePrecisions(conv);
+      if (precision) messages.push({ role: 'user', content: `Précision de l'utilisateur, envoyée pendant ta réponse (à prendre en compte pour la suite) : ${precision}` });
+    }
+    const split = splitMemories(prior + latest);
+    msg.text = split.text || '_(réponse vide)_';
+    memories = split.memories;
+    if (memories.length && settings.memoryEnabled) {
+      await addMemories(memories);
+      msg.note = [msg.note, `🧠 Mémorisé : ${memories.join(' · ')}`].filter(Boolean).join(' ');
+    }
+  } catch (e) {
+    if (signal.aborted) {
+      msg.text = splitMemories(prior + latest).text;
+      msg.note = 'Réponse interrompue.';
+    } else {
+      msg.text = e.message || String(e);
+      msg.error = true;
+      msg.needsAuth = !!e.needsAuth;
+    }
+  }
+  conv.abort = null;
+  conv.live = null;
+  // Onglets Teams/Outlook ouverts par Mia pendant la réponse (to-do, ou outil de lecture en cours de chat) : refermés,
+  // et leur groupe avec eux.
+  closeOpenedWorkTabs();
+  delete conv.crApproved; // « Oui, publier » ne vaut que pour la réponse qui suit
+  delete msg.status; delete msg.statusSeen; delete msg.statusAt;
+  for (const st of msg.steps) if (typeof st === 'object') { if (st.state === 'run') st.state = msg.error ? 'err' : 'ok'; delete st.at; }
+  // Temps de réponse, sans l'attente des validations de l'utilisateur.
+  msg.took = Math.max(0, Date.now() - started - (msg.waited || 0));
+  delete msg.waited;
+  if (msg.error) {
+    // Une erreur est affichée mais n'est ni renvoyée au modèle ni conservée.
+    await followUpPrecisions(conv, { stopped: true });
+    if (state.conv === conv) {
+      renderConversation();
+      messagesEl.append(assistantNode(msg));
+      scrollToEnd(true);
+    }
+    return;
+  }
+  msg.api = msg.text;
+  conv.messages.push(msg);
+  if (!state.deletedConvs.has(conv.id)) await saveConversation(conv);
+  if (state.conv === conv) renderConversation();
+  await followUpPrecisions(conv, { stopped: signal.aborted });
+  if (!signal.aborted) await crAfterReply(conv, msg);
+}
+
+/** Fin de réponse : les précisions pas encore lues partent comme message suivant (ou reviennent dans la saisie après un arrêt ou une erreur). */
+async function followUpPrecisions(conv, { stopped = false } = {}) {
+  if (!conv.queued?.length) return;
+  const texts = conv.queued.splice(0);
+  if (stopped || state.conv !== conv) {
+    if (state.conv === conv) { input.value = [texts.join('\n'), input.value.trim()].filter(Boolean).join('\n'); autosize(); renderConversation(); }
+    return;
+  }
+  conv.messages.push({ role: 'user', text: texts.join('\n') });
+  await complete(conv);
+}
+
+// ---------- CLI Copilot (ACP) : c'est Copilot qui mène la boucle, avec les outils de Mia ----------
+
+// Liaisons avec la CLI, gardées ouvertes tant que le panneau l'est. Le modèle étant une option de lancement, une
+// fonction à modèle propre (comptes rendus, /todo) a sa liaison : au plus ACP_MAX, la moins récemment utilisée
+// (et inoccupée) refermée au-delà. Chaque liaison garde les sessions ayant reçu les consignes de Mia (primed) et
+// les outils de Mia annoncés à leur ouverture (tools : la CLI ne les relit pas).
+const ACP_MAX = 2;
+let acpPool = [];                // liaisons, de la moins à la plus récemment utilisée
+const acpConnecting = new Map(); // clé d'options -> liaison en cours d'ouverture
+const acpSessions = new Map();   // id de conversation -> { client, id } : session ACP de son dernier échange
+
+// Activité de la CLI traduite pour l'utilisateur : nature de l'outil (ACP « kind »).
+const ACP_KINDS = { read: 'Lecture', edit: 'Modification', delete: 'Suppression', move: 'Déplacement', search: 'Recherche', execute: 'Commande', fetch: 'Accès web', think: 'Réflexion' };
+const acpText = (content) => (content || []).map((c) => c?.content?.text || c?.text || (c?.type === 'diff' ? `diff ${c.path || ''}` : '')).filter(Boolean).join('\n');
+
+const acpOptions = async (model) => ({ ...cliOptions(state.settings, model), ...selfImproveOptions(state.settings, await devMode) });
+
+function closeAcp(client) {
+  client.close();
+  acpPool = acpPool.filter((c) => c !== client);
+  for (const [id, s] of acpSessions) if (s.client === client) acpSessions.delete(id);
+}
+
+async function getAcp(model) {
+  const options = await acpOptions(model);
+  const key = JSON.stringify(options);
+  const base = JSON.stringify({ ...options, model: '' });
+  // Réglages changés (autres que le modèle) : les liaisons lancées avec les anciens ne servent plus.
+  for (const c of [...acpPool]) if (c.closed || (c.base !== base && !c.busy)) closeAcp(c);
+  const found = acpPool.find((c) => c.key === key);
+  if (found) { acpPool = [...acpPool.filter((c) => c !== found), found]; return found; }
+  if (acpConnecting.has(key)) return acpConnecting.get(key);
+  const opening = (async () => {
+    const client = await new AcpClient().connect(options);
+    Object.assign(client, { key, base, fresh: true, busy: 0, primed: new Set(), tools: new Map() });
+    for (const c of acpPool.filter((c) => !c.busy).slice(0, Math.max(0, acpPool.length + 1 - ACP_MAX))) closeAcp(c);
+    acpPool.push(client);
+    return client;
+  })().finally(() => acpConnecting.delete(key));
+  acpConnecting.set(key, opening);
+  return opening;
+}
+
+async function completeWithCopilotCli({ conv, msg, system, toolkit, signal, onText, paint, model = '', retried = false }) {
+  const cli = cliName(state.settings);
+  const status = (text) => { msg.status = text; paint(); };
+  status(`Démarrage de ${cli}…`);
+  const client = await getAcp(model);
+  if (client.fresh) { client.fresh = false; addStep(msg, `Lancement de ${cli}`, { tech: true, detail: asJson(await acpOptions(model)) }); }
+  client.busy++;
+  try { return await cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status }); } finally { client.busy--; }
+}
+
+async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status }) {
+  client.setTools(toolkit.defs);
+  // Jauge : part estimée des consignes et des outils de Mia ; coût de la requête (multiplicateur du modèle).
+  conv.ctxParts = { system: estimateTokens(String(system || '').length), tools: estimateTokens(JSON.stringify(toolkit.defs).length) };
+  // Exécution d'un outil de Mia demandé par la CLI, avec validation pour les créations.
+  client.onToolCall = async (name, args) => {
+    const confirm = await toolkit.confirmation(name, args || {});
+    let finalArgs = args;
+    if (confirm) {
+      status('En attente de votre validation…');
+      finalArgs = await askConfirmation(conv, msg, confirm, args, signal);
+      if (!finalArgs) return "Annulé par l'utilisateur : rien n'a été créé. Ne réessaie pas ; demande-lui ce qu'il souhaite modifier.";
+    }
+    const step = addStep(msg, `${await toolkit.label(name, finalArgs)}${msg.trustedRun ? ` (autorisé : ${msg.trustedRun})` : ''}`, { detail: `${name} ${asJson(finalArgs)}`, state: 'run' });
+    delete msg.trustedRun;
+    status(`${step.text}…`);
+    const out = await toolkit.run(name, finalArgs);
+    finishStep(step, { ok: !/^Erreur/.test(out), result: out });
+    status(`${cli} lit le résultat…`);
+    // Précision envoyée pendant le travail : la CLI ne peut rien recevoir en cours de réponse, sauf par ce résultat.
+    const precision = takePrecisions(conv);
+    return precision ? `${out}\n\n[Précision de l'utilisateur, envoyée pendant ta réponse : à prendre en compte pour la suite]\n${precision}` : out;
+  };
+
+  const history = modelMessages(conv).map((m) => ({ role: m.role, content: m.api ?? m.text }));
+  const last = history[history.length - 1];
+  const shellWrite = !!client.options?.shellWrite;
+  const entry = acpSessions.get(conv.id);
+  // Échange précédent mené sur une autre liaison (autre modèle) : nouvelle session ici, qui reçoit l'historique.
+  const moved = !!entry && entry.client !== client;
+  let sessionId = moved ? undefined : entry?.id;
+  if (moved) acpSessions.delete(conv.id);
+  let prefix = '';
+  // Outils de Mia changés depuis l'ouverture de la session (réglage coché, service activé) : la CLI ne relit
+  // pas la liste, on repart d'une session neuve qui reçoit l'historique.
+  const toolsKey = toolkit.names.join(',');
+  const toolsChanged = !!sessionId && client.tools.has(sessionId) && client.tools.get(sessionId) !== toolsKey;
+  if (toolsChanged) {
+    acpSessions.delete(conv.id);
+    sessionId = undefined;
+    addStep(msg, 'Outils de Mia modifiés : nouvelle session', { tech: true });
+  }
+  // Conversation reprise d'une session Copilot existante : on la recharge (la CLI garde son historique).
+  if (!sessionId && conv.acpSessionId && client.canLoad && !toolsChanged && !moved) {
+    status('Reprise de la session…');
+    try {
+      await client.loadSession(conv.acpSessionId, conv.acpCwd);
+      sessionId = conv.acpSessionId;
+      acpSessions.set(conv.id, { client, id: sessionId });
+    } catch { /* session introuvable (autre machine, supprimée…) : repli sur une session neuve */ }
+  }
+  if (!sessionId) {
+    status(`Ouverture d'une session ${cli} (chargement des connecteurs)…`);
+    const session = await client.newSession();
+    sessionId = session.sessionId;
+    addStep(msg, `Session ${cli} ouverte`, { tech: true, detail: `sessionId : ${sessionId}` });
+    acpSessions.set(conv.id, { client, id: sessionId });
+    if (session.models.length) await saveCliModels(cliEngine(state.settings), session.models);
+    // Modèle choisi par la CLI quand Mia laisse « par défaut » (coût des requêtes premium dans la jauge).
+    if (session.currentModel) conv.cliModel = session.currentModel;
+    // Une session neuve ne connaît ni les consignes de Mia ni les échanges précédents.
+    prefix = sessionPreamble(system, history.slice(0, -1), { shellWrite });
+    client.primed.add(sessionId);
+  }
+  // Session reprise : elle a son historique, mais pas encore les consignes ni les outils de Mia.
+  if (!client.primed.has(sessionId)) {
+    prefix = sessionPreamble(system, [], { shellWrite });
+    client.primed.add(sessionId);
+  }
+  client.tools.set(sessionId, toolsKey);
+  status(`Demande envoyée à ${cli}, en attente de sa réponse…`);
+  const calls = new Map(); // toolCallId -> étape
+  let thought = null;
+  const own = new Set(toolkit.names);
+  // Connecteurs GitHub pas chargés à temps par la CLI (démarrage à froid) : réponse annulée avant que le modèle
+  // ne travaille, puis reprise une fois dans une CLI relancée, où ils se chargent.
+  const ctl = new AbortController();
+  const onAbort = () => ctl.abort();
+  signal.addEventListener('abort', onAbort);
+  let late = false;
+  // Page Confluence mise à jour par un connecteur : largeur lue avant l'écriture, rétablie après si elle a changé.
+  const width = widthGuard(state.settings);
+  const pages = new Map();
+  const names = new Map(); // toolCallId -> nom annoncé de l'outil
+  const watchPage = (u) => {
+    const name = `${u.title || ''} ${names.get(u.toolCallId) || ''}`;
+    const id = u.rawInput && UPDATE_PAGE.test(name) && /confluence|atlassian|page/i.test(name) ? pageIdOf(u.rawInput) : '';
+    if (id && !pages.has(u.toolCallId)) { pages.set(u.toolCallId, id); width.before(id); }
+  };
+  const restoreWidth = async (toolCallId) => {
+    const id = pages.get(toolCallId);
+    if (!id) return;
+    pages.delete(toolCallId);
+    try {
+      const done = await width.after(id);
+      if (done) { addStep(msg, `Confluence : largeur de la page rétablie (${done === 'fixed-width' ? 'largeur fixe' : done})`, { state: 'ok' }); paint(); }
+    } catch (e) { addStep(msg, 'Confluence : largeur de la page non rétablie', { state: 'err', detail: e.message }); paint(); }
+  };
+  const { text, stopReason, usage } = await client.prompt(sessionId, toAcpBlocks(last.content, prefix), {
+    signal: ctl.signal,
+    // Après l'annulation pour relance, la CLI répond « Info: Operation cancelled by user » : rien à montrer.
+    onText: (t) => { if (late) return; if (msg.status) msg.status = ''; onText(t); },
+    // Ce que fait la CLI elle-même (connecteurs MCP, lecture, web, commandes), traduit en étapes.
+    onActivity: (u) => {
+      // Occupation exacte du contexte, annoncée par la CLI à chaque tour.
+      if (u.sessionUpdate === 'usage_update' && u.size) { conv.cliContext = { used: u.used || 0, size: u.size }; if (state.conv === conv) renderMeter(); return; }
+      if (u.sessionUpdate === 'tool_call') {
+        const title = u.title || u.kind || 'Action';
+        // Les outils de Mia ont déjà leur étape (onToolCall) : « list_tabs », « mia: list_tabs », « mia-list_tabs »…
+        const bare = title.split(/[\s:/]+/).filter(Boolean).at(-1)?.replace(/^mia[-_]/, '');
+        if (own.has(title) || own.has(bare)) return;
+        const kind = ACP_KINDS[u.kind];
+        const step = addStep(msg, `${kind && !title.startsWith(kind) ? `${kind} : ` : ''}${title}`, {
+          // Nom d'outil interne sans phrase (« ToolSearch », « view ») : étape technique.
+          tech: /^[\w.:-]+$/.test(title),
+          state: u.status === 'completed' ? 'ok' : u.status === 'failed' ? 'err' : 'run',
+          detail: [u.rawInput && asJson(u.rawInput), ...(u.locations || []).map((l) => l.path)].filter(Boolean).join('\n'),
+        });
+        if (u.toolCallId) { calls.set(u.toolCallId, step); names.set(u.toolCallId, title); watchPage(u); }
+        status(`${cli} : ${step.text}…`);
+      } else if (u.sessionUpdate === 'tool_call_update') {
+        const step = calls.get(u.toolCallId);
+        if (!step) return;
+        if (u.title) step.text = `${ACP_KINDS[u.kind] ? `${ACP_KINDS[u.kind]} : ` : ''}${u.title}`;
+        if (u.rawInput && !step.detail) step.detail = clipDetail(asJson(u.rawInput));
+        watchPage(u);
+        if (u.status === 'completed') restoreWidth(u.toolCallId);
+        if (u.status === 'completed' || u.status === 'failed') {
+          finishStep(step, { ok: u.status === 'completed', result: acpText(u.content) || (u.rawOutput && asJson(u.rawOutput)) || '' });
+          status(`${cli} continue…`);
+        } else paint();
+      } else if (u.sessionUpdate === 'plan') {
+        const entries = (u.entries || []).map((e) => `${e.status === 'completed' ? '[x]' : '[ ]'} ${e.content}`);
+        const plan = msg.steps.find((x) => x?.tech && x.text.startsWith('Plan'));
+        if (plan) { plan.text = `Plan (${entries.length} étapes)`; plan.detail = clipDetail(entries.join('\n')); } else addStep(msg, `Plan (${entries.length} étapes)`, { tech: true, detail: entries.join('\n') });
+        status(`${cli} prépare un plan…`);
+      } else if (u.sessionUpdate === 'mia_warning') {
+        if (CONNECTORS_LATE.test(u.text) && !retried && !msg.text) { late = true; ctl.abort(); return; }
+        // Avertissement de la CLI (connecteurs indisponibles…) : à part, et non collé en tête de la réponse.
+        const known = CONNECTORS_LATE.test(u.text)
+          ? 'Connecteurs GitHub indisponibles pour cette réponse (les serveurs MCP locaux restent utilisables)' : '';
+        addStep(msg, known || `${cli} : avertissement`, { state: 'err', detail: u.text });
+      } else if (u.sessionUpdate === 'agent_thought_chunk' && u.content?.text) {
+        thought ||= addStep(msg, 'Réflexion', { tech: true });
+        thought.detail = clipDetail(`${thought.detail || ''}${u.content.text}`);
+        if (!msg.text) status(`${cli} réfléchit…`);
+      }
+    },
+    // Une demande d'autorisation concerne un outil propre à Copilot (lecture de fichier, accès web…).
+    // « Autoriser pour cette conversation » : le même type de demande (cliTrust : commandes, fichiers hors du dossier,
+    // écriture, site, ou outil MCP « serveur-outil ») passe ensuite sans carte jusqu'à la fin de la conversation.
+    onPermission: async (toolCall) => { const t = cliTrust(toolCall); const view = permissionPreview(toolCall.rawInput); return !!(await askConfirmation(conv, msg, {
+      title: `${cliName(state.settings)} demande une autorisation`,
+      publish: CREATE_PAGE.test(`${toolCall.toolName || ''} ${toolCall.title || ''}`),
+      action: 'Autoriser une fois',
+      // Contenu à écrire (compte rendu à publier…) en entier et lisible, pas tronqué dans le JSON.
+      fields: [{ key: 'title', label: 'Action demandée', long: true }, ...(view.text ? [{ key: 'preview', label: 'Contenu', long: true, show: () => view.text }] : [])],
+      trust: t.key,
+      trustButton: 'Autoriser pour cette conversation',
+      trustChip: t.label,
+      trustHint: `« ${t.label} » passe sans validation jusqu'à la fin de cette conversation`,
+    }, { title: `${toolCall.title || toolCall.kind || 'Action'}${view.rest && Object.keys(view.rest).length ? `\n${JSON.stringify(view.rest, null, 1).slice(0, 1500)}` : ''}` }, signal)); },
+  }).finally(() => signal.removeEventListener('abort', onAbort));
+  if (late && !signal.aborted) {
+    addStep(msg, `Connecteurs GitHub pas encore chargés : relance de ${cli}`, { tech: true });
+    onText('');
+    closeAcp(client);
+    return completeWithCopilotCli({ conv, msg, system, toolkit, signal, onText, paint, model, retried: true });
+  }
+  if (signal.aborted) throw new DOMException('Interrompu', 'AbortError');
+  if (stopReason === 'refusal') throw new Error('Copilot a décliné cette demande.');
+  addUsage(msg, usage);
+  // Requête premium : multiplicateur du modèle choisi (connu une fois la session ouverte).
+  const used = (await cachedCliModels(cliEngine(state.settings))).find((m) => m.id === (model || conv.cliModel || ''));
+  if (used?.cost != null && !msg.premium) msg.premium = used.cost;
+  return text;
+}
+
+// Affiche le brouillon d'une création (modifiable) et attend la décision de l'utilisateur.
+// Renvoie les arguments éventuellement corrigés, ou null en cas d'annulation.
+// ---------- Notification : Mia attend une validation (carte qui n'est pas sous les yeux) ----------
+const askNotes = new Map(); // identifiant de notification → conversation
+async function cardInSight(conv) {
+  if (state.conv !== conv || document.visibilityState !== 'visible') return false;
+  const win = await chrome.windows.get(state.windowId).catch(() => null);
+  return !!win?.focused;
+}
+async function notifyAsk(conv, confirm) {
+  if (state.settings?.notifyAsk === false || await cardInSight(conv)) return null;
+  const id = `mia-ask:${crypto.randomUUID()}`;
+  askNotes.set(id, conv);
+  chrome.notifications.create(id, {
+    type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), priority: 2, requireInteraction: true,
+    title: confirm.heading || 'Mia attend votre validation', message: `${confirm.title}${conv.title ? `\n${conv.title}` : ''}`.slice(0, 200),
+  }, () => void chrome.runtime.lastError);
+  return id;
+}
+function clearAsk(id) {
+  if (!id) return;
+  askNotes.delete(id);
+  chrome.notifications.clear(id, () => void chrome.runtime.lastError);
+}
+// Clic : retour au panneau (son onglet, sa fenêtre) et à la conversation qui attend.
+chrome.notifications.onClicked.addListener(async (id) => {
+  const conv = askNotes.get(id);
+  if (!conv) return;
+  const ownTab = Number(new URLSearchParams(location.search).get('tab')) || (state.fullPage ? (await chrome.tabs.getCurrent())?.id : null);
+  if (ownTab) chrome.tabs.update(ownTab, { active: true }).catch(() => {});
+  chrome.windows.update(state.windowId, { focused: true }).catch(() => {});
+  if (state.conv !== conv && conv.live) await setMode('global', { conv });
+  clearAsk(id);
+});
+
+// ---------- Jauge d'usage (réglage « Afficher l'occupation du contexte ») ----------
+const pct = (r) => `${Math.round(r * 100)} %`;
+const level = (r) => (r >= 0.9 ? ' full' : r >= 0.7 ? ' warn' : '');
+const fmtNb = (n) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
+function renderMeter() {
+  const btn = $('ctx-meter');
+  const on = !!state.settings?.usage?.meter;
+  btn.hidden = !on;
+  if (!on) { $('ctx-pop').hidden = true; return; }
+  const u = contextUsage(state.conv, state.settings, $('model').value);
+  btn.className = `icon ctx-meter${level(u.ratio)}`;
+  btn.querySelector('.fill').style.strokeDasharray = `${Math.max(1, u.ratio * 100)} 100`;
+  btn.title = `Contexte : ${u.estimated ? '≈ ' : ''}${fmtNb(u.used)} / ${fmtNb(u.window)} tokens (${pct(u.ratio)})`;
+  if (!$('ctx-pop').hidden) fillMeterPop();
+}
+async function fillMeterPop({ refresh = false } = {}) {
+  const pop = $('ctx-pop');
+  const u = contextUsage(state.conv, state.settings, $('model').value);
+  const bar = (r) => el('div', { className: `bar${level(r)}` }, Object.assign(el('span'), { style: `width:${Math.round(r * 100)}%` }));
+  const conv = state.conv;
+  // Compactage direct (comme « /compact » sans consigne), dès qu'il y a des échanges envoyés au modèle.
+  const compactSkill = state.skills?.find((s) => s.local === 'compact') || builtinSkill('compact');
+  const compact = el('button', { className: 'primary', textContent: 'Compacter la conversation', title: 'Résume la conversation : les échanges restent lisibles, le modèle repart du résumé.' });
+  compact.addEventListener('click', () => { pop.hidden = true; compactConversation(conv, compactSkill, ''); });
+  const canCompact = !conv.abort && !conv.live && modelMessages(conv).some((m) => !m.compact && !m.error);
+  // CLI : contexte exact, découpé (consignes et outils de Mia estimés, le reste est la conversation et ce qu'ajoute la CLI).
+  const parts = u.exact && conv.ctxParts ? [
+    ['Consignes de Mia', Math.min(conv.ctxParts.system, u.used), 'sys'],
+    ['Outils de Mia', Math.min(conv.ctxParts.tools, Math.max(0, u.used - conv.ctxParts.system)), 'tools'],
+  ] : [];
+  if (parts.length) {
+    parts.push(['Conversation et outils de la CLI', Math.max(0, u.used - parts[0][1] - parts[1][1]), 'msgs'], ['Libre', Math.max(0, u.window - u.used), 'free']);
+  }
+  const seg = (list) => el('div', { className: 'bar seg' }, ...list.map(([, n, cls]) => Object.assign(el('span', { className: cls }), { style: `width:${(n / u.window) * 100}%` })));
+  const legend = (list) => el('div', { className: 'legend' }, ...list.map(([name, n, cls]) => el('div', { className: 'li' },
+    el('i', { className: cls }), el('span', { textContent: `${name} ${pct(n / u.window)}` }), el('b', { textContent: formatTokens(n).replace(' tokens', '') }))));
+  const ctx = el('section', {},
+    el('h4', { textContent: `Contexte de la conversation : ${pct(u.ratio)}` }), parts.length ? seg(parts) : bar(u.ratio),
+    el('div', { className: 'sub', textContent: u.exact ? `${fmtNb(u.used)} tokens sur ${fmtNb(u.window)}, annoncés par ${cliName(state.settings)}.` : `${u.estimated ? 'Environ ' : ''}${fmtNb(u.used)} tokens sur ${fmtNb(u.window)}${u.estimated ? ' (estimation : le fournisseur ne donne pas le compte exact)' : ''}. Fenêtre supposée du modèle.` }),
+    ...(parts.length ? [legend(parts)] : []),
+    ...(canCompact ? [el('div', { className: 'row' }, compact)] : []));
+  // Tokens et requêtes premium de la conversation (rapportés par le fournisseur).
+  const done = [...conv.messages, ...(conv.live ? [conv.live] : [])].filter((m) => m.role === 'assistant');
+  const sum = (k) => done.reduce((n, m) => n + (m.tokens?.[k] || 0), 0);
+  const premium = done.reduce((n, m) => n + (m.premium || 0), 0);
+  const session = sum('input') || sum('output') || premium ? el('section', {},
+    el('h4', { textContent: 'Cette conversation' }),
+    ...(premium ? [el('div', { className: 'sub', textContent: `${fmtNb(premium)} requête${premium > 1 ? 's' : ''} premium (multiplicateur du modèle, par demande)` })] : []),
+    ...(sum('input') || sum('output') ? [el('div', { className: 'sub', textContent: `Entrée : ${formatTokens(sum('input'))}${sum('cached') ? ` (dont ${formatTokens(sum('cached'))} en cache)` : ''} · sortie : ${formatTokens(sum('output'))}${sum('thought') ? ` (dont ${formatTokens(sum('thought'))} de réflexion)` : ''}` })] : [])) : null;
+  // Forfait : Copilot (API de GitHub) ou Claude Code (commande /usage de l'agent) ; rien de lisible pour les autres.
+  const s = state.settings;
+  const copilot = s.provider === 'copilot-cli' && s.copilotCli?.engine !== 'claude';
+  if (s.provider === 'copilot-cli' && !copilot) {
+    const box = el('section', {}, el('h4', { textContent: 'Forfait Claude' }), el('div', { className: 'sub', textContent: 'Lecture auprès de Claude Code…' }));
+    pop.replaceChildren(ctx, ...(session ? [session] : []), box);
+    const q = await claudeUsage(s, { refresh });
+    if (pop.hidden || !box.isConnected) return;
+    const again = el('button', { textContent: 'Actualiser' });
+    again.addEventListener('click', () => fillMeterPop({ refresh: true }));
+    const head = `Forfait Claude${q.plan ? ` ${q.plan}` : ''}`;
+    if (q.error || !q.limits.length) {
+      box.replaceChildren(el('h4', { textContent: head }), el('div', { className: 'sub', textContent: q.error
+        ? `Indisponible : ${q.error}`
+        : 'Claude Code ne donne pas de limites d’abonnement (connexion par clé d’API, ou version de Claude Code trop ancienne).' }),
+      el('div', { className: 'row' }, again));
+      return;
+    }
+    const time = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' });
+    const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    const when = (d) => (!d ? '' : d.toDateString() === new Date().toDateString() ? `Réinitialisation à ${time.format(d)}` : `Réinitialisation le ${day.format(d)}`);
+    box.replaceChildren(el('h4', { textContent: head }),
+      ...q.limits.flatMap((l) => [
+        el('div', { className: 'quota-limit' }, el('span', { textContent: l.label }), el('b', { textContent: pct(l.ratio) })), bar(l.ratio),
+        ...(l.reset ? [el('div', { className: 'sub', textContent: when(l.reset) })] : []),
+      ]),
+      el('div', { className: 'sub', textContent: `Lu à ${time.format(q.at)}.` }),
+      el('div', { className: 'row' }, again));
+    return;
+  }
+  if (!copilot) {
+    const who = s.provider === 'copilot-cli' ? 'Claude Code' : s.provider === 'anthropic' ? 'l’API Claude' : 'ce fournisseur';
+    pop.replaceChildren(ctx, ...(session ? [session] : []), el('section', {}, el('h4', { textContent: 'Forfait' }),
+      el('div', { className: 'sub', textContent: `Mia ne peut pas lire la consommation de ${who} : aucune API ne la donne.` })));
+    return;
+  }
+  const quotaBox = el('section', {}, el('h4', { textContent: 'Forfait GitHub Copilot' }), el('div', { className: 'sub', textContent: 'Chargement…' }));
+  pop.replaceChildren(ctx, ...(session ? [session] : []), quotaBox);
+  const q = await copilotQuota(state.settings, { refresh });
+  if (!q) { quotaBox.replaceChildren(el('h4', { textContent: 'Forfait GitHub Copilot' }), el('div', { className: 'sub', textContent: 'Indiquez un jeton GitHub dans Réglages → Personnalisation pour suivre vos requêtes premium du mois.' })); return; }
+  if (q.error) { quotaBox.replaceChildren(el('h4', { textContent: 'Forfait GitHub Copilot' }), el('div', { className: 'sub', textContent: `Indisponible : ${q.error}.` })); return; }
+  const r = Math.min(1, q.used / q.limit);
+  const again = el('button', { textContent: 'Actualiser' });
+  again.addEventListener('click', () => fillMeterPop({ refresh: true }));
+  quotaBox.replaceChildren(el('h4', { textContent: `Forfait GitHub Copilot : ${pct(r)}` }), bar(r),
+    el('div', { className: 'sub', textContent: q.reset
+      ? `${fmtNb(q.used)} crédits premium sur ${fmtNb(q.limit)}${q.plan ? ` (Copilot ${q.plan.charAt(0).toUpperCase()}${q.plan.slice(1)})` : ''}, remis à zéro le ${new Date(q.reset).toLocaleDateString('fr-FR')} ; lu à ${new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' }).format(q.at)}.`
+      : `${fmtNb(q.used)} requêtes premium sur ${fmtNb(q.limit)} ce mois-ci (à ${new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' }).format(q.at)}).` }),
+    el('div', { className: 'row' }, again));
+}
+$('ctx-meter').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const pop = $('ctx-pop');
+  pop.hidden = !pop.hidden;
+  if (!pop.hidden) fillMeterPop();
+});
+// Chemin du clic (et non sa cible) : « Actualiser » est remplacé pendant le clic, sa cible n'est alors plus dans la fenêtre.
+document.addEventListener('click', (e) => { if (!e.composedPath().some((n) => n.id === 'ctx-pop' || n.id === 'ctx-meter')) $('ctx-pop').hidden = true; });
+
+// ---------- Confiance pour la conversation (actions dans les pages, outils de l'agent local) ----------
+// Conversation → clés de confiance (domaine où les clics passent sans validation, ou « cli:<outil> » pour un outil de
+// la CLI autorisé) et leur pastille. En mémoire seulement : la confiance s'arrête avec la conversation, la fermeture
+// du panneau ou d'un clic sur la pastille.
+const trustedSites = new Map();
+const trusts = (conv, key) => !!key && !!trustedSites.get(conv?.id)?.has(key);
+// Une autorisation : sa pastille. Plusieurs : une seule pastille « N autorisations » qui déplie leur liste
+// (une ligne chacune, avec sa croix, et « Tout retirer »), pour ne pas envahir la zone de saisie.
+let trustOpen = false;
+function renderTrust() {
+  const bar = $('trust');
+  const map = trustedSites.get(state.conv?.id) || new Map();
+  const entries = [...map];
+  bar.hidden = !entries.length;
+  if (entries.length < 2) trustOpen = false;
+  const remove = (key) => { map.delete(key); renderTrust(); };
+  const offBtn = (key, chip) => {
+    const off = el('button', { title: 'Retirer : de nouveau soumis à validation', ariaLabel: `Retirer : ${chip}` }, icon('x'));
+    off.addEventListener('click', () => remove(key));
+    return off;
+  };
+  if (entries.length === 1) {
+    const [[key, { chip, title }]] = entries;
+    bar.replaceChildren(el('span', { className: 'chip trust-chip', title }, icon('check'), el('span', { className: 'label', textContent: `Autorisé : ${chip}` }), offBtn(key, chip)));
+    return;
+  }
+  const head = el('button', { type: 'button', className: 'chip trust-chip trust-head', ariaExpanded: String(trustOpen),
+    title: trustOpen ? 'Masquer la liste' : entries.map(([, e]) => e.chip).join('\n') },
+  icon('check'), el('span', { className: 'label', textContent: `${entries.length} autorisations pour cette conversation` }));
+  head.addEventListener('click', () => { trustOpen = !trustOpen; renderTrust(); });
+  if (!trustOpen) { bar.replaceChildren(head); return; }
+  const all = el('button', { type: 'button', className: 'trust-all', textContent: 'Tout retirer' });
+  all.addEventListener('click', () => { map.clear(); renderTrust(); });
+  bar.replaceChildren(head, el('div', { className: 'trust-list' },
+    ...entries.map(([key, { chip, title }]) => el('div', { className: 'trust-row', title }, el('span', { className: 'label', textContent: chip }), offBtn(key, chip))),
+    all));
+}
+
+function askConfirmation(conv, msg, confirm, args, signal) {
+  // Brouillon de compte rendu déjà validé par « Oui, publier » : la publication qui suit passe sans seconde carte.
+  // « Oui, tout accepter » : toutes les publications de la série passent sans carte.
+  if (confirm.publish && (conv.crApproved || conv.crAutoApprove)) {
+    delete conv.crApproved;
+    return Promise.resolve({ ...args });
+  }
+  // Site de confiance pour cette conversation : l'action passe sans carte, l'étape le signale.
+  if (confirm.trust && trusts(conv, confirm.trust)) {
+    if (!confirm.trustButton) msg.trustedRun = confirm.trust;
+    return Promise.resolve({ ...args });
+  }
+  const asked = Date.now();
+  const note = notifyAsk(conv, confirm).catch(() => null);
+  return new Promise((resolve) => {
+    const inputs = confirm.fields.map((f) => {
+      const field = f.long ? el('textarea', { rows: 10 }) : el('input', { type: 'text' });
+      // Champ calculé (show) : aperçu en lecture seule, non renvoyé dans les arguments.
+      field.value = f.show ? f.show(args) : args[f.key] ?? '';
+      if (f.show) field.readOnly = true;
+      return [f, field];
+    });
+    const ok = el('button', { className: 'primary', textContent: confirm.action });
+    const cancel = el('button', { textContent: 'Annuler' });
+    // « Faire confiance » : autorise les clics suivants sur ce site sans carte, pour cette conversation.
+    const trust = confirm.trust && el('button', { className: 'trust',
+      textContent: confirm.trustButton || `${confirm.action} et faire confiance à ${confirm.trust}`,
+      title: confirm.trustHint || 'Les prochains clics sur ce site, dans cette conversation, se feront sans validation' });
+    const card = el('div', { className: 'confirm' },
+      el('strong', { textContent: confirm.title }),
+      el('p', { className: 'note', textContent: confirm.note || 'Rien n’est créé tant que vous n’avez pas validé. Vous pouvez corriger le brouillon.' }),
+      ...inputs.map(([f, field]) => el('label', {}, f.label, field)),
+      el('div', { className: 'confirm-bar' }, cancel, ...(trust ? [trust] : []), ok));
+    const finish = (value) => {
+      note.then(clearAsk);
+      signal.removeEventListener('abort', onAbort);
+      msg.waited = (msg.waited || 0) + Date.now() - asked;
+      msg.confirmNode = null;
+      renderLive(conv);
+      resolve(value);
+    };
+    const onAbort = () => finish(null);
+    ok.addEventListener('click', () => finish({ ...args, ...Object.fromEntries(inputs.filter(([f]) => !f.show).map(([f, field]) => [f.key, field.value])) }));
+    cancel.addEventListener('click', () => finish(null));
+    trust?.addEventListener('click', () => {
+      if (!trustedSites.has(conv.id)) trustedSites.set(conv.id, new Map());
+      trustedSites.get(conv.id).set(confirm.trust, confirm.trustChip
+        ? { chip: confirm.trustChip, title: confirm.trustHint }
+        : { chip: `Clics sur ${confirm.trust}`, title: `Clics autorisés sans validation sur ${confirm.trust}, pour cette conversation` });
+      renderTrust();
+      finish({ ...args });
+    });
+    signal.addEventListener('abort', onAbort);
+    msg.confirmNode = card;
+    renderLive(conv);
+  });
+}
+
+async function regenerate() {
+  const conv = state.conv;
+  if (conv.abort) return;
+  const last = conv.messages[conv.messages.length - 1];
+  if (!last) return;
+  // Après une erreur, le dernier message est celui de l'utilisateur : on relance simplement.
+  if (last.role === 'assistant') conv.messages.pop();
+  await complete(conv);
+}
+
+function setSending(on) {
+  const btn = $('btn-send');
+  btn.classList.toggle('stop', on);
+  btn.innerHTML = on
+    ? '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg>'
+    : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+  btn.title = on ? 'Arrêter' : 'Envoyer (Entrée)';
+  // Pendant la réponse, la saisie sert à préciser la demande (Entrée l'envoie à Mia, qui la lit à sa prochaine étape).
+  if (on && !input.dataset.idle) { input.dataset.idle = input.placeholder; input.placeholder = 'Préciser votre demande pendant que Mia travaille…'; }
+  else if (!on && input.dataset.idle) { input.placeholder = input.dataset.idle; delete input.dataset.idle; }
+}
+
+// ---------- Popup @ onglets et / skills ----------
+
+function closePopup() { state.popup = null; $('popup').hidden = true; }
+
+function renderPopup() {
+  const p = state.popup;
+  const box = $('popup');
+  if (!p) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!p.items.length) { box.replaceChildren(el('div', { className: 'none', textContent: 'Aucun résultat' })); return; }
+  const head = p.kind === 'fav' && p.head ? [el('div', { className: 'head', textContent: p.head })] : [];
+  const tail = p.kind === 'fav' ? [el('div', { className: 'hint', textContent: p.index >= 0 && p.guessed ? 'Entrée ouvrir · ↑ en haut : question à Mia' : '↓ choisir · Entrée ouvrir · sans choix : question à Mia' })] : [];
+  const removable = p.kind === 'fav' && !!state.settings?.favorites?.remove;
+  box.replaceChildren(...head, ...p.items.map((item, i) => {
+    if (p.confirm === i) return confirmRemoveRow(item);
+    const row = el('div', { className: `item${i === p.index ? ' sel' : ''}`, ...(item.tip ? { title: item.tip } : {}) });
+    const glyph = () => el('span', { className: 'ico' }, icon(item.svg || 'globe'));
+    if (item.favIconUrl) {
+      const img = el('img', { src: item.favIconUrl });
+      img.addEventListener('error', () => img.replaceWith(glyph()));
+      row.append(img);
+    } else row.append(glyph());
+    row.append(el('span', { className: 't', textContent: item.label }), el('small', { textContent: item.sub || '' }));
+    if (removable && item.fav) {
+      const del = el('button', { className: 'del', title: `Supprimer de ${suggestionHome(item.fav)}`, ariaLabel: 'Supprimer' }, icon('x', 'i'));
+      del.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); askRemove(i); });
+      row.append(del);
+    }
+    row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(i); });
+    return row;
+  }), ...tail);
+  box.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+}
+
+/** Ligne de confirmation à la place de la suggestion : rien n'est supprimé sans ce second clic (ou Entrée). */
+function confirmRemoveRow(item) {
+  const row = el('div', { className: 'item del-confirm', role: 'alertdialog' },
+    el('span', { className: 't', textContent: `Supprimer « ${item.label} » de ${suggestionHome(item.fav)} ?` }));
+  const yes = el('button', { className: 'danger', textContent: 'Supprimer' });
+  const no = el('button', { textContent: 'Annuler' });
+  yes.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); removeSuggestion(); });
+  no.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); state.popup.confirm = null; renderPopup(); });
+  row.append(yes, no);
+  return row;
+}
+/** Croix ou Maj+Suppr : confirmation d'abord, sauf si « Demander confirmation » est décochée (favorites.confirmRemove). */
+function askRemove(i) {
+  state.popup.confirm = i;
+  if (state.settings?.favorites?.confirmRemove === false) return removeSuggestion();
+  renderPopup();
+}
+async function removeSuggestion() {
+  const p = state.popup;
+  const item = p?.items[p.confirm];
+  if (!item?.fav) return;
+  try { await deleteSuggestion(item.fav); } catch (e) { console.warn('Suppression impossible', e); }
+  const query = input.value.trim();
+  if (query) openFavPopup(query); else closePopup();
+}
+
+async function openMentionPopup(query) {
+  const q = query.toLowerCase();
+  const taken = new Set(state.mentions.map((m) => m.tabId));
+  const tabs = (await chrome.tabs.query({})).filter(readable)
+    .filter((t) => !taken.has(t.id) && t.id !== (state.includeTab ? state.activeTab?.id : null))
+    .filter((t) => !q || `${t.title} ${t.url}`.toLowerCase().includes(q))
+    .sort((a, b) => (b.windowId === state.windowId) - (a.windowId === state.windowId) || (b.lastAccessed || 0) - (a.lastAccessed || 0))
+    .slice(0, 30)
+    .map((t) => ({ label: t.title || t.url, sub: new URL(t.url).hostname, favIconUrl: t.favIconUrl, mention: { tabId: t.id, title: t.title, url: t.url, favIconUrl: t.favIconUrl } }));
+  const items = [...tabs];
+  if (!state.mentions.some((m) => m.history) && (!q || 'historique history'.includes(q))) {
+    items.push({ label: 'Historique de navigation', sub: '7 derniers jours', svg: 'history', mention: { history: true } });
+  }
+  // Conversations Mia : les plus récentes, ou celles qui correspondent à la saisie (titre puis contenu).
+  const takenConvs = new Set(state.mentions.map((m) => m.convId).filter(Boolean));
+  const convs = (q.length >= 2
+    ? (await searchConversations(query, { limit: 8, exclude: state.conv.id })).map((r) => r.conv)
+    : (await getConversations()).filter((c) => c.id !== state.conv.id && c.messages?.length && !c.archived))
+    .filter((c) => !c.private && !takenConvs.has(c.id)).slice(0, q.length >= 2 ? 5 : 3);
+  const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+  items.push(...convs.map((c) => ({ label: c.title || 'Conversation sans titre', sub: `Conversation Mia · ${day.format(c.updatedAt || Date.now())}`, svg: 'sparkles', mention: { convId: c.id, title: c.title || 'Conversation' } })));
+  // Réunions enregistrées et transcrites : les plus récentes, ou celles dont le titre correspond à la saisie.
+  const takenMeetings = new Set(state.mentions.map((m) => m.meetingId).filter(Boolean));
+  const { recMeetings = [] } = await chrome.storage.local.get('recMeetings');
+  const meetings = recMeetings
+    .filter((m) => m.status === 'done' && m.segments?.length && !takenMeetings.has(m.id))
+    .filter((m) => !q || fold(m.title || '').includes(fold(q)))
+    .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0)).slice(0, q ? 5 : 3);
+  items.push(...meetings.map((m) => ({ label: m.title || 'Réunion sans titre', sub: `Réunion enregistrée · ${day.format(m.startedAt || Date.now())}`, svg: 'mic', mention: { meetingId: m.id, title: `Réunion « ${m.title || 'sans titre'} »` } })));
+  state.popup = { kind: 'mention', items, index: 0 };
+  renderPopup();
+}
+
+function openSkillPopup(query) {
+  const q = query.toLowerCase();
+  const items = state.skills
+    .filter((s) => !q || s.id.includes(q) || s.name.toLowerCase().includes(q))
+    .map((s) => ({ label: `/${s.id}`, sub: s.description || s.name, svg: skillIcon(s), skill: s }));
+  state.popup = { kind: 'skill', items, index: 0 };
+  renderPopup();
+}
+
+function pick(i) {
+  const item = state.popup?.items[i];
+  if (!item) return;
+  if (state.popup.kind === 'fav' && item.grant) {
+    // Demandée dans le geste de l'utilisateur (clic ou Entrée), puis les suggestions sont refaites avec ses favoris.
+    chrome.permissions.request({ permissions: ['bookmarks'] }).catch(() => false)
+      .then((ok) => { const q = input.value.trim(); if (ok && q) openFavPopup(q); });
+    return;
+  }
+  if (state.popup.kind === 'fav') {
+    closePopup();
+    // Favoris automatiques : la page choisie est retenue pour ce qui a été tapé.
+    if (item.fav && autoEnabled(state.settings)) learnShortcut(input.value, item.fav).catch(() => {});
+    if (item.conv) { input.value = ''; autosize(); showConversation(item.conv); } else if (item.fav) openFavorite(item.fav); else if (item.search && !item.url) openSearch(item.search); else openUrl(item.url);
+    return;
+  }
+  const caret = input.selectionStart;
+  const before = input.value.slice(0, caret);
+  const after = input.value.slice(caret);
+  if (state.popup.kind === 'mention') {
+    state.mentions.push(item.mention);
+    const kept = before.replace(/\s*@[^\s@]*$/, '');
+    input.value = (kept ? `${kept} ` : '') + after.trimStart();
+    input.setSelectionRange(kept ? kept.length + 1 : 0, kept ? kept.length + 1 : 0);
+    renderChips();
+  } else {
+    input.value = `/${item.skill.id} ${after.trimStart()}`;
+  }
+  closePopup();
+  input.focus();
+  autosize();
+}
+
+function updatePopupFromInput() {
+  const before = input.value.slice(0, input.selectionStart);
+  const mention = before.match(/(?:^|\s)@([^\s@]*)$/);
+  if (mention) return openMentionPopup(mention[1]);
+  const skill = before.match(/^\/([\w-]*)$/);
+  if (skill) return openSkillPopup(skill[1]);
+  // Favoris rapides et recherche Google : quelques lettres, sur une ligne, sans @ ni / au début, et seulement
+  // tant que Mia n'a pas répondu dans la conversation (ensuite, la saisie sert au chat).
+  const typed = favTyped();
+  if (typed && !favMuted.has(state.conv.id)) return openFavPopup(typed);
+  return closePopup();
+}
+// Saisie qui appelle les favoris rapides, sinon null.
+function favTyped() {
+  const typed = input.value.trim();
+  // Une question restée sans réponse (crédit épuisé, réseau…) ne compte pas : les erreurs ne sont pas conservées.
+  const fresh = !state.conv.live && !state.conv.messages.some((m) => m.role === 'assistant');
+  return favoritesEnabled(state.settings) && fresh && typed.length >= 2 && typed.length <= 60 && !/[\n@]|^\//.test(typed) ? typed : null;
+}
+// Conversations où Échap a écarté les favoris rapides (Tab les fait revenir) ; non enregistré.
+const favMuted = new Set();
+
+// ---------- Saisie ----------
+
+function autosize() {
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
+}
+
+input.addEventListener('input', () => { autosize(); updatePopupFromInput(); });
+// À l'ouverture, le panneau n'a pas sa largeur finale : le placeholder se replie sur de nombreuses lignes et fige une
+// hauteur trop grande. On recalcule quand la largeur du champ change (et à chaque changement de placeholder).
+{
+  let lastW = 0;
+  new ResizeObserver(() => { const w = input.clientWidth; if (w !== lastW) { lastW = w; autosize(); } }).observe(input);
+  new MutationObserver(autosize).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
+}
+input.addEventListener('keydown', (e) => {
+  const p = state.popup;
+  // Favoris : aucune suggestion choisie (index -1) → Entrée envoie la question au chat comme d'habitude.
+  const favIdle = p?.kind === 'fav' && p.index < 0 && e.key === 'Enter';
+  // Confirmation de suppression affichée : Entrée confirme, Échap annule (la liste reste ouverte).
+  if (p?.confirm != null) {
+    if (e.key === 'Enter') { e.preventDefault(); return removeSuggestion(); }
+    if (e.key === 'Escape') { e.preventDefault(); p.confirm = null; return renderPopup(); }
+    p.confirm = null; renderPopup();
+  }
+  if (p?.kind === 'fav' && e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace') && p.index >= 0
+    && p.items[p.index]?.fav && state.settings?.favorites?.remove) {
+    e.preventDefault(); return askRemove(p.index);
+  }
+  if (p && p.items.length && !favIdle) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = p.items.length;
+      // ↑ sur la première ligne : plus aucune choisie (Entrée envoie alors la question au chat).
+      p.index = p.index < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : p.index === 0 && e.key === 'ArrowUp' ? -1 : (p.index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+      return renderPopup();
+    }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); return pick(Math.max(0, p.index)); }
+  }
+  if (e.key === 'Escape' && p) {
+    e.preventDefault();
+    if (p.kind === 'fav') favMuted.add(state.conv.id);
+    return closePopup();
+  }
+  if (e.key === 'Tab' && !e.shiftKey && !p && favMuted.has(state.conv.id) && favTyped()) {
+    e.preventDefault();
+    favMuted.delete(state.conv.id);
+    return openFavPopup(favTyped());
+  }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  return undefined;
+});
+input.addEventListener('blur', () => setTimeout(closePopup, 150));
+
+$('btn-send').addEventListener('click', () => (state.conv.abort ? state.conv.abort.abort() : send()));
+document.querySelectorAll('#mode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('btn-mention').addEventListener('click', () => { input.focus(); openMentionPopup(''); });
+$('btn-skill').addEventListener('click', () => { input.focus(); openSkillPopup(''); });
+$('btn-settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
+$('btn-new').addEventListener('click', () => {
+  // L'ancienne conversation continue en arrière-plan si elle répond encore, et reste dans l'historique.
+  if (state.mode === 'global') state.globalConv = newConv('global');
+  else if (state.activeTab) {
+    state.tabConvs.set(state.activeTab.id, rememberConv(newConv('page')));
+  }
+  state.conv = state.mode === 'global' ? state.globalConv : state.tabConvs.get(state.activeTab?.id) || newConv('page');
+  renderConversation();
+  input.focus();
+});
+
+// ---------- Pièces jointes ----------
+
+const FILE_MAX = 200000;
+const readAs = (file, how) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(r.result);
+  r.onerror = () => reject(r.error);
+  r[how](file);
+});
+
+async function attach(files) {
+  const rejected = [];
+  for (const f of files) {
+    try {
+      if (f.type.startsWith('image/')) {
+        if (f.size > 8 * 1024 * 1024) throw new Error('image trop lourde');
+        state.attachments.push({ kind: 'image', name: f.name || 'image', dataUrl: await readAs(f, 'readAsDataURL') });
+      } else if (/\.docx$/i.test(f.name)) {
+        // Format d'export des transcriptions Teams.
+        state.attachments.push({ kind: 'text', name: f.name, text: (await docxToText(f)).slice(0, FILE_MAX) });
+      } else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        // Texte extrait dans Mia (pas de PDF scanné) : il part au modèle comme un fichier texte.
+        if (f.size > 50 * 1024 * 1024) throw new Error('PDF trop lourd');
+        const text = await pdfToText(await f.arrayBuffer());
+        state.attachments.push({ kind: 'text', name: f.name, text: text.length > FILE_MAX ? `${text.slice(0, FILE_MAX)}\n[… suite du PDF coupée : document trop long]` : text });
+      } else {
+        if (f.size > 4 * 1024 * 1024) throw new Error('fichier trop lourd');
+        const text = await readAs(f, 'readAsText');
+        // Un fichier binaire lu comme texte contient des caractères nuls.
+        if (text.includes('\u0000')) throw new Error('format non pris en charge');
+        state.attachments.push({ kind: 'text', name: f.name, text: text.slice(0, FILE_MAX) });
+      }
+    } catch (e) {
+      rejected.push(`${f.name} (${e.message})`);
+    }
+  }
+  showBanner(rejected.length ? `Non joint : ${rejected.join(', ')}. Formats acceptés : texte, .vtt, .md, .csv, .docx, .pdf, images.` : '');
+  renderChips();
+}
+
+$('btn-attach').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async (e) => { await attach([...e.target.files]); e.target.value = ''; });
+input.addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); attach(files); }
+});
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => { e.preventDefault(); attach([...(e.dataTransfer?.files || [])]); });
+// Dictée : le texte transcrit s'insère au curseur ; l'utilisateur relit avant d'envoyer.
+const placeholder = input.placeholder;
+mountDictation($('btn-dictate'), {
+  getSettings: async () => state.settings || getSettings(),
+  onText(text) {
+    const { selectionStart: a, selectionEnd: b, value } = input;
+    const before = value.slice(0, a);
+    const piece = (before && !/\s$/.test(before) ? ' ' : '') + text;
+    input.value = before + piece + value.slice(b);
+    input.selectionStart = input.selectionEnd = a + piece.length;
+    autosize();
+  },
+  onError: (message) => showBanner(`Dictée : ${message}`),
+  // Vaguelette : chaque mesure entre à droite, les barres glissent vers la gauche.
+  onLevel(level) {
+    const bars = [...$('dictate-wave').children];
+    for (let i = 0; i < bars.length - 1; i++) bars[i].style.height = bars[i + 1].style.height;
+    bars[bars.length - 1].style.height = `${Math.round(3 + level * 17)}px`;
+  },
+  onState(s) {
+    const wave = $('dictate-wave');
+    wave.hidden = s !== 'listening';
+    if (s !== 'listening') for (const bar of wave.children) bar.style.height = '';
+    input.placeholder = s === 'listening' ? 'À l’écoute… recliquez sur le micro pour arrêter' : s === 'working' ? 'Transcription…' : placeholder;
+    if (s === 'listening') { showBanner(''); input.focus(); }
+  },
+});
+
+$('btn-shot').addEventListener('click', async () => {
+  try {
+    const dataUrl = await chrome.tabs.captureVisibleTab(state.windowId, { format: 'jpeg', quality: 75 });
+    state.attachments.push({ kind: 'image', name: 'Capture de l’onglet', dataUrl });
+    renderChips();
+  } catch (e) {
+    showBanner(`Capture impossible sur cette page (${e.message}).`);
+  }
+});
+
+// ---------- Historique des conversations ----------
+
+// Reprise d'une session Copilot CLI existante (lancée dans le terminal, ou par une autre conversation).
+async function openCopilotSessions() {
+  const box = $('history-list');
+  box.replaceChildren(el('p', { className: 'note', textContent: `Recherche des sessions ${cliName(state.settings)}…` }));
+  const back = el('button', { className: 'link', textContent: '← Conversations de Mia' });
+  back.addEventListener('click', openHistory);
+  let sessions;
+  try {
+    sessions = await (await getAcp($('model').value || '')).listSessions();
+  } catch (e) {
+    box.replaceChildren(back, el('p', { className: 'note', textContent: `Impossible de lister les sessions : ${e.message}` }));
+    return;
+  }
+  const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const rows = sessions.map((s) => {
+    const row = el('div', { className: 'conv', title: s.cwd ? `Dossier : ${s.cwd}` : s.id },
+      el('span', { className: 't', textContent: s.title || `Session ${s.id.slice(0, 8)}` }),
+      el('small', { textContent: s.updatedAt ? fmt.format(s.updatedAt) : '' }));
+    row.addEventListener('click', () => resumeCopilotSession(s));
+    return row;
+  });
+  box.replaceChildren(back, ...(rows.length ? rows : [el('p', { className: 'note', textContent: `Aucune session ${cliName(state.settings)} trouvée sur cette machine.` })]));
+}
+
+async function resumeCopilotSession(s) {
+  const box = $('history-list');
+  box.replaceChildren(el('p', { className: 'note', textContent: 'Reprise de la session…' }));
+  try {
+    const client = await getAcp($('model').value || '');
+    const { messages } = await client.loadSession(s.id, s.cwd);
+    // Nouvelle conversation Mia liée à la session : les messages suivants y sont envoyés.
+    const conv = { ...newConv('global'), title: s.title || `Session ${cliName(state.settings)}`, acpSessionId: s.id, acpCwd: s.cwd || '', messages: messages.map((m) => ({ role: m.role, text: m.text })) };
+    acpSessions.set(conv.id, { client, id: s.id });
+    await saveConversation(conv);
+    $('history').hidden = true;
+    await setMode('global', { conv: { ...conv, sent: {} } });
+  } catch (e) {
+    const back = el('button', { className: 'link', textContent: `← Sessions ${cliName(state.settings)}` });
+    back.addEventListener('click', openCopilotSessions);
+    box.replaceChildren(back, el('p', { className: 'note error', textContent: e.message }));
+  }
+}
+
+/** Rouvre une conversation enregistrée (historique, ou suggestion de la barre de saisie). */
+async function showConversation(c) {
+  // Une conversation rouverte depuis l'historique s'affiche détachée des onglets.
+  await setMode('global', { conv: { ...c, sent: {} } });
+}
+
+/** Oublie une conversation supprimée ou archivée dans les objets vivants (onglets, pages, conversation affichée). */
+async function dropConversation(id, { deleted = false } = {}) {
+  const live = state.liveConvs.get(id);
+  if (deleted) {
+    state.deletedConvs.add(id);
+    live?.abort?.abort();
+    await deleteConversation(id);
+  }
+  state.liveConvs.delete(id);
+  for (const [tabId, conv] of state.tabConvs) if (conv.id === id) state.tabConvs.delete(tabId);
+  if (state.globalConv.id === id) state.globalConv = newConv('global');
+  // La conversation affichée disparaît : on repart d'une conversation vide.
+  if (state.conv.id === id) {
+    if (state.mode === 'global') state.conv = state.globalConv;
+    else await syncConversation();
+    renderConversation();
+  }
+}
+
+async function archiveConv(id, archived) {
+  await archiveConversation(id, archived);
+  for (const conv of [state.conv, state.globalConv, state.liveConvs.get(id)]) if (conv?.id === id) conv.archived = archived ? Date.now() : false;
+  if (archived) await dropConversation(id);
+}
+
+/** Renomme partout : stockage et objets vivants (sinon un enregistrement ultérieur remettrait l'ancien titre). */
+async function renameConv(id, title) {
+  title = title.replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!title) return false;
+  await renameConversation(id, title);
+  const live = [state.conv, state.globalConv, state.liveConvs.get(id), ...state.tabConvs.values()];
+  for (const conv of live) if (conv?.id === id) conv.title = title;
+  if (state.conv?.id === id) updateTabTitle();
+  return true;
+}
+
+/** Champ de saisie du nouveau titre : Entrée enregistre, Échap annule, quitter le champ enregistre. */
+function titleField(current, done) {
+  const field = el('input', { type: 'text', className: 'rename', value: current || '', ariaLabel: 'Nouveau nom de la conversation', maxLength: 120 });
+  let finished = false;
+  const finish = (save) => { if (finished) return; finished = true; done(save ? field.value : null); };
+  field.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
+  field.addEventListener('click', (e) => e.stopPropagation());
+  field.addEventListener('blur', () => finish(true));
+  setTimeout(() => { field.focus(); field.select(); });
+  return field;
+}
+
+/** Boutons Archiver / Supprimer d'une ligne de l'historique ; la suppression demande confirmation dans la ligne. */
+function convActions(c, row, refresh) {
+  const btn = (name, title, fn) => {
+    const b = el('button', { className: 'icon', title, ariaLabel: title }, icon(name));
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    return b;
+  };
+  const rename = btn('pen', 'Renommer', () => {
+    row.classList.add('renaming');
+    row.querySelector('.conv-body .t').replaceWith(titleField(c.title, async (value) => {
+      if (value != null && value.trim() !== (c.title || '')) await renameConv(c.id, value);
+      refresh();
+    }));
+  });
+  const archive = c.archived
+    ? btn('unarchive', 'Désarchiver', async () => { await archiveConv(c.id, false); refresh(); })
+    : btn('archive', 'Archiver', async () => { await archiveConv(c.id, true); refresh(); });
+  const del = btn('trash', 'Supprimer', () => {
+    const yes = el('button', { className: 'danger', textContent: 'Supprimer' });
+    const no = el('button', { textContent: 'Annuler' });
+    yes.addEventListener('click', async (e) => { e.stopPropagation(); await dropConversation(c.id, { deleted: true }); refresh(); });
+    no.addEventListener('click', (e) => { e.stopPropagation(); refresh(); });
+    row.classList.add('confirming');
+    row.replaceChildren(el('span', { className: 't', textContent: `Supprimer « ${c.title || 'Sans titre'} » ?` }), yes, no);
+    no.focus();
+  });
+  return el('span', { className: 'conv-acts' }, rename, archive, del);
+}
+
+async function openHistory(archivedView = false) {
+  const conversations = await getConversations();
+  const archived = conversations.filter((c) => c.archived);
+  const list = archivedView ? archived : conversations.filter((c) => !c.archived);
+  const refresh = () => openHistory(archivedView);
+  $('history-title').textContent = archivedView ? 'Conversations archivées' : 'Conversations';
+  const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' });
+  const resume = [];
+  if (archivedView) {
+    const b = el('button', { className: 'link', textContent: '← Conversations' });
+    b.addEventListener('click', () => openHistory());
+    resume.push(b);
+  } else {
+    if (state.settings?.provider === 'copilot-cli') {
+      const b = el('button', { id: 'resume-cli', className: 'link', textContent: `↺ Reprendre une session ${cliName(state.settings)}…` });
+      b.addEventListener('click', openCopilotSessions);
+      resume.push(b);
+    }
+  }
+  const empty = archivedView ? 'Aucune conversation archivée.' : 'Aucune conversation enregistrée.';
+  const rows = list.length ? list.map((c) => {
+    // Origine explicite : chat global, ou conversation d'une page (titre de la page et site).
+    const url = c.mode !== 'global' && (c.pageKeys || []).find(Boolean);
+    let host = '';
+    try { host = url ? new URL(url).hostname.replace(/^www\./, '') : ''; } catch {}
+    const source = c.mode === 'global' ? 'Chat global'
+      : `Page · ${[host, c.pageTitle].filter(Boolean).join(' — ') || 'page inconnue'}`;
+    const row = el('div', { className: `conv${c.mode === 'global' ? '' : ' conv-page'}`, title: c.mode === 'global' ? 'Conversation du chat global' : `Conversation de la page : ${c.pageTitle || ''}\n${url || ''}`.trim() });
+    row.append(
+      el('span', { className: 'conv-ico' }, icon(c.mode === 'global' ? 'sparkles' : 'globe')),
+      el('span', { className: 'conv-body' },
+        el('span', { className: 't', textContent: c.title || 'Sans titre' }),
+        el('small', { className: 'conv-src', textContent: source })),
+      el('small', { textContent: fmt.format(c.updatedAt) }), convActions(c, row, refresh));
+    row.filterData = { conv: c, title: fold(c.title), source };
+    row.addEventListener('click', () => { if (row.classList.contains('confirming') || row.classList.contains('renaming')) return; $('history').hidden = true; showConversation(c); });
+    return row;
+  }) : [el('p', { className: 'note', textContent: empty })];
+  const more = [];
+  if (!archivedView && archived.length) {
+    const b = el('button', { id: 'history-archived', className: 'link' }, icon('archive'), ` Archivées (${archived.length})`);
+    b.addEventListener('click', () => openHistory(true));
+    more.push(b);
+  }
+  const none = el('p', { className: 'note', textContent: 'Aucune conversation ne correspond.', hidden: true });
+  $('history-list').replaceChildren(...resume, ...rows, none, ...more);
+  $('history').hidden = false;
+  const filter = $('history-filter');
+  filter.hidden = !list.length;
+  filter.oninput = () => filterHistory(rows, none, filter.value);
+  filterHistory(rows, none, filter.value);
+}
+
+/** Filtre de l'historique : chaque mot doit figurer dans le titre ou le texte des messages (sans accents ni casse). */
+function filterHistory(rows, none, query) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const row of rows) {
+    const d = row.filterData;
+    if (!d) continue;
+    d.text ??= fold(d.conv.messages?.map((m) => m.text || '').join('\n'));
+    const ok = words.every((w) => d.title.includes(w) || d.text.includes(w));
+    row.hidden = !ok;
+    if (ok) shown++;
+    // Mot trouvé seulement dans les messages : un extrait remplace l'origine sous le titre.
+    const src = row.querySelector('.conv-src');
+    const inBody = ok && words.find((w) => !d.title.includes(w));
+    if (inBody) {
+      const raw = d.conv.messages.map((m) => m.text || '').join(' ').replace(/\s+/g, ' ');
+      const i = fold(raw).indexOf(inBody);
+      src.textContent = i < 0 ? d.source : `${i > 20 ? '…' : ''}${raw.slice(Math.max(0, i - 20), i + inBody.length + 60).trim()}`;
+      src.classList.add('snippet');
+    } else { src.textContent = d.source; src.classList.remove('snippet'); }
+  }
+  none.hidden = !words.length || shown > 0 || !rows.some((r) => r.filterData);
+}
+$('btn-history').addEventListener('click', () => { $('history-filter').value = ''; openHistory(); setTimeout(() => $('history-filter').focus()); });
+
+// Menu « ⋯ » de l'en-tête : archiver ou supprimer la conversation affichée (suppression confirmée).
+function closeConvMenu() { document.getElementById('conv-menu')?.remove(); }
+function openConvMenu() {
+  const conv = state.conv;
+  const item = (name, label, fn, cls = '') => {
+    const b = el('button', { className: `item ${cls}`.trim(), role: 'menuitem' }, icon(name), el('span', { textContent: label }));
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    return b;
+  };
+  const menu = el('div', { id: 'conv-menu', className: 'conv-menu', role: 'menu' },
+    item('pen', 'Renommer…', () => {
+      menu.replaceChildren(titleField(conv.title, async (value) => {
+        closeConvMenu();
+        if (value != null && value.trim() !== (conv.title || '')) await renameConv(conv.id, value);
+      }));
+    }),
+    conv.archived
+      ? item('unarchive', 'Désarchiver la conversation', async () => { closeConvMenu(); await archiveConv(conv.id, false); })
+      : item('archive', 'Archiver la conversation', async () => { closeConvMenu(); await archiveConv(conv.id, true); }),
+    item('trash', 'Supprimer la conversation…', () => {
+      const yes = el('button', { className: 'danger', textContent: 'Supprimer' });
+      const no = el('button', { textContent: 'Annuler' });
+      yes.addEventListener('click', async (e) => { e.stopPropagation(); closeConvMenu(); await dropConversation(conv.id, { deleted: true }); });
+      no.addEventListener('click', (e) => { e.stopPropagation(); closeConvMenu(); });
+      menu.replaceChildren(el('p', { textContent: `Supprimer définitivement « ${conv.title || 'cette conversation'} » ?` }), el('div', { className: 'row' }, no, yes));
+      no.focus();
+    }, 'warn'));
+  $('btn-conv').after(menu);
+  menu.querySelector('button').focus();
+}
+// ---------- En-tête étroit : icônes en trop dans le menu « Autres actions » ----------
+// Ordre de repli : les moins utiles d'abord ; Nouvelle conversation et ⋯ restent toujours visibles.
+const FOLD = ['btn-full', 'btn-pages', 'btn-dash', 'btn-topics', 'btn-todo', 'btn-record', 'btn-fav', 'btn-settings', 'btn-history'];
+const topbar = document.querySelector('header.topbar');
+/**
+ * Pleine page : dernière synchronisation (sauvegarde) du service choisi, à côté de la version — « synchro 18:42 »,
+ * « synchro hier », « synchro 02/12 », ou « synchro en échec ». Rien sans service de synchronisation.
+ */
+const SYNC_NAMES = { github: 'dépôt GitHub' };
+const SYNC_KEYS = { github: 'githubSyncStatus' };
+let syncRetrying = false;
+async function retrySync() {
+  const box = $('sync-age');
+  if (syncRetrying || !box.classList.contains('err')) return;
+  syncRetrying = true;
+  box.classList.remove('err');
+  box.textContent = '· synchro…';
+  try { await requestSync(); } catch { /* état relu ci-dessous */ }
+  syncRetrying = false;
+  paintSyncAge();
+}
+$('sync-age').addEventListener('click', retrySync);
+$('sync-age').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); retrySync(); } });
+async function paintSyncAge() {
+  const box = $('sync-age');
+  const { syncProvider: provider, ...all } = await chrome.storage.local.get(['syncProvider', ...Object.values(SYNC_KEYS)]);
+  const st = all[SYNC_KEYS[provider]] || {};
+  if (!SYNC_KEYS[provider] || (!st.lastSync && !st.error)) { box.hidden = true; fitTopbar(); return; }
+  const at = st.lastSync ? new Date(st.lastSync) : null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const when = !at ? '' : at >= today ? at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : at >= today - 86400000 ? 'hier' : at.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+  if (syncRetrying) return;
+  box.hidden = false;
+  box.classList.toggle('err', !!st.error);
+  box.textContent = st.error ? '· synchro en échec' : `· synchro ${when}`;
+  box.title = [at ? `Dernière synchronisation (${SYNC_NAMES[provider]}) : ${at.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : `Synchronisation (${SYNC_NAMES[provider]})`, st.error, st.error && 'Cliquer pour réessayer'].filter(Boolean).join('\n');
+  // En échec : un clic relance la synchronisation (faite par le service worker).
+  box.tabIndex = st.error ? 0 : -1;
+  box.setAttribute('role', st.error ? 'button' : 'status');
+  fitTopbar();
+}
+function fitTopbar() {
+  closeMoreMenu();
+  const more = $('btn-more');
+  for (const id of FOLD) $(id).classList.remove('overflowed');
+  more.hidden = true;
+  // La date de synchronisation puis la version (pleine page) s'effacent les premières : jamais au détriment d'un bouton.
+  $('sync-age').classList.remove('squeezed');
+  $('app-version').classList.remove('squeezed');
+  if (topbar.scrollWidth <= topbar.clientWidth) return;
+  $('sync-age').classList.add('squeezed');
+  if (topbar.scrollWidth <= topbar.clientWidth) return;
+  $('app-version').classList.add('squeezed');
+  if (topbar.scrollWidth <= topbar.clientWidth) return;
+  more.hidden = false;
+  // Seulement les icônes affichées (les modules décochés en masquent par une classe du body).
+  for (const b of FOLD.map($).filter((b) => b.offsetWidth)) {
+    b.classList.add('overflowed');
+    if (topbar.scrollWidth <= topbar.clientWidth) break;
+  }
+}
+function closeMoreMenu() { document.getElementById('more-menu')?.remove(); }
+function openMoreMenu() {
+  const items = [...topbar.querySelectorAll('.topactions .icon.overflowed')].map((b) => {
+    const item = el('button', { className: 'item', role: 'menuitem' }, b.querySelector('svg').cloneNode(true), el('span', { textContent: b.getAttribute('aria-label') }));
+    item.addEventListener('click', (e) => { e.stopPropagation(); closeMoreMenu(); b.click(); });
+    return item;
+  });
+  const menu = el('div', { id: 'more-menu', className: 'conv-menu', role: 'menu' }, ...items);
+  $('btn-more').after(menu);
+  menu.querySelector('button')?.focus();
+}
+$('btn-more').addEventListener('click', (e) => { e.stopPropagation(); if (document.getElementById('more-menu')) closeMoreMenu(); else openMoreMenu(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#more-menu')) closeMoreMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMoreMenu(); });
+new ResizeObserver(() => fitTopbar()).observe(topbar);
+// Une icône qui apparaît ou disparaît (favori, tableau de bord, ⋯ de la conversation) change la place disponible.
+const refit = new MutationObserver((recs) => { if (recs.some((r) => r.target.id !== 'btn-more')) fitTopbar(); });
+refit.observe(topbar, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+refit.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+$('btn-conv').addEventListener('click', (e) => { e.stopPropagation(); if (document.getElementById('conv-menu')) closeConvMenu(); else openConvMenu(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#conv-menu')) closeConvMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeConvMenu(); });
+$('history-close').addEventListener('click', () => { $('history').hidden = true; });
+
+// ---------- Fournisseur, modèles, bannière ----------
+
+function showBanner(text, action) {
+  const b = $('banner');
+  if (!text) { b.hidden = true; return; }
+  b.replaceChildren(text, ' ');
+  if (action) {
+    const a = el('a', { textContent: action });
+    a.addEventListener('click', () => chrome.runtime.openOptionsPage());
+    b.append(a);
+  }
+  b.hidden = false;
+}
+
+const cliModelsAsked = new Set(); // agents dont les modèles ont déjà été demandés depuis l'ouverture du panneau
+let mcpAsked = false;
+async function refreshProvider() {
+  state.settings = await getSettings();
+  const { provider } = state.settings;
+  const select = $('model');
+  const saved = state.settings.model[provider];
+  const fill = (models) => {
+    select.replaceChildren(...models.map((m) => el('option', { value: m.id, textContent: m.name })));
+    if (models.some((m) => m.id === saved)) select.value = saved;
+    select.dataset.own = '';
+    syncModelPicker();
+  };
+  const configured = provider === 'copilot-cli' ? true
+    : provider === 'anthropic' ? !!state.settings.anthropic.apiKey
+    : provider === 'models' ? !!state.settings.models.pat
+      : !!state.settings.custom.baseUrl;
+  if (!configured) {
+    fill(saved ? [{ id: saved, name: saved }] : []);
+    showBanner('Terminez la configuration du fournisseur pour commencer.', 'Ouvrir les réglages');
+    return;
+  }
+  showBanner('');
+  // Agent local dont Mia ne connaît pas encore les modèles : une session éphémère les lit en arrière-plan.
+  if (provider === 'copilot-cli') {
+    const engine = cliEngine(state.settings);
+    if (!cliModelsAsked.has(engine) && !(await cachedCliModels(engine)).length) {
+      cliModelsAsked.add(engine);
+      fetchCliModels(state.settings).catch(() => {}); // échec (agent absent, non connecté) : signalé au premier message
+    }
+    // Connecteurs MCP réellement présents (CLI Copilot ou Claude Code) : relus au plus une fois par jour, en arrière-plan et
+    // après un délai pour ne pas retarder la première question. Ils décident des destinations proposées (Notion…).
+    if (!mcpAsked && Date.now() - await mcpSeenAt(engine) > MCP_TTL) {
+      mcpAsked = true;
+      setTimeout(async () => {
+        if (Date.now() - await mcpSeenAt(engine) <= MCP_TTL) return; // un autre panneau vient de le faire
+        listMcpServers(state.settings).then((rows) => saveMcpSeen(engine, rows)).catch(() => {});
+      }, 20000);
+    }
+  }
+  try {
+    const models = await listModels();
+    fill(models.length ? models : [{ id: saved, name: saved }]);
+    if (models.length && !models.some((m) => m.id === saved)) {
+      await saveSettings({ model: { [provider]: select.value } });
+    }
+  } catch (e) {
+    fill(saved ? [{ id: saved, name: saved }] : []);
+    showBanner(e.message, e.needsAuth ? 'Ouvrir les réglages' : '');
+  }
+}
+
+$('model').addEventListener('change', () => renderMeter());
+$('model').addEventListener('change', async (e) => {
+  // Conversation de comptes rendus : le choix ne vaut que pour elle.
+  if (convModel(state.conv) !== null) {
+    state.conv.model = e.target.value;
+    if (state.conv.messages.length) await saveConversation(state.conv);
+    return;
+  }
+  state.settings = await saveSettings({ model: { [state.settings.provider]: e.target.value } });
+});
+
+// ---------- Demandes venant du reste de l'extension ----------
+
+const OWN_TAB = Number(new URLSearchParams(location.search).get('tab')) || null;
+
+async function consumePending(pending) {
+  if (!pending || pending.id === state.lastPending) return;
+  // Demande adressée au panneau d'une fenêtre : ni un autre panneau, ni un onglet Mia en pleine page ne la prend.
+  if (pending.windowId != null && pending.windowId !== state.windowId) return;
+  // Panneau propre à un onglet : seul celui de l'onglet visé la prend (un autre peut rester chargé en arrière-plan).
+  if (pending.tabId != null && OWN_TAB != null && pending.tabId !== OWN_TAB) return;
+  state.lastPending = pending.id;
+  await chrome.storage.session.remove('pending');
+  // Ancienne série de comptes rendus (retirée) restée en attente : ignorée.
+  if (pending.crBatch) return;
+  if (pending.convId) {
+    // Conversation désignée par une autre page de Mia ou une notification (routine).
+    const conv = (await getConversations()).find((c) => c.id === pending.convId);
+    if (conv) await setMode('global', { conv: { ...conv, sent: {} } });
+  } else if (pending.mode && !state.fullPage && pending.mode !== state.mode) await setMode(pending.mode);
+  // Nouvelle conversation (ex. : publication d'une transcription), pour ne pas la mêler au fil en cours,
+  // éventuellement avec un identifiant et un titre imposés (la page d'enregistrement la retrouve ensuite
+  // pour y poser des questions sur la réunion). Aussi quand le fil affiché attend une réponse : la demande
+  // y serait ignorée.
+  if (pending.fresh || (!pending.convId && state.conv.abort)) await setMode('global', { conv: { ...newConv('global'), ...(pending.newConv?.id ? { id: String(pending.newConv.id), title: String(pending.newConv.title || '') } : {}) } });
+  // Publication automatique d'un compte rendu (réglage) : pas de carte de validation pour cette conversation.
+  if (pending.crAutoApprove && pending.crMeeting) state.conv.crAutoApprove = true;
+  if (pending.selection) state.selection = pending.selection.trim().slice(0, 20000);
+  // Tâche citée depuis la page to-do (« Corriger… ») : puce au-dessus de la saisie, la correction s'écrit ensuite.
+  for (const q of Array.isArray(pending.quotes) ? pending.quotes : []) {
+    if (q?.text) state.quotes.push({ convId: state.conv.id, text: String(q.text).slice(0, 4000), action: 'fix', ...(q.todoId ? { todoId: String(q.todoId) } : {}) });
+  }
+  for (const a of pending.attachments || []) {
+    if (a?.kind === 'text' && a.text) state.attachments.push({ kind: 'text', name: String(a.name || 'Pièce jointe'), text: String(a.text).slice(0, FILE_MAX) });
+  }
+  renderChips();
+  if (pending.text && pending.autoSend) {
+    if (!state.settings) await refreshProvider();
+    const conv = state.conv;
+    const before = conv.messages.length;
+    // Compte rendu d'une réunion (« Publier sur … ») : la demande est marquée, pour la carte de validation du brouillon.
+    await send(pending.text, { meta: pending.crMeeting ? { crMeeting: String(pending.crMeeting) } : undefined });
+    // Question posée à voix haute en réunion : la réponse repart vers l'enregistreur, qui la lit.
+    if (pending.voiceReply) {
+      const reply = conv.messages.slice(before).reverse().find((m) => m.role === 'assistant' && !m.error);
+      await chrome.storage.session.set({ voiceReply: { ...pending.voiceReply, text: reply?.text || '', at: Date.now() } });
+    }
+  } else {
+    if (pending.text) { input.value = pending.text; autosize(); }
+    input.focus();
+  }
+}
+
+// ---------- Compte rendu confié au chat (publication d'une réunion) ----------
+
+/** Publication automatique : un brouillon montré dans le chat est validé d'office. */
+async function crAfterReply(conv, msg) {
+  if (!conv.crAutoApprove || conv.abort || conv.messages.at(-1) !== msg) return;
+  if (crDraftShown(conv) && state.conv === conv) {
+    conv.crApproved = Date.now();
+    return send(CR_YES);
+  }
+}
+
+// Outil de création de page (Confluence, Notion) d'un connecteur de la CLI.
+const CREATE_PAGE = /create[\w\s-]*page|createConfluence/i;
+const CR_DRAFT_MIN = 500;
+
+/**
+ * Carte Oui / Non sous un brouillon de compte rendu montré dans le chat (le modèle n'a pas appelé l'outil de
+ * publication, ou un skill lui demande de montrer le brouillon d'abord) : plus besoin d'écrire « je valide ».
+ */
+const CR_YES = 'Oui : je valide ce compte rendu, publie-le tel quel.';
+
+/** La dernière réponse est un brouillon de compte rendu pas encore publié. */
+function crDraftShown(conv) {
+  const msgs = conv.messages;
+  const last = msgs.at(-1);
+  if (conv.live || conv.abort || last?.role !== 'assistant' || last.error || String(last.text || '').length < CR_DRAFT_MIN) return false;
+  const from = msgs.findLastIndex((m) => m.crMeeting);
+  return from >= 0 && !publishedUrl(msgs.slice(from), state.settings || {});
+}
+
+function crValidateCard(conv) {
+  if (!crDraftShown(conv)) return null;
+  const yes = el('button', { className: 'primary', textContent: 'Oui, publier' });
+  const no = el('button', { textContent: 'Non, modifier' });
+  const card = el('div', { className: 'confirm cr-validate' },
+    el('strong', { textContent: 'Publier ce compte rendu ?' }),
+    el('p', { className: 'note', textContent: 'Tel qu’il est affiché ci-dessus. « Non » : dites ce qui doit changer.' }),
+    el('div', { className: 'confirm-bar' }, no, yes));
+  yes.addEventListener('click', () => {
+    if (state.conv !== conv || conv.abort) return;
+    conv.crApproved = Date.now();
+    send(CR_YES);
+  });
+  no.addEventListener('click', () => {
+    card.remove();
+    input.value = 'Non, à modifier dans le compte rendu : ';
+    autosize(); input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  });
+  return card;
+}
+
+let providerRefresh;
+chrome.storage.onChanged.addListener((changes, area) => {
+  // Un onglet Mia déjà ouvert en pleine page (nouvel onglet) laisse les demandes au panneau latéral.
+  if (area === 'session' && changes.pending?.newValue && state.started && !state.fullPage) consumePending(changes.pending.newValue);
+  if (((area === 'session' && changes.acpModels) || (area === 'local' && changes.cliModels)) && state.settings?.provider === 'copilot-cli') refreshProvider();
+  if (area === 'local') {
+    if (changes.customSkills || changes.repoSkills) getAllSkills().then((s) => { state.skills = s; });
+    // Une routine vient de déposer son résultat dans la conversation affichée.
+    const shown = state.conv;
+    if (changes.conversations && shown.routineId && !shown.live) {
+      const fresh = (changes.conversations.newValue || []).find((c) => c.id === shown.id);
+      if (fresh && fresh.messages.length !== shown.messages.length) setMode('global', { conv: { ...fresh, sent: {} } });
+    }
+    if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {
+      state.settings = fresh;
+      paintFavStar(); paintMcpSuggest(); applyDiaMode(); renderMeter();
+      if (state.fullPage && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
+    }).catch(() => {});
+    if (changes.favorites) paintFavStar();
+    // Rappel des tâches du nouvel onglet : suit la to-do tant que l'accueil est affiché.
+    if (changes.todos && state.fullPage && state.settings?.newTabTodos && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
+    const before = changes.settings?.oldValue; const after = changes.settings?.newValue;
+    const providerChanged = after && JSON.stringify([before?.provider, before?.anthropic, before?.models, before?.custom])
+      !== JSON.stringify([after.provider, after.anthropic, after.models, after.custom]);
+    if (providerChanged) { clearTimeout(providerRefresh); providerRefresh = setTimeout(refreshProvider, 300); }
+  }
+});
+
+chrome.runtime.onMessage.addListener((msg, sender, respond) => {
+  // Le service worker vérifie que le panneau de cette fenêtre est bien affiché.
+  if (msg?.type === 'mia:panel?' && msg.windowId === state.windowId && !state.fullPage) respond({ panel: true, companion: state.companion });
+  // Panneau propre à un onglet (?tab=) : seul celui de l'onglet visé se referme.
+  if (msg?.type === 'mia:panel-toggle' && msg.windowId === state.windowId && !state.fullPage && (msg.tabId == null || OWN_TAB == null || msg.tabId === OWN_TAB)) {
+    if (state.companion) chrome.windows.getCurrent().then((w) => chrome.windows.update(w.id, { focused: true }));
+    else window.close();
+  }
+  if (msg?.type === 'mia:selection' && sender.tab?.id === state.activeTab?.id) {
+    state.selection = (msg.text || '').trim();
+    renderChips();
+  }
+});
+
+chrome.tabs.onActivated.addListener((info) => { if (info.windowId === state.windowId) refreshActiveTab(); });
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  const shown = tabId === state.activeTab?.id || state.splitTabs.some((t) => t.id === tabId);
+  if ('splitViewId' in change || (shown && (change.url || change.title || change.favIconUrl))) refreshActiveTab();
+});
+chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
+
+// ---------- Démarrage ----------
+
+(async () => {
+  // Fenêtre compagne (navigateur sans panneau latéral) : elle accompagne la fenêtre nommée dans l'adresse.
+  const target = Number(new URLSearchParams(location.search).get('for')) || null;
+  state.companion = !!target;
+  state.windowId = target ?? (await chrome.windows.getCurrent()).id;
+  const self = await chrome.tabs.getCurrent();
+  // Ouvert en pleine page (et non en panneau latéral), il n'y a pas d'onglet à accompagner.
+  state.fullPage = !!self && !target;
+  document.body.classList.toggle('full', state.fullPage);
+  // Pleine page (onglet Mia) : version affichée à côté du nom, cliquable vers les nouveautés.
+  if (state.fullPage) {
+    const v = $('app-version');
+    v.textContent = `v${versionLabel(undefined, { short: true })}`;
+    v.hidden = false;
+    v.addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('changelog/changelog.html') }));
+    paintSyncAge();
+    setInterval(paintSyncAge, 60000);
+    chrome.storage.onChanged.addListener((c, area) => {
+      if (area === 'local' && (c.githubSyncStatus || c.syncProvider)) paintSyncAge();
+    });
+  }
+  // Le panneau s'ouvre toujours sur la page affichée ; le chat global se choisit ensuite.
+  state.mode = state.fullPage ? 'global' : 'page';
+  autosize();
+  state.settings = await getSettings();
+  // La liste des modèles (réseau, parfois lent) ne retarde pas une demande venue d'une autre page de Mia.
+  state.providerReady = refreshProvider();
+  [state.skills] = await Promise.all([getAllSkills(), refreshActiveTab()]);
+  applyDiaMode();
+  await setMode(state.mode);
+  // Pleine page ouverte depuis le panneau : la conversation qu'il affichait.
+  const convId = state.fullPage && new URLSearchParams(location.search).get('conv');
+  const opened = convId && (await getConversations()).find((c) => c.id === convId);
+  if (opened) await showConversation(opened);
+  state.started = true;
+  const { pending } = await chrome.storage.session.get('pending');
+  await consumePending(pending);
+  input.focus();
+  // Dépôt de skills : relu en arrière-plan si le cache date (le changement de « repoSkills » recharge la liste).
+  refreshRepoSkillsIfStale(state.settings).catch(() => {});
+})();
+
+$('btn-todo').addEventListener('click', async () => {
+  const url = todoPageUrl();
+  const [open] = await chrome.tabs.query({ url });
+  if (open) { await chrome.tabs.update(open.id, { active: true }); chrome.windows.update(open.windowId, { focused: true }); } else chrome.tabs.create({ url });
+});
+const openPage = async (url) => {
+  const [open] = await chrome.tabs.query({ url: `${url.split('?')[0]}*` });
+  if (open) { await chrome.tabs.update(open.id, { active: true }); chrome.windows.update(open.windowId, { focused: true }); } else chrome.tabs.create({ url });
+};
+$('btn-dash').addEventListener('click', () => openPage(chrome.runtime.getURL('dashboard/dashboard.html')));
+$('btn-topics').addEventListener('click', () => openPage(chrome.runtime.getURL('topics/topics.html')));
+$('btn-record').addEventListener('click', () => openPage(chrome.runtime.getURL('record/recorder.html')));
+// Pleine page : elle reprend la conversation affichée (une conversation vide ouvre un chat neuf).
+$('btn-full').addEventListener('click', () => {
+  const conv = state.conv?.messages?.length ? `?conv=${encodeURIComponent(state.conv.id)}` : '';
+  chrome.tabs.create({ url: chrome.runtime.getURL(`sidepanel/sidepanel.html${conv}`) });
+});
+// « Mes pages » : n'apparaît qu'une fois une page générée.
+$('btn-pages').addEventListener('click', () => openPage(chrome.runtime.getURL('viewer/pages.html')));
+const showPagesButton = (list) => { $('btn-pages').hidden = !list?.length; };
+chrome.storage.local.get('pages').then(({ pages }) => showPagesButton(pages));
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.pages) showPagesButton(changes.pages.newValue); });
+
+// Modules de Mia : chaque bouton n'apparaît que si son module est activé (rien d'activé = socle façon Dia).
+// Languette à gauche de la saisie (pleine page) : la faire glisser remonte ou descend la zone de saisie.
+{
+  const lift = $('lift');
+  const apply = (px) => document.body.style.setProperty('--chat-bottom', `${px}px`);
+  let drag = null;
+  lift.addEventListener('pointerdown', (e) => {
+    drag = { y: e.clientY, from: state.settings?.fullPageBottom ?? 10, px: null };
+    lift.setPointerCapture(e.pointerId); lift.classList.add('drag'); e.preventDefault();
+  });
+  lift.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    drag.px = Math.round(Math.min(Math.max(drag.from + drag.y - e.clientY, 0), innerHeight * 0.6));
+    apply(drag.px);
+  });
+  const end = async () => {
+    if (!drag) return;
+    const { px } = drag; drag = null; lift.classList.remove('drag');
+    if (px != null) state.settings = await saveSettings({ fullPageBottom: px });
+  };
+  lift.addEventListener('pointerup', end);
+  lift.addEventListener('pointercancel', end);
+  lift.addEventListener('dblclick', async () => { apply(10); state.settings = await saveSettings({ fullPageBottom: 10 }); });
+}
+
+function applyDiaMode() {
+  const on = (f) => feature(state.settings, f);
+  $('btn-dash').hidden = !state.settings?.experimental?.dashboard;
+  $('btn-topics').hidden = !state.settings?.experimental?.topics;
+  document.body.classList.toggle('no-todo', !on('todo'));
+  document.body.dataset.width = state.settings?.fullPageWidth || 'normal';
+  document.body.style.setProperty('--chat-bottom', `${state.settings?.fullPageBottom ?? 10}px`);
+}

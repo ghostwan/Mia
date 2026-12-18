@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Mia Lite — transcription de réunions</title>
+  <link rel="icon" href="../icons/icon48.png">
+  <link rel="stylesheet" href="recorder.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>✦ Mia Lite <small id="version"></small></h1>
+      <span class="spacer"></span>
+      <span id="engine" class="muted small"></span>
+    </header>
+
+    <section class="card" id="rec">
+      <div id="rec-idle">
+        <div class="row">
+          <input id="rec-title" placeholder="Titre de la réunion (facultatif)" autocomplete="off">
+          <button id="rec-start" class="primary">● Enregistrer</button>
+        </div>
+        <label>Modèle et langue <select id="rec-combo" title="Combinaisons enregistrées dans les réglages"></select></label>
+        <label class="check"><input id="opt-tab" type="checkbox"> Capter aussi le son d'un onglet (réunion Teams ou Meet dans le navigateur)</label>
+        <label class="check"><input id="opt-deferred" type="checkbox"> Transcrire à la fin plutôt qu'en direct (rien ne tourne pendant la réunion)</label>
+        <label class="check"><input id="opt-voices" type="checkbox"> Reconnaître qui parle d'après sa voix</label>
+        <div class="row group-row">
+          <label for="group">Participants enregistrés</label>
+          <select id="group" title="Groupes de participants enregistrés (ex. : cérémonies du sprint)"></select>
+          <button id="group-save" class="small">Enregistrer comme groupe</button>
+          <button id="group-delete" class="small danger" hidden>Supprimer le groupe</button>
+        </div>
+        <label for="people-chips">Participants · <svg class="mic-key" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg> voix apprise</label>
+        <div id="people-chips" class="chips"></div>
+        <textarea id="people" hidden></textarea>
+        <p id="rec-error" class="error" hidden></p>
+      </div>
+
+      <div id="rec-live" hidden>
+        <div class="row">
+          <span class="dot"></span>
+          <strong id="rec-clock">00:00</strong>
+          <span class="meter"><span id="rec-level"></span></span>
+          <span id="rec-status" class="muted small"></span>
+          <span class="spacer"></span>
+          <button id="rec-float" title="Ouvre les boutons « qui parle » dans une petite fenêtre toujours au premier plan, hors de l'onglet (pratique quand vous partagez votre navigateur)">↗ Fenêtre flottante</button>
+          <button id="rec-pause">Pause</button>
+          <button id="rec-stop" class="primary">■ Terminer</button>
+        </div>
+        <div id="rec-speakers" class="row" title="Cliquez sur la personne qui parle"></div>
+        <div id="rec-transcript" class="transcript"></div>
+        <div class="row">
+          <button id="live-copy-new" title="Copie ce qui a été transcrit depuis votre dernière copie">Copier la suite</button>
+          <button id="live-copy-all">Tout copier</button>
+          <span id="live-copied" class="muted small"></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="view" class="card" hidden>
+      <div class="row">
+        <h2 id="view-title"></h2>
+        <button id="view-rename" class="small" title="Renommer la réunion">✎ Renommer</button>
+        <span class="spacer"></span>
+        <button id="view-close" title="Fermer">✕</button>
+      </div>
+      <p id="view-status" class="muted small"></p>
+      <div class="row">
+        <button id="view-copy" class="primary">Copier la transcription</button>
+        <button id="view-download">Télécharger (.txt)</button>
+        <button id="view-transcribe" hidden>Transcrire</button>
+        <span id="view-redo" class="row" hidden>
+          <select id="view-combo" title="Modèle et langue de la nouvelle transcription"></select>
+          <button id="view-retranscribe" title="Relancer la transcription à partir du son gardé, avec le modèle et la langue choisis">Retranscrire</button>
+        </span>
+        <label class="check"><input id="opt-times" type="checkbox"> avec l'heure de chaque prise de parole</label>
+        <span id="view-copied" class="muted small"></span>
+        <span class="spacer"></span>
+        <button id="view-delete" class="danger">Supprimer</button>
+      </div>
+      <div id="view-transcript" class="transcript tall"></div>
+    </section>
+
+    <section>
+      <h2 class="section">Réunions</h2>
+      <div id="meetings"></div>
+    </section>
+
+    <details class="card" id="settings">
+      <summary><strong>⚙ Réglages et installation</strong></summary>
+      <p class="hint">La transcription tourne sur cet ordinateur (modèles NVIDIA Parakeet et Canary, ou OpenAI Whisper) : aucun son ni texte ne quitte la machine.
+        À installer une fois, dans un terminal, depuis la racine du dépôt, c'est-à-dire le dossier parent de <code>mia-lite</code> (macOS et Linux, Node 18+, Python 3.10+, environ 1 Go) :</p>
+      <p><code id="install"></code> <button id="install-copy" class="small">Copier</button></p>
+      <p class="hint">Si le moteur est déjà installé pour Mia (version complète), la commande sans <code>--transcription</code> suffit : elle autorise Mia Lite à utiliser le même moteur.</p>
+      <div class="row"><button id="test" title="Avec le modèle et la langue choisis pour le prochain enregistrement">Tester la transcription</button> <span id="test-result" class="small"></span></div>
+      <h3>Modèles et langues</h3>
+      <p class="hint">Enregistrez les combinaisons que vous utilisez ; vous choisissez ensuite l'une d'elles avant chaque enregistrement, ou pour retranscrire une réunion.</p>
+      <div id="combos"></div>
+      <div class="row combo-form">
+        <input id="combo-name" placeholder="Nom (ex. : Réunions en anglais)">
+        <input id="combo-model" spellcheck="false" placeholder="Modèle onnx-asr" list="models">
+        <input id="combo-language" placeholder="Langue (fr, en… ou vide)" style="max-width:12em">
+        <button id="combo-add">Enregistrer</button>
+        <datalist id="models"><option value="nemo-parakeet-tdt-0.6b-v3"><option value="nemo-canary-1b-v2"><option value="nemo-parakeet-tdt-0.6b-v2"><option value="whisper-base"></datalist>
+      </div>
+      <p id="combo-error" class="error small"></p>
+      <p class="hint">La langue n'est prise en compte que par Canary et Whisper ; Parakeet la devine seul. Un modèle est téléchargé la première fois qu'il sert (le test ou le premier enregistrement prend alors plus de temps).</p>
+      <h3>Modèles proposés</h3>
+      <div id="catalogue"></div>
+      <label>Garder le son <input id="keep-audio" type="number" min="0" max="365" style="width:5em"> jours
+        <span class="hint">Après transcription, pour pouvoir « Retranscrire » (environ 115 Mo par heure, sur cet ordinateur seulement). 0 : effacé dès la transcription.</span></label>
+      <label>Mon prénom <input id="user-name" placeholder="Ex. : Camille">
+        <span class="hint">Ajouté aux participants de chaque réunion.</span></label>
+      <label class="check"><input id="opt-first-names" type="checkbox"> Prénoms seulement pour les participants
+        <span class="hint">Les noms complets (agenda, saisie) sont réduits au prénom ; deux mêmes prénoms gardent l'initiale du nom (« Thomas D. »). Le nom d'une voix apprise est gardé tel quel.</span></label>
+      <h3>Voix apprises</h3>
+      <p class="hint">Mia Lite apprend une voix quand vous cliquez sur un prénom pendant l'enregistrement, ou quand vous corrigez un prénom dans la transcription juste après ; elle attribue ensuite seule les prises de parole.
+        Une empreinte vocale est une donnée biométrique : elle reste sur cet appareil, et vous devez avoir l'accord des personnes concernées.</p>
+      <div id="voices"></div>
+      <div class="row">
+        <button id="voices-export" class="small">Exporter les voix (fichier)</button>
+        <button id="voices-import" class="small">Importer des voix…</button>
+        <input id="voices-file" type="file" accept="application/json,.json" hidden>
+        <span id="voices-io" class="muted small"></span>
+      </div>
+      <p class="hint">Pour transférer les voix apprises vers Mia (ou un autre ordinateur) : exportez ici, puis importez le fichier dans les réglages de Mia. Le fichier contient des empreintes biométriques : gardez-le en lieu sûr.</p>
+    </details>
+  </main>
+  <script type="module" src="recorder.js"></script>
+</body>
+</html>

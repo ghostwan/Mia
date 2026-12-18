@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Page générée</title></head>
+<body>
+<script>
+// Page isolée (origine unique, aucun accès réseau ni aux API de l'extension) qui affiche le HTML généré.
+addEventListener('message', function once(e) {
+  if (!e.data || e.data.type !== 'mia-render') return;
+  removeEventListener('message', once);
+  var saved = JSON.stringify(e.data.state || []);
+  // Mémorise l'état des cases à cocher auprès de la page hôte.
+  var helper = '<script>(function(){var s=' + saved.replace(/</g, '\\u003c') + ';function boxes(){return [].slice.call(document.querySelectorAll("input[type=checkbox]"));}'
+    + 'function restore(){boxes().forEach(function(b,i){if(typeof s[i]==="boolean"&&b.checked!==s[i]){b.checked=s[i];b.dispatchEvent(new Event("change",{bubbles:true}));}});}'
+    + 'function start(){restore();document.addEventListener("change",function(){parent.postMessage({type:"mia-state",state:boxes().map(function(b){return b.checked;})},"*");});}'
+    + 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();})();<\/script>';
+  // Page sans contenu externe : la règle stricte d'origine (rien du réseau) est remise en tête du document.
+  // Une règle posée par <meta> s'ajoute à celle du manifeste et ne peut plus être levée par la page.
+  var html = String(e.data.html || '');
+  if (!e.data.external) {
+    var strict = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">';
+    var doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+    html = doctype ? doctype[0] + strict + html.slice(doctype[0].length) : strict + html;
+  }
+  document.open();
+  document.write(html + helper);
+  document.close();
+});
+parent.postMessage({ type: 'mia-ready' }, '*');
+</script>
+</body>
+</html>

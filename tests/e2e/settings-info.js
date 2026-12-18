@@ -1,0 +1,47 @@
+// Réglages : les explications sont repliées derrière une icône ⓘ, qui les affiche au clic.
+const { chromium } = require('playwright');
+const { EXT, ID, tmp, shot } = require('../lib');
+(async () => { const ctx = await chromium.launchPersistentContext(tmp('info'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  await p.setViewportSize({ width: 900, height: 1400 });
+  await p.goto(`chrome-extension://${ID}/options/options.html`); await p.waitForTimeout(800);
+  const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error('ECHEC', label); process.exitCode = 1; } };
+  const n = await p.$$eval('button.info', (b) => b.length);
+  check(`icônes ⓘ (${n}) :`, n > 20);
+  check('aide d\'un champ masquée :', await p.$eval('#cli-workdir', (i) => i.parentElement.querySelector('.hint').classList.contains('tip-off')));
+  await p.click('button[data-tab="model"]');
+  check('installation neuve sur la CLI Copilot :', await p.isChecked('input[name=provider][value=copilot-cli]'));
+  check('fournisseur GitHub Copilot sans la CLI retiré :', !(await p.$('input[name=provider][value=copilot]')) && !(await p.$('#exp-copilot-api')) && !(await p.$('.pane[data-provider="copilot"]')));
+  await p.click('#provider-tabs >> text=Copilot CLI');
+  const lbl = p.locator('label:has(#cli-workdir)');
+  check('aide d\'un champ cachée avant clic :', !(await lbl.locator('.hint').isVisible()));
+  await p.screenshot({ path: shot('settings-info-ferme.png'), fullPage: true });
+  await lbl.locator('button.info').click();
+  check('aide d\'un champ affichée après clic :', await lbl.locator('.hint').isVisible());
+  check('le clic sur ⓘ ne coche ni ne vide rien :', (await p.$eval('#cli-workdir', (i) => document.activeElement !== i)));
+  await p.screenshot({ path: shot('settings-info-ouvert.png'), fullPage: true });
+  const below = async (label, field) => {
+    const f = await label.locator(field).boundingBox(), h = await label.locator('.hint').boundingBox();
+    return !!f && !!h && h.y >= f.y + f.height - 1;
+  };
+  check('aide d\'un champ : sous le champ :', await below(lbl, '#cli-workdir'));
+  await lbl.locator('button.info').click();
+  check('aide repliée au second clic :', !(await lbl.locator('.hint').isVisible()));
+  // Case à cocher : l'aide s'affiche sur sa ligne, sous le libellé (et non à côté).
+  await p.click('button[data-tab="perso"]');
+  const box = p.locator('label:has(#quote-bar)');
+  await box.locator('button.info').click();
+  check('aide d\'une case à cocher : sous la case :', await box.locator('.hint').isVisible() && await below(box, '#quote-bar'));
+  await box.screenshot({ path: shot('settings-info-case.png') });
+  await p.click('button[data-tab="model"]');
+  const chk = p.locator('label.check:has(#cli-shell-write)');
+  await chk.locator('button.info').click();
+  check('case non cochée par ⓘ :', !(await p.isChecked('#cli-shell-write')));
+  check('aide de la case affichée :', await chk.locator('xpath=following-sibling::p[1]').isVisible());
+  check('commande d\'installation toujours expliquée :', await p.isVisible('text=Chrome ne peut pas lancer'));
+  check('zone de résultat non concernée :', !(await p.$eval('#test-result', (s) => s.classList.contains('tip-off'))));
+  await p.click('button[data-tab="sync"]');
+  check('avertissement toujours visible :', await p.isVisible('.hint.warn'));
+  check('erreurs de page :', errors.length === 0 || errors);
+  await ctx.close(); })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

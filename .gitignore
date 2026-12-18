@@ -1,0 +1,7 @@
+.DS_Store
+*.zip
+node_modules/
+native/mia-host-launcher.sh
+native/.venv/
+__pycache__/
+dist/

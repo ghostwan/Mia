@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Mia — enregistrement de réunion</title>
+  <link rel="icon" href="../icons/icon48.png">
+  <link rel="stylesheet" href="recorder.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>✦ Mia — enregistrement <small id="version"></small></h1>
+      <span class="spacer"></span>
+      <span id="engine" class="muted small"></span>
+    </header>
+
+    <section class="card" id="rec">
+      <div id="rec-idle">
+        <div class="row">
+          <input id="rec-title" placeholder="Titre de la réunion (facultatif)" autocomplete="off">
+          <button id="rec-start" class="primary">● Enregistrer</button>
+        </div>
+        <label>Modèle et langue <select id="rec-combo" title="Combinaisons enregistrées dans les réglages"></select></label>
+        <label class="check"><input id="opt-tab" type="checkbox"> Capter aussi le son d'un onglet (réunion Teams ou Meet dans le navigateur)</label>
+        <label class="check"><input id="opt-deferred" type="checkbox"> Transcrire à la fin plutôt qu'en direct (rien ne tourne pendant la réunion)</label>
+        <label class="check"><input id="opt-voices" type="checkbox"> Reconnaître qui parle d'après sa voix</label>
+        <div class="row group-row">
+          <label for="group">Participants enregistrés</label>
+          <select id="group" title="Groupes de participants enregistrés (ex. : cérémonies du sprint)"></select>
+          <button id="group-save" class="small">Enregistrer comme groupe</button>
+          <button id="group-delete" class="small danger" hidden>Supprimer le groupe</button>
+        </div>
+        <label for="people-chips">Participants · <svg class="mic-key" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg> voix apprise</label>
+        <div id="people-chips" class="chips"></div>
+        <textarea id="people" hidden></textarea>
+        <p id="rec-error" class="error" hidden></p>
+      </div>
+
+      <div id="rec-live" hidden>
+        <div class="row">
+          <span class="dot"></span>
+          <strong id="rec-clock">00:00</strong>
+          <span class="meter"><span id="rec-level"></span></span>
+          <span id="rec-status" class="muted small"></span>
+          <span class="spacer"></span>
+          <button id="rec-float" title="Ouvre les boutons « qui parle » dans une petite fenêtre toujours au premier plan, hors de l'onglet (pratique quand vous partagez votre navigateur)">↗ Fenêtre flottante</button>
+          <button id="rec-pause">Pause</button>
+          <button id="rec-stop" class="primary">■ Terminer</button>
+        </div>
+        <div id="rec-speakers" class="row" title="Cliquez sur la personne qui parle"></div>
+        <div id="rec-ask" class="row ask-row" hidden>
+          <span class="muted small">Questions à Mia :</span>
+          <button id="rec-ask-mode" class="small" title="Change la façon dont Mia répond pendant cette réunion"></button>
+          <span id="rec-ask-status" class="small ask-status"></span>
+        </div>
+        <div id="rec-transcript" class="transcript"></div>
+        <div class="row">
+          <button id="live-copy-new" title="Copie ce qui a été transcrit depuis votre dernière copie">Copier la suite</button>
+          <button id="live-copy-all">Tout copier</button>
+          <span id="live-copied" class="muted small"></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="view" class="card" hidden>
+      <div class="row">
+        <h2 id="view-title"></h2>
+        <button id="view-rename" class="small with-icon" title="Renommer la réunion">Renommer</button>
+        <span class="spacer"></span>
+        <button id="view-close" class="icon-btn" title="Fermer"></button>
+      </div>
+      <p id="view-status" class="muted small"></p>
+      <div class="row">
+        <button id="view-copy" class="primary">Copier la transcription</button>
+        <button id="view-download">Télécharger (.txt)</button>
+        <button id="view-transcribe" hidden>Transcrire</button>
+        <span id="view-redo" class="row" hidden>
+          <select id="view-combo" title="Modèle et langue de la nouvelle transcription"></select>
+          <button id="view-retranscribe" title="Relancer la transcription à partir du son gardé, avec le modèle et la langue choisis">Retranscrire</button>
+        </span>
+        <label class="check"><input id="opt-times" type="checkbox"> avec l'heure de chaque prise de parole</label>
+        <span id="view-copied" class="muted small"></span>
+        <span id="view-publish" class="row"></span>
+        <span class="spacer"></span>
+        <button id="view-delete" class="danger">Supprimer</button>
+      </div>
+      <div id="view-notes" class="notes"></div>
+      <div id="view-transcript" class="transcript tall"></div>
+    </section>
+
+    <section>
+      <div class="row day-nav">
+        <h2 class="section">Réunions</h2>
+        <span class="spacer"></span>
+        <button id="day-prev" type="button" class="icon-btn" title="Journée précédente avec des réunions"></button>
+        <span id="day-label"></span>
+        <button id="day-next" type="button" class="icon-btn" title="Journée suivante avec des réunions"></button>
+        <span class="day-cal-wrap">
+          <button id="day-pick" type="button" class="icon-btn" title="Aller à une journée précise" aria-haspopup="dialog"></button>
+          <div id="day-cal" class="day-cal" hidden></div>
+        </span>
+        <button id="day-today" type="button" class="small">Aujourd'hui</button>
+      </div>
+      <div id="meetings-waiting" class="row"></div>
+      <div id="meetings"></div>
+    </section>
+
+    <details class="card" id="settings" hidden><!-- affiché si la transcription n'a pas démarré sur cet ordinateur -->
+      <summary><strong>⚙ Installation et réglages</strong></summary>
+      <p class="hint">La transcription tourne sur cet ordinateur (modèles NVIDIA Parakeet et Canary, ou OpenAI Whisper) : aucun son ni texte ne quitte la machine.
+        <span id="install-intro">À installer une fois, dans un terminal, depuis le dossier de l'extension Mia (macOS et Linux, Node 18+, Python 3.10+, environ 1 Go) :</span></p>
+      <p id="install-row"><code id="install"></code> <button id="install-copy" class="small">Copier</button></p>
+      <p class="hint" id="install-lite">Si le moteur est déjà installé pour Mia (version complète), la commande sans <code>--transcription</code> suffit : elle autorise Mia Lite à utiliser le même moteur.</p>
+      <div class="row"><button id="test" title="Avec le modèle et la langue choisis pour le prochain enregistrement">Tester la transcription</button> <span id="test-result" class="small"></span></div>
+      <p class="hint">Modèles et langues, prénoms, diminutifs, voix apprises et durée du son : <a href="../options/options.html#transcription" target="_blank" rel="noopener">Réglages de Mia → Transcription</a>.</p>
+    </details>
+  </main>
+  <script type="module" src="recorder.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

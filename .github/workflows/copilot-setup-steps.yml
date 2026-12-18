@@ -1,0 +1,21 @@
+# Environnement de Copilot (agent cloud) : dépendances des tests Playwright, pour qu'il puisse les lancer.
+name: Copilot Setup Steps
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+  pull_request:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dépendances des tests
+        working-directory: tests
+        run: npm install && npx playwright install --with-deps chromium

@@ -1,0 +1,71 @@
+:root { color-scheme: light dark; --bg:#fbfaff; --panel:#fff; --text:#1c1b22; --muted:#6f6b7d; --line:#e6e2f0; --accent:#6d3df5; --soft:#f1ecfe; --danger:#b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#17161c; --panel:#201f27; --text:#ece9f5; --muted:#9c97ad; --line:#34313f; --accent:#a585ff; --soft:#2d2842; --danger:#ff8a80; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 780px; margin: 0 auto; padding: 28px 20px 80px; }
+header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+h1 { margin: 0; font-size: 24px; color: var(--accent); }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 26px 0 8px; }
+h2.late { color: var(--danger); }
+.muted { color: var(--muted); } .spacer { flex: 1; }
+button, input { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#add { display: flex; gap: 8px; }
+#add input { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 8px 10px; }
+#add-title { flex: 1; min-width: 0; }
+.add-hint { min-height: 0; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.add-hint:empty { display: none; }
+.add-hint.exists { color: var(--danger); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.filters button { border-radius: 999px; padding: 2px 11px; font-size: 12.5px; color: var(--muted); }
+.filters button.on { background: var(--soft); border-color: var(--accent); color: var(--text); }
+.todo { display: flex; gap: 10px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; }
+.todo input[type=checkbox] { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--accent); flex: none; cursor: pointer; }
+.todo .main { flex: 1; min-width: 0; }
+.todo .title { overflow-wrap: anywhere; }
+.todo.done .title { text-decoration: line-through; color: var(--muted); }
+.todo .details { color: var(--muted); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 5px; font-size: 12px; color: var(--muted); }
+.badge { border-radius: 6px; padding: 0 7px; font-weight: 600; font-size: 11.5px; background: var(--soft); color: var(--accent); }
+.badge.jira { background: #dbe8ff; color: #0b4fc4; } .badge.teams { background: #e4e1fb; color: #4b45b8; }
+.badge.reunion { background: #ffe9d1; color: #a05200; } .badge.confluence { background: #d6f1f5; color: #086b7c; }
+.badge.mail { background: #dff3e2; color: #1a6b33; } .badge.page, .badge.manuel, .badge.autre { background: var(--line); color: var(--muted); }
+@media (prefers-color-scheme: dark) { .badge.jira, .badge.teams, .badge.reunion, .badge.confluence, .badge.mail { filter: brightness(.85) saturate(1.2); } }
+.meta a { color: var(--accent); text-decoration: none; } .meta a:hover { text-decoration: underline; }
+.due.late { color: var(--danger); font-weight: 600; }
+h2.doing { color: var(--accent); }
+.todo.doing { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.meta .todo-acts { display: inline-flex; gap: 6px; margin-left: auto; }
+.meta .treat, .meta .doing { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; color: var(--accent); border-color: transparent; background: var(--soft); white-space: nowrap; }
+.meta .doing { color: var(--muted); background: none; border-color: var(--line); }
+.meta .doing.on { color: var(--accent); border-color: var(--accent); }
+.meta .treat:hover, .meta .doing:hover { border-color: var(--accent); }
+.meta .treat .i, .meta .doing .i, .meta .fix .i, .todo .del .i { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.todo .del { border: 0; background: none; color: var(--muted); padding: 0 4px; opacity: 0; }
+.todo:hover .del { opacity: 1; } .todo .del:hover { color: var(--danger); }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+#archives { margin-top: 34px; } #archives summary { cursor: pointer; color: var(--muted); }
+#archives h3 { font-size: 13px; margin: 16px 0 6px; }
+
+/* Épingler une tâche en haut de la liste */
+.meta .pin, .meta .flag, .meta .fix { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 20px; padding: 0; border-radius: 999px; color: var(--muted); background: none; border: 1px solid var(--line); }
+.meta .pin .i, .meta .flag .i, .meta .fix .i { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.meta .pin:hover, .meta .pin.on, .meta .flag:hover, .meta .fix:hover { color: var(--accent); border-color: var(--accent); }
+h2.pinned { color: var(--accent); }
+
+/* Priorité : pastille (haute / basse) et bouton drapeau */
+.prio { border-radius: 6px; padding: 0 7px; font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+.prio.high { background: #fde2e1; color: #b42318; } .prio.low { background: var(--line); color: var(--muted); }
+.meta .flag.high { color: #b42318; border-color: #b42318; } .meta .flag.high .i { fill: currentColor; }
+.meta .flag.low { border-style: dashed; }
+@media (prefers-color-scheme: dark) { .prio.high { background: #5a1d1a; color: #ffb4ab; } .meta .flag.high { color: #ffb4ab; border-color: #ffb4ab; } }
+
+/* Panneau étroit (~380 px) : en-tête sur une ligne, boutons des tâches resserrés */
+h1, #count, #refresh { white-space: nowrap; }
+@media (max-width: 420px) {
+  header { gap: 8px; } h1 { font-size: 20px; } #refresh { padding-inline: 10px; }
+  .meta .todo-acts { gap: 4px; }
+  .meta .treat .full { display: none; }
+}

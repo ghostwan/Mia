@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mes pages — Mia</title>
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Mes pages</h1>
+      <span id="count" class="muted"></span>
+      <span class="spacer"></span>
+      <label class="search"><span id="search-icon"></span><input id="filter" type="search" placeholder="Rechercher une page" aria-label="Rechercher une page"></label>
+      <button id="new" class="primary" title="Demander une nouvelle page à Mia"></button>
+    </header>
+    <section id="apps-sec" hidden>
+      <h2>Applications</h2>
+      <p id="apps-msg" class="muted" hidden></p>
+      <div id="apps-grid"></div>
+      <h2>Pages</h2>
+    </section>
+    <p id="empty" class="muted" hidden>Aucune page pour l'instant. Demandez-en une à Mia, par exemple : « fais-moi une page qui compare ces trois offres ».</p>
+    <p id="none" class="muted" hidden>Aucune page ne correspond.</p>
+    <section id="grid"></section>
+  </main>
+  <script type="module" src="pages.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

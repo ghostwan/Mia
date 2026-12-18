@@ -1,0 +1,816 @@
+#!/usr/bin/env node
+// Hôte natif de Mia : pont entre l'extension Chrome et les programmes locaux.
+//
+// 1. Un agent en mode ACP : la CLI GitHub Copilot (« copilot --acp ») ou Claude Code (adaptateur ACP
+//    « claude-agent-acp », lancé par npx s'il n'est pas installé) :
+//
+//   extension  <— native messaging —>  cet hôte  <— stdio (ACP, JSON-RPC) —>  copilot --acp
+//                                          ^
+//                                          └— HTTP local (MCP) : Copilot y appelle les outils de Mia,
+//                                             que l'hôte fait exécuter par l'extension.
+//
+// 2. La transcription locale des réunions : extension <—> cet hôte <— stdio (JSON par ligne) —> mia-transcribe.py
+//
+// Aucune dépendance : Node 18 ou plus récent suffit.
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer, get as httpGet } from 'node:http';
+import { randomBytes, createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, mkdirSync, statSync, readdirSync, readFileSync, writeFileSync, existsSync, openSync, readSync, closeSync, cpSync } from 'node:fs';
+import { tmpdir, homedir } from 'node:os';
+import { join, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { withPath, findExe, launchSpec } from './platform.mjs';
+
+// Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
+const relPath = (from, to) => relative(from, to).split(sep).join('/');
+
+const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
+// Mode « serveur statique » d'une application locale générée par Mia (lancé détaché par appsOp) : pas d'extension.
+const STATIC_DIR = arg('--serve-static');
+const copilotPath = arg('--copilot') || process.env.MIA_COPILOT_PATH || 'copilot';
+const claudeAcpPath = arg('--claude-acp') || process.env.MIA_CLAUDE_ACP_PATH || '';
+const claudePath = arg('--claude') || process.env.MIA_CLAUDE_PATH || ''; // Claude Code installé par les outils de Mia
+const CLAUDE_ACP_PACKAGE = '@agentclientprotocol/claude-agent-acp';
+const pythonPath = arg('--python') || process.env.MIA_PYTHON_PATH || '';
+const workerPath = process.env.MIA_TRANSCRIBE_WORKER || join(dirname(fileURLToPath(import.meta.url)), 'mia-transcribe.py');
+const speakPath = process.env.MIA_SPEAK_WORKER || join(dirname(fileURLToPath(import.meta.url)), 'mia-speak.py');
+
+// macOS marque « venant de Chrome » (com.apple.quarantine) tout fichier écrit par un programme que Chrome a
+// lancé, donc par cet hôte et ses enfants : paquets Python des serveurs MCP téléchargés par uvx pour la CLI
+// Copilot, environnement de la transcription… Gatekeeper refuse ensuite d'ouvrir leurs modules compilés
+// (.so), avec une alerte à chaque démarrage. On retire la marque avant de lancer ces programmes.
+//
+// Lancé par launchd (relais mia-relay.mjs, l'hôte a alors launchd pour parent), l'hôte sort de la lignée de
+// Chrome : rien n'est marqué, il n'y a rien à retirer. Ce balayage récursif (plusieurs Go de cache uv, ~30 s)
+// ne sert qu'en secours, quand Chrome lance l'hôte directement (agent launchd non installé).
+const underLaunchd = process.platform === 'darwin' && process.ppid === 1;
+
+function clearQuarantine(dirs) {
+  if (process.platform !== 'darwin' || underLaunchd) return;
+  for (const dir of dirs) {
+    if (!dir || !existsSync(dir)) continue;
+    try { spawnSync('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', dir], { stdio: 'ignore', timeout: 30000 }); } catch { /* sans gravité : l'alerte reviendra */ }
+  }
+}
+
+// ---------- Native messaging : trames « longueur sur 4 octets + JSON » ----------
+
+function send(message) {
+  const body = Buffer.from(JSON.stringify(message));
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(body.length);
+  process.stdout.write(Buffer.concat([head, body]));
+}
+
+let inbox = Buffer.alloc(0);
+if (!STATIC_DIR) process.stdin.on('data', (chunk) => {
+  inbox = Buffer.concat([inbox, chunk]);
+  while (inbox.length >= 4) {
+    const size = inbox.readUInt32LE(0);
+    if (inbox.length < 4 + size) break;
+    const raw = inbox.subarray(4, 4 + size);
+    inbox = inbox.subarray(4 + size);
+    try { onExtensionMessage(JSON.parse(raw.toString())); } catch { /* trame illisible : ignorée */ }
+  }
+});
+if (!STATIC_DIR) process.stdin.on('end', shutdown); // l'extension a fermé le port
+// Connexion coupée pendant une écriture (panneau fermé, Mia rechargée, relais arrêté) : EPIPE. Sans
+// écouteur, Node plante sans arrêter l'agent ; on s'arrête proprement à la place.
+if (!STATIC_DIR) for (const stream of [process.stdin, process.stdout]) stream.on('error', shutdown);
+
+// ---------- Serveur MCP local : les outils de Mia vus par Copilot ----------
+
+let tools = [];
+const pendingCalls = new Map();
+const token = randomBytes(24).toString('hex'); // le chemin secret tient lieu d'authentification locale
+
+async function mcp(rpc) {
+  const reply = (result) => ({ jsonrpc: '2.0', id: rpc.id, result });
+  if (rpc.id === undefined) return null; // notification
+  switch (rpc.method) {
+    case 'initialize':
+      return reply({ protocolVersion: rpc.params?.protocolVersion || '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'mia', version: '1' } });
+    case 'ping':
+      return reply({});
+    case 'tools/list':
+      return reply({ tools });
+    case 'tools/call': {
+      const id = randomBytes(8).toString('hex');
+      const result = await new Promise((resolve) => {
+        pendingCalls.set(id, resolve);
+        send({ mcpCall: { id, name: rpc.params?.name, arguments: rpc.params?.arguments || {} } });
+      });
+      return reply({ content: [{ type: 'text', text: String(result.text ?? '') }], isError: !!result.isError });
+    }
+    default:
+      return { jsonrpc: '2.0', id: rpc.id, error: { code: -32601, message: `Méthode inconnue : ${rpc.method}` } };
+  }
+}
+
+const server = createServer((req, res) => {
+  if (req.url !== `/mcp/${token}`) { res.writeHead(404).end(); return; }
+  if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }).end(); return; }
+  let body = '';
+  req.on('data', (c) => { body += c; });
+  req.on('end', async () => {
+    try {
+      const parsed = JSON.parse(body);
+      const answers = (await Promise.all([].concat(parsed).map(mcp))).filter(Boolean);
+      if (!answers.length) { res.writeHead(202).end(); return; }
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(Array.isArray(parsed) ? answers : answers[0]));
+    } catch (e) {
+      res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: e.message } }));
+    }
+  });
+});
+
+// ---------- CLI Copilot ----------
+
+let cwd = null;
+let ephemeralCwd = true; // vrai : dossier temporaire créé par Mia (à supprimer) ; faux : dossier de l'utilisateur (à garder)
+let agent = null;
+let engine = 'copilot';
+let worker = null;
+let speaker = null; // synthèse vocale locale (mia-speak.py), lancée à la première demande
+let stderrTail = '';
+let stopping = false;
+let pathDirs = []; // dossiers du PATH complété (recherche des exécutables)
+let engineVersion = ''; // version de Claude Code (moteur derrière l'adaptateur ACP)
+
+function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  for (const resolve of pendingCalls.values()) resolve({ text: 'Session interrompue.', isError: true });
+  agent?.kill();
+  worker?.kill();
+  speaker?.kill();
+  server.close();
+  try { if (cwd && ephemeralCwd) rmSync(cwd, { recursive: true, force: true }); } catch { /* dossier temporaire déjà supprimé */ }
+  setTimeout(() => process.exit(0), 200);
+}
+
+function startAgent(options = {}) {
+  // Dossier de travail : celui choisi par l'utilisateur (projets persistants, scopé à ce dossier), sinon
+  // un dossier temporaire vide — Copilot n'a alors aucun fichier de l'utilisateur sous la main.
+  const wanted = (options.workdir || '').trim();
+  if (wanted) {
+    const dir = /^~[\\/]/.test(wanted) ? join(homedir(), wanted.slice(2)) : wanted;
+    try {
+      try { if (!statSync(dir).isDirectory()) throw new Error('pas un dossier'); }
+      catch { mkdirSync(dir, { recursive: true }); } // dossier choisi mais absent : on le crée
+      cwd = dir; ephemeralCwd = false;
+    } catch (e) {
+      send({ fatal: `Dossier de travail inutilisable (${dir}) : ${e.message}. Corrigez-le dans les réglages (Copilot CLI).` });
+      shutdown(); return;
+    }
+  } else {
+    cwd = mkdtempSync(join(tmpdir(), 'mia-acp-')); ephemeralCwd = true;
+  }
+  // Chrome lance l'hôte avec un PATH minimal : on y ajoute les emplacements d'installation usuels.
+  const { env, dirs } = withPath(process.env);
+  pathDirs = dirs;
+  // Connecteurs MCP : tous ceux de la CLI (Work IQ, Atlassian, Notion, Google…) sont actifs, sauf ceux désactivés
+  // pour Mia dans les réglages, coupés au lancement, avant toute connexion OAuth. Leurs outils ne sont pas autorisés
+  // d'office : la CLI en demande l'accord, que Mia donne seule pour les lectures (lib/acp.js, mcpReadOnly).
+  const off = (options.mcpOff || []).map((n) => String(n).trim()).filter(Boolean);
+  engine = options.engine === 'claude' ? 'claude' : 'copilot';
+  if (engine === 'claude') { startClaude(env); return; }
+  const args = [
+    '--acp',
+    '--no-custom-instructions',
+    ...(options.allowAll ? ['--allow-all-tools'] : []),
+    ...off.map((n) => `--disable-mcp-server=${n}`),
+    // Les outils de Mia sont autorisés d'office. Le terminal et l'écriture de fichiers : refusés en dur
+    // seulement si l'utilisateur ne les a pas activés ; sinon la CLI demande une validation à chaque action
+    // (carte d'approbation de Mia), sauf « tout autoriser » qui les approuve d'office.
+    '--allow-tool=mia',
+    ...(options.shellWrite ? [] : ['--deny-tool=shell', '--deny-tool=write']),
+    // Dossiers accessibles en plus du dossier de travail (dépôt de Mia pour l'auto-amélioration).
+    ...addDirs(options.addDirs).map((d) => `--add-dir=${d}`),
+    ...(options.model ? ['--model', options.model] : []),
+    // Fenêtre de contexte longue (≈ 1 M de jetons au lieu de 200 000) pour les modèles qui l'acceptent.
+    ...(options.longContext ? ['--context', 'long_context'] : []),
+  ];
+  clearQuarantine([
+    join(homedir(), '.copilot/.uv-cache'), join(homedir(), '.copilot/.uv-tools'), join(homedir(), '.local/share/uv'),
+    process.env.UV_CACHE_DIR, process.env.UV_TOOL_DIR, process.env.UV_PYTHON_INSTALL_DIR,
+  ]);
+  runAgent(copilotPath, args, env, 'CLI Copilot', `CLI Copilot introuvable (« ${copilotPath} »). Installez-la, puis relancez native/install.sh.`);
+}
+
+// Claude Code : ses permissions, ses MCP et son modèle sont réglés par session (session/new), côté extension.
+function startClaude(env) {
+  // L'adaptateur utilise de préférence le « claude » installé (même version, même connexion que le terminal).
+  // Sous Windows, un « claude.cmd » (installé par npm) est remplacé par son script, que l'adaptateur sait lancer.
+  const claude = claudePath || findExe('claude', pathDirs);
+  if (claude && !env.CLAUDE_CODE_EXECUTABLE) {
+    const spec = launchSpec(claude, [], { dirs: pathDirs });
+    env.CLAUDE_CODE_EXECUTABLE = spec.shell ? claude : spec.args[0] || spec.command;
+  }
+  // Version de Claude Code lui-même (l'adaptateur ACP ne donne que la sienne) : affichée par la vérification.
+  if (env.CLAUDE_CODE_EXECUTABLE) {
+    try {
+      const v = launchSpec(env.CLAUDE_CODE_EXECUTABLE, ['--version'], { dirs: pathDirs, env });
+      const out = spawnSync(v.command, v.args, { env, shell: v.shell, windowsHide: true, timeout: 5000, encoding: 'utf8' });
+      engineVersion = /\d+\.\d+\.\d+[\w.-]*/.exec(out.stdout || '')?.[0] || '';
+    } catch { /* version inconnue : sans gravité */ }
+  }
+  const found = claudeAcpPath || findExe('claude-agent-acp', pathDirs);
+  if (found) runAgent(found, [], env, 'Claude Code', `Adaptateur Claude Code introuvable (« ${found} »).`);
+  else runAgent('npx', ['-y', CLAUDE_ACP_PACKAGE], env, 'Claude Code', `Ni « claude-agent-acp » ni « npx » trouvés : installez Node.js 22+, puis « npm install -g ${CLAUDE_ACP_PACKAGE} ».`);
+}
+
+/**
+ * Serveurs MCP de Claude Code (« claude mcp list », qui vérifie aussi leur connexion) : texte brut, analysé par
+ * l'extension (parseClaudeMcpList). Lancé depuis le dossier de travail s'il existe, pour voir aussi les serveurs
+ * du projet (.mcp.json) que verra la session.
+ */
+function claudeMcpList(req = {}) {
+  const { env, dirs } = withPath(process.env);
+  const claude = claudePath || findExe('claude', dirs);
+  if (!claude) return Promise.reject(new Error('Claude Code (« claude ») introuvable sur cet ordinateur.'));
+  let dir = homedir();
+  try { const w = expandHome(String(req.workdir || '').trim()); if (w && statSync(w).isDirectory()) dir = w; } catch { /* dossier absent : dossier personnel */ }
+  const spec = launchSpec(claude, ['mcp', 'list'], { dirs, env });
+  return new Promise((resolveList, reject) => {
+    const p = spawn(spec.command, spec.args, { cwd: dir, env, shell: spec.shell, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    const timer = setTimeout(() => { p.kill(); reject(new Error('« claude mcp list » ne répond pas (60 s).')); }, 60000);
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { out += d; });
+    p.on('error', (e) => { clearTimeout(timer); reject(e); });
+    p.on('exit', (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolveList({ text: out });
+      else reject(new Error(`« claude mcp list » a échoué (code ${code}) : ${out.trim().split('\n').pop() || ''}`.trim()));
+    });
+  });
+}
+
+function runAgent(command, args, env, name, notFound) {
+  const spec = launchSpec(command, args, { dirs: pathDirs, env });
+  agent = spawn(spec.command, spec.args, { cwd, env, shell: spec.shell, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  agent.on('error', (e) => {
+    send({ fatal: e.code === 'ENOENT' ? notFound : `Impossible de lancer ${name} : ${e.message}` });
+    shutdown();
+  });
+  agent.stderr.on('data', (d) => { stderrTail = (stderrTail + d).slice(-1500); });
+  let out = '';
+  agent.stdout.on('data', (d) => {
+    out += d;
+    let i;
+    while ((i = out.indexOf('\n')) >= 0) {
+      const line = out.slice(0, i).trim();
+      out = out.slice(i + 1);
+      if (!line) continue;
+      try { send({ acp: JSON.parse(line) }); } catch { /* sortie non JSON : ignorée */ }
+    }
+  });
+  agent.on('exit', (code) => {
+    if (!stopping) send({ fatal: `${name} s'est arrêté (code ${code}). ${stderrTail.trim().split('\n').pop() || ''}`.trim() });
+    shutdown();
+  });
+  server.listen(0, '127.0.0.1', () => {
+    send({ ready: true, cwd, mcpUrl: `http://127.0.0.1:${server.address().port}/mcp/${token}`, ...(engineVersion ? { engineVersion } : {}) });
+  });
+}
+
+// ---------- Sessions Copilot existantes (repli quand la CLI ne sait pas les lister elle-même) ----------
+
+// Début d'un fichier (les journaux de session peuvent être gros : seul le début sert au titre).
+function head(file, bytes = 65536) {
+  const fd = openSync(file, 'r');
+  try { const buf = Buffer.alloc(bytes); return buf.subarray(0, readSync(fd, buf, 0, bytes, 0)).toString('utf8'); }
+  finally { closeSync(fd); }
+}
+
+// Premier message de l'utilisateur d'un journal JSONL, quel que soit le nom exact des champs.
+function firstUserMessage(file) {
+  try {
+    for (const line of head(file).split('\n')) {
+      let e; try { e = JSON.parse(line); } catch { continue; }
+      if (!/user/i.test(String(e.type || e.role || ''))) continue;
+      const c = e.data?.content ?? e.content ?? e.text ?? e.message?.content;
+      const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => p?.text || '').join(' ') : '';
+      if (text.trim()) return text.trim().replace(/\s+/g, ' ').slice(0, 120);
+    }
+  } catch { /* journal illisible */ }
+  return '';
+}
+
+const yamlField = (text, key) => (new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(text)?.[1] || '').trim().replace(/^(['"])(.*)\1$/, '$2');
+
+function listLocalSessions() {
+  const root = join(homedir(), '.copilot', 'session-state');
+  let entries = [];
+  try { entries = readdirSync(root, { withFileTypes: true }); } catch { return []; }
+  const sessions = [];
+  for (const e of entries) {
+    const dir = e.isDirectory();
+    if (!dir && !e.name.endsWith('.jsonl')) continue;
+    const id = dir ? e.name : e.name.slice(0, -'.jsonl'.length);
+    if (!/^[\w-]+$/.test(id)) continue;
+    const path = join(root, e.name);
+    let title = ''; let cwd = ''; let updatedAt = 0;
+    try { updatedAt = statSync(path).mtimeMs; } catch { /* entrée disparue */ }
+    if (dir) {
+      try {
+        const meta = readFileSync(join(path, 'workspace.yaml'), 'utf8');
+        title = yamlField(meta, 'summary'); cwd = yamlField(meta, 'cwd');
+      } catch { /* pas de métadonnées */ }
+      try { updatedAt = Math.max(updatedAt, statSync(join(path, 'events.jsonl')).mtimeMs); } catch { /* pas de journal */ }
+    }
+    if (!title) title = firstUserMessage(dir ? join(path, 'events.jsonl') : path);
+    sessions.push({ id, title, cwd, updatedAt });
+  }
+  return sessions.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100);
+}
+
+// ---------- Dépôt de skills (clone git local, partagé avec les clients Copilot) ----------
+//
+// Un dossier par skill contenant un SKILL.md (en-tête name/description, puis les consignes), rangés dans
+// .github/skills/, sinon skills/, sinon à la racine du clone. Git est lancé sans shell, avec les
+// identifiants git habituels de l'utilisateur : l'extension ne manipule aucun jeton GitHub.
+
+const expandHome = (p) => (p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
+const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+function skillsBase(repo, { create = false } = {}) {
+  for (const sub of ['.github/skills', 'skills']) if (existsSync(join(repo, sub))) return join(repo, sub);
+  if (create) { const dir = join(repo, '.github/skills'); mkdirSync(dir, { recursive: true }); return dir; }
+  return repo;
+}
+
+function frontMatter(text) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+  if (!m) return { meta: {}, body: text.trim() };
+  const meta = {};
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = /^([\w-]+):\s*(.*)$/.exec(line);
+    if (kv) meta[kv[1]] = kv[2].trim().replace(/^(['"])(.*)\1$/, '$2');
+  }
+  return { meta, body: m[2].trim() };
+}
+
+function listRepoSkills(repo) {
+  const base = skillsBase(repo);
+  const skills = [];
+  for (const e of readdirSync(base, { withFileTypes: true })) {
+    if (!e.isDirectory() || e.name.startsWith('.')) continue;
+    const file = join(base, e.name, 'SKILL.md');
+    if (!existsSync(file)) continue;
+    const { meta, body } = frontMatter(readFileSync(file, 'utf8'));
+    if (!body) continue;
+    skills.push({ id: e.name.toLowerCase(), name: meta.name || e.name, description: meta.description || '', prompt: body,
+      ...(meta['mia-context'] ? { context: meta['mia-context'] } : {}), path: relPath(repo, file) });
+  }
+  return skills.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function git(repo, args, { full = false } = {}) {
+  return new Promise((resolve) => {
+    const p = spawn('git', ['-C', repo, ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { out += d; });
+    p.on('error', (e) => resolve({ code: -1, out: e.message }));
+    p.on('exit', (code) => resolve({ code, out: full ? out : out.trim().slice(-800) }));
+  });
+}
+
+const yamlLine = (v) => JSON.stringify(String(v || '').replace(/\s+/g, ' ').trim());
+
+async function skillsOp(req) {
+  const repo = expandHome(String(req.repo || '').trim());
+  if (!repo || !existsSync(join(repo, '.git'))) throw new Error(`« ${repo || '(vide)'} » n'est pas un clone git : clonez votre dépôt de skills puis indiquez son dossier.`);
+  if (req.op === 'list') return { skills: listRepoSkills(repo) };
+  if (req.op === 'pull') {
+    const r = await git(repo, ['pull', '--ff-only']);
+    if (r.code !== 0) throw new Error(`git pull a échoué : ${r.out}`);
+    return { skills: listRepoSkills(repo), pulled: r.out };
+  }
+  if (req.op === 'save') {
+    const s = req.skill || {};
+    const id = String(s.id || '').toLowerCase();
+    if (!SKILL_ID.test(id)) throw new Error(`Identifiant de skill invalide : « ${id} » (lettres minuscules, chiffres et tirets).`);
+    if (!String(s.prompt || '').trim()) throw new Error('Consignes du skill vides.');
+    const dir = join(skillsBase(repo, { create: true }), id);
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, 'SKILL.md');
+    const existed = existsSync(file);
+    writeFileSync(file, `---\nname: ${yamlLine(s.name || id)}\ndescription: ${yamlLine(s.description)}\n${s.context ? `mia-context: ${yamlLine(s.context)}\n` : ''}---\n\n${String(s.prompt).trim()}\n`);
+    const rel = relPath(repo, file);
+    let r = await git(repo, ['add', '--', rel]);
+    if (r.code !== 0) throw new Error(`git add a échoué : ${r.out}`);
+    if ((await git(repo, ['diff', '--cached', '--quiet', '--', rel])).code === 0) return { path: rel, unchanged: true, skills: listRepoSkills(repo) };
+    r = await git(repo, ['commit', '-m', `${existed ? 'Mise à jour' : 'Ajout'} du skill ${id} (depuis Mia)`, '--', rel]);
+    if (r.code !== 0) throw new Error(`git commit a échoué : ${r.out}`);
+    const push = await git(repo, ['push']);
+    return { path: rel, created: !existed, pushed: push.code === 0, pushError: push.code === 0 ? '' : push.out, skills: listRepoSkills(repo) };
+  }
+  throw new Error(`Opération inconnue : ${req.op}`);
+}
+
+// ---------- Transcription locale ----------
+
+function startTranscriber(options = {}) {
+  if (!pythonPath) {
+    send({ transcribeFatal: 'Transcription locale non installée : lancez « sh native/install.sh <identifiant> --transcription » depuis le dossier de Mia.' });
+    return;
+  }
+  let fatal = false;
+  const fail = (text) => { if (!fatal && !stopping) { fatal = true; send({ transcribeFatal: text }); } };
+  const venv = isAbsolute(pythonPath) ? dirname(dirname(pythonPath)) : '';
+  if (venv && existsSync(join(venv, 'pyvenv.cfg'))) clearQuarantine([venv]);
+  worker = spawn(pythonPath, [workerPath, options.model || ''], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  worker.on('error', (e) => fail(`Impossible de lancer la transcription locale : ${e.message}. Relancez native/install.sh avec --transcription.`));
+  let errTail = '';
+  worker.stderr.on('data', (d) => { errTail = (errTail + d).slice(-1500); });
+  let out = '';
+  worker.stdout.on('data', (d) => {
+    out += d;
+    let i;
+    while ((i = out.indexOf('\n')) >= 0) {
+      const line = out.slice(0, i).trim();
+      out = out.slice(i + 1);
+      if (!line) continue;
+      let m;
+      try { m = JSON.parse(line); } catch { continue; }
+      if (m.fatal) fail(m.fatal);
+      else if (m.ready) send({ transcribeReady: { model: m.model, voice: !!m.voice } });
+      else if (m.status) send({ transcribeStatus: m.status });
+      else send({ transcribed: m });
+    }
+  });
+  worker.on('exit', (code) => fail(`La transcription locale s'est arrêtée (code ${code}). ${errTail.trim().split('\n').pop() || ''}`.trim()));
+}
+
+// ---------- Synthèse vocale locale (Piper, Kokoro) ----------
+
+function startSpeaker() {
+  if (speaker) return true;
+  if (!pythonPath) {
+    send({ speakFatal: "Voix naturelles indisponibles : l'environnement Python des outils de Mia n'est pas installé (installez la transcription locale avec les outils de Mia)." });
+    return false;
+  }
+  const venv = isAbsolute(pythonPath) ? dirname(dirname(pythonPath)) : '';
+  if (venv && existsSync(join(venv, 'pyvenv.cfg'))) clearQuarantine([venv]);
+  speaker = spawn(pythonPath, [speakPath], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  let errTail = '';
+  speaker.stderr.on('data', (d) => { errTail = (errTail + d).slice(-1500); });
+  speaker.on('error', (e) => { send({ speakFatal: `Synthèse vocale impossible à lancer : ${e.message}` }); speaker = null; });
+  speaker.on('exit', (code) => {
+    if (!stopping) send({ speakFatal: `La synthèse vocale s'est arrêtée (code ${code}). ${errTail.trim().split('\n').pop() || ''}`.trim() });
+    speaker = null;
+  });
+  let out = '';
+  speaker.stdout.on('data', (d) => {
+    out += d;
+    let i;
+    while ((i = out.indexOf('\n')) >= 0) {
+      const line = out.slice(0, i).trim();
+      out = out.slice(i + 1);
+      if (!line) continue;
+      let m;
+      try { m = JSON.parse(line); } catch { continue; }
+      if (m.status) send({ speakStatus: m.status }); else send({ spoken: m });
+    }
+  });
+  return true;
+}
+
+// ---------- Applications locales (expérimental) ----------
+// Sites avec serveur rangés par l'utilisateur dans un dossier : <dossier>/<id>/app.json
+//   { "name": "…", "start": ["node", "server.mjs"], "url": "http://localhost:4848" }
+// L'extension n'envoie jamais de commande : seulement l'id de l'app et l'empreinte (SHA-256) de son app.json
+// que l'utilisateur a autorisée dans les réglages. L'hôte relit app.json et refuse s'il a changé depuis.
+// Le serveur est lancé détaché (il survit à l'hôte, relancé à chaque demande) ; son pid et son journal
+// sont gardés dans ~/.mia/apps/.
+const APP_ID = /^[A-Za-z0-9][\w.-]{0,63}$/;
+const APPS_STATE = join(homedir(), '.mia', 'apps');
+const LOCAL_URL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?(\/\S*)?$/;
+
+// Dossiers automatiques des apps : ~/.mia/applications/<dépôt>, hors de toute copie git (synchronisés par
+// l'extension avec le dépôt GitHub). Avant la 1.132, le défaut était apps/ d'une copie locale du dépôt de
+// sauvegarde : ses apps sont recopiées une fois dans le premier dossier automatique créé.
+const APPS_ROOT = join(homedir(), '.mia', 'applications');
+const APPS_OLD_DEFAULT = join(homedir(), 'workspace', 'projects', 'personal', 'mia-data', 'apps');
+
+function appsBase(req) {
+  const base = expandHome(String(req.dir || '').trim());
+  if (!base || !isAbsolute(base)) throw new Error('Indiquez le dossier des apps en chemin absolu (ou commençant par ~/).');
+  if (dirname(resolve(base)) === APPS_ROOT && !existsSync(base)) {
+    const first = !existsSync(APPS_ROOT);
+    mkdirSync(base, { recursive: true });
+    if (first) try {
+      for (const d of readdirSync(APPS_OLD_DEFAULT, { withFileTypes: true })) {
+        if (d.isDirectory() && APP_ID.test(d.name) && existsSync(join(APPS_OLD_DEFAULT, d.name, 'app.json'))) {
+          cpSync(join(APPS_OLD_DEFAULT, d.name), join(base, d.name), { recursive: true, filter: (src) => !/[\\/](\.[^\\/]*|node_modules)$/.test(src) });
+        }
+      }
+    } catch { /* pas d'ancien dossier */ }
+  }
+  if (!existsSync(base) || !statSync(base).isDirectory()) throw new Error(`Dossier des apps introuvable : ${base}`);
+  return base;
+}
+
+function readApp(base, id) {
+  if (!APP_ID.test(String(id))) throw new Error(`Nom d'app invalide : ${id}`);
+  const dir = join(base, id);
+  const text = readFileSync(join(dir, 'app.json'), 'utf8');
+  const hash = createHash('sha256').update(text).digest('hex');
+  let a;
+  try { a = JSON.parse(text); } catch { throw new Error(`${id}/app.json n'est pas du JSON valide.`); }
+  // « static » : fichiers servis par le serveur statique de Mia (aucune commande de l'app).
+  const isStatic = a.static === true;
+  const start = Array.isArray(a.start) && a.start.length && a.start.every((x) => typeof x === 'string' && x) ? a.start : null;
+  const url = typeof a.url === 'string' && LOCAL_URL.test(a.url) ? a.url : '';
+  const problem = !isStatic && !start ? '« start » doit être une liste [commande, arguments…].' : !url ? '« url » doit être une adresse http://localhost:port.' : '';
+  return { id, dir, hash, name: String(a.name || id), description: String(a.description || ''), start: isStatic ? [] : start || [], static: isStatic, url, problem, generated: a.generated === true };
+}
+
+/** Le serveur répond-il (n'importe quel code HTTP) ? */
+const answers = (url, timeout = 800) => new Promise((done) => {
+  if (!url) { done(false); return; }
+  const req = httpGet(url, { timeout }, (res) => { res.resume(); done(true); });
+  req.on('timeout', () => { req.destroy(); done(false); });
+  req.on('error', () => done(false));
+});
+const pidFile = (id) => join(APPS_STATE, `${id}.pid`);
+const logFile = (id) => join(APPS_STATE, `${id}.log`);
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const appPid = (id) => { try { const n = Number(readFileSync(pidFile(id), 'utf8')); return n > 0 && alive(n) ? n : 0; } catch { return 0; } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const logTail = (id) => { try { return readFileSync(logFile(id), 'utf8').trim().split('\n').slice(-5).join('\n'); } catch { return ''; } };
+const publicApp = ({ dir, ...a }) => a;
+
+async function appsOp(req) {
+  const base = appsBase(req);
+  if (req.op === 'list') {
+    const ids = readdirSync(base, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(base, d.name, 'app.json'))).map((d) => d.name).sort();
+    const apps = await Promise.all(ids.map(async (id) => {
+      let app;
+      try { app = readApp(base, id); } catch (e) { return { id, name: id, problem: e.message }; }
+      return { ...publicApp(app), running: await answers(app.url), managed: !!appPid(id) };
+    }));
+    return { dir: base, apps };
+  }
+  if (req.op === 'write') return writeApp(base, req);
+  if (req.op === 'files') return { dir: base, ...syncFiles(base) };
+  if (req.op === 'get') return { path: req.path, base64: readFileSync(syncPath(base, req.path)).toString('base64') };
+  if (req.op === 'put') return putFiles(base, req);
+  const app = readApp(base, req.id);
+  if (req.op === 'read') return readAppFiles(app);
+  if (req.op === 'start') {
+    if (app.problem) throw new Error(`${app.id}/app.json : ${app.problem}`);
+    if (!req.hash || req.hash !== app.hash) throw new Error(`« ${app.name} » n'est pas autorisée, ou son app.json a changé depuis votre autorisation : autorisez-la dans les réglages de Mia.`);
+    if (await answers(app.url)) return { url: app.url, started: false };
+    mkdirSync(APPS_STATE, { recursive: true });
+    const log = openSync(logFile(app.id), 'a');
+    const { env, dirs } = withPath();
+    env.PORT = new URL(app.url).port || '80'; // serveur propre à l'app : il écoute sur ce port
+    const [cmd, ...args] = app.static ? ['node', HOST_FILE, '--serve-static', app.dir, '--port', String(new URL(app.url).port || 80)] : app.start;
+    const spec = launchSpec(cmd === 'node' ? process.execPath : cmd, args, { dirs, env });
+    let failed = null;
+    const child = spawn(spec.command, spec.args, { cwd: app.dir, env, shell: spec.shell, detached: true, windowsHide: true, stdio: ['ignore', log, log] });
+    child.on('error', (e) => { failed = e; });
+    closeSync(log);
+    if (child.pid) writeFileSync(pidFile(app.id), String(child.pid));
+    child.unref();
+    for (let i = 0; i < 60; i++) {
+      await sleep(250);
+      if (failed) throw new Error(`Lancement impossible (${app.static ? 'serveur de Mia' : app.start.join(' ')}) : ${failed.message}`);
+      if (child.exitCode !== null) throw new Error(`Le serveur s'est arrêté aussitôt (code ${child.exitCode}).\n${logTail(app.id)}`);
+      if (await answers(app.url, 400)) return { url: app.url, started: true };
+    }
+    throw new Error(`Le serveur ne répond pas sur ${app.url} après 15 s (journal : ${logFile(app.id)}).`);
+  }
+  if (req.op === 'stop') return stopApp(app);
+  throw new Error(`Opération inconnue : ${req.op}`);
+}
+
+async function stopApp(app) {
+  {
+    const pid = appPid(app.id);
+    if (!pid) {
+      if (await answers(app.url)) throw new Error(`Ce serveur n'a pas été lancé par Mia : arrêtez-le là où il a été lancé.`);
+      return { stopped: false };
+    }
+    // Lancé détaché : il mène son propre groupe de processus (ses enfants s'arrêtent avec lui).
+    try { process.kill(process.platform === 'win32' ? pid : -pid, 'SIGTERM'); } catch { try { process.kill(pid); } catch { /* déjà arrêté */ } }
+    for (let i = 0; i < 20 && alive(pid); i++) await sleep(150);
+    if (alive(pid)) try { process.kill(process.platform === 'win32' ? pid : -pid, 'SIGKILL'); } catch { /* déjà arrêté */ }
+    rmSync(pidFile(app.id), { force: true });
+    return { stopped: true };
+  }
+}
+
+// ---------- Applications générées par Mia (outils create_app / update_app, après validation dans le chat) ----------
+const HOST_FILE = fileURLToPath(import.meta.url);
+const APP_FILE = /^(?!.*(^|\/)\.\.?(\/|$))[\w.\- ]+(\/[\w.\- ]+)*$/;
+const FILE_MAX = 2 * 1024 * 1024;
+const TEXT_EXT = /\.(html?|css|m?js|json|md|txt|svg|csv|xml|ya?ml)$/i;
+
+/** Chemin d'un fichier de l'app : relatif, sans « .. », jamais app.json (écrit par Mia). */
+function appFile(dir, path) {
+  const p = String(path || '').trim().replace(/^\.\//, '');
+  if (!APP_FILE.test(p) || p.length > 200 || p === 'app.json') throw new Error(`Chemin de fichier refusé : ${path}`);
+  const full = resolve(dir, p);
+  if (!full.startsWith(dir + sep)) throw new Error(`Chemin de fichier refusé : ${path}`);
+  return full;
+}
+
+/** Port libre pour une nouvelle app : 4800-4999, ni pris par une autre app du dossier, ni occupé. */
+async function freeAppPort(base) {
+  const used = new Set();
+  for (const d of readdirSync(base, { withFileTypes: true })) {
+    try { used.add(new URL(JSON.parse(readFileSync(join(base, d.name, 'app.json'), 'utf8')).url).port); } catch { /* pas une app */ }
+  }
+  for (let port = 4800; port < 5000; port++) {
+    if (!used.has(String(port)) && !(await answers(`http://localhost:${port}`, 300))) return port;
+  }
+  throw new Error('Aucun port libre entre 4800 et 4999.');
+}
+
+async function writeApp(base, req) {
+  const id = String(req.id || '');
+  if (!APP_ID.test(id)) throw new Error(`Nom d'app invalide : ${id} (lettres, chiffres, tirets)`);
+  const dir = join(base, id);
+  const files = Array.isArray(req.files) ? req.files : [];
+  const remove = Array.isArray(req.remove) ? req.remove : [];
+  if (files.length > 200) throw new Error('Trop de fichiers (200 au plus).');
+  if (req.create && existsSync(dir)) throw new Error(`Une app « ${id} » existe déjà : la retoucher avec update_app, ou choisir un autre nom.`);
+  if (!req.create && !existsSync(join(dir, 'app.json'))) throw new Error(`App « ${id} » introuvable.`);
+  const targets = files.map((f) => {
+    const content = String(f?.content ?? '');
+    if (Buffer.byteLength(content) > FILE_MAX) throw new Error(`Fichier trop gros : ${f.path} (2 Mo au plus)`);
+    return [appFile(dir, f.path), content];
+  });
+  const removed = remove.map((p) => appFile(dir, p));
+  let meta = {};
+  if (!req.create) { try { meta = JSON.parse(readFileSync(join(dir, 'app.json'), 'utf8')); } catch { meta = {}; } }
+  const start = Array.isArray(req.start) ? req.start.filter((x) => typeof x === 'string' && x) : undefined;
+  const port = req.create ? await freeAppPort(base) : null;
+  const json = {
+    name: String(req.name || meta.name || id).slice(0, 80),
+    description: String(req.description ?? meta.description ?? '').slice(0, 300),
+    // Commande donnée : serveur propre à l'app ; liste vide : servie par Mia ; omise : comme avant.
+    ...((start ?? (Array.isArray(meta.start) ? meta.start : [])).length ? { start: start ?? meta.start } : { static: true }),
+    url: meta.url || `http://localhost:${port}`,
+    generated: true,
+  };
+  if (!existsSync(join(dir, 'index.html')) && json.static && !targets.some(([f]) => f === join(dir, 'index.html'))) {
+    throw new Error('Une app sans serveur doit contenir un fichier index.html.');
+  }
+  // Serveur en marche lancé par Mia : arrêté, la prochaine ouverture repart des nouveaux fichiers.
+  if (!req.create && appPid(id)) await stopApp({ id, url: json.url });
+  mkdirSync(dir, { recursive: true });
+  for (const [full, content] of targets) { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, content); }
+  for (const full of removed) rmSync(full, { force: true });
+  writeFileSync(join(dir, 'app.json'), `${JSON.stringify(json, null, 2)}\n`);
+  const app = readApp(base, id);
+  return { app: publicApp(app), written: targets.length, removed: removed.length };
+}
+
+/** Fichiers texte d'une app (pour la retoucher), sans node_modules ni fichiers cachés. */
+function readAppFiles(app) {
+  const out = [];
+  const walk = (d, depth = 0) => {
+    if (depth > 5 || out.length >= 100) return;
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
+      const full = join(d, e.name);
+      if (e.isDirectory()) walk(full, depth + 1);
+      else if (TEXT_EXT.test(e.name) && statSync(full).size <= 300000) out.push({ path: relPath(app.dir, full), content: readFileSync(full, 'utf8') });
+      else out.push({ path: relPath(app.dir, full), content: null });
+    }
+  };
+  walk(app.dir);
+  return { app: publicApp(app), files: out };
+}
+
+// ---------- Synchronisation des apps avec le dépôt GitHub (l'extension compare, l'hôte lit et écrit) ----------
+// Chemins « <id>/<fichier> » ; empreinte git (sha1 de « blob <taille>\0<contenu> ») pour comparer sans tout lire.
+// Fichiers cachés et node_modules ignorés ; au-delà de SYNC_MAX (un message de l'hôte fait 1 Mo au plus), non synchronisés.
+const SYNC_MAX = 700_000;
+const gitSha = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+
+function syncPath(base, path) {
+  const [id, ...rest] = String(path || '').split('/');
+  const p = rest.join('/');
+  if (!APP_ID.test(id) || !APP_FILE.test(p) || p.length > 200 || rest.some((x) => x.startsWith('.') || x === 'node_modules')) throw new Error(`Chemin refusé : ${path}`);
+  const full = resolve(base, id, p);
+  if (!full.startsWith(resolve(base, id) + sep)) throw new Error(`Chemin refusé : ${path}`);
+  return full;
+}
+
+function syncFiles(base) {
+  const files = [];
+  const skipped = [];
+  const walk = (dir, prefix, depth) => {
+    if (depth > 6 || files.length >= 2000) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name.startsWith('.') || e.name === 'node_modules' || !/^[\w.\- ]+$/.test(e.name)) continue;
+      const full = join(dir, e.name);
+      const path = `${prefix}/${e.name}`;
+      if (e.isDirectory()) walk(full, path, depth + 1);
+      else if (e.isFile()) {
+        const size = statSync(full).size;
+        if (size > SYNC_MAX) skipped.push(path); else files.push({ path, sha: gitSha(readFileSync(full)) });
+      }
+    }
+  };
+  for (const d of readdirSync(base, { withFileTypes: true })) {
+    if (d.isDirectory() && APP_ID.test(d.name) && existsSync(join(base, d.name, 'app.json'))) walk(join(base, d.name), d.name, 0);
+  }
+  return { files, skipped };
+}
+
+/** Fichiers reçus du dépôt (base64) écrits, fichiers supprimés ailleurs retirés ; une app vidée disparaît. */
+function putFiles(base, req) {
+  const files = Array.isArray(req.files) ? req.files : [];
+  const remove = Array.isArray(req.remove) ? req.remove : [];
+  const targets = files.map((f) => [syncPath(base, f.path), Buffer.from(String(f.base64 || ''), 'base64')]);
+  const removed = remove.map((p) => syncPath(base, p));
+  for (const [full, buf] of targets) { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, buf); }
+  for (const full of removed) {
+    rmSync(full, { force: true });
+    // Dossiers devenus vides, jusqu'à celui de l'app compris.
+    for (let d = dirname(full); d.startsWith(resolve(base) + sep); d = dirname(d)) {
+      try { if (readdirSync(d).length) break; rmSync(d, { recursive: true }); } catch { break; }
+    }
+  }
+  return { written: targets.length, removed: removed.length };
+}
+
+// Serveur statique d'une app générée : fichiers du dossier seulement, sur 127.0.0.1, sans cache (retouches visibles).
+const MIME = { html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json',
+  svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon',
+  txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', woff2: 'font/woff2' };
+function serveStatic(root, port) {
+  const base = resolve(root);
+  createServer((req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
+    let path;
+    try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); res.end(); return; }
+    let full = resolve(base, `.${path}`);
+    if (full !== base && !full.startsWith(base + sep)) { res.writeHead(403); res.end(); return; }
+    try { if (statSync(full).isDirectory()) full = join(full, 'index.html'); } catch { /* introuvable : 404 plus bas */ }
+    if (full.endsWith(`${sep}app.json`) || !existsSync(full)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('Introuvable'); return; }
+    const ext = full.split('.').pop().toLowerCase();
+    const type = MIME[ext] || 'application/octet-stream';
+    res.writeHead(200, { 'content-type': /^text|json|svg/.test(type) ? `${type}; charset=utf-8` : type, 'cache-control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : readFileSync(full));
+  }).listen(port, '127.0.0.1');
+}
+
+/** Dossiers supplémentaires donnés à l'agent : chemins absolus (« ~ » accepté) de dossiers existants. */
+function addDirs(list) {
+  return (Array.isArray(list) ? list : []).map((d) => expandHome(String(d || '').trim())).filter((d) => {
+    try { return isAbsolute(d) && statSync(d).isDirectory(); } catch { return false; }
+  });
+}
+/**
+ * Dépôt de Mia (auto-amélioration, mode développement) : le dossier donné, sinon celui d'où l'hôte est lancé
+ * (native/ d'une copie du dépôt, cas de « sh native/install.sh »). Reconnu à son manifest.json « Mia » et à
+ * lib/storage.js ; la copie installée par les outils de Mia (sans le code de l'extension) n'est pas un dépôt.
+ */
+function selfDirOp(req = {}) {
+  const wanted = expandHome(String(req.dir || '').trim());
+  const dir = wanted ? resolve(wanted) : resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  let manifest;
+  try { manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')); } catch { manifest = null; }
+  if (manifest?.short_name !== 'Mia' || !existsSync(join(dir, 'lib', 'storage.js'))) {
+    throw new Error(wanted ? `${dir} n'est pas une copie du dépôt de Mia (manifest.json et lib/ introuvables).`
+      : "Dépôt de Mia introuvable : l'hôte natif n'est pas lancé depuis une copie du dépôt. Indiquez le dossier à la main.");
+  }
+  return { dir, version: manifest.version || '', git: existsSync(join(dir, '.git')) };
+}
+
+function onExtensionMessage(msg) {
+  if (msg.speak) { if (startSpeaker()) speaker.stdin.write(`${JSON.stringify(msg.speak)}\n`); return; }
+  if (msg.start) startAgent(msg.start);
+  else if (msg.transcribeStart) startTranscriber(msg.transcribeStart);
+  else if (msg.transcribe && worker?.stdin.writable) worker.stdin.write(`${JSON.stringify(msg.transcribe)}\n`);
+  else if (msg.tools) tools = msg.tools;
+  else if (msg.listSessions) send({ localSessions: engine === 'copilot' ? listLocalSessions() : [] });
+  else if (msg.skills) {
+    skillsOp(msg.skills).then((r) => send({ skillsResult: { ok: true, ...r } }), (e) => send({ skillsResult: { ok: false, error: e.message } }));
+  }
+  else if (msg.apps) {
+    appsOp(msg.apps).then((r) => send({ appsResult: { ok: true, ...r } }), (e) => send({ appsResult: { ok: false, error: e.message } }));
+  }
+  else if (msg.selfDir) {
+    try { send({ selfDirResult: { ok: true, ...selfDirOp(msg.selfDir) } }); } catch (e) { send({ selfDirResult: { ok: false, error: e.message } }); }
+  }
+  else if (msg.claudeMcp) {
+    claudeMcpList(msg.claudeMcp).then((r) => send({ claudeMcpResult: { ok: true, ...r } }), (e) => send({ claudeMcpResult: { ok: false, error: e.message } }));
+  }
+  else if (msg.acp && agent?.stdin.writable) agent.stdin.write(`${JSON.stringify(msg.acp)}\n`);
+  else if (msg.mcpResult) {
+    pendingCalls.get(msg.mcpResult.id)?.(msg.mcpResult);
+    pendingCalls.delete(msg.mcpResult.id);
+  }
+}
+
+if (STATIC_DIR) serveStatic(STATIC_DIR, Number(arg('--port')) || 4800);

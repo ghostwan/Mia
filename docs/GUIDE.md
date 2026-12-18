@@ -1,0 +1,1373 @@
+# ✦ Mia
+
+Extension Chrome qui apporte au navigateur les fonctions d'IA du navigateur Dia
+(discuter avec ses onglets, skills, mémoire, aide à l'écriture), en s'appuyant sur
+**votre abonnement GitHub Copilot** (Individuel, Business ou Enterprise).
+
+Aucune étape de build, aucune dépendance : JavaScript natif, Manifest V3.
+
+Le dépôt contient deux extensions, à charger séparément :
+
+- **Mia** (racine du dépôt) : la version complète décrite ici.
+- **Mia Lite** (dossier [`mia-lite/`](../mia-lite/README.md)) : uniquement l'enregistrement de réunions et leur
+  transcription sur l'ordinateur (NVIDIA Parakeet ou Canary), sans réseau ni modèle de langage, pour coller
+  le texte où vous voulez.
+
+## Installation
+
+1. Ouvrir `chrome://extensions`, activer le **mode développeur**.
+2. **Charger l'extension non empaquetée** → choisir ce dossier.
+3. La page de réglages s'ouvre sur **Copilot CLI** : installer l'hôte natif avec la commande affichée
+   (voir *Copilot CLI* plus bas), ou choisir un autre fournisseur.
+4. Ouvrir Mia avec l'icône de la barre d'outils ou `Alt+M` (`⌘E` sur Mac, modifiable dans
+   `chrome://extensions/shortcuts`).
+
+**Mettre à jour Mia chargée depuis ce dépôt** : après un `git pull`, l'icône de Mia porte le badge « MAJ »
+(le `manifest.json` du dossier annonce une autre version que celle qui tourne ; relu chaque minute et à chaque
+clic sur l'icône). Clic droit sur l'icône → **Recharger Mia** (aussi sans badge). Le rechargement coupe la
+conversation en cours et ferme les pages de Mia ; il ne vaut que pour le profil Chrome courant. Menu et badge
+n'existent pas dans le zip publié.
+
+Mia a le même identifiant (`miaaejifbjokdhceagmhfddbdpnogpop`) quel que soit son dossier, dépôt comme zip publié :
+ses raccourcis clavier, synchronisés par Chrome, restent valables d'un ordinateur à l'autre. Les deux ne
+s'installent donc pas dans le même profil. **Copie du dépôt chargée avant la 1.133** (identifiant tiré du
+chemin) : après le `git pull`, chargez de nouveau le dossier (*Charger l'extension non empaquetée*), quittez
+Chrome, lancez `node native/migrate-id.mjs` (données, raccourcis et hôte natif repris pour tous les profils, ancienne
+entrée retirée, sauvegarde dans `~/.mia/migration-id-…`), puis relancez Chrome. Migration faite avec une version
+du script qui laissait l'ancienne entrée (Mia disparaît à la réouverture d'un profil) : Chrome fermé,
+`node native/migrate-id.mjs --remove-old`.
+
+**Mia s'améliore elle-même** (expérimental, mode développement, Copilot CLI ou Claude Code) : Réglages → Modèle,
+cochez « Mia s'améliore elle-même » ; le dossier du dépôt est détecté par l'hôte natif s'il a été installé depuis
+ce dépôt (`sh native/install.sh`), sinon indiquez-le. Demandez ensuite dans n'importe quelle conversation
+« corrige ça sur Mia », « ajoute à Mia… », « supprime ce bouton de Mia » : l'agent reçoit l'accès au dépôt (en
+plus de son dossier de travail), le terminal et l'écriture de fichiers, lit `CLAUDE.md`, modifie le code en
+suivant ses règles (tests, version, changelog, commit), puis propose de recharger Mia. Chaque commande et chaque
+écriture vous sont soumises (sauf « tout autoriser »). Pas de skill à créer : la consigne est ajoutée au prompt
+de tous les profils où la case est cochée. Ignorée dans le zip publié, même reçue par la synchronisation.
+
+## Distribuer Mia (sans le Chrome Web Store)
+
+**Release officielle, à la demande seulement** : sur GitHub, Actions → « Release officielle » → *Run workflow*
+(branche `master`). Elle publie la version `vX.Y.Z` du manifeste (refusée si elle existe déjà) dans les
+releases de ce dépôt, puis refait les captures du README (`docs/`). Le zip pointe vers ces releases pour
+télécharger les outils. Contenu :
+
+- `mia-X.Y.Z.zip` : l'extension, avec un **identifiant fixe** (`miaaejifbjokdhceagmhfddbdpnogpop`, clé publique
+  `release/manifest-key.txt`) : dossier déplaçable sans perdre ses données, même identifiant sur tous les ordinateurs.
+- `Mia-Outils-macOS.pkg` et `mia-outils-linux.run` : les **outils de Mia** sans terminal à préparer. Ils
+  installent, dans le dossier de l'utilisateur et sans droits administrateur pour Linux : l'hôte natif, Node.js 22
+  et la CLI GitHub Copilot s'ils manquent (pas de CLI Copilot si seul Claude Code est installé), puis proposent
+  `copilot login`. **Transcription locale** : l'installateur demande s'il faut l'ajouter (fenêtre sur macOS,
+  question dans le terminal sous Linux) ; oui = `uv` (Python récent) si besoin, environnement Python et
+  téléchargement du modèle Parakeet (environ 1 Go) ; si elle échoue (réseau, proxy…), le reste s'installe quand même et l'installateur en donne la raison. Pour l'ajouter plus tard, relancer l'installateur et
+  répondre oui ; les réglages (onglet Transcription) et l'enregistreur de la version distribuée y renvoient. Paquet macOS non signé tant qu'aucun certificat « Developer ID Installer » n'est fourni
+  (secrets de l'action) : macOS demande alors « Ouvrir quand même » dans Réglages Système → Confidentialité et sécurité.
+
+Les versions intermédiaires (commits de `master`) ne sont pas publiées. Pour un zip local : `sh release/build.sh`
+(et `sh release/installer/build-linux.sh`). Chaque profil Chrome garde ses propres données.
+
+**Installer Mia (collègue, macOS ou Linux)** : télécharger le zip de la dernière version, le décompresser
+dans un dossier qui ne bougera plus, `chrome://extensions` → mode développeur → *Charger l'extension non
+empaquetée* → dossier `Mia`. L'**assistant de configuration** s'ouvre : première question « Avez-vous déjà un dépôt Mia avec vos réglages ? » (dépôt
+GitHub privé : si Mia est déjà configurée ailleurs, ses réglages sont restaurés et les étapes
+suivantes sautées, sauf l'installation des outils pour la CLI), puis modèle d'IA (CLI Copilot, Claude Code,
+API Claude, GitHub Models ou compatible OpenAI ; pour les deux premiers, le lien de téléchargement des outils ;
+bouton *Vérifier*) et fonctions. Il se
+relance depuis Réglages → Modèle. Mise à jour : remplacer le contenu du dossier, puis recharger l'extension.
+
+Une copie du dépôt chargée telle quelle (développement) garde son propre identifiant et le script
+`native/install.sh`. Sur un même Mac, utiliser l'un ou l'autre pour l'hôte natif : le dernier installé sert
+les deux extensions.
+
+## Navigateurs pris en charge (et pourquoi pas Safari)
+
+Mia fonctionne dans **Google Chrome** et les navigateurs construits sur Chromium : Microsoft Edge, Brave, Arc,
+Dia. L'installateur des outils et `native/install.sh` les enregistrent tous (macOS et Linux). Seul Chrome est
+vérifié par les tests automatiques ; les autres partagent le même moteur et les mêmes API.
+
+**Safari n'est pas pris en charge**, et le rendre compatible serait un chantier à part entière, pour une
+version dégradée.
+
+### Pourquoi c'est difficile
+
+- **Distribution** : une extension Safari ne s'installe pas depuis un dossier. Elle est livrée dans une
+  application macOS, générée avec Xcode, qui doit être signée et notarisée par Apple (programme Apple
+  Developer, 99 $ par an) ou passer par l'App Store. Sans signature, il faut réactiver « Autoriser les
+  extensions non signées » dans Safari à chaque lancement.
+- **Pas de panneau latéral** : Mia vit dans le panneau latéral de Chrome, lié à chaque onglet. Safari n'offre
+  pas d'équivalent aux extensions : Mia s'ouvrirait dans une fenêtre à part ou en pleine page.
+- **Pas d'accès aux outils de l'ordinateur** : dans Chrome, Mia parle à un petit programme local (l'« hôte
+  natif ») qui lance la CLI GitHub Copilot ou Claude Code, la transcription des réunions et git. Safari ne
+  laisse une extension parler qu'à l'application qui la contient. Il faudrait écrire un relais en Swift dans
+  cette application, et le bac à sable imposé par Apple risque de l'empêcher de joindre ces outils.
+- **Connexions aux comptes** : Safari n'a pas l'API de connexion de Chrome (`identity`). La connexion à
+  Microsoft 365 devrait passer par un onglet dont on capte le retour, comme Apple
+  le recommande.
+- **API absentes ou différentes** : document hors écran (copie dans le presse-papiers), et à vérifier une à une :
+  historique de navigation, notifications, recherche depuis la barre d'adresse (`mia` + espace), favicons,
+  favoris, page Nouvel onglet, modification d'en-têtes réseau, accès au micro et à l'audio d'un onglet depuis
+  l'extension.
+- **Tests** : les tests automatiques de Mia pilotent Chromium ; ils ne savent pas charger une extension dans
+  Safari. Tout serait à vérifier à la main.
+
+### Ce qu'il faudrait faire
+
+1. Convertir Mia avec l'outil d'Apple (`xcrun safari-web-extension-converter`), qui génère le projet Xcode et
+   liste les clés du manifeste non prises en charge.
+2. Ajouter dans Mia une couche qui détecte ce que le navigateur sait faire, sans rien changer pour Chrome.
+3. Ouvrir Mia en fenêtre ou en pleine page à la place du panneau latéral.
+4. Faire les connexions (Microsoft 365) dans un onglet.
+5. Écrire le relais natif en Swift vers l'hôte de Mia, puis le faire accepter par le bac à sable de macOS.
+6. Signer, notariser et publier l'application, à chaque version.
+
+### Ce qui ne marcherait pas, ou moins bien
+
+- Pas de panneau latéral par onglet : Mia dans une fenêtre séparée ou un onglet.
+- Sans le relais natif (étape 5) : ni CLI Copilot, ni Claude Code, ni connecteurs MCP (Work IQ, Atlassian,
+  Notion…), ni transcription locale des réunions, ni dépôts git. Restent les modèles par clé d'API (API Claude,
+  GitHub Models, compatible OpenAI).
+- Probablement : raccourci `mia` dans la barre d'adresse, page Nouvel onglet de Mia, suggestions tirées de
+  l'historique et des favoris, notifications (brief, réunions), enregistreur de réunion.
+
+En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave, Arc ou Dia, à côté de Safari.
+
+## Deux chats
+
+- **Cette page** — une conversation par onglet, avec la page pour contexte. Elle suit l'onglet,
+  et vous la retrouvez en y revenant ou en rouvrant la même URL plus tard.
+  C'est toujours le mode d'ouverture du panneau (`⌘E` / `Alt+M`). Avec la **vue scindée** de Chrome,
+  les deux pages affichées côte à côte sont jointes (puces ◫) et partagent une seule conversation.
+- **Global** — le modèle cherche lui-même l'information : onglets ouverts, historique,
+  conversations Mia précédentes, Jira, Confluence, Outlook, Teams. Il enchaîne plusieurs
+  recherches, lit les résultats utiles et cite ses sources. **Panneau étroit** : pas de défilement horizontal ; les icônes du haut qui ne tiennent plus passent dans le
+  menu « Autres actions » (»).
+  **Panneau par onglet**, comme dans Dia : il ne s'ouvre que sur l'onglet où on clique sur l'icône Mia, et
+  revient quand on retourne sur cet onglet ; les autres onglets, nouveaux compris, restent sans panneau.
+  Disponible aussi en pleine page (⤢, qui reprend la conversation affichée ;
+  `⌘⇧E` / `Alt+Shift+M`, ou chaque nouvel onglet `⌘T` — désactivable dans les réglages ;
+  l'onglet prend le sujet de la conversation ouverte) et depuis la barre d'adresse (`mia` + espace + question). En pleine page, des boutons de raccourci
+  vers la **To-do**, le **Tableau de bord** ou la page d'**enregistrement** des réunions peuvent s'afficher au-dessus du chat :
+  case « Raccourci sur le chat du nouvel onglet » sous chaque fonction activée (Réglages, onglet Transcription pour
+  l'enregistrement ; décochée par défaut).
+  La largeur du chat en pleine page se choisit dans Réglages → Personnalisation (étroite, normale, large,
+  toute la fenêtre) ; une languette cachée à gauche de la zone de saisie (elle apparaît au survol) la remonte ou la descend par glisser
+  (double-clic : position par défaut).
+
+**Copier l'adresse de l'onglet** : `⌘⇧C` (Mac) ou `Ctrl+Shift+C`, comme dans Dia ; une bulle « Lien copié »
+le confirme. Sur Mac, ce raccourci passe avant l'inspecteur des DevTools de Chrome tant qu'ils sont fermés ;
+il se change dans `chrome://extensions/shortcuts`.
+
+**Raccourcis perdus** : Chrome efface les raccourcis de Mia quand elle est réinstallée (dossier retiré puis rechargé), et
+une extension ne peut pas les reposer elle-même. Mia retient ceux qu'elle a vus : s'il en manque un (ou si aucun raccourci
+n'ouvre Mia), l'icône porte un badge « ! » et *Réglages → Personnalisation* les liste avec un lien pour les rétablir
+(« Ignorer » fait taire l'alerte).
+
+Les outils de recherche sont aussi disponibles dans le chat « Cette page » quand la page ne suffit pas.
+
+**Copier dans le presse-papiers** : demandez-le simplement (« copie-moi le compte rendu »). Mia le copie mis en
+forme pour Teams et Outlook (titres, gras, listes, tableaux, liens ; Markdown en texte brut pour les autres
+éditeurs), ou en Markdown si vous le précisez, et le confirme en une phrase.
+
+**Répondre sur un passage** : sélectionnez du texte dans une réponse de Mia (un compte rendu à relire, par
+exemple) ; une barre propose **Citer**, **Supprimer** ou **Corriger…**. Le passage devient une puce au-dessus de
+la saisie, rien n'est encore envoyé : citez-en d'autres, écrivez vos corrections (« Corriger… » prépare `[n] `
+quand il y a plusieurs passages), puis envoyez. Mia reçoit votre texte suivi des passages numérotés et de ce
+qu'il faut en faire. Désactivable dans Réglages → Personnalisation.
+
+**Dicter** : le micro de la barre de saisie transcrit ce que vous dites avec le moteur de transcription de Mia
+(local par défaut : le son ne quitte pas l'ordinateur, voir *Transcription locale*). Le texte s'insère au fil
+de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez.
+Le moteur se prépare dès le survol du micro et reste prêt entre deux dictées. La première fois, un onglet demande l'accès au micro.
+
+**Copier une réponse** : le bouton Copier garde la mise en forme (titres, gras, listes, tableaux, liens, code).
+Elle se colle telle quelle dans Teams, Outlook, Word, Notion ou Confluence. Dans un éditeur de texte, c'est
+le Markdown qui est collé. Deux options, décochées par défaut, se trouvent dans Réglages → Personnalisation :
+- **Choisir le format au moment de copier** : le bouton propose alors « Mis en forme » ou « Markdown ».
+- **Afficher le temps de réponse** : la durée entre l'envoi de la question et la fin de la réponse s'affiche
+  discrètement sous chaque réponse. Le temps passé à valider une écriture n'est pas compté.
+- **Afficher les tokens consommés** : à côté, le nombre de tokens de l'échange (entrée + sortie, détail au
+  survol), cumulé sur les appels d'outils. N'apparaît que si le fournisseur communique sa consommation.
+
+**Modèle par fonction** (Réglages → Modèle) : un modèle moins cher pour les tâches répétitives, sans toucher à celui
+du chat. **Comptes rendus** (une réunion ou une série) : la conversation garde ce modèle, et le sélecteur du chat le
+change pour elle seule. **Mise à jour de la to-do** (`/todo`, module to-do) : le modèle de cette réponse. Chaque modèle
+est proposé avec son multiplicateur de requêtes premium (ex. 15×) quand la CLI Copilot le donne ; « Comme le chat »
+par défaut. Avec la CLI, un second modèle lance une seconde CLI, sans interrompre la conversation en cours.
+
+**Occupation du contexte et forfait** (Réglages → Personnalisation, décoché par défaut) : un petit rond à côté du
+modèle se remplit à mesure que la conversation occupe la fenêtre de contexte du modèle (orange à 70 %, rouge à
+90 %) ; au survol, le compte de tokens. Le compte est exact quand le fournisseur le donne (dernier échange), estimé
+sinon ; la fenêtre est supposée selon le modèle (200 000 tokens pour Claude, 128 000 sinon). Avec la **CLI
+Copilot**, l'occupation et la fenêtre sont celles que la CLI annonce à chaque tour, et le détail ressemble à celui de
+Copilot : contexte découpé (consignes et outils de Mia, estimés ; conversation et outils de la CLI ; libre), tokens de
+la conversation (dont en cache et de réflexion) et requêtes premium consommées (multiplicateur du modèle, par
+demande). Un clic ouvre le détail, avec le bouton **Compacter la conversation** (compactage immédiat, comme
+`/compact` sans consigne) dès qu'il y a des échanges à résumer. Avec un **jeton GitHub** (permission de compte « Plan » en lecture, ou jeton classique « user »)
+et le nombre de requêtes premium de votre forfait, le détail montre aussi les **requêtes premium Copilot du mois**
+(relue toutes les 10 minutes) : d'abord l'API de Copilot utilisée par les éditeurs, qui connaît aussi une licence
+Business ou Enterprise payée par l'entreprise (crédits du forfait, date de remise à zéro), sinon l'API de facturation
+personnelle (licence payée par vous). Le jeton de la connexion « GitHub Copilot » sert aussi s'il existe. Le jeton reste sur l'ordinateur, jamais synchronisé.
+Avec **Claude Code** connecté par un abonnement claude.ai, le détail montre le **forfait Claude** comme l'application
+Claude : limite de 5 heures et limites hebdomadaires, en pourcentage, avec l'heure de réinitialisation. Mia le lit par
+la commande `/usage` de Claude Code, dans une session à part (aucun appel au modèle, aucun jeton manipulé par Mia),
+relue au plus toutes les 5 minutes (« Actualiser » pour forcer). Avec l'API Claude ou les autres fournisseurs, le détail
+indique qu'aucune API ne donne cette consommation.
+
+**Suivre ce que fait Mia.** Pendant une réponse, une ligne d'état dit ce qui se passe, avec le temps écoulé (« Démarrage de Copilot CLI… »,
+« Ouverture d'une session (chargement des connecteurs)… », « Demande envoyée, en attente de sa réponse… »,
+« Copilot CLI : Accès web : … »), et chaque action apparaît en étape : outils de Mia, mais aussi ce que la CLI
+Copilot ou Claude Code fait elle-même (connecteurs MCP, lectures, accès web, commandes), en cours puis terminée
+ou en échec. Dès qu'il y en a plusieurs, elles sont **repliées** sous une ligne « N étapes · dernière étape », qui se
+déplie d'un clic. Les noms d'outils internes de la CLI (« ToolSearch »…) ne s'affichent qu'avec le détail technique.
+Avant d'enchaîner des outils, le modèle annonce en une phrase ce qu'il va faire. Option **Afficher le
+détail technique** (Réglages → Personnalisation, décochée par défaut) : chaque étape se déplie pour montrer ses
+arguments, la commande lancée et son résultat, et s'ajoutent le lancement et la session de la CLI, son plan et sa
+réflexion. Cocher une option qui ajoute des outils (comme « Agir dans les pages ») en cours de conversation
+ouvre une nouvelle session de la CLI, qui reçoit l'historique : la CLI ne relit pas la liste des outils.
+
+## Services connectés
+
+| Service | Connexion | Ce que Mia peut faire |
+|---|---|---|
+| **Jira** (Cloud ou Data Center) | Votre session du navigateur : indiquer l'URL dans les réglages | Recherche plein texte ou JQL, lecture d'un ticket et de ses commentaires, **création de ticket** |
+| **Confluence** (Cloud ou Data Center) | Idem (pour le Cloud, l'URL se termine par `/wiki`) | Recherche plein texte ou CQL, lecture d'une page, **publication de page** |
+| **Outlook** | Microsoft Graph, application Entra ID | Recherche et lecture de mails |
+| **Teams** | Microsoft Graph, application Entra ID | Recherche dans les messages, mentions qui vous concernent, réunions récentes et leurs transcriptions |
+| **Conversations Mia** | Aucune | Recherche par mots-clés, liste des chats récents, relecture d'un chat (300 derniers) |
+| **Onglets, historique** | Aucune | Liste et lecture des onglets, recherche dans l'historique |
+
+### Créer un ticket Jira, publier un compte rendu Confluence
+
+Demandez-le dans l'un ou l'autre chat, à partir de la page affichée, d'onglets cités avec `@`,
+d'une sélection ou d'une transcription jointe (`.docx` exporté de Teams, `.vtt`, `.txt`, `.md`) :
+
+- « Crée un ticket dans MOBILE à partir de cette page »
+- « Publie le compte rendu de cette réunion dans l'espace TEAM, sous la page Comités »
+
+Mia rédige un **brouillon modifiable** (projet, type, titre, description — ou espace, page parente,
+titre, contenu) et **rien n'est créé tant que vous n'avez pas cliqué sur le bouton de validation**.
+Si Jira refuse (champ obligatoire propre à votre projet, type inconnu…), l'erreur est affichée.
+**Préciser pendant que Mia travaille** : tapez votre précision et Entrée, sans arrêter Mia. Elle s'affiche « en
+attente », puis Mia la lit à sa prochaine étape (entre deux recherches ; en mode Copilot CLI, au prochain outil de
+Mia qu'elle appelle). Si Mia a fini avant, la précision part comme message suivant ; après un arrêt (■), elle revient
+dans la saisie.
+
+Si le chat n'est pas sous vos yeux (autre onglet, autre application, autre conversation), une **notification
+« Mia attend votre validation »** vous prévient ; un clic ramène à la demande (Réglages → Personnalisation pour la couper).
+
+Ce sont les deux seules écritures possibles vers un service : Mia ne modifie ni ne supprime rien, n'envoie pas
+de mail, et Outlook comme Teams restent en lecture seule.
+
+**Largeur des pages Confluence** : un connecteur MCP (mode Copilot CLI) qui met à jour une page la fait passer en
+pleine largeur (l'API d'Atlassian ne garde pas ce réglage). Si le service Confluence est activé dans Mia, elle lit la
+largeur de la page avant l'écriture et la rétablit ensuite, avec votre session du navigateur (une page sans largeur
+définie revient en largeur fixe) ; une étape « Confluence : largeur de la page rétablie » le signale.
+
+### Compacter une conversation
+
+Une conversation longue alourdit chaque requête. Tapez **`/compact`** (avec une consigne facultative, ex. :
+`/compact garder les liens Jira`) : Mia résume les échanges (objectif, décisions, éléments produits, reste à
+faire) et n'envoie plus que ce résumé et la suite au modèle. Les anciens messages restent lisibles, légèrement
+grisés ; un séparateur « Conversation compactée » (avec sa date) marque l'endroit, et le résumé s'y déplie. En mode Copilot CLI, une nouvelle session repart du résumé.
+
+### Créer et modifier ses skills depuis le chat
+
+Demandez simplement : « crée un skill /standup qui… », « modifie mon skill standup pour… », « change /resumer
+pour qu'il fasse 3 puces ». Mia lit le skill (perso ou intégré), montre la version proposée dans une carte
+modifiable et n'enregistre qu'après validation. Le résultat est un **skill perso**, synchronisé avec les autres
+réglages. Modifier un **skill intégré** crée un skill perso du même nom qui le remplace : il apparaît
+« modifié » dans *Mémoire & skills → Skills intégrés*, avec « Rétablir l'original ». Mia peut aussi supprimer
+un skill perso (après validation). Le dépôt de skills n'est utilisé que si vous le demandez.
+
+### Dépôt de skills partagé avec Copilot
+
+Vos skills peuvent vivre dans un **dépôt git privé** (sur votre compte d'entreprise), lu à la fois par Mia
+et par vos clients Copilot. Clonez-le sur l'ordinateur, puis indiquez le dossier du clone dans *Mémoire &
+skills → Dépôt de skills*. Format standard des *agent skills* : un dossier par skill avec un `SKILL.md`
+(en-tête `name` / `description`, puis les consignes), dans `.github/skills/` (sinon `skills/`, sinon la
+racine). Une clé facultative `mia-context` (`tabs`, `history`, `none`) règle le contexte joint par Mia.
+
+- **Lecture** : ces skills apparaissent dans le menu `/` (icône livre). Le panneau fait un `git pull` au plus
+  une fois par heure à son ouverture ; le bouton « Mettre à jour » le fait tout de suite. Priorité : skills
+  créés dans Mia, puis dépôt, puis skills intégrés.
+- **Écriture** : « → Dépôt » sur un skill de Mia, ou en demandant au chat de l'enregistrer **dans le dépôt** : Mia
+  montre le `SKILL.md` et attend votre validation, puis fait le commit et le push.
+- **Côté Copilot** : la CLI lit le même dossier (déclarez-le comme dossier de skills, ou liez-le depuis
+  `~/.copilot/skills`) ; sur github.com et mobile, un Copilot Space qui inclut le dépôt.
+- Tout passe par l'hôte natif et vos identifiants git habituels : Mia ne manipule aucun jeton GitHub.
+
+### Mes réunions (`/reunions`)
+
+`/reunions` n'est proposé que si un service de documents est connecté : **Confluence**
+(service activé dans *Services*, ou connecteur Atlassian en mode Copilot CLI) ou **Notion** (connecteur
+`notion` en mode Copilot CLI). Avec les deux, Mia cherche dans les deux.
+
+Pour interroger vos comptes rendus de réunion : « `/reunions` qu'a-t-on décidé sur
+la recette ? », « `/reunions` complète cette page avec ce qui s'est dit sur le sujet ». Mia cherche les
+comptes rendus, les lit, recoupe les réunions dans l'ordre chronologique et cite chaque compte rendu avec
+sa date ; toute écriture sur une page reste soumise à votre validation. Dans *Services → Confluence*,
+indiquez la **page parente** (ou la clé de l'espace) et, si vous en avez une, l'**étiquette** de vos
+comptes rendus : la recherche s'y limite (CQL `ancestor = …` / `space = …`, `label = …`). Sans ces réglages,
+Mia cherche par mots-clés. Sur Notion, la recherche part de la page parente réglée pour la publication
+(*Publier une transcription* → page Notion), sinon par mots-clés. En mode Copilot CLI avec le connecteur
+Atlassian ou Notion, la même source est interrogeable depuis GitHub Mobile.
+
+### Publier une transcription en un clic
+
+Sur la page d'enregistrement (🎙), une réunion transcrite affiche **« ✦ Publier sur Confluence »** et/ou
+**« ✦ Publier sur Notion »**, selon les services connectés : Confluence par son URL (*Services*) ou le
+connecteur Atlassian, Notion par le connecteur `notion` du mode Copilot CLI. Un connecteur ne compte que s'il est
+autorisé et réellement présent et connecté dans la CLI de cet ordinateur (liste relue une fois par jour en
+arrière-plan, ou par « Lire les serveurs MCP » dans les réglages ; tant qu'elle n'a jamais été lue, l'autorisation
+suffit). Le clic ouvre une nouvelle
+conversation Mia avec la transcription en pièce jointe et le **skill choisi pour cette destination**
+(*Transcription → Publier un compte rendu*, par ex. votre skill de compte rendu pro pour Confluence).
+Mia rédige le compte rendu et vous le présente avec une **carte de validation** (« Oui, publier » / « Non,
+modifier » sous le brouillon affiché, ou carte de publication avec le contenu complet), sans rien écrire : **rien n'est publié sans votre accord** ; sur Confluence, il est
+rangé sous la page parente des comptes rendus avec le titre « CR JJ/MM – réunion », ce qui le rend aussitôt
+interrogeable par `/reunions` et depuis votre mobile.
+
+**À la fin d'une transcription** (*Transcription → Publier un compte rendu*) : la transcription est la mémoire de la réunion
+(synchronisée, corrigée par le lexique et vos précisions, interrogeable dans le chat) ; le compte rendu ne sert qu'à communiquer et se publie
+au cas par cas. Par défaut, **Mia demande** : la réunion affiche « Publier le compte rendu ? » (Confluence, Notion ou Non) et la liste un
+repère **CR ?** ; une **notification Chrome** pose la même question (Confluence / Notion, ou Publier / Non avec une seule destination),
+même si la page d'enregistrement est fermée : un bouton ouvre le panneau de Mia qui rédige le compte rendu, un clic sur la notification
+ouvre la réunion. Autres choix : *Ne rien faire*, ou *Publier sur Confluence sans validation* (ancienne case « publier à la fin de chaque
+transcription », reprise telle quelle). En mode Copilot CLI avec « tout autoriser », la CLI ne montre pas de carte : la validation se fait par écrit.
+
+Une réunion dont la transcription en direct s'est coupée en route est marquée **suite à transcrire** : son texte reste
+affiché et « Transcrire la suite » transcrit le son restant.
+
+Le cadre **Installation et réglages** (commande d'installation, « Tester la transcription ») n'apparaît que si la transcription
+n'a jamais démarré sur cet ordinateur ou si son dernier démarrage a échoué ; une fois qu'elle marche, il disparaît.
+
+La liste des réunions montre **une journée à la fois**, aujourd'hui par défaut : ‹ › passent à la journée précédente ou
+suivante qui a des réunions, le calendrier va à une journée précise (les jours sans réunion y sont grisés) (pour publier le compte rendu d'une réunion passée, la
+corriger ou la supprimer), « Aujourd'hui » y revient. Les réunions d'autres jours **pas encore transcrites** restent en tête
+(« À transcrire, autres jours »). Le chat, lui, cherche toujours dans toutes les transcriptions.
+
+Dans la liste des réunions, un repère indique l'état du compte rendu sans ouvrir la réunion : **✓ CR** quand il est
+publié (un clic ouvre la page), **CR en cours** quand Mia le rédige (un clic ouvre sa conversation), **CR ?** quand la
+publication reste à décider.
+
+La réunion garde le **lien vers la page publiée** (bouton « Compte rendu publié »), relevé dans la réponse de
+Mia ; « Lier un compte rendu » / « Modifier le lien » permet de le coller ou de le corriger à la main (par exemple
+pour un compte rendu publié autrement). Option *Transcription → Publier une transcription → Proposer de supprimer la
+transcription* (décochée) : une fois le lien connu, la réunion propose « Supprimer la transcription » (son et texte) ou
+« Garder ».
+
+**Publication automatique** (*Transcription → Publier une transcription → Publier le compte rendu sur Confluence à la
+fin de chaque transcription*, décochée) : dès qu'une transcription est terminée, Mia rédige le compte rendu et le publie
+sur Confluence **sans brouillon ni validation** (le réglage vaut accord) ; les corrections se font ensuite dans la
+conversation. Sans page parente ni espace réglés (*Services → Confluence*), rien n'est publié. Si le panneau ne peut pas
+s'ouvrir seul, la demande l'attend à sa prochaine ouverture.
+
+**Interroger ses réunions** (toujours actif, rien à régler) : le chat cherche dans les transcriptions de vos réunions enregistrées
+(`recorded_meetings_search`) et dans les comptes rendus gardés dans votre dépôt. La recherche se fait dans Mia, sans modèle, et ne
+renvoie que des **passages** (la prise de parole trouvée et son contexte, avec réunion, date et intervenant) : peu de tokens.
+`recorded_meeting_excerpt` lit une plage de minutes pour approfondir. Le prompt demande de **croiser** réunions, Confluence, Teams et
+mails, avec la provenance et la date de chaque information. Mia ne garde un compte rendu (`cr_save`) que si vous le demandez ;
+elle en supprime un à votre demande (`cr_delete`, après confirmation, aussi dans le dépôt).
+
+**Corriger ce que Mia a compris d'une réunion** : sélectionnez le passage de sa réponse, *Corriger…*, et écrivez la correction.
+Un nom ou un terme mal transcrit (« Joff » → « Jofre ») entre dans le **lexique de transcription** (`transcript_fix`) : toutes les
+transcriptions, passées et futures, sont lues corrigées. Un contresens (« ce n'est pas le live stream qui est abandonné ») devient une
+**précision** gardée avec la réunion (`meeting_note`, synchronisée) : elle accompagne désormais chaque lecture de sa transcription
+(questions, recherche, comptes rendus) et prime sur elle. Les précisions s'affichent aussi dans la réunion, sur la page d'enregistrement
+(zone **Précisions**, au-dessus de la transcription) : on peut les y ajouter, les modifier ou les supprimer.
+
+**Suivi de sujets** (expérimental, *Réglages → Expérimental → Suivi de sujets*, décoché) : page « Mes sujets » (bouton ◎ dans la barre
+du chat, replié dans « … » quand elle est étroite ; commande `/sujets` ; lien dans les réglages). Vous donnez un nom, des mots-clés et des personnes ; Mia tient une fiche par sujet à partir de vos réunions
+enregistrées, des comptes rendus du dépôt, de Confluence, Teams, des mails et de Jira (selon les outils disponibles) : **état**
+(faisabilité, conception, implémentation, recette, livré, bloqué), **avancement par volet** avec responsable, **ce qu'on attend de
+vous**, **ce que vous attendez** (qui, quoi, depuis combien de temps), décisions, blocages. Une vue d'ensemble en tête regroupe
+« On m'attend » et « J'attends » de tous les sujets, du plus ancien au plus récent (5 lignes par colonne, « Tout voir » pour le reste ; ils ne sont pas répétés dans les cartes, qui
+n'affichent que l'état et le résumé, avec le détail — avancement, blocages, décisions — replié). Chaque ligne cite sa source avec sa date (réunion, titre et
+minute) et **un lien pour y aller** (réunion enregistrée : ouverte dans l'enregistreur ; page Confluence, message Teams, mail : leur adresse) ; un bouton ✦ ouvre le chat avec la ligne et sa source pour préparer une réponse (saisie pré-remplie, rien n'est envoyé) ; une coche **marque la ligne comme faite** (ou reçue) quand Mia ne l'a pas vu
+d'elle-même : elle disparaît (« Annuler » quelques secondes), et l'actualisation ne la remet pas, sauf fait nouveau qui la relance ;
+**corriger une fiche dans le chat** : dites à Mia ce qui est faux (« Sarah a déjà validé », « c'est en recette », « ce
+n'est pas Bob qui l'attend ») ; elle corrige la fiche (outils `topics_list` / `topic_fix` : état, résumé, éléments retirés,
+corrigés ou ajoutés) et retient la correction pour que l'actualisation ne réintroduise pas l'erreur ; le bouton ✦ d'un sujet
+ouvre le chat avec sa fiche ; ce qui est déduit d'une transcription porte « à confirmer ». Mise à jour **incrémentale** (la fiche précédente est
+fournie, seul ce qui est nouveau est cherché) à la demande (« Actualiser », « Tout actualiser ») et **une fois par jour** au premier
+démarrage ou réveil du navigateur, avec une notification des sujets qui ont bougé ; une requête du modèle par sujet (le modèle réglé
+pour les comptes rendus s'applique). Lecture seule. Sujets et fiches sont synchronisés avec le dépôt (`topics/<id>.json` et une copie
+Markdown `topics/<id>.md`).
+
+**CR dans le dépôt** : les CR gardés vont dans `crs/<id>.json` plus une copie `crs/<id>.md` lisible sur GitHub Mobile.
+Un CR n'y est gardé que sur demande dans le chat (`cr_save`), jamais automatiquement. Une fois le compte rendu publié, la réunion
+n'affiche plus de bouton de publication : les corrections se font dans sa conversation (« Conversation du compte rendu »).
+
+**Discuter d'une réunion précise** : sur toute réunion transcrite, **« Discuter de cette réunion »** ouvre une
+nouvelle conversation avec sa transcription jointe (corrigée par le lexique, précisions comprises) ; rien n'est
+envoyé, la saisie attend votre question. Dans le panneau, **`@` propose aussi les réunions transcrites** (les plus
+récentes, ou celles dont le titre correspond aux lettres tapées) : leur transcription est jointe à votre message.
+
+Une fois la page publiée, Mia termine par le lien et un **résumé en cinq lignes** (décisions, ce qui vous
+attend, points ouverts, points ⚠️ à confirmer) : la conversation devient le **fil de questions sur cette
+réunion**, avec la transcription et le compte rendu en contexte. Pour y revenir plus tard, le bouton
+**« Conversation du compte rendu »** de la page d'enregistrement la rouvre. En mode Copilot CLI avec le
+connecteur Atlassian, la publication passe de préférence par ce connecteur (qui sait créer des live docs).
+
+**Tableaux blancs Confluence** (module Services, mode Copilot CLI avec le connecteur Atlassian) : donnez le
+lien d'un tableau blanc, ou ouvrez-le et demandez « résume ce board » : Mia lit ses **post-it**, regroupés
+par section (rétro, brainstorming…), y compris ceux qui ne sont pas à l'écran. Leur **auteur** n'est lisible
+que sur l'image : quand l'onglet actif est un tableau blanc, Mia joint d'elle-même une capture à votre message
+(dézoomez pour que tout le tableau soit visible). Pour enrichir un compte rendu avec le tableau, tapez `@` puis le
+nom de la conversation qui l'a produit : elle est jointe en entier à votre message.
+
+**`@` cite aussi une conversation Mia** (les plus récentes, ou celles qui correspondent aux lettres tapées) :
+elle est jointe en entier, pour reprendre un compte rendu, une analyse ou une décision dans un autre chat.
+Les fils privés (1 to 1) ne sont jamais proposés.
+
+### La to-do list
+
+Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quatre façons :
+
+- **`/todo`** (ou « Actualiser avec Mia » sur la page) — collecte dans vos mentions Teams, réunions
+  et transcriptions, tickets Jira, mentions Confluence, mails et conversations Mia. Seules les
+  tâches **nouvelles** sont ajoutées : ce qui est déjà présent, coché, archivé ou supprimé ne revient pas. Mia lit
+  aussi **toutes vos conversations Teams du jour** et **tous les mails reçus aujourd'hui**, pour y relever ce qu'on vous
+  demande et ce que vous avez promis de faire.
+  Pour les réunions enregistrées par Mia, pas besoin de compte rendu : l'outil `recorded_meeting_actions` extrait de
+  chaque transcription les passages utiles (ce que vous dites, ce qui vous nomme, les « je m'en occupe », « tu peux… »,
+  « d'ici vendredi »), puis le modèle des comptes rendus les relit pour n'en garder que **vos** actions, reformulées
+  clairement malgré une transcription approximative ou des dialogues hachés (« ⚠️ à vérifier » si le sens reste
+  incertain) ; vos précisions de la réunion priment. Les réunions sont relues par lots de 8, en un seul appel au
+  modèle par lot ; l'étape indique combien sont lues et combien restent. Chaque réunion n'est parcourue qu'une fois :
+  la première collecte peut prendre quelques minutes (14 derniers jours), les suivantes ne lisent que les nouvelles.
+  Les tâches pointent vers la réunion dans l'enregistreur. `/todo` ne cherche pas de comptes rendus. Votre nom
+  (Réglages → Transcription) sert à vous reconnaître. Si Work IQ ou Microsoft 365 expire, `/todo` passe aussitôt par
+  les onglets Teams et Outlook, sans réessayer. Elle lit aussi les
+  derniers commentaires des tickets Jira que vous suivez (`jira_search` avec `comments`).
+  Sans Work IQ ni Microsoft 365, ou quand ils ne répondent pas, et sans onglet Teams ou Outlook ouvert, Mia en ouvre
+  un en arrière-plan (case « Ouvrir Teams et Outlook en arrière-plan si besoin » sous Liste de tâches, cochée par
+  défaut) et **le referme en fin de tâche** ; ceux que vous aviez ouverts restent en place. Si l'onglet demande de vous
+  connecter, Mia bascule dessus, le dit dans le chat et attend : connectez-vous dans l'onglet, puis répondez « C'est bon » ou un message quelconque ; elle
+  reprend aussi d'elle-même dès que la connexion est faite. « Ignorer » continue sans cette source.
+  Avant de chercher, Mia **annonce ses sources** (étapes « Source : … ») : seules celles réglées dans ce profil Chrome
+  sont consultées. Les connecteurs de la CLI Copilot valent pour tout l'ordinateur : sur un profil perso, coupez
+  Atlassian et Work IQ pour Mia (Réglages → Modèle, connecteurs de la CLI) et décochez l'ouverture de Teams et Outlook,
+  sinon Jira et Teams du travail restent des sources.
+- **`/tache Relancer Léa sur le budget`**, depuis n'importe quel chat — ajout immédiat, sans appel au
+  modèle. Dans un chat « Cette page », la page courante est enregistrée comme provenance.
+  `/tache` seul demande à Mia de relever les actions de la page ou des fichiers joints.
+- **En langage naturel** — « ajoute à ma to-do… », « rappelle-moi de… ».
+- **Mots d'appel en réunion** — quand une transcription passe par Mia (fichier joint, collecte `/todo`)
+  et que vous y dites « Mia, rappelle-moi de… » ou « Jean-Michel, ajoute une tâche… », la tâche est
+  ajoutée avec la phrase prononcée. Les mots d'appel et votre nom dans les transcriptions se règlent
+  dans *Personnalisation*.
+
+Chaque tâche affiche sa **provenance** (Jira, Teams, Réunion, Confluence, Mail, Chat Mia, Page web,
+Manuel), le repère dans la source (clé du ticket, nom de la réunion…), le demandeur, l'échéance et,
+quand il existe, un lien **« Voir la source ↗ »**. Le champ **« Chercher ou ajouter une tâche »** filtre la liste pendant la saisie (titre,
+détails, repère, demandeur ; sans accents ni casse ; Échap efface) ; Entrée n'ajoute la tâche que si elle n'existe
+pas déjà, sinon Mia indique celle qui existe. **« Traiter avec Mia »** (tâches ouvertes) ouvre une nouvelle
+conversation avec la tâche, sa source et son demandeur : Mia lit la source, propose la suite et prépare ce qui
+peut l'être (réponse, commentaire, brouillon) ; toute écriture vous est soumise, et elle propose de cocher la
+tâche une fois faite.
+Chaque tâche affiche sa date de création (« créée mar. 15 déc. », l'heure au survol).
+**Rappel sur le nouvel onglet** (case « Rappeler les tâches pressantes sur le nouvel onglet », décochée par défaut) :
+tant qu'aucune conversation n'est lancée, le chat du nouvel onglet affiche « À ne pas oublier » : les tâches en retard,
+dues aujourd'hui, de priorité haute, puis dues demain, 5 au plus et seulement ce qui tient dans la place libre (le reste
+est annoncé, « + 2 · toute la to-do »). Un clic ouvre la to-do.
+**Priorité** (drapeau, tâches ouvertes) : un clic passe de normale à haute (pastille rouge « Haute »), puis basse, puis
+normale ; dans chaque section, les tâches hautes passent en premier, puis par échéance. `/todo` la fixe quand elle est
+claire (urgence, quelqu'un qui attend, échéance proche) ; Mia la change aussi sur demande dans le chat.
+**Épingler** (punaise, tâches ouvertes) : la tâche remonte en haut, dans la section « Épinglées », sans passer « en cours » ;
+un second clic la remet dans sa section. Une tâche cochée n'est plus épinglée.
+**Corriger** (crayon, tâches ouvertes) ouvre le chat avec la tâche citée (puce « Tâche ») : écrivez la correction (« c'est la PR #43 »,
+« échéance vendredi »), Mia la reporte sur la tâche (`todo_update`).
+**En cours** : une tâche dont vous ouvrez la source (« Voir la source ↗ ») ou que vous confiez à Mia remonte en
+haut, dans la section « En cours » (la dernière commencée en premier) ; le bouton « En cours » / « Arrêter » de
+chaque tâche le fait à la main. Une tâche cochée quitte la section. L'état est synchronisé et figure dans `todo.md`.
+
+- Les tâches cochées restent visibles dans « Fait cette semaine », puis passent dans les
+  **Archives**, rangées par semaine, dès le lundi suivant.
+- Une tâche supprimée (✕) est retenue pour ne pas être rajoutée par une prochaine collecte. **« Vider la to-do list »**
+  (Réglages → Fonctions & services → Liste de tâches, avec confirmation) les supprime toutes de la même façon ;
+  **« Restaurer les tâches vidées »** annule le dernier vidage. Supprimer `todo.md` ou `todos.json` du dépôt de
+  synchronisation ne remet rien à zéro : la liste vit dans le navigateur et le dépôt est réécrit depuis elle.
+- La to-do est incluse dans la synchronisation Google.
+
+### Pages sur mesure : « Mes pages »
+
+Demandez à Mia une page web (« fais-moi une page qui compare ces trois offres », « un tableau de bord de
+mon sprint »…) : elle la génère et l'ouvre dans un onglet, dans un cadre isolé sans accès au réseau (les cases
+cochées sont retenues). Toutes vos pages se retrouvent dans **Mes pages** (icône en grille dans l'en-tête du
+chat, visible dès la première page, ou lien « Mes pages » en haut de chaque page) : vignettes, recherche,
+téléchargement en `.html`, suppression. Pour en modifier une, demandez-le dans le chat (« ajoute une colonne
+prix à ma page comparatif ») ou cliquez **Retoucher avec Mia** : Mia remplace la page en gardant son lien.
+Les 100 dernières pages sont conservées et synchronisées.
+
+**Images** : Mia les télécharge une fois, après validation de la liste des adresses (une adresse peut
+contenir des informations), les réduit et les intègre à la page. Ensuite, la page ne contacte plus aucun site.
+**Contenu externe** (sur demande, page par page) : pour une page qui doit charger des sites tiers en
+direct (scripts, API, images à jour), demandez-le à Mia ou cliquez « Contenu externe : bloqué » en haut de
+la page. Un rappel du risque s'affiche d'abord : ces sites voient votre adresse IP, et une page faite à partir
+de données privées pourrait les leur transmettre. À réserver aux pages sans donnée sensible.
+
+### GitLab : le code source, en lecture seule
+
+Pour « comment fonctionne telle fonctionnalité ? », le code fait foi. Mia cherche un texte dans le
+code de vos projets, lit les fichiers trouvés (par tranches pour les longs), parcourt les dossiers
+et lit les merge requests (description, discussion, pipeline, modifications). Elle explique ensuite
+le fonctionnement en citant les fichiers et les lignes. Aucune écriture : ni commentaire, ni commit.
+
+Elle réutilise la session du navigateur ; si votre instance la refuse sur son API, un jeton personnel
+limité à `read_api` sert de repli (gardé sur l'appareil, non synchronisé). La recherche se fait par
+projet : indiquez vos projets principaux dans les réglages.
+
+### Analytics : BigQuery et Datadog
+
+**BigQuery (export Firebase Analytics)**, sans appel d'API. Pour « combien de % des utilisateurs
+utilisent telle fonctionnalité ? », Mia cherche le nom de l'événement dans vos pages Confluence de
+définition des analytics, écrit une requête en lecture seule, l'affiche dans votre onglet BigQuery
+et attend. Vous l'exécutez (la console indique le volume lu avant) ; Mia lit le résultat affiché,
+revient à l'onglet que vous regardiez et répond. Si elle ne parvient pas à écrire dans l'éditeur,
+la requête est copiée et un bandeau indique quoi faire : coller, exécuter. Seules les requêtes
+`SELECT` sont préparées, et le résultat demandé est toujours agrégé (pas d'identifiant d'utilisateur).
+
+**Datadog**. Avec une clé d'API et une clé d'application limitées à la lecture : agrégats de logs
+et de sessions (RUM), métriques, moniteurs en alerte. Sans clé, Mia ouvre l'explorateur Datadog sur
+la recherche et lit la page ; il suffit d'être connecté à Datadog dans Chrome. Les clés restent sur
+l'appareil et ne sont pas synchronisées.
+
+### Microsoft 365
+
+Graph exige une application enregistrée dans Entra ID (*Inscriptions d'applications*) :
+
+1. Plateforme **Application monopage (SPA)**, URI de redirection : celle affichée dans les réglages de Mia
+   (`https://<id-de-l-extension>.chromiumapp.org/`).
+2. Autorisations déléguées : `User.Read`, `Mail.Read`, `Chat.Read`, `Calendars.Read` (agenda)
+   (+ `ChannelMessage.Read.All` pour les canaux, avec consentement administrateur).
+   Pour les réunions et leurs transcriptions : `Calendars.Read`, `OnlineMeetings.Read`,
+   `OnlineMeetingTranscript.Read.All` (à ajouter aussi dans *Autorisations demandées* des réglages).
+3. Copier l'identifiant de l'application dans les réglages, puis **Se connecter à Microsoft 365**.
+
+Si votre locataire interdit l'enregistrement d'applications, il faut passer par votre service
+informatique. En attendant, Mia sait lire Outlook et Teams **ouverts dans un onglet** (`@` ou chat global).
+
+## Réunions : enregistrer et transcrire
+
+L'**enregistreur** (bouton 🎙 du panneau) enregistre une réunion et la transcrit au fil des prises de
+parole, sur l'ordinateur ; pour une réunion à distance, cochez « capter aussi le son d'un onglet » et
+partagez l'onglet Teams ou Meet avec son audio. La transcription se colle dans le chat, se publie en un
+clic (voir plus haut) ou sert à un skill de compte rendu. Seul le texte est conservé : le son est effacé une
+fois transcrit. Prévenez les participants que la réunion est transcrite et vérifiez les règles de votre
+entreprise.
+
+Une réunion dont la transcription est terminée est envoyée au dépôt de synchronisation environ 30 secondes
+plus tard (option « transcriptions » des réglages de synchronisation). Une **coche verte** dans la liste
+(et « Sauvegardée sur GitHub » dans le détail) confirme qu'elle y est, à jour. Sans coche : transcription
+encore en cours ou « à transcrire », ou synchronisation pas encore passée depuis la dernière modification.
+
+Le module « Suivi de sprint » (page Sprint, capacité, brief du matin lié au sprint, fiches de l'agenda,
+notes `/note`) a été retiré en 1.93. Ses données déjà enregistrées (sprints, réunions) sont conservées et
+toujours synchronisées, sans être affichées. Le brief façon Dia est devenu une routine (voir « Routines
+planifiées »).
+
+### Reconnaissance des voix
+
+Avec le moteur local, Mia reconnaît qui parle. Elle apprend une voix quand vous cliquez sur un
+prénom pendant l'enregistrement (la prise de parole qui suit sert d'échantillon) ou quand vous
+corrigez un prénom dans la transcription juste après la réunion. Ensuite, elle attribue seule les
+prises de parole, y compris quand un prénom cliqué plus tôt est resté affiché. Une voix qu'elle ne
+reconnaît pas nettement n'est pas attribuée.
+
+Dans l'enregistreur 🎙, les participants s'affichent en pastilles : × pour en retirer un, saisie
+pour en ajouter **avec autocomplétion** (personnes connues, voix apprises et participants de votre agenda
+Outlook, cherchés sur le début du prénom, du nom ou du nom affiché ; ↑/↓ puis Entrée), et « + Voix apprise ».
+Les pastilles des voix apprises sont mises en évidence (icône de micro). Par défaut, les noms complets
+(agenda, saisie) sont réduits au prénom, avec l'initiale du nom quand deux personnes ont le même
+prénom (« Thomas D. »). Case « Prénoms seulement pour les participants » dans les réglages de Mia (onglet
+Transcription).
+
+**Personnes** (Réglages → Transcription) : chaque personne a son **identité**, le nom complet de l'agenda
+Outlook, et son **nom affiché** dans les transcriptions (prénom ou diminutif). Sa voix apprise est rangée sous son
+identité : deux « Thomas » ne se confondent plus. Un participant ajouté depuis l'agenda ou en nom complet entre de
+lui-même dans la liste. Les voix apprises avant cette liste, rangées sous un prénom, sont rattachées au nom complet
+trouvé dans l'agenda du tableau de bord quand une seule personne correspond ; les autres apparaissent « Voix sans
+identité », à rattacher d'un clic (suggestions de l'agenda). Nom affiché et nom complet se modifient sur place,
+l'oubli d'une voix et le retrait d'une personne se confirment sur la ligne. L'annuaire (identités et noms affichés) est **synchronisé avec le dépôt GitHub** (dossier `people/`, noms seulement, jamais les voix sans l'option) : un nom affiché modifié ou une personne retirée se retrouve sur vos autres ordinateurs, une personne ajoutée ailleurs y est reprise ; à la première synchronisation d'un ordinateur déjà rempli, le dépôt l'emporte en cas de désaccord et les autres personnes sont réunies. « Exporter les voix » / « Importer des voix » (fichier d'export pour un autre ordinateur) emportent aussi l'identité et le nom affiché des personnes qui ont une voix exportée : sans cela, les voix importées apparaîtraient « sans identité » ; l'annuaire d'ici n'est jamais modifié, seules les personnes absentes sont ajoutées. « Importer une liste » accepte des lignes « Nom complet = nom affiché » ;
+une deuxième ligne pour la même personne est un alias, et ses voix rangées sous ce nom lui sont rattachées (fusionnées s'il
+y en a plusieurs). Le compte rendu reçoit la
+correspondance « nom affiché = nom complet » des personnes qui parlent, en tête de la transcription.
+
+Le calcul est local (modèle WeSpeaker ResNet34, environ 25 Mo, téléchargé par la commande
+d'installation). Une empreinte vocale est une donnée biométrique : elle reste sur l'appareil, n'est
+ni synchronisée, ni enregistrée avec la réunion, ni envoyée à un modèle de langage, et s'efface dans
+les réglages. Recueillez l'accord des personnes concernées.
+
+Sans participant indiqué (vous mis à part), Mia compare chaque prise de parole à **toutes** vos voix apprises,
+avec des seuils plus stricts, pour toute la réunion ; chaque personne reconnue rejoint les participants (retirez sa
+pastille si Mia s'est trompée). Case « Reconnaître parmi toutes les voix apprises quand aucun participant n'est
+indiqué » (Réglages → Transcription, cochée par défaut).
+
+Les voix apprises se gèrent avec les personnes (ci-dessus) : nombre d'échantillons, date de mise à jour, « à
+renforcer » sous 3 échantillons, recherche dès 6 personnes.
+
+### Lexique de transcription
+
+Réglages › Transcription › **Lexique** (actif par défaut, vide au départ) : vos projets, acronymes et noms, avec ce que le
+moteur écrit à la place, une ligne par terme : `ZIA = ZI, zi a, the eye`. Un terme seul (`Jira`) rétablit sa casse.
+Le remplacement ignore la casse, tolère les espaces et ne touche jamais le milieu d'un mot. Il s'applique aux nouvelles
+transcriptions (le texte du moteur reste dans `raw`) et à ce que Mia relit ou cherche dans les anciennes, sans les
+modifier : compléter le lexique corrige donc aussi l'existant, et chercher « ZIA » retrouve ce qui avait été écrit « ZI ».
+Il est synchronisé avec les réglages (dépôt GitHub). Pas de correction approximative automatique : on ajoute les variantes
+vues.
+
+**Apprendre de vos corrections** : dans l'enregistreur, le crayon à côté d'une prise de parole permet de corriger son texte
+(Entrée valide, Échap annule). Si vous avez remplacé un passage (`ZI` → `ZIA`), Mia propose « Ajouter au lexique » en indiquant
+dans combien d'autres prises de parole ce passage apparaît (elles seraient toutes corrigées) ; rien n'est ajouté sans votre
+clic. Le texte du moteur reste dans `raw`.
+
+**Comparer deux moteurs sur une même réunion** (outil de développement, `tests/tools/asr-eval.mjs`, Node seul) :
+
+1. Décochez « Corriger les transcriptions avec mon lexique » (pour comparer le texte brut des moteurs), puis téléchargez la
+   transcription (« Télécharger (.txt) ») : `parakeet.txt`.
+2. Choisissez un autre modèle à côté de « Retranscrire » (par exemple un Whisper), retranscrivez, téléchargez : `whisper.txt`.
+   Retranscrire remplace le texte : téléchargez avant.
+3. Corrigez à la main quelques minutes d'une des deux (ou d'une copie) : `reference.txt` — la même plage dans chaque fichier.
+4. `node tests/tools/asr-eval.mjs reference.txt parakeet.txt whisper.txt --lexicon lexique.txt` (le lexique : le contenu de la
+   zone « Lexique » des réglages). Rend, par transcription, le taux d'erreur de mots, et pour chacun de vos termes la part
+   retrouvée telle quelle puis après application du lexique.
+
+### Transcription locale
+
+Par défaut, la transcription tourne sur l'ordinateur avec **Parakeet TDT v3** de NVIDIA (25 langues
+européennes, langue détectée automatiquement, y compris quand elle change en cours de réunion),
+exécuté sur le processeur par [onnx-asr](https://github.com/istupakov/onnx-asr). Installation, une
+fois (macOS et Linux, Node 18+, environ 1 Go ; Python 3.12 fourni par uv, ou un Python 3.10 à 3.13 déjà installé) :
+
+```sh
+sh native/install.sh <identifiant-de-l-extension> --transcription   # commande exacte dans les réglages
+```
+
+Le modèle est téléchargé pendant l'installation ; ensuite la transcription fonctionne sans réseau.
+Les réglages (onglet Transcription) enregistrent des **combinaisons modèle + langue** (Parakeet en
+langue automatique, Canary en français imposé, Whisper…, ou tout modèle géré par onnx-asr) et celle
+par défaut ; on en choisit une autre avant chaque enregistrement ou pour transcrire une réunion en
+attente (enregistreur 🎙 et réglages, qui partagent la même liste). Autre possibilité : un serveur
+compatible avec l'API de transcription d'OpenAI — dans ce cas le son lui est envoyé.
+
+Sur macOS, les fichiers écrits par un programme lancé depuis Chrome (environnement Python de la
+transcription, paquets des serveurs MCP téléchargés par `uvx` pour la CLI Copilot) reçoivent la marque de
+quarantaine : Gatekeeper refuserait alors d'ouvrir leurs modules compilés (alerte en boucle sur un fichier
+`….cpython-3xx-darwin.so`). L'hôte natif est donc lancé par `launchd`, hors de Chrome (voir « Copilot
+CLI ») ; en mode de repli, `install.sh` et l'hôte retirent cette marque d'eux-mêmes. En cas
+d'alerte, ne pas choisir « Placer dans la corbeille » et lancer
+`xattr -dr com.apple.quarantine ~/.copilot/.uv-cache ~/.local/share/uv native/.venv`.
+
+## Microsoft 365 (Outlook, Teams) sans configuration
+
+Mia accède à vos mails, messages Teams, mentions, agenda et transcriptions de deux façons :
+
+1. **Par la session d'un onglet ouvert** (comme Dia), sans rien enregistrer. Si un onglet Teams ou Outlook
+   est ouvert et connecté, Mia réutilise le jeton d'accès que la page a déjà obtenu : elle n'a aucun droit
+   de plus que ces pages, rien n'est inscrit dans votre organisation, et le jeton reste en mémoire le temps
+   de l'appel — jamais écrit sur le disque ni synchronisé. Les outils Outlook/Teams s'activent dès qu'un tel
+   onglet est détecté. En cas d'échec, l'outil `m365_session_check` indique quels jetons la page expose.
+2. **Par une application Entra** enregistrée dans les réglages : plus stable et plus complet (recherche
+   entière, corps des mails, transcriptions des réunions), mais demande de créer ou faire approuver une
+   application. À privilégier si votre entreprise l'autorise.
+
+La voie par session dépend de ce que la page Microsoft garde en cache : selon la version de Teams/Outlook,
+le jeton peut manquer de portées (un mail ou un chat restera alors inaccessible) ou n'être pas lisible.
+
+## Recherche web
+
+Comme Dia, Mia cherche aussi sur le web (*Réglages → Personnalisation → Laisser Mia chercher sur le web*, coché par
+défaut). Pour une question d'information, elle cherche dans vos outils connectés quand le sujet touche votre travail,
+sur le web sinon, et complète avec le web si ce qu'elle trouve est incomplet ou daté. Les pages web sont citées en liens,
+à part des sources internes. La recherche passe par le moteur choisi pour la barre de recherche (Google, Bing,
+DuckDuckGo…, ou celui de Chrome), dans un onglet en arrière-plan refermé ensuite ; Mia lit ensuite une à trois pages.
+Le texte de la recherche part au moteur : Mia n'y met ni nom interne ni donnée confidentielle. Si le moteur demande
+un consentement ou une vérification, Mia le signale : ouvrez-le une fois, ou changez de moteur. Marche dans tous les
+modes (API, Copilot CLI, Claude Code), y compris dans les routines.
+
+## Chercher dans une application ouverte (Outlook, Teams…)
+
+Sans connexion Microsoft 365, Mia passe par vos onglets : elle lit ce qui est affiché (cadres compris) et,
+si la réponse n'y est pas, lance la recherche de l'application dans l'onglet (`tab_search`), comme vous le
+feriez, puis lit les résultats. L'onglet reste ensuite sur ces résultats. Elle ne voit que ce que la page
+affiche : pour le corps complet d'un mail, ouvrez-le. La connexion Microsoft 365 (réglages) reste plus fiable.
+
+En mode **Copilot CLI**, Work IQ passe en premier ; s'il échoue (erreur, facturation non configurée, connexion),
+Mia se rabat sur les onglets Teams et Outlook ouverts : fil Activité filtré sur @Mentions
+(`tab_teams_activity`, service Microsoft 365 activé) pour vos mentions, **conversations Teams** listées puis
+ouvertes pour lire ce qu'on vous y demande (`tab_teams_chats` ; ouvrir une conversation la marque comme lue),
+**boîte de réception Outlook** listée, Prioritaire et Autres compris, sans ouvrir de mail (`tab_outlook_inbox`),
+`tab_search` puis lecture de l'onglet pour creuser un sujet.
+
+**Fichiers d'une conversation Teams** (`tab_teams_files`, toujours disponible) : « résume le PDF que Léa vient
+d'envoyer ». Mia repère les PDF et documents Word (.docx) affichés dans la conversation ou le canal ouvert dans
+l'onglet Teams, les télécharge avec votre session SharePoint / OneDrive (si les cookies ne suffisent pas, elle ouvre
+le site en arrière-plan pour rejouer la connexion, puis referme l'onglet) et en lit le texte. Les messages qui portent
+les fichiers doivent être à l'écran (ou l'onglet « Fichiers » de la conversation) ; un PDF scanné reste illisible. `/todo` passe par ces outils quand Microsoft 365 et
+Work IQ ne répondent pas. Les onglets Teams et Outlook que Mia ouvre elle-même sont rangés dans un groupe d'onglets
+violet, replié et nommé d'après la tâche (« Mia · To-do », « Mia · Agenda » pour le tableau de bord, « Mia · Recherche »
+en cours de chat) ; ils sont refermés à la fin de la réponse, et le groupe disparaît avec eux (un onglet resté sur la
+page de connexion Microsoft reste ouvert pour que vous vous connectiez). La fiche de préparation d'une réunion fait de même, et peut donc laisser l'onglet Teams
+ou Outlook sur les résultats de sa recherche. Avec la case « Ouvrir Teams en arrière-plan si besoin » (réglages
+du tableau de bord, cochée par défaut), Mia ouvre Teams en arrière-plan avant de préparer une fiche s'il n'est pas
+déjà ouvert, et le laisse ouvert. La fiche cherche aussi, par les connecteurs, les comptes rendus Confluence et
+les tickets Jira liés.
+
+## Tempo (saisie de temps)
+
+Pour **Tempo Data Center / Server** (intégré à Jira), Mia peut lire votre feuille de temps et la remplir,
+en passant par votre **session Jira** (comme Jira/Confluence), sans jeton. À activer dans les réglages
+(« Tempo »), avec un gabarit : heures par jour ouvré et ticket par défaut.
+
+- **Lecture** (`tempo_timesheet_read`) : pour une période, les jours ouvrés, les heures requises et celles
+  déjà saisies — pour voir ce qui manque.
+- **Remplissage** (`tempo_fill_timesheet`) : Mia applique le gabarit aux jours ouvrés non encore saisis, en
+  **excluant vos absences** qu'elle recherche dans vos sources (statut « absent du bureau » et agenda
+  Outlook, mails de congés ou d'ADP, Teams). Elle propose le détail jour par jour, et **n'écrit qu'après
+  votre validation** dans le chat. Exemple : « remplis ma feuille de temps de la semaine ».
+
+Les absences ne sont lues nulle part en particulier : le modèle les cherche là où elles se trouvent, avec
+les outils dont il dispose (Outlook, Teams, et le mail via Work IQ en mode Copilot CLI). Les chemins d'API
+Tempo varient selon la version : si une écriture échoue, capturez un appel « Log work » réel depuis le
+navigateur pour ajuster. Tempo Cloud (api.tempo.io, avec jeton) n'est pas encore pris en charge.
+
+## Fonctions de Mia (modules)
+
+*Réglages → Personnalisation → Fonctions de Mia.* Sans rien cocher, Mia est un **chat façon Dia** :
+
+- le **chat lié à l'onglet actif** et le **chat global en plein écran** (bouton ⤢, ouvre le chat dans un onglet) ;
+- les **skills** (`/`) et la **mémoire** — c'est là qu'on recrée soi-même les usages, comme sur Dia ;
+- un **enregistreur simple** (bouton 🎙 du panneau → page `record/`) : il enregistre une réunion et la
+  transcrit sur l'ordinateur (mêmes moteurs que Mia Lite), pour **coller la transcription dans le chat**,
+  la publier ou laisser un skill en faire le compte rendu ;
+- l'**action sur le navigateur**, comme Dia : charger une page dans l'onglet affiché ou dans le côté voulu de la vue
+  scindée (`navigate_tab` : « ouvre-la à gauche ») — le chat de la page suit, et se retrouve aussi en rouvrant l'adresse
+  de départ —, ouvrir une page dans un nouvel onglet (`open_tab`), changer d'onglet (`switch_tab`),
+  en fermer un (`close_tab`), afficher ou masquer la barre d'onglets verticale (`set_tab_bar`). À la demande
+  seulement, et confirmé en une ligne. « Recharge-toi » (`reload_extension`, après une mise à jour du dépôt) :
+  Mia se recharge dans le profil Chrome courant, après validation, ce qui coupe la conversation en cours.
+
+Le **prompt du modèle** est alors générique : *aucune* notion de travail, de sprint ni d'outil d'entreprise —
+le modèle ne sait que ce que l'utilisateur lui dit et ce que montrent ses onglets. C'est un assistant
+utilisable au quotidien, hors travail.
+
+On active ensuite seulement ce dont on a besoin :
+
+| Module | Ce qu'il ajoute |
+|---|---|
+| **Liste de tâches** | Page to-do et son raccourci, skills `/todo` et `/tache`, tâches dictées en réunion (« Mia, rappelle-moi… ») |
+
+Les modules et les services se règlent dans *Réglages → Fonctions & services* : une carte par fonction et par
+service (Jira, Confluence, Outlook et Teams, GitLab, BigQuery, Datadog), chacune avec son
+interrupteur. Les réglages d'un service n'apparaissent qu'une fois activé ; un service désactivé retire ses
+outils du chat et ses boutons (publication Confluence, synchronisation Jira…).
+
+Le dépôt de skills et les connecteurs MCP de la CLI Copilot restent disponibles quels que soient les modules. Désactiver un module ne supprime aucune donnée : seuls l'affichage, le prompt
+et la palette d'outils changent.
+
+Mise à jour depuis une version précédente : l'ancien interrupteur « Mode Dia » est converti au premier
+lancement — Mode Dia désactivé (cas habituel) → tous les modules activés, rien ne change ; Mode Dia activé →
+aucun module. Une nouvelle installation démarre sans module ni service. Depuis la 1.48, l'ancienne case
+« Services de travail » est remplacée par un interrupteur par service : un service déjà configuré reste actif
+si la case était cochée.
+
+En **mode Copilot CLI**, le socle devient un véritable agent modulaire : le modèle peut aussi utiliser
+les **connecteurs MCP** que vous avez branchés (Atlassian, Notion, Google, Microsoft — voir la section
+Copilot CLI), en plus des onglets, des skills et de la mémoire. Il n'a aucune notion préconçue du travail,
+mais apprend et applique tout ce que vous lui enseignez.
+
+## Nouveautés
+
+Un clic sur le numéro de version (en haut des réglages, de l'enregistreur, ou de l'onglet Mia en pleine page quand il y a la place) ouvre la liste des nouveautés de
+chaque version, tirée de `CHANGELOG.md`, la version installée mise en avant.
+Dans l'onglet Mia en pleine page, la date de la dernière synchronisation (dépôt GitHub)
+s'affiche à côté de la version quand il y a la place : « synchro 18:42 », « synchro hier », « synchro 02/12 », ou
+« synchro en échec » en rouge (le détail au survol ; un clic relance la synchronisation).
+
+## Fonctions expérimentales
+
+### Agir dans les pages
+
+Réglages → Personnalisation → « Agir dans les pages » (décoché par défaut). Mia peut alors vous assister pas à
+pas dans un site : lister les éléments de la page affichée (liens, boutons, champs, listes, cases), **remplir un
+champ**, **choisir dans une liste**, **faire défiler**, appuyer sur une touche, **cliquer**, et charger une adresse
+dans l'onglet. Les éléments des cadres (iframes) sont lus aussi : la console Google Cloud, par exemple, affiche
+son contenu dans un cadre. Mia attend la fin du chargement d'une page avant de la lire ou d'y agir.
+Exemple : « crée le projet Google Cloud de Mia et configure son écran de consentement ».
+**Chaque clic** (et Entrée ou Espace, qui peuvent envoyer un formulaire) affiche une carte avec la page et l'élément
+visé, et attend votre validation. Sur un site sûr, le bouton **« … et faire confiance à <site> »** autorise les clics
+suivants sur ce site sans carte, pour la conversation en cours seulement : une pastille « Clics autorisés : <site> »
+au-dessus de la saisie le rappelle, et un clic sur sa croix retire la confiance. Elle ne survit ni à une nouvelle
+conversation ni à la fermeture du panneau, et ne vaut que pour ce nom de site exact (pas ses sous-domaines).
+Mia ne saisit **jamais de mot de passe** : elle s'arrête et vous laisse faire.
+Elle agit avec votre session ; une page malveillante pourrait tenter de la détourner par son texte : relisez les
+cartes avant de valider.
+
+Désactivées par défaut et marquées d'un badge **Expérimental** dans l'onglet qui les concerne (adresse et
+sélecteur d'onglets dans *Personnalisation → Chat et barre de saisie*, etc.). Elles peuvent encore changer. Le
+tableau de bord des réunions et les favoris rapides, stables, ne sont plus expérimentaux : toujours désactivés par
+défaut, ils s'activent dans leurs réglages.
+
+### Lire une réponse à voix haute
+
+Sous chaque réponse, le bouton haut-parleur la lit en entier (sans la mise en forme, les liens ni le code) ; un
+second clic arrête. La voix se règle dans *Personnalisation → Voix de Mia* :
+
+- **Voix de l'ordinateur** (par défaut, sans installation) : la plus naturelle installée, de préférence féminine.
+  Correcte sous Windows (Hortense), datée sur Mac (sauf voix « Premium » téléchargées), absente sous Linux
+  sans speech-dispatcher.
+- **Piper** : voix neuronale légère (≈ 60 Mo par voix), fluide ; catalogue de toutes les langues.
+- **Kokoro** : la voix la plus naturelle (≈ 350 Mo pour toutes ses voix), un peu plus lente à produire.
+
+Piper et Kokoro tournent dans les outils de Mia (environnement Python de la transcription locale) : le bouton
+**Télécharger la voix** les installe une fois, puis tout se fait sans Internet. **Écouter** permet de comparer.
+Le texte est préparé phrase par phrase pendant la lecture. Si la voix neuronale échoue, la voix de
+l'ordinateur prend le relais. Aucun texte ne part chez un tiers.
+
+### Questions à Mia pendant une réunion
+
+Activez **Répondre quand on s'adresse à Mia pendant un enregistrement** (onglet *Transcription*). Pendant un
+enregistrement transcrit en direct, une phrase qui commence par un mot d'appel (*Personnalisation*, par défaut
+« Mia » et « Jean-Michel ») part au chat de Mia comme une question tapée, avec la transcription des
+10 dernières minutes : Mia peut chercher dans vos onglets, services et connecteurs. « Mia, rappelle-moi de… »
+reste une tâche dictée (Mia répond seulement « C'est noté »). Le nom dit seul, puis la question, fonctionne
+aussi.
+
+Deux façons de répondre, au choix dans les réglages et modifiable pendant la réunion (bouton de
+l'enregistreur) : **à voix haute**, une ou deux phrases lues par une voix de l'ordinateur (macOS, Windows, ou
+Linux avec speech-dispatcher), le détail restant dans le chat ; ou **dans le chat** seulement. Aucune voix en
+ligne n'est utilisée : sans voix locale dans la langue, la réponse reste dans le chat. La voix est celle de
+*Personnalisation → Voix de Mia* (voix de l'ordinateur, Piper ou Kokoro, voir ci-dessus). Le panneau de Mia doit
+être ouvert (il s'ouvre au lancement de l'enregistrement) ; un casque évite que la voix de Mia soit captée,
+et ce qui est capté pendant qu'elle parle est attribué à « Mia » sans relancer de question.
+
+### Sélecteur d'onglets avec miniatures
+
+Activez **Sélecteur d'onglets avec miniatures** : maintenez <kbd>⌥</kbd> (Option) et appuyez sur <kbd>Tab</kbd>
+(ou <kbd>Q</kbd>) sur Mac, ou <kbd>Alt</kbd> + <kbd>Q</kbd> sous Windows et Linux. Les onglets de la fenêtre s'affichent du plus
+récemment utilisé au plus ancien, avec leur miniature ; chaque appui avance (<kbd>Maj</kbd> recule, flèches
+aussi), le survol d'une miniature la désigne, relâcher la touche bascule sur l'onglet désigné, un clic bascule tout de suite, <kbd>Échap</kbd> annule. Chrome
+réserve <kbd>Ctrl</kbd> + <kbd>Tab</kbd> : aucune extension ne peut le reprendre. Le sélecteur fonctionne
+depuis les pages web et les pages de Mia ouvertes dans un onglet, pas depuis la barre d'adresse, le panneau latéral ni les pages `chrome://`. Une miniature est prise quand
+vous affichez un onglet (Chrome ne capture que l'onglet visible) et reste en mémoire de session sur cet
+ordinateur ; la page visitée ne voit ni les titres ni les miniatures des autres onglets (cadre de l'extension).
+
+### Correcteur d'orthographe et de grammaire
+
+Activez **Corriger l'orthographe et la grammaire pendant la saisie** (Réglages → Personnalisation) : dans les
+zones de texte des pages web (messages, commentaires, e-mails, pages Confluence ou Notion…), les fautes sont
+soulignées au fil de la frappe — rouge pour l'orthographe, orange pour la grammaire, bleu pour le style — et une
+pastille en bas du champ en donne le nombre. Un clic sur le mot souligné ouvre ses corrections : choisir la bonne
+la remplace (<kbd>⌘Z</kbd> l'annule), **Ignorer** la masque sur la page, **Ajouter au dictionnaire** ne la
+signale plus jamais (liste modifiable dans les réglages). Français, anglais, espagnol, italien et les autres
+langues de LanguageTool ; langue détectée automatiquement ou imposée.
+
+Le moteur est [LanguageTool](https://languagetool.org). Par défaut, le service public gratuit, qui reçoit le
+texte des champs vérifiés (une vingtaine de vérifications par minute au plus). Pour que rien ne quitte
+l'ordinateur, installez le serveur LanguageTool (sur Mac : `brew install languagetool` puis
+`brew services start languagetool`) et indiquez `http://localhost:8081` dans les réglages. Les champs d'une
+ligne, les éditeurs de code (`spellcheck="false"`) et les champs marqués `data-gramm="false"` ne sont pas
+vérifiés ; un site peut être exclu dans les réglages. Le correcteur de Chrome est coupé dans les champs suivis,
+pour éviter un double soulignement.
+
+### Routines planifiées
+
+Activez **Routines planifiées** (Réglages → Personnalisation), puis demandez dans le chat : « chaque lundi à
+9 h, liste mes PR en attente », « chaque vendredi à 16 h 30, fais ma revue de semaine ». Mia exécute la demande
+seule, aux jours et à l'heure choisis, et dépose le résultat dans la conversation de la routine (« Routine : … »,
+dans l'historique), avec une notification ; un clic l'ouvre en pleine page, où vous pouvez poursuivre.
+
+- **Modèles prêts** sous la case des réglages : **Brief du jour** (en semaine à 8 h 30 : les sujets prioritaires
+  à traiter, puis les réunions du jour, chacune avec un lien **Préparer** vers sa fiche du tableau de bord),
+  **PR en attente**, **Revue de semaine**, ou une routine vide. Chacune se modifie (nom, demande, jours, heure),
+  se coupe, se lance tout de suite (« Lancer ») ou se supprime (sa conversation reste).
+- **Lecture seule** : en mode CLI Copilot ou Claude Code, la routine utilise les connecteurs MCP de la CLI (Work
+  IQ, Atlassian, Notion, Google…) et les outils de lecture de Mia ; avec les autres fournisseurs, les outils de
+  lecture de Mia (onglets, Jira, Confluence, Outlook, Teams, GitLab, to-do…). Elle ne crée, n'envoie ni ne publie
+  rien : si la demande suppose une écriture, elle la propose dans sa réponse.
+- **Agenda du brief** : celui du tableau de bord (Microsoft 365, Work IQ, Google Agenda ou onglet Outlook
+  ouvert ; réglage *Agenda* du tableau de bord). La fiche de préparation est rédigée à l'ouverture du lien.
+- Chrome doit être ouvert : une échéance manquée (ordinateur en veille) est rattrapée dans les 12 heures, puis
+  abandonnée. Les routines restent sur cet ordinateur (pas de synchronisation, pour qu'elles ne tournent pas
+  deux fois).
+
+### Surveiller une page
+
+Activez **Surveiller des pages** (Réglages → Personnalisation), puis demandez dans le chat : « préviens-moi
+quand ce ticket change », « surveille le prix de cette page », « qu'est-ce qui a changé sur mes pages
+surveillées ? ». Mia relit la page régulièrement (toutes les 30 min par défaut ; 15 min à 1 jour) et, quand ce
+que vous suivez change, envoie une notification avec un résumé (« Statut : En cours → En revue »). Un clic sur
+la notification ouvre la page.
+
+- **Lecture** : un ticket Jira ou une merge request GitLab des services configurés est lu par leur API, avec
+  votre session ; toute autre page (PR GitHub, boutique…) dans un onglet ouvert un instant en arrière-plan,
+  muet, refermé aussitôt.
+- **Résumé** : Mia compare d'abord localement ; le modèle n'est consulté que si le texte a changé, avec les
+  seules lignes modifiées, et il écarte ce qui ne vous concerne pas (publicité, compteurs, horodatages).
+- **Liste** : sous la case des réglages (fréquence, dernier changement, bouton Arrêter). Elle reste sur cet
+  ordinateur : pas de synchronisation, pour ne pas être prévenu deux fois.
+- Si la page ou le modèle ne répondent pas, le problème s'affiche dans la liste et le changement sera signalé
+  à la vérification suivante.
+
+### Applications locales
+
+Pour les sites plus riches qu'une page générée : plusieurs fichiers, des données, un serveur au besoin (suivi
+d'équipe, arbre git en direct, petit outil local…). Activez **Applications locales** (Réglages → Fonctions &
+services, expérimental) et indiquez le dossier des apps
+(laissé vide : `~/.mia/applications/<propriétaire>-<dépôt>`, propre au dépôt GitHub de synchronisation et
+synchronisé avec son dossier `apps/` ; deux profils Chrome sur des dépôts différents ne mélangent donc pas leurs
+apps. Ne pas y mettre une copie git de ce dépôt). Chaque
+app y a son sous-dossier avec un `app.json` :
+
+```json
+{ "name": "Arbre git", "description": "Graphe des commits en direct", "start": ["node", "server.mjs"], "url": "http://localhost:4848" }
+```
+
+- **Créer depuis le chat** : « crée-moi une app de suivi de l'équipe ». Mia écrit les fichiers (outil
+  `create_app`) après votre validation : la carte montre les fichiers et le serveur. Par défaut, **Mia sert
+  elle-même les fichiers** (`"static": true`, rien ne s'exécute hors du navigateur) sur un port libre choisi pour
+  l'app (4800-4999) ; seule une app qui doit lire le disque ou lancer git a son serveur (`server.mjs`, dont le code
+  est montré). Valider vaut autorisation : l'app s'ouvre aussitôt. « Change la couleur des titres de mon app de
+  suivi » : Mia la relit (`read_app`), la retouche (`update_app`, même validation) et recharge son onglet.
+- **Autorisation** (apps déposées à la main) : sous la case des réglages, Mia liste les apps trouvées avec leur commande ; « Autoriser »
+  retient l'app telle quelle. Si son `app.json` change (commande, adresse), l'autorisation tombe et Mia vous la
+  redemande. Les pages générées ne peuvent rien lancer : seuls les boutons de Mia le font.
+- **« Mes pages » → Applications** : « Ouvrir » démarre le serveur s'il ne répond pas (dans le dossier de l'app,
+  par l'hôte natif), attend qu'il soit prêt, puis ouvre le site ; « Arrêter » arrête un serveur lancé par Mia.
+  Le serveur continue de tourner après la fermeture de l'onglet ; son journal est dans `~/.mia/apps/<app>.log`.
+- L'adresse doit être locale (`http://localhost:port`). Nécessite l'hôte natif (outils de Mia).
+
+### Ouvrir une adresse
+
+Activez **Ouvrir l'adresse envoyée seule dans le chat** : un message qui n'est qu'une adresse
+(`https://…` ou `github.com/…`) ouvre la page au lieu de partir au modèle, dans un nouvel onglet (ou dans
+l'onglet de Mia en pleine page). Une phrase contenant une adresse ou un nom de fichier (`storage.js`) reste
+une question.
+
+### Écran partagé
+
+Activez **Ouvrir les sites à côté de Mia (écran partagé)** (*Expérimental*, décochée) : Mia ouverte dans un onglet en pleine
+page, le site qu'elle ouvre pour vous le montrer (lien, page générée, to-do) s'affiche à sa gauche, en vue scindée de Chrome,
+au lieu d'un nouvel onglet. Si l'écran est déjà partagé avec une page ouverte par Mia, elle la remplace ; une page que vous avez
+mise à côté n'est jamais touchée. Il faut Chrome 155 ou plus (sinon, nouvel onglet) ; le panneau latéral n'est pas concerné.
+
+### Connecteur MCP du site visité
+
+Activez **Proposer le connecteur MCP du site visité** (mode Copilot CLI) : sur Notion, Jira/Confluence, Outlook
+ou Teams, Google Agenda/Docs, Figma, GitLab, Linear, Sentry ou Supabase, une puce discrète au-dessus de la
+saisie propose le connecteur MCP du service s'il n'est pas déjà installé dans la CLI (liste lue par Mia une
+fois par jour). Elle mène à sa page du registre MCP de GitHub ; « Ne plus proposer » l'écarte pour de bon
+(« Proposer à nouveau les connecteurs écartés » dans les réglages).
+
+### Images dans les réponses
+
+Une image citée par le modèle (photo, schéma) n'est **jamais chargée d'office** : un bouton **Afficher
+l'image** la charge au clic, avec son lien en légende. Une adresse d'image pourrait sinon emporter des
+données de la conversation vers le site qui l'héberge, sans aucun clic. Une image affichée le reste pour la
+session ; à la copie ou à la publication (Confluence), elle devient un simple lien.
+
+### Conversation d'un onglet et historique
+
+La conversation « Cette page » est liée à l'**onglet** : elle le suit quand il change de page (lien, navigation
+demandée à Mia). Une fois l'onglet fermé, revenir sur une page où vous avez écrit à Mia (historique, favori,
+lien) dans un nouvel onglet reprend cette conversation. Le bouton **Nouvelle conversation** démarre un fil
+vierge ; le bouton **Historique** liste toutes les conversations.
+Le champ en haut de l'historique filtre les conversations en tapant des mots (titre ou contenu des
+messages, sans tenir compte des accents). Au survol d'une conversation de l'historique, le crayon la
+**renomme** (Entrée enregistre, Échap annule ; aussi « Renommer… » dans le menu ⋯ de l'en-tête), **Archiver** la retire de la liste (elle reste dans
+« Archivées » et dans la recherche de la barre de saisie) et **Supprimer** l'efface après confirmation. Le
+menu **⋯** de l'en-tête fait de même pour la conversation ouverte.
+Les conversations existantes restent disponibles ; les pages non accessibles en HTTP, HTTPS ou fichier
+conservent le fonctionnement habituel. La limite habituelle de 300 conversations enregistrées s'applique.
+
+### Tableau de bord des réunions
+
+Mia lit votre agenda du jour et, quelques minutes avant chaque réunion importante (15 par défaut), rédige
+sa fiche de préparation puis ouvre en arrière-plan un **onglet sur mesure** (avec une notification ; l'un et
+l'autre se décochent : la fiche reste alors prête, à ouvrir depuis le tableau de bord ou la notification). Une
+fiche que vous avez déjà consultée vous-même ne s'ouvre plus d'elle-même (la notification reste) :
+- l'objet, l'heure, un compte à rebours, l'organisateur, la **salle**, les **participants**, vous en tête (« Nom, Prénom »
+  de l'annuaire remis en « Prénom Nom » ; votre nom vient de Microsoft 365, sinon du réglage « nom dans les
+  transcriptions »), la description et le bouton **Rejoindre** ;
+- une **fiche de préparation** courte (objectif, ce qu'on sait déjà avec sources, à aborder, questions à
+  poser), à partir des comptes rendus Confluence liés au sujet ; en mode Copilot
+  CLI, le modèle peut aussi consulter ses connecteurs (Work IQ, Atlassian…) en lecture ;
+- le **module de transcription intégré**, avec le titre et les participants, vous compris, **pré-remplis** (boutons
+  « qui parle » et reconnaissance des voix prêts) ; « Ouvrir à part » l'ouvre dans son propre onglet ;
+- « Discuter avec Mia » ouvre une conversation avec la réunion et la fiche en pièce jointe.
+
+Sources de l'agenda (réglage *Agenda* ; en automatique, dans cet ordre) : Microsoft 365 connecté (Graph) ;
+**Copilot CLI avec le connecteur Work IQ** (le modèle interroge Outlook) ;
+**Copilot CLI avec le connecteur Google** (Google Agenda, en lecture seule — pratique pour une session perso) ;
+un onglet Outlook ouvert sur le calendrier. Un connecteur en échec (erreur, ou réponse sans liste de réunions,
+comme « no billing policy configured for WorkIQ ») passe la main à la source suivante ; en automatique, une semaine
+vide venue d'un connecteur fait aussi essayer la source suivante ; Work IQ choisi
+explicitement se replie aussi sur l'onglet Outlook. Hors Microsoft 365, Mia lit **toute la semaine** (lundi →
+dimanche, ou lundi → vendredi avec le réglage *Semaine affichée et lue* sur « Semaine de travail ») en une fois : changer de jour dans la barre de la semaine ne relance pas de lecture. Tableau de bord
+activé, cette lecture se fait en tâche de fond au chargement de Mia, puis toutes les 30 minutes. L'agenda lu reste
+affiché jusqu'à la lecture suivante réussie : actualisation automatique toutes les 30 minutes, ou bouton
+« Actualiser » (qui relit la semaine et trouve les nouvelles réunions) ; si elle échoue, l'agenda déjà lu reste
+affiché. L'onglet Outlook est passé en vue Semaine avant d'être lu (semaine en cours seulement : Outlook ne s'ouvre pas sur une autre semaine par son adresse) ; le modèle en extrait les réunions à partir du texte et des libellés des événements : heures, jour, lieu, organisateur ; la grille ne donne pas les participants, l'organisateur compte comme autre participant). Avec la case « Ouvrir Outlook en arrière-plan si besoin » (décochée par défaut), Mia ouvre elle-même le calendrier s'il n'y a pas d'onglet sur le calendrier (un onglet Outlook sur les mails ne compte pas), puis le referme ; s'il demande une connexion, Mia bascule dessus et il reste ouvert. Sur la fiche d'une réunion lue ainsi, si la liste des participants est vide ou réduite à l'organisateur, Mia les lit d'elle-même à l'ouverture de la fiche (le bouton « Lire dans Outlook » sert à réessayer ; Outlook s'ouvre s'il n'y a pas d'onglet, même case décochée ; une réunion à la fois), et la fiche de préparation attend cette lecture. Mia ouvre l'événement en grand dans l'onglet du calendrier, en lit les participants et les reporte dans la fiche et le module de transcription. Pendant la préparation, la fiche montre en direct ce que fait Mia (recherches Confluence et dépôts, outils, connecteurs de la CLI), avec une roue et la durée jusqu'à la fiche terminée, rédigée au fil de l'eau. Une réunion est « importante »
+si elle a au moins un autre participant (réglable) et que son objet ne contient aucun des mots ignorés
+(déjeuner, focus, perso…). Lue dans l'onglet Outlook, dont la grille ne donne pas les participants, elle n'est
+pas écartée faute de participants tant que « Lire dans Outlook » ne les a pas lus.
+
+Il suffit que Work IQ ou Google soit connecté dans la CLI de cet ordinateur. Pour l'agenda, les fiches et les
+routines, Mia accepte ses lectures et refuse toute écriture (personne n'est là pour la valider). Pendant la lecture, une animation indique les secondes écoulées.
+
+La **liste du jour** s'ouvre par l'icône agenda de l'en-tête du chat (ou *Réglages → Fonctions & services → Voir le
+tableau de bord du jour*) : pour chaque réunion, sa salle, ses participants et « fiche prête », « fiche à HH:MM » ou
+« ignorée ». Un clic ouvre l'onglet de la réunion à tout moment, et rédige la fiche à l'avance si elle ne l'est pas
+encore. Les réunions déjà connues du jour s'affichent tout de suite ; « Actualiser » les garde à l'écran et ne les
+remplace qu'à l'arrivée de l'agenda à jour. La **barre de la semaine** (lundi → dimanche, aujourd'hui marqué d'un
+point) affiche les réunions d'un autre jour, lues à la même source (et gardées en cache) ; l'adresse retient le jour
+(`?day=AAAA-MM-JJ`). Elle se masque en décochant « Afficher les autres jours de la semaine » dans les réglages du
+tableau de bord : seule la journée en cours s'affiche alors.
+
+### Favoris rapides
+
+Comme dans Dia : tapez quelques lettres du titre ou de l'adresse d'un favori dans le champ de Mia (panneau,
+pleine page ou nouvel onglet ⌘T) — tant que la conversation est vide, les favoris correspondants s'affichent
+aussitôt, suivis d'une ligne « Rechercher « … » » dans votre moteur de recherche, **sans appel au modèle**. Une fois la
+conversation lancée (première réponse de Mia), la saisie sert uniquement au chat. <kbd>Échap</kbd> écarte les suggestions pour ce chat ;
+<kbd>Tab</kbd> les fait revenir.
+<kbd>↓</kbd>/<kbd>↑</kbd> pour choisir, <kbd>Entrée</kbd> ou <kbd>Tab</kbd> pour ouvrir (dans l'onglet lui-même en pleine
+page, dans un nouvel onglet depuis le panneau). <kbd>Entrée</kbd> sans avoir choisi envoie la saisie au chat
+comme d'habitude. Correspondance tolérante : début du titre ou d'un mot, adresse, ou lettres dans l'ordre
+(« gml » trouve Gmail) ; les favoris les plus ouverts remontent. À droite, l'adresse courte (site et chemin,
+identifiants remplacés par « … ») et, pour l'historique, la date de dernière visite ; l'adresse complète au survol. ☆ dans l'en-tête du panneau ajoute ou retire
+la page affichée ; la liste se gère dans les réglages (renommer, supprimer) et suit la synchronisation (dépôt GitHub). Chaque source se coche à part :
+favoris de Mia (cochés), favoris de Chrome (autorisation demandée à l'activation, et sur chaque ordinateur : si l'option
+arrive par la synchronisation, une ligne « Autoriser les favoris de Chrome » des suggestions la demande ; on peut ne garder que
+certains dossiers, sous-dossiers compris), historique de navigation
+(toujours après les favoris ; une seule page par titre et par site, la plus récente ; taper le nom d'un site propose
+d'abord sa page d'accueil, reconnue aussi à un segment de l'adresse (« mia-data » → github.com/moi/mia-data) ou au nom en fin de titre de ses pages
+(« confl » → l'accueil de Confluence sur un domaine atlassian.net) ; les pages souvent visitées remontent ;
+supprimé, cet accueil deviné n'est plus proposé), option « Pouvoir supprimer une
+suggestion » (décochée : croix au survol ou Maj+Suppr, puis confirmation, sauf si « Demander confirmation » est décochée ; retire le favori de Mia ou de Chrome,
+ou la page de l'historique de Chrome), anciennes conversations de Mia (décochée : cherche dans leur titre et le contenu des
+messages, avec un extrait ; <kbd>Entrée</kbd> rouvre la conversation) et recherche web (cochée : avec, pour un mot seul d'un site jamais visité, une ligne « Aller sur le site « … » » qui ouvre
+le premier résultat de DuckDuckGo, sa commande !ducky, ou l'adresse tapée telle quelle), avec le moteur au choix : celui de Chrome par défaut, ou Google, Bing, DuckDuckGo, Qwant, Ecosia, Brave Search.
+
+**Entrée devine l'intention** (case à part, *Expérimental*, décochée) : quand la saisie ressemble à un site ou à un favori
+(un ou deux mots sans point d'interrogation : « qonto », « daily »), la suggestion probable est déjà choisie dans la
+liste et <kbd>Entrée</kbd> l'ouvre ; un mot inconnu ouvre « Aller sur le site » (avec la recherche web). Une question, une
+phrase ou un mot de conversation (« bonjour », « résume ») part au chat ; <kbd>↑</kbd> sur la première ligne rend Entrée au chat.
+
+**Favoris automatiques** (case à part, *Expérimental*, décochée) : en tête des suggestions (icône éclair), au plus deux
+sites où vous voulez sans doute aller, sans les avoir mis en favori. Mia les reconnaît de deux façons : la suggestion
+que vous avez ouverte après avoir tapé les mêmes lettres (« ama » → la page choisie la dernière fois, retenue aussi
+pour « am » ou « amazon »), et les sites que vous tapez souvent à la main dans la barre d'adresse de Chrome (la page
+la plus tapée du site : le tableau Jira plutôt que la racine). Les lettres apprises sont synchronisées avec le dépôt ;
+supprimer une suggestion automatique l'oublie et ne la propose plus. Rien n'est envoyé au modèle.
+
+## Barre d'onglets rétractable
+
+À activer dans les réglages (Personnalisation). La barre reste cachée ; elle glisse par-dessus la page
+quand la souris touche le bord gauche (ou droit) de la fenêtre, et se referme quand elle s'en éloigne.
+
+- Recherche dans les onglets de la fenêtre (↑ ↓ puis Entrée ; sans résultat, Entrée lance une recherche web).
+- Les onglets épinglés s'affichent en grille d'icônes, comme des favoris ; 📌 épingle, clic droit désépingle.
+- ✕ ou clic du milieu ferme un onglet, ＋ en ouvre un, « ✦ Mia » ouvre le chat.
+- Au clavier : donnez un raccourci à « Afficher / masquer la barre d'onglets de Mia » dans
+  `chrome://extensions/shortcuts` (`⌘T` est réservé par Chrome).
+
+Limites : une extension ne peut pas masquer la barre d'onglets de Chrome (sur macOS, le plein écran sans
+« Toujours afficher la barre d'outils en plein écran » la cache), et la barre de Mia ne s'affiche pas sur
+les pages internes du navigateur (nouvel onglet, réglages, Chrome Web Store) ni sur les fichiers PDF.
+
+## Synchronisation entre ordinateurs (dépôt GitHub privé)
+
+Désactivée par défaut. Réglages › Synchronisation › **Dépôt GitHub privé**. Mia synchronise conversations,
+pages générées, skills, mémoire et réglages dans un dépôt que vous possédez : des fichiers lisibles, un
+historique git, utilisables depuis un mobile. Google Drive et Dropbox ne sont plus proposés (retirés en 1.147) :
+si l'un d'eux était actif, Mia l'arrête sans rien effacer — ce qui y a déjà été envoyé y reste — et passe sur le
+dépôt GitHub s'il est configuré.
+
+À savoir :
+
+- **Jamais synchronisés** : jetons et clés (Copilot, Claude, GitHub, Microsoft 365, clé d'API). Chaque
+  ordinateur se connecte lui-même à ces services.
+- Les conversations voyagent **sans le contenu brut des pages ni les images** : sur un autre
+  ordinateur vous retrouvez les échanges, et la page est relue au message suivant.
+- Synchronisation toutes les 15 minutes, 30 secondes après un changement, ou à la demande.
+- En cas de modification sur deux ordinateurs, la version la plus récente gagne (par conversation,
+  et par bloc pour les réglages, les skills et la mémoire). Les suppressions sont propagées.
+- **Première synchronisation** d'un ordinateur avec un service (ou, pour GitHub, avec un nouveau dépôt) :
+  les réglages déjà présents sur le service l'emportent sur ceux de l'ordinateur, même modifiés à l'instant ;
+  skills et mémoire des deux côtés sont réunis. Les réglages remplacés restent récupérables
+  (« Reprendre mes réglages d'avant »).
+- ⚠️ Vos conversations contiennent des extraits de tickets, pages, mails et transcriptions : ne
+  utilisez qu'un dépôt GitHub sur lequel votre entreprise autorise ces données.
+
+### Dépôt GitHub privé
+
+« Aucune » ou « Dépôt GitHub privé » en haut de Réglages › Synchronisation (choix propre à chaque ordinateur).
+
+Réglages › Synchronisation › « Dépôt GitHub privé ». Créez un dépôt **privé et vide** (Mia refuse un
+dépôt public), puis un [jeton à grain fin](https://github.com/settings/personal-access-tokens/new)
+limité à ce seul dépôt, avec la permission « Contents : Read and write ». Saisissez dépôt et jeton sur
+chaque ordinateur : ensuite tout est automatique (pull, fusion, commit et push toutes les 15 minutes et
+peu après chaque changement), sans git ni hôte natif — Mia passe par l'API GitHub.
+
+- Un commit par synchronisation, avec les seuls fichiers modifiés : l'historique du dépôt est une
+  sauvegarde versionnée. Un fichier par conversation, page, sprint et réunion (`conversations/<id>.json`…),
+  plus `state.json` (réglages), `memories.json` (mémoire), `todos.json` (et `todo.md`, la to-do lisible depuis GitHub Mobile ou un client Copilot,
+  réécrite à chaque synchronisation), un `skills/<id>/SKILL.md` par skill
+  perso (format des clients Copilot, modifiable sur GitHub : la modification est reprise), et selon les
+  options `voices.json` et `secrets.json`. Seuls les fichiers modifiés ailleurs sont téléchargés.
+  Vos pages générées (« Mes pages ») sont dans `pages/<id>.json`, images comprises.
+- **Applications locales** (si activées) : le dossier `apps/` du dépôt est la copie du dossier des apps de
+  chaque ordinateur, fichier par fichier, par l'hôte natif (les autorisations suivent avec les réglages). Une app
+  créée, retouchée ou supprimée sur un ordinateur l'est sur les autres ; modifiée des deux côtés, la version de
+  l'ordinateur qui synchronise l'emporte (l'autre reste dans l'historique du dépôt). Fichiers cachés,
+  `node_modules` et fichiers de plus de 700 Ko ne sont pas synchronisés. Sans hôte natif, le reste se synchronise
+  quand même.
+- **Chats anciens** : un chat inactif depuis plus de 60 jours (réglable, 0 = jamais) n'est plus envoyé au dépôt ; il reste
+  sur l'ordinateur, redevient synchronisé quand vous le reprenez, et la copie déjà déposée y reste. Les transcriptions,
+  comptes rendus et sujets ne sont jamais concernés.
+- **Taille dans le dépôt** : après chaque synchronisation, les réglages affichent la taille des données de Mia par type
+  (chats, transcriptions, pages…) et celle du dépôt chez GitHub, historique compris (en rouge au-delà de 500 Mo).
+- **Transcriptions des réunions enregistrées**, cochée par défaut : le texte de chaque transcription terminée est déposé dans
+  `meetings/<id>.json` (jamais le son), repris sur les autres ordinateurs ; une correction ou une suppression se propage.
+  Décochée, ce qui est déjà dans le dépôt y reste. Avec la publication automatique, la transcription part dans la
+  synchronisation qui suit la publication.
+- Options, **décochées par défaut** : conversations complètes (contenu des pages, images), contenu des
+  1 to 1, empreintes vocales, jetons et clés d'API (Copilot, Microsoft, clés des services). Un jeton
+  reçu ne remplace jamais celui d'un appareil qui en a déjà un.
+- Jamais envoyés : le jeton GitHub de synchronisation lui-même, la connexion Google, les
+  enregistrements audio.
+- Si deux appareils poussent en même temps, le second relit le dépôt et refait la fusion.
+
+## Les fonctionnalités de Dia, et ce que Mia en reprend
+
+| Fonctionnalité de Dia | Dans Mia |
+|---|---|
+| **Chat avec l'onglet actif** — poser une question sur la page affichée | ✅ Panneau latéral ; l'onglet actif est joint automatiquement (puce cliquable pour l'exclure) |
+| **Chat avec plusieurs onglets** — `@` pour citer des onglets et les comparer | ✅ `@` ouvre la liste des onglets ; `/comparer` prend tous les onglets de la fenêtre |
+| **Chat avec la sélection** | ✅ Le texte sélectionné devient une puce de contexte ; clic droit → « Demander à Mia » |
+| **Chat avec l'historique** | ✅ `@Historique` ou `/recap` (7 derniers jours : titres et URL, pas le contenu des pages) |
+| **Résumé de vidéos** YouTube | ✅ La transcription est lue quand YouTube la fournit ; sinon repli sur le texte de la page |
+| **Pièces jointes** (fichiers, images) | ✅ Trombone, coller, glisser-déposer, capture de l'onglet 📷 (images : modèles avec vision) ; texte, `.docx` et PDF (texte extrait dans Mia, page par page ; pas les PDF scannés ni chiffrés) |
+| **Skills** — raccourcis `/` et skills personnalisés | ✅ 17 skills intégrés + skills personnalisés dans les réglages |
+| **Mémoire** — retient vos préférences, activable et effaçable | ✅ Stockée localement ; liste, « Oublier », « Tout oublier », désactivable |
+| **Personnalisation** des réponses | ✅ Instructions personnalisées et langue des réponses |
+| **Aide à l'écriture** dans les champs de texte | ✅ Bulle ✦ sur la sélection : reformuler, corriger, raccourcir, traduire, avec **Remplacer** ; correcteur pendant la saisie (expérimental, LanguageTool) |
+| **Chat depuis la barre d'adresse** | ⚠️ Via le mot-clé : taper `mia`, espace, puis la question. Une extension ne peut pas remplacer la barre d'adresse |
+| **Raccourci clavier** d'ouverture du chat | ✅ `Alt+M` / `⌘E` ; pleine page `Alt+Shift+M` / `⌘⇧E` ; nouvel onglet `⌘T` ; copier l'adresse de l'onglet `⌘⇧C` / `Ctrl+Shift+C` |
+| **Choix du modèle** | ✅ Liste des modèles autorisés par votre abonnement Copilot |
+| **Historique des conversations** | ✅ 300 dernières conversations, en local, et consultables par le chat ; chaque fil indique son origine (« Chat global » ou « Page · site — titre ») |
+| **Chat par onglet**, conservé pour chaque page | ✅ Mode « Cette page » |
+| **Recherche dans les services connectés** | ✅ Jira, Confluence, Outlook, Teams (voir ci-dessus) ; les autres services sont lus quand ils sont ouverts dans un onglet |
+| **Galerie de skills** partagée | ❌ Skills locaux uniquement |
+| Onglets verticaux, vue scindée, profils, barre de commandes | ❌ Fonctions du navigateur lui-même, hors de portée d'une extension |
+| Synchronisation entre appareils | ✅ Via un dépôt GitHub privé, sur activation (voir ci-dessus) |
+
+## Fournisseurs de modèles
+
+| Fournisseur | Authentification | À savoir |
+|---|---|---|
+| **Copilot CLI** (par défaut) | Celle de la CLI (`copilot login`) | Voie officielle : Mia pilote la CLI GitHub Copilot installée sur l'ordinateur, en mode ACP. Demande un hôte natif (voir ci-dessous) |
+| **Claude** | Clé d'API de la [Console Claude](https://platform.claude.com/settings/keys) | API Claude native, facturée à l'usage sur le compte Console. Un abonnement claude.ai (Pro, Max, Team) ne donne pas accès à l'API |
+| **GitHub Models** | Jeton personnel, permission `Models : lecture` | API publique et documentée (`models.github.ai`), quotas distincts de Copilot |
+| **Compatible OpenAI** | URL + clé facultative | Passerelle interne, Ollama, LM Studio… |
+
+### Copilot CLI (ACP)
+
+Si la [CLI GitHub Copilot](https://github.com/github/copilot-cli) est installée et connectée
+(`copilot login`), Mia peut s'en servir par le protocole ACP (`copilot --acp`). Mia ne manipule
+alors aucun jeton, et n'emprunte l'identité d'aucun autre client.
+
+Chrome ne pouvant pas lancer un programme local, un petit hôte natif fait le pont. Installation,
+une fois, depuis le dossier de l'extension (macOS et Linux, Node 18+) :
+
+```sh
+sh native/install.sh <identifiant-de-l-extension>   # commande exacte dans les réglages de Mia
+```
+
+(Ajouter `--transcription` pour installer aussi la transcription locale des réunions.)
+
+Puis choisir « Copilot CLI » dans les réglages et cliquer sur « Tester la connexion ».
+À relancer si l'extension change de dossier ou si la CLI est réinstallée ailleurs.
+
+Sur macOS, l'hôte natif est lancé par `launchd` (agent `~/Library/LaunchAgents/com.mia.host.plist`, un
+processus par connexion, journal dans `~/Library/Logs/mia-host.log`) ; Chrome ne lance qu'un relais
+(`native/mia-relay.mjs`). Sans cela, macOS mettrait en quarantaine tout ce que la CLI Copilot télécharge
+(paquets des serveurs MCP lancés par `uvx`…) et Gatekeeper bloquerait leurs modules compilés. Pour s'en
+passer : `MIA_SANS_LAUNCHD=1 sh native/install.sh …`. Pour retirer l'agent :
+`launchctl bootout gui/$(id -u)/com.mia.host && rm ~/Library/LaunchAgents/com.mia.host.plist`.
+
+- C'est Copilot qui mène la boucle d'agent ; les outils de Mia (onglets, Jira, Confluence,
+  Outlook, Teams, to-do, pages) lui sont fournis par un serveur MCP local à l'hôte natif.
+- Les créations (ticket Jira, page Confluence) passent toujours par la carte de validation de Mia.
+- Le terminal et l'écriture de fichiers de Copilot sont désactivés, il travaille dans un dossier
+  temporaire vide, et toute autre action qu'il demande sur la machine vous est soumise.
+
+#### Connecteurs MCP (comme les connecteurs de Dia)
+
+En mode Copilot CLI, Mia peut laisser Copilot utiliser des **connecteurs MCP** — l'équivalent conforme et
+modulaire des connecteurs de Dia. Chaque service est un serveur MCP officiel, installé une fois dans la CLI
+Copilot et connecté en **OAuth** ; le modèle s'en sert directement et **Mia ne manipule aucun jeton** :
+
+- **Microsoft 365** — [Work IQ](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/overview)
+  (mail, réunions, Teams ; identité Entra, licence M365 Copilot) :
+  ```sh
+  copilot
+  /plugin marketplace add microsoft/work-iq
+  /plugin install workiq@work-iq
+  ```
+  Si l'administrateur Microsoft refuse ce plugin, le **connecteur GitHub Copilot « Work IQ »** rattaché au
+  compte GitHub fait le même travail (serveur `github-copilot-connector-…`, visible dans `/mcp`). La CLI ne le
+  charge en mode ACP, donc pour Mia, qu'à partir de la **1.0.117** (version stable depuis le 27/11/2026 :
+  `copilot update`).
+
+  Un serveur qui ne doit pas servir à Mia (le plugin `workiq` refusé, dont la page de connexion revient sans
+  cesse…) se coupe dans *Réglages → Copilot CLI → Serveurs MCP utilisés par Mia* : « Lister les serveurs MCP »,
+  puis décocher. Il n'est coupé que pour Mia (`--disable-mcp-server`), la CLI du terminal n'est pas modifiée.
+  La liste montre l'état de chaque serveur (connecté, non connecté, en erreur) ; les serveurs en erreur, dont
+  ceux dont vous avez annulé la connexion, sont placés en tête.
+
+  **Désactiver Work IQ** (case en tête de cette liste) : tant que la DSI n'a pas autorisé Work IQ, un clic coupe le plugin
+  et le connecteur GitHub « Work IQ » au lancement (lus dans la CLI, listés au premier clic si besoin) et Mia ne s'en sert plus
+  (agenda, mails, Teams) : elle passe par vos onglets Outlook et Teams ouverts. Les autres connecteurs restent actifs.
+- **Atlassian** — [serveur MCP officiel](https://github.com/atlassian/atlassian-mcp-server) (Jira, Confluence, Bitbucket), OAuth 2.1.
+- **Notion** — serveur distant `mcp.notion.com/mcp`, OAuth.
+- **Google Workspace** — serveur MCP (Drive, Docs, Sheets, Agenda), OAuth.
+
+Les trois derniers s'ajoutent comme **serveurs MCP distants** dans `copilot` (via `/mcp`), puis se connectent
+en OAuth au premier usage. Les points d'entrée et le support des serveurs OAuth par la CLI évoluent :
+vérifiez la commande exacte dans `copilot` et la doc du connecteur.
+
+Ensuite, rien à régler dans Mia : **tous les connecteurs de la CLI sont actifs**. Leurs **lectures sont
+acceptées d'office** (outils marqués en lecture seule par le serveur, `readOnlyHint`) et leurs **écritures vous
+sont soumises** par une carte de validation dans le chat. **« Autoriser pour cette conversation »** laisse
+ensuite passer le même type de demande sans carte jusqu'à la fin de la conversation (ou la fermeture du panneau) :
+le même outil d'un connecteur, les mêmes commandes, tout accès aux fichiers hors du dossier de travail, toute
+écriture de fichier, ou le même site. Une pastille au-dessus de la saisie le rappelle, sa croix rétablit la
+validation ; à partir de deux, une seule pastille « N autorisations » déplie leur liste (croix par ligne, « Tout retirer »). « Tout autoriser » (onglet Modèle → « Copilot CLI »)
+approuve aussi les écritures ; un serveur se coupe pour Mia dans la liste « Serveurs MCP utilisés par Mia ».
+
+Techniquement, Mia lance la CLI avec `--allow-tool=mia` (ses propres outils), `--disable-mcp-server=<nom>` pour
+chaque serveur décoché et `--allow-all-tools` si « tout autoriser » est coché. Pour chaque demande d'accord, Mia
+regarde comment la CLI a annoncé l'appel : `kind: "read"` sans fichier visé = lecture d'un connecteur, acceptée ;
+une lecture de fichier hors dossier de travail (avec `locations`) reste soumise. Un serveur désactivé dans
+`~/.copilot/settings.json` (`disabledMcpServers`) n'est plus réactivé par Mia : réactivez-le dans la CLI.
+Un connecteur à connexion OAuth (Work IQ…) doit avoir été connecté **une fois dans la CLI interactive**
+(`copilot --enable-mcp-server=workiq`, puis `/mcp`) : lancée par Mia, la CLI ne peut pas ouvrir la page de
+connexion et le connecteur reste sans outils. C'est la base de l'**outil modulaire** : le modèle
+compose avec les connecteurs que vous branchez, vos skills et votre mémoire — particulièrement sans module activé.
+**Terminal et fichiers.** Par défaut, Mia lance la CLI avec `--deny-tool=shell --deny-tool=write`. En cochant
+**« Autoriser le terminal et l'écriture de fichiers »**, ces refus sont levés : chaque commande ou écriture
+demandée par Copilot s'affiche alors dans Mia comme une **carte d'approbation** (comme Dia), sauf si « tout
+autoriser » est aussi coché (approuvées d'office). Pour des projets qui **persistent** (un site, un outil à
+pousser sur un dépôt), indiquez un **dossier de travail** : Copilot y travaille, son accès y est cantonné, et
+Mia ne le supprime jamais. Sans dossier, la CLI tourne dans un dossier temporaire vidé à la fermeture.
+**Contexte long.** La case **« Contexte long (≈ 1 million de jetons) »** lance la CLI avec
+`--context long_context` : la fenêtre passe de 200 000 à environ 1 M de jetons (jauge de contexte comprise)
+pour les modèles qui la proposent, et la conversation se compacte bien plus tard. Décochée par défaut (peut
+coûter davantage de requêtes premium) ; sans effet avec Claude Code.
+
+#### Claude Code au lieu de la CLI Copilot
+
+Le même fournisseur peut piloter **Claude Code** : réglages → « Copilot CLI / Claude Code » → **Agent local :
+Claude Code**. Mia lance alors l'adaptateur ACP officiel `@agentclientprotocol/claude-agent-acp` (Node 22+),
+par `npx` s'il n'est pas installé (premier démarrage plus lent) — pour aller plus vite :
+`npm install -g @agentclientprotocol/claude-agent-acp`. L'adaptateur utilise le `claude` installé et sa
+connexion (`claude`, puis `/login`) : abonnement Pro/Max ou clé, Mia ne voit aucun jeton. Même hôte natif,
+pas de réinstallation nécessaire.
+
+Les réglages sont les mêmes, transmis à chaque session (`_meta.claudeCode.options` de `session/new`) :
+outils de Mia autorisés d'office (`mcp__mia`), connecteurs de `claude mcp list` actifs (lectures acceptées,
+écritures validées), terminal et écriture (`Bash`, `Write`, `Edit`…) refusés sauf option, et « tout
+autoriser » passe la session en mode `bypassPermissions`. Les
+modèles proposés (Opus, Sonnet, Haiku…) sont ceux qu'annonce Claude Code. La reprise de sessions existantes
+passe par le protocole (`session/list`).
+
+La liste *Serveurs MCP utilisés par Mia* marche aussi avec Claude Code : « Lister les serveurs MCP » lit
+`claude mcp list` (vos serveurs, ceux du projet et les connecteurs claude.ai, avec leur état), depuis le dossier
+de travail s'il est défini. Un serveur décoché a ses outils refusés à Mia (`disallowedTools`) ; Claude Code n'ayant
+pas d'option pour ne pas le démarrer, il démarre quand même, mais Mia ne peut plus s'en servir.
+
+**Reprendre une session Copilot existante.** Avec le fournisseur Copilot CLI, l'historique (🕘) propose
+« Reprendre une session Copilot CLI… » : il liste les sessions de la machine (lancées dans le terminal ou par
+Mia), par le protocole (`session/list`) quand la CLI le permet, sinon en lisant `~/.copilot/session-state/`.
+La session choisie est rechargée (`session/load`), son historique s'affiche dans une nouvelle conversation, et
+la suite de l'échange s'y ajoute — on peut la reprendre ensuite dans le terminal avec `copilot --resume`.
+Il faut une CLI qui sait reprendre une session (capacité `loadSession`) ; sinon Mia le signale. Les sessions
+restent propres à la CLI : elles n'apparaissent pas dans Copilot Desktop, Web ou Mobile.
+- Une session ACP est ouverte par conversation et vit tant que le panneau reste ouvert ; à la
+  réouverture, l'historique est renvoyé à la CLI (ou la session est rechargée, pour une session reprise).
+- Windows (préliminaire, en test) : la version distribuée propose `Mia-Outils-Windows.exe` dans l'assistant ; depuis le dépôt, double-cliquer `release\installer\windows\Installer les outils de Mia.cmd`
+  (Node 22 et CLI Copilot dans `%LOCALAPPDATA%\Mia\outils`, transcription en option, connexion à GitHub), ou
+  `powershell -ExecutionPolicy Bypass -File native\install.ps1 <identifiant> [-Transcription]` si Node et la CLI
+  sont déjà installés. Aucun droit administrateur : l'hôte est déclaré dans le registre de l'utilisateur.
+
+Avec Copilot, les modèles Claude apparaissent aussi dans le sélecteur de modèle quand votre
+organisation les a activés : c'est le moyen d'utiliser Claude sans clé d'API.
+
+Avec le fournisseur Claude, le repli automatique d'Anthropic est activé sur les modèles récents :
+si le modèle choisi décline une demande, l'API la rejoue sur un autre modèle Claude.
+
+## Confidentialité
+
+- Le contenu des pages n'est lu qu'au moment d'envoyer un message, et n'est transmis qu'au
+  fournisseur de modèles choisi. En mode Global, la liste de vos onglets ouverts (titres et URL)
+  est jointe à chaque demande, et les résultats de recherche de vos services sont transmis au modèle.
+- Le son des réunions est effacé dès qu'il est transcrit ; avec le moteur local il ne quitte pas
+  l'ordinateur. La transcription (texte) est envoyée au fournisseur de modèles pour le compte rendu.
+- Jetons, mémoire, skills et conversations sont dans `chrome.storage.local`, sur cette machine.
+  Ils ne quittent l'ordinateur que si vous activez la synchronisation (dépôt
+  GitHub privé ; jetons exclus, sauf option du dépôt GitHub).
+- Correcteur pendant la saisie (option expérimentale) : le texte des champs vérifiés part au serveur
+  LanguageTool choisi — le service public par défaut, ou un serveur installé sur l'ordinateur.
+- Routines planifiées (option expérimentale) : la demande de la routine et ce que ses outils trouvent sont envoyés
+  au fournisseur de modèles, comme pour une question posée dans le chat.
+- Surveiller une page (option expérimentale) : les lignes qui ont changé sur une page surveillée sont envoyées
+  au fournisseur de modèles pour en faire le résumé.
+- L'extension demande l'accès à tous les sites : c'est ce qui permet de lire un onglet cité avec `@`.
+- Le contenu des pages est présenté au modèle comme une donnée, pas comme une consigne, pour
+  limiter les injections de prompt. Agir dans une page (option expérimentale) passe par une validation à
+  chaque clic, sauf sur un site auquel vous faites confiance pour la conversation en cours.
+
+## Limites connues
+
+- Réunions : l'onglet de l'enregistreur doit rester ouvert pendant l'enregistrement.
+- La création de ticket ne remplit que projet, type, titre, description et étiquettes : un projet
+  qui impose d'autres champs obligatoires refusera la création.
+- Les PDF affichés par le lecteur de Chrome et les pages internes (`chrome://`, Web Store) ne sont pas lisibles.
+- Chaque page est tronquée à 40 000 caractères (moins quand beaucoup d'onglets sont cités).
+- Les modèles Copilot accessibles uniquement par l'API « Responses » ne sont pas proposés.
+
+## Structure
+
+```
+manifest.json
+background.js          service worker : panneau, omnibox, menus, actions en ligne
+lib/acp.js             client ACP pour la CLI Copilot (via l'hôte natif)
+native/                hôte natif (pont ACP, serveur MCP des outils de Mia, transcription locale) et script d'installation
+lib/transcribe.js      moteurs de transcription (hôte natif ou serveur compatible OpenAI)
+lib/gitlab.js          GitLab en lecture : recherche dans le code, fichiers, merge requests
+lib/analytics.js       BigQuery par l'onglet de la console, Datadog (clés ou onglet)
+lib/watch.js           surveiller une page : relevés, comparaison, résumé du changement
+lib/routines.js        routines planifiées : échéances, exécution en lecture seule, conversation et modèles
+lib/providers.js       Claude (Messages API), GitHub Models, compatible OpenAI ; CLI Copilot / Claude Code par lib/acp.js
+lib/context.js         extraction des onglets, transcription YouTube, historique
+lib/tools.js           outils de recherche appelés par le modèle (onglets, Jira, Confluence, Outlook, Teams…)
+lib/m365.js            connexion Microsoft 365 (OAuth PKCE) et appels Graph
+lib/skills.js          skills intégrés
+lib/todos.js           to-do list : dédoublonnage, semaines, archivage
+todo/                  page de la to-do list
+lib/sync.js            synchronisation : fusion des états, choix du service (dépôt GitHub)
+lib/githubsync.js      synchronisation avec un dépôt GitHub privé (API git, un commit par synchronisation)
+lib/docx.js            lecture des transcriptions .docx
+lib/pdf.js             lecture du texte des PDF joints au chat
+viewer/                pages web générées : visionneuse isolée et galerie « Mes pages »
+lib/prompt.js          prompt système, mémoire
+lib/markdown.js        rendu Markdown
+sidepanel/             interface de chat
+options/               réglages
+content/selection.js   bulle de sélection dans les pages
+content/grammar.js     correcteur pendant la saisie (soulignements, bulle de correction) ; moteur : lib/grammar.js
+```

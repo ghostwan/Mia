@@ -1,0 +1,12 @@
+const { chromium } = require('playwright'); const path = require('path');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+(async () => { const ctx = await chromium.launchPersistentContext(tmp('links'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(`chrome-extension://${ID}/options/options.html`); await p.waitForTimeout(800);
+  await p.$eval('#gitlab-url', (i) => { i.value = 'https://gitlab.corp.test/'; }); await p.$eval('#dd-site', (i) => { i.value = 'app.datadoghq.eu'; }); await p.$eval('#bq-project', (i) => { i.value = 'mon-projet'; });
+  const keys = await p.$$eval('[data-open]', (l) => l.map((a) => a.dataset.open));
+  const urls = await p.evaluate((keys) => { const seen = {}; const orig = chrome.tabs.create; chrome.tabs.create = ({ url }) => { seen.last = url; }; const out = {}; for (const k of keys) { seen.last = null; document.querySelector(`[data-open="${k}"]`).click(); out[k] = seen.last || `(curseur dans ${document.activeElement.id})`; } chrome.tabs.create = orig; return out; }, keys);
+  for (const [k, u] of Object.entries(urls)) console.log(k.padEnd(20), u);
+  console.log('version:', await p.evaluate(() => chrome.runtime.getManifest().version), '| erreurs:', errors.length ? errors : 'aucune');
+  await ctx.close(); })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

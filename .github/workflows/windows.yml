@@ -1,0 +1,80 @@
+# Hôte natif et outils de Mia sous Windows : installation par le script PowerShell sur une machine Windows
+# neuve, puis lancement de l'hôte comme le fait Chrome ; même chose avec l'installateur .exe, et sa désinstallation. Lancé à la main ou quand ces fichiers changent sur master.
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'native/**'
+      - 'release/installer/windows/**'
+      - 'tests/windows/**'
+      - '.github/workflows/windows.yml'
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntaxe des scripts PowerShell (Windows PowerShell 5)
+        shell: powershell
+        run: |
+          foreach ($f in 'native\install.ps1', 'release\installer\windows\install-tools.ps1') {
+            $errs = $null
+            [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errs)
+            if ($errs) { $errs | ForEach-Object { Write-Host "$f : $_" }; exit 1 }
+          }
+      - name: Tests unitaires de l'hôte (multi-système)
+        run: node tests/unit/platform.mjs
+      - name: Outils de Mia (comme un collègue, Windows PowerShell 5)
+        shell: powershell
+        run: |
+          & '.\release\installer\windows\install-tools.ps1' -NoPrompt
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3) { exit $LASTEXITCODE }
+          exit 0
+      - name: Deuxième passage (mise à jour)
+        shell: powershell
+        run: |
+          & '.\release\installer\windows\install-tools.ps1' -NoPrompt
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3) { exit $LASTEXITCODE }
+          exit 0
+      - name: Hôte lancé comme par Chrome
+        run: node tests/windows/host.mjs
+      - name: Installateur .exe
+        shell: powershell
+        run: '& .\release\installer\windows\build-windows.ps1'
+      - name: Installation par le .exe (silencieuse), puis hôte lancé comme par Chrome
+        shell: powershell
+        run: |
+          Remove-Item "$env:LOCALAPPDATA\Mia\outils" -Recurse -Force
+          Remove-Item 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.mia.host' -Force
+          $p = Start-Process 'dist\Mia-Outils-Windows.exe' -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/args=-NoPrompt' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          node tests/windows/host.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Désinstallation
+        shell: powershell
+        run: |
+          $p = Start-Process "$env:LOCALAPPDATA\Mia\installateur\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
+          Start-Sleep -Seconds 3 # le désinstalleur se relance depuis un dossier temporaire
+          if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.mia.host') { throw 'clé de registre restée' }
+          if (Test-Path "$env:LOCALAPPDATA\Mia\outils") { throw 'outils restés' }
+          Write-Host 'désinstallation : ok'
+      - name: "Claude Code seul coché (absent de la machine) : installé avec son adaptateur, pas de CLI Copilot, code 4"
+        shell: powershell
+        run: |
+          & '.\release\installer\windows\install-tools.ps1' -NoPrompt -Engine claude
+          if ($LASTEXITCODE -ne 4) { throw "code $LASTEXITCODE au lieu de 4" }
+          if (Test-Path "$env:LOCALAPPDATA\Mia\outils\copilot") { throw 'CLI Copilot installée alors que seul Claude Code est coché' }
+          $bat = Get-Content "$env:LOCALAPPDATA\Mia\outils\host\mia-host-launcher.bat" -Raw
+          Write-Host $bat
+          if ($bat -notmatch '--claude "[^"]*claude[^"]*\.exe"' -or $bat -notmatch '--claude-acp "[^"]+\.js"') { throw 'Claude Code ou son adaptateur absent du lanceur' }
+          & "$env:LOCALAPPDATA\Mia\outils\bin\claude.cmd" --version
+          if ($LASTEXITCODE -ne 0) { throw 'claude --version a échoué' }
+          Write-Host 'Claude Code : ok'
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mia-Outils-Windows
+          path: dist/Mia-Outils-Windows.exe

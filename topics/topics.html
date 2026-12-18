@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mia — mes sujets</title>
+  <link rel="icon" href="../icons/icon48.png">
+  <link rel="stylesheet" href="../dashboard/dashboard.css">
+  <link rel="stylesheet" href="topics.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand"><span class="logo">✦</span>Mia <small>mes sujets</small></span>
+    <span class="spacer"></span>
+    <span id="progress" class="muted small" role="status"></span>
+    <button id="add" class="ghost">Suivre un sujet</button>
+    <button id="refresh-all" class="ghost">Tout actualiser</button>
+  </header>
+
+  <main>
+    <p id="off" class="note" hidden>Le suivi de sujets est une fonction expérimentale : activez-la dans Réglages → Expérimental.</p>
+
+    <form id="form" class="card topic-form" hidden>
+      <h2 id="form-title">Suivre un sujet</h2>
+      <label>Nom <input id="f-name" maxlength="120" required placeholder="Ex. Paiement en un clic"></label>
+      <label>Mots-clés <input id="f-keywords" placeholder="Séparés par des virgules : noms du projet, de la feature, du ticket…"></label>
+      <label>Personnes concernées <input id="f-people" placeholder="Séparées par des virgules"></label>
+      <div class="row"><span class="spacer"></span><button type="button" id="f-cancel" class="ghost">Annuler</button><button class="primary">Enregistrer</button></div>
+    </form>
+
+    <section id="overview" class="overview" hidden>
+      <article class="card"><h2>On m'attend</h2><ul id="ov-attendu" class="ov"></ul></article>
+      <article class="card"><h2>J'attends</h2><ul id="ov-attends" class="ov"></ul></article>
+    </section>
+
+    <section id="topics" class="topics"></section>
+    <p id="empty" class="muted" hidden>Aucun sujet suivi. « Suivre un sujet » : donnez un nom et quelques mots-clés, Mia construit la fiche à partir de vos réunions, de Confluence, Teams et vos mails.</p>
+  </main>
+  <script type="module" src="topics.js"></script>
+</body>
+</html>

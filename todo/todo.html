@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Ma to-do — Mia</title>
+  <link rel="icon" href="../icons/icon48.png">
+  <link rel="stylesheet" href="todo.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>✦ Ma to-do</h1>
+      <span id="count" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="refresh" class="primary" title="Demande à Mia de chercher les nouvelles tâches dans vos outils">Actualiser avec Mia</button>
+    </header>
+    <form id="add">
+      <input id="add-title" placeholder="Chercher ou ajouter une tâche…" autocomplete="off" title="La liste se filtre pendant la saisie ; Entrée ajoute la tâche si elle n'existe pas déjà (Échap efface)">
+      <input id="add-due" type="date" title="Échéance (facultative)">
+      <button>Ajouter</button>
+    </form>
+    <div id="add-hint" class="add-hint" aria-live="polite"></div>
+    <div id="filters" class="filters"></div>
+    <div id="list"></div>
+    <details id="archives"><summary>Archives</summary><div id="archive-list"></div></details>
+  </main>
+  <script type="module" src="todo.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

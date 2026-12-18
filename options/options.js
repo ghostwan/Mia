@@ -1,0 +1,1325 @@
+import { checkShortcuts, forgetLostShortcuts } from '../lib/shortcuts.js';
+import { gitlabUser } from '../lib/gitlab.js';
+import { ensureCombos, mountComboManager, withCombo } from '../lib/asrcombos.js';
+import { getVoices, forgetVoice, renameVoice } from '../lib/voices.js';
+import { nameParts, sameName } from '../lib/people.js';
+import { parseLexicon, formatLexicon } from '../lib/lexicon.js';
+import { getTodos, clearTodos, lastCleared, restoreCleared } from '../lib/todos.js';
+import { getDirectory, saveDirectory, knownFullNames, autoLink, importPeople, exportVoicesWithPeople, importVoicesWithPeople } from '../lib/directory.js';
+import { datadogMonitors } from '../lib/analytics.js';
+import {
+  getSettings, saveSettings, getMemories, addMemories, deleteMemory, clearMemories,
+  getCustomSkills, saveCustomSkills, feature, SERVICES, serviceOn, saveMcpSeen, mcpSeenAt, TASK_MODELS, taskModel,
+} from '../lib/storage.js';
+
+// Modules à case propre ; les services de travail ont chacun leur interrupteur (SERVICES).
+const MODULES = ['todo'];
+import { listModels, chatStream } from '../lib/providers.js';
+import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill } from '../lib/skills.js';
+import { cachedRepoSkills, refreshRepoSkills, saveRepoSkill, saveSummary } from '../lib/skillsrepo.js';
+import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
+import { icon } from '../sidepanel/icons.js';
+import { pickVoice, localVoices } from '../lib/meetask.js';
+import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
+import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES } from '../lib/routines.js';
+import { appsDir, listApps, openApp, stopApp, approvalPatch } from '../lib/apps.js';
+import { isDevMode, detectSelfDir } from '../lib/selfimprove.js';
+import { getWatches, removeWatch, setWatchEvery, watchStatus, everyLabel, WATCH_EVERY } from '../lib/watch.js';
+import { speechSettings, speakText, downloadVoice, installedVoices, PIPER_DEFAULTS, PIPER_CATALOG, KOKORO_VOICES } from '../lib/voice.js';
+import { acpOneShot, cliOptions, cliEngine, listMcpServers, agentLabel } from '../lib/acp.js';
+import { testJira, testConfluence } from '../lib/tools.js';
+import { afterTranscript } from '../lib/publish.js';
+import { m365Login, m365Logout, m365Status, m365RedirectUri } from '../lib/m365.js';
+import { createTranscriber, encodeWav } from '../lib/transcribe.js';
+import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.js';
+import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
+import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+
+let settings;
+
+function showProvider(provider) {
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.dataset.provider === provider));
+  document.querySelectorAll('input[name=provider]').forEach((r) => { r.checked = r.value === provider; });
+  paintTaskModels();
+}
+
+// Modèle par fonction : « Comme le chat » ('') puis les modèles du fournisseur actif, avec leur multiplicateur.
+const modelLabel = (m) => (m.cost != null ? `${m.name} · ${String(m.cost).replace('.', ',')}×` : m.name);
+async function paintTaskModels() {
+  if (!settings) return;
+  const models = (await listModels().catch(() => [])).filter((m) => m.id);
+  for (const task of TASK_MODELS) {
+    const select = $(`task-model-${task}`);
+    const saved = taskModel(settings, task);
+    const list = saved && !models.some((m) => m.id === saved) ? [...models, { id: saved, name: saved }] : models;
+    select.replaceChildren(el('option', { value: '', textContent: 'Comme le chat' }), ...list.map((m) => el('option', { value: m.id, textContent: modelLabel(m) })));
+    select.value = saved;
+  }
+  $('task-model-todo-row').hidden = !feature(settings, 'todo');
+}
+
+// Champs simples : [id, lecture depuis les réglages, patch à enregistrer]
+const FIELDS = [
+  ['anthropic-key', (s) => s.anthropic.apiKey, (v) => ({ anthropic: { apiKey: v.trim() } })],
+  ['models-pat', (s) => s.models.pat, (v) => ({ models: { pat: v.trim() } })],
+  ['models-org', (s) => s.models.org, (v) => ({ models: { org: v.trim() } })],
+  ['custom-url', (s) => s.custom.baseUrl, (v) => ({ custom: { baseUrl: v.trim() } })],
+  ['custom-key', (s) => s.custom.apiKey, (v) => ({ custom: { apiKey: v.trim() } })],
+  ['jira-url', (s) => s.services.jira.baseUrl, (v) => ({ services: { jira: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
+  ['confluence-url', (s) => s.services.confluence.baseUrl, (v) => ({ services: { confluence: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
+  ['confluence-meetings', (s) => s.services.confluence.meetings, (v) => ({ services: { confluence: { meetings: v.trim() } } })],
+  ['confluence-meetings-label', (s) => s.services.confluence.meetingsLabel, (v) => ({ services: { confluence: { meetingsLabel: v.trim() } } })],
+  ['publish-notion-page', (s) => s.publish.notion.page, (v) => ({ publish: { notion: { page: v.trim() } } })],
+  ['skills-repo-dir', (s) => s.skillsRepo.dir, (v) => ({ skillsRepo: { dir: v.trim() } })],
+  ['apps-dir', (s) => s.apps.dir, (v) => ({ apps: { dir: v.trim() } })],
+  ['dash-lead', (s) => s.dashboard.lead, (v) => ({ dashboard: { lead: Math.min(120, Math.max(1, Math.round(Number(v) || 15))) } })],
+  ['dash-min', (s) => s.dashboard.minAttendees, (v) => ({ dashboard: { minAttendees: Math.max(0, Math.round(Number(v) || 0)) } })],
+  ['dash-skip', (s) => s.dashboard.skip, (v) => ({ dashboard: { skip: v.trim() } })],
+  ['dash-source', (s) => s.dashboard.source, (v) => ({ dashboard: { source: v } })],
+  ['tempo-hours', (s) => s.services.tempo.hoursPerDay, (v) => ({ services: { tempo: { hoursPerDay: Math.max(0, Number(v) || 7) } } })],
+  ['tempo-issue', (s) => s.services.tempo.defaultIssue, (v) => ({ services: { tempo: { defaultIssue: v.trim().toUpperCase() } } })],
+  ['tempo-comment', (s) => s.services.tempo.comment, (v) => ({ services: { tempo: { comment: v.trim() } } })],
+  ['gitlab-url', (s) => s.services.gitlab.baseUrl, (v) => ({ services: { gitlab: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
+  ['gitlab-projects', (s) => s.services.gitlab.projects, (v) => ({ services: { gitlab: { projects: v.trim() } } })],
+  ['gitlab-token', (s) => s.services.gitlab.token, (v) => ({ services: { gitlab: { token: v.trim() } } })],
+  ['bq-project', (s) => s.services.bigquery.project, (v) => ({ services: { bigquery: { project: v.trim() } } })],
+  ['bq-dataset', (s) => s.services.bigquery.dataset, (v) => ({ services: { bigquery: { dataset: v.trim() } } })],
+  ['bq-docs', (s) => s.services.bigquery.docs, (v) => ({ services: { bigquery: { docs: v.trim() } } })],
+  ['dd-site', (s) => s.services.datadog.site, (v) => ({ services: { datadog: { site: v.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') } } })],
+  ['dd-api-key', (s) => s.services.datadog.apiKey, (v) => ({ services: { datadog: { apiKey: v.trim() } } })],
+  ['dd-app-key', (s) => s.services.datadog.appKey, (v) => ({ services: { datadog: { appKey: v.trim() } } })],
+  ['m365-client', (s) => s.services.m365.clientId, (v) => ({ services: { m365: { clientId: v.trim() } } })],
+  ['m365-tenant', (s) => s.services.m365.tenant, (v) => ({ services: { m365: { tenant: v.trim() || 'organizations' } } })],
+  ['m365-scopes', (s) => s.services.m365.scopes, (v) => ({ services: { m365: { scopes: v.trim() || 'User.Read Mail.Read Chat.Read Calendars.Read' } } })],
+  ['usage-token', (s) => s.usage.githubToken, (v) => ({ usage: { githubToken: v.trim() } })],
+  ['usage-allowance', (s) => s.usage.copilotAllowance, (v) => ({ usage: { copilotAllowance: Math.max(1, Number(v) || 300) } })],
+  ['gh-repo', (s) => s.sync.github.repo, (v) => ({ sync: { github: { repo: v.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '') } } })],
+  ['gh-branch', (s) => s.sync.github.branch, (v) => ({ sync: { github: { branch: v.trim() } } })],
+  ['gh-token', (s) => s.sync.github.token, (v) => ({ sync: { github: { token: v.trim() } } })],
+  ['lexicon-text', (s) => formatLexicon(s.transcription.lexicon?.entries), (v) => ({ transcription: { lexicon: { entries: parseLexicon(v) } } })],
+  ['instructions', (s) => s.customInstructions, (v) => ({ customInstructions: v })],
+  ['user-name', (s) => s.userName, (v) => ({ userName: v.trim() })],
+  ['fullpage-width', (s) => s.fullPageWidth, (v) => ({ fullPageWidth: v })],
+  ['todo-triggers', (s) => s.todoTriggers, (v) => ({ todoTriggers: v.trim() })],
+  ['asr-engine', (s) => s.transcription.engine, (v) => ({ transcription: { engine: v } })],
+  ['asr-language', (s) => s.transcription.language, (v) => ({ transcription: { language: v.trim().toLowerCase() } })],
+  ['asr-url', (s) => s.transcription.api.baseUrl, (v) => ({ transcription: { api: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
+  ['asr-key', (s) => s.transcription.api.apiKey, (v) => ({ transcription: { api: { apiKey: v.trim() } } })],
+  ['asr-api-model', (s) => s.transcription.api.model, (v) => ({ transcription: { api: { model: v.trim() || 'whisper-1' } } })],
+  ['language', (s) => s.language, (v) => ({ language: v.trim() })],
+  ['grammar-server', (s) => s.grammar.server, (v) => ({ grammar: { server: v.trim().replace(/\/+$/, '') } })],
+  ['grammar-language', (s) => s.grammar.language || 'auto', (v) => ({ grammar: { language: v } })],
+  ['grammar-exclude', (s) => s.grammar.exclude, (v) => ({ grammar: { exclude: v.trim() } })],
+  ['grammar-dictionary', (s) => (s.grammar.dictionary || []).join('\n'), (v) => ({ grammar: { dictionary: [...new Set(v.split('\n').map((w) => w.trim()).filter(Boolean))] } })],
+];
+const CHECKS = [
+  ['todo-tabs', 'todoTabs'],
+  ['nt-todos', 'newTabTodos'],
+  ['memory', 'memoryEnabled'],
+  ['web-search', 'webSearch'],
+  ['bubble', 'selectionBubble'],
+  ['quote-bar', 'quoteBar'],
+  ['notify-ask', 'notifyAsk'],
+  ['reply-time', 'replyTime'],
+  ['reply-tokens', 'replyTokens'],
+  ['show-details', 'showDetails'],
+  ['copy-choice', 'copyChoice'],
+  ['newtab', 'newTab'],
+];
+
+$('open-welcome').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') }));
+
+$('test').addEventListener('click', async () => {
+  const out = $('test-result');
+  out.textContent = 'Test en cours…';
+  try {
+    if (settings.provider === 'copilot-cli') {
+      const { text, info, engineVersion } = await acpOneShot({ ...cliOptions(settings), messages: [{ role: 'user', content: 'Réponds uniquement : OK' }] });
+      out.textContent = `✓ ${agentLabel(info, engineVersion, settings.copilotCli?.engine)} répond « ${text.trim().slice(0, 40)} »`;
+      return;
+    }
+    const models = await listModels({ refresh: true });
+    const wanted = settings.model[settings.provider];
+    const model = models.some((m) => m.id === wanted) ? wanted : models[0]?.id || wanted;
+    const reply = await chatStream({ model, messages: [{ role: 'user', content: 'Réponds uniquement : OK' }] });
+    out.textContent = `✓ ${models.length} modèle(s) disponibles — ${model} répond « ${reply.trim().slice(0, 40)} »`;
+  } catch (e) {
+    out.textContent = `✗ ${e.message}`;
+  }
+});
+
+// ---------- Liens d'aide : chaque étape de configuration s'ouvre dans un nouvel onglet ----------
+
+const field = (id) => $(id).value.trim().replace(/\/+$/, '');
+const LINKS = {
+  'gh-token-new': () => 'https://github.com/settings/personal-access-tokens/new',
+  'topics-page': () => chrome.runtime.getURL('topics/topics.html'),
+  'usage-token-new': () => 'https://github.com/settings/personal-access-tokens/new',
+  'entra-apps': () => 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
+  'jira-open': () => field('jira-url') || ['jira-url'],
+  'confluence-open': () => field('confluence-url') || ['confluence-url'],
+  'gitlab-open': () => field('gitlab-url') || ['gitlab-url'],
+  'gitlab-token': () => (field('gitlab-url') ? `${field('gitlab-url')}/-/user_settings/personal_access_tokens?name=Mia&scopes=read_api` : ['gitlab-url']),
+  'dd-open': () => (field('dd-site') ? `https://${field('dd-site').replace(/^https?:\/\//, '')}` : ['dd-site']),
+  'dd-api-keys': () => (field('dd-site') ? `https://${field('dd-site').replace(/^https?:\/\//, '')}/organization-settings/api-keys` : ['dd-site']),
+  'dd-app-keys': () => (field('dd-site') ? `https://${field('dd-site').replace(/^https?:\/\//, '')}/personal-settings/application-keys` : ['dd-site']),
+  'bq-console': () => `https://console.cloud.google.com/bigquery${field('bq-project') ? `?project=${encodeURIComponent(field('bq-project'))}` : ''}`,
+  'chrome-extensions': () => 'chrome://extensions',
+  'chrome-shortcuts': () => 'chrome://extensions/shortcuts',
+};
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('[data-open]');
+  if (link) {
+    e.preventDefault();
+    const target = LINKS[link.dataset.open]();
+    // Adresse inconnue tant que le champ dont elle dépend est vide : on y place le curseur.
+    if (Array.isArray(target)) $(target[0]).focus(); else chrome.tabs.create({ url: target });
+  }
+  const copy = e.target.closest('[data-copy]');
+  if (copy) {
+    e.preventDefault();
+    navigator.clipboard.writeText($(copy.dataset.copy).textContent);
+    copy.textContent = 'Copié ✓';
+    setTimeout(() => { copy.textContent = 'Copier'; }, 1500);
+  }
+});
+
+// ---------- Services connectés ----------
+
+$('gitlab-test').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const out = $('gitlab-result');
+  out.textContent = 'Test en cours…';
+  try {
+    out.textContent = `✓ Connecté en tant que ${await gitlabUser({ services: { gitlab: { baseUrl: $('gitlab-url').value, token: $('gitlab-token').value.trim(), projects: '' } } })}`;
+  } catch (err) {
+    out.textContent = `✗ ${err.message}`;
+  }
+});
+
+$('dd-test').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const out = $('dd-result');
+  out.textContent = 'Test en cours…';
+  try {
+    const settings = { services: { datadog: { site: $('dd-site').value, apiKey: $('dd-api-key').value.trim(), appKey: $('dd-app-key').value.trim() } } };
+    out.textContent = `✓ Clés acceptées. Moniteurs : ${(await datadogMonitors(settings, {})).split('\n').length} ligne(s) lue(s).`;
+  } catch (err) {
+    out.textContent = `✗ ${err.message}`;
+  }
+});
+
+for (const [name, test] of [['jira', testJira], ['confluence', testConfluence]]) {
+  $(`${name}-test`).addEventListener('click', async (e) => {
+    e.preventDefault();
+    const out = $(`${name}-result`);
+    out.textContent = 'Test en cours…';
+    try {
+      // Le champ n'est enregistré qu'à la perte de focus : on teste la valeur affichée.
+      out.textContent = `✓ Connecté en tant que ${await test($(`${name}-url`).value)}`;
+    } catch (err) {
+      out.textContent = `✗ ${err.message}`;
+    }
+  });
+}
+
+async function refreshM365(error) {
+  const { connected, account, mode } = await m365Status();
+  const status = $('m365-status');
+  status.className = `status ${error ? 'err' : connected ? 'ok' : mode === 'session-limited' ? 'warn' : ''}`;
+  const how = mode === 'session' ? ' via la session d\'un onglet ouvert' : '';
+  const limited = mode === 'session-limited';
+  status.textContent = error || (connected ? `✓ Connecté${account ? ` en tant que ${account}` : ''}${how}`
+    : limited ? 'Session détectée mais droits insuffisants (annuaire seulement) : Mia lit vos onglets. Pour l\'accès complet (mails, chats, réunions), enregistrez une application ci-dessous.'
+      : 'Non connecté (ouvrez un onglet Teams ou Outlook déjà connecté, ou enregistrez une application)');
+  $('m365-logout').hidden = mode !== 'app';
+}
+$('m365-connect').addEventListener('click', async () => {
+  try { await m365Login(); refreshM365(); } catch (e) { refreshM365(e.message); }
+});
+$('m365-logout').addEventListener('click', async () => { await m365Logout(); refreshM365(); });
+
+// ---------- Synchronisation ----------
+
+// Service de synchronisation : un seul à la fois, choix propre à cet ordinateur.
+async function showSyncProvider() {
+  const provider = await syncProvider();
+  document.querySelectorAll('input[name=sync-provider]').forEach((r) => { r.checked = r.value === provider; });
+  $('sync-github-box').hidden = provider !== 'github';
+}
+document.querySelectorAll('input[name=sync-provider]').forEach((r) => r.addEventListener('change', async () => {
+  await setSyncProvider(r.value);
+  showSyncProvider();
+}));
+showSyncProvider();
+
+const fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+async function refreshSync() {
+  const backup = await settingsBackup();
+  $('sync-backup').hidden = !backup;
+  if (backup) $('sync-backup-at').textContent = `le ${fmt.format(backup.at)}`;
+}
+// Le raccourci se règle dans la page du navigateur : on affiche celui en vigueur, relu au retour sur les réglages.
+async function refreshShortcut() {
+  const commands = await chrome.commands.getAll();
+  const show = (name, id) => { $(id).textContent = commands.find((c) => c.name === name)?.shortcut || 'aucun'; };
+  show('_execute_action', 'shortcut');
+  show('open-todo', 'shortcut-todo');
+  show('open-full', 'shortcut-full');
+  show('copy-url', 'shortcut-url');
+  // Raccourcis perdus (Mia réinstallée : Chrome les efface) : rappel avec le lien vers la page de Chrome.
+  const lost = await checkShortcuts().catch(() => []);
+  $('shortcuts-lost').hidden = !lost.length;
+  $('shortcuts-lost-text').textContent = lost.length ? `Raccourcis perdus (Chrome les efface quand Mia est réinstallée) : ${lost.map((l) => `« ${l.description} »${l.was ? ` (${l.was})` : ''}`).join(', ')}.` : '';
+  chrome.runtime.sendMessage({ type: 'mia:shortcuts-changed' }).catch(() => {});
+}
+$('shortcuts-ignore').addEventListener('click', async () => { await forgetLostShortcuts(); refreshShortcut(); });
+refreshShortcut();
+window.addEventListener('focus', refreshShortcut);
+
+$('tabbar').addEventListener('change', async (e) => { settings = await saveSettings({ tabBar: { enabled: e.target.checked } }); });
+$('tabbar-side').addEventListener('change', async (e) => { settings = await saveSettings({ tabBar: { side: e.target.value } }); });
+
+$('sync-restore').addEventListener('click', async () => { await restoreSettings(); await reloadFromStorage(); refreshSync(); });
+// ---------- Synchronisation avec un dépôt GitHub privé ----------
+const GH_CHECKS = ['full', 'private', 'voices', 'secrets'];
+async function refreshGithubSync(message) {
+  const gh = settings.sync.github || {};
+  for (const k of GH_CHECKS) $(`gh-${k}`).checked = !!gh[k];
+  $('gh-transcripts').checked = gh.transcripts !== false; // cochée par défaut, y compris pour un réglage enregistré avant son ajout
+  $('gh-chat-days').value = Number.isFinite(gh.chatDays) && gh.chatDays >= 0 ? gh.chatDays : 60;
+  const st = await githubSyncStatus();
+  const sizeBox = $('gh-size');
+  sizeBox.hidden = !(st.size && st.repo === gh.repo);
+  if (!sizeBox.hidden) {
+    const mo = (n) => (n < 1e5 ? `${Math.max(1, Math.round(n / 1e3))} Ko` : `${(n / 1e6).toFixed(1).replace('.', ',')} Mo`);
+    const names = { conversations: 'chats', meetings: 'transcriptions', pages: 'pages', crs: 'comptes rendus', topics: 'sujets', apps: 'applications', skills: 'skills', autres: 'réglages' };
+    const parts = Object.entries(st.size.groups).filter(([, n]) => n >= 1e3).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${names[g] || g} ${mo(n)}`);
+    const repo = st.size.repoKb ? ` · dépôt GitHub avec historique : ${mo(st.size.repoKb * 1024)}` : '';
+    sizeBox.textContent = `Taille des données de Mia dans le dépôt : ${mo(st.size.total)} (${parts.join(', ') || 'vide'})${repo}`;
+    sizeBox.className = `status${st.size.repoKb > 500e3 ? ' err' : ''}`;
+  }
+  const status = $('gh-sync-status');
+  const ready = await githubConfigured();
+  const fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  const error = message || st.error;
+  status.className = `status ${error ? 'err' : ready && st.lastSync ? 'ok' : ''}`;
+  status.textContent = error ? `✗ ${error}`
+    : !ready ? 'Non configurée : renseignez le dépôt et le jeton.'
+      : st.lastSync && st.repo === gh.repo ? `✓ Synchronisé le ${fmt.format(st.lastSync)} avec ${st.repo}${st.commit ? ` (commit ${st.commit.slice(0, 7)})` : ''}${typeof st.apps === 'number' ? ` · ${st.apps} application${st.apps > 1 ? 's' : ''} locale${st.apps > 1 ? 's' : ''}` : ''}${st.appsError ? ` · applications locales non synchronisées : ${st.appsError}` : ''}` : '✓ Configurée — première synchronisation en attente';
+  $('gh-sync-now').disabled = !ready;
+}
+$('gh-chat-days').addEventListener('change', async (e) => {
+  const n = Math.max(0, Math.min(3650, Math.round(Number(e.target.value) || 0)));
+  e.target.value = n;
+  settings = await saveSettings({ sync: { github: { chatDays: n } } });
+});
+$('lexicon-enabled').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { lexicon: { enabled: e.target.checked } } }); });
+$('gh-transcripts').addEventListener('change', async (e) => { settings = await saveSettings({ sync: { github: { transcripts: e.target.checked } } }); });
+for (const k of GH_CHECKS) {
+  $(`gh-${k}`).addEventListener('change', async (e) => { settings = await saveSettings({ sync: { github: { [k]: e.target.checked } } }); });
+}
+for (const id of ['gh-repo', 'gh-token']) $(id).addEventListener('change', () => setTimeout(() => refreshGithubSync(), 100));
+$('gh-sync-now').addEventListener('click', async () => {
+  $('gh-sync-status').className = 'status';
+  $('gh-sync-status').textContent = 'Synchronisation en cours…';
+  try { await requestSync(); await reloadFromStorage(); refreshGithubSync(); } catch (e) { refreshGithubSync(e.message); }
+});
+
+// ---------- Mémoire ----------
+
+async function renderMemories() {
+  const list = await getMemories();
+  $('memories').replaceChildren(...(list.length ? list.map((m) => {
+    const del = el('button', { className: 'small', textContent: 'Oublier' });
+    del.addEventListener('click', async () => { await deleteMemory(m.id); renderMemories(); });
+    return el('li', {}, el('span', { textContent: m.text }), del);
+  }) : [el('li', { className: 'empty', textContent: 'Aucun souvenir pour le moment.' })]));
+}
+$('memory-add').addEventListener('click', async () => {
+  const v = $('memory-new').value.trim();
+  if (!v) return;
+  await addMemories([v]);
+  $('memory-new').value = '';
+  renderMemories();
+});
+$('memory-clear').addEventListener('click', async () => {
+  if (confirm('Effacer tous les souvenirs ?')) { await clearMemories(); renderMemories(); }
+});
+
+// ---------- Skills ----------
+
+const skillRow = (s, onDelete) => {
+  const row = el('li', {}, el('span', {}, `/${s.id} — ${s.name}`, el('small', { textContent: s.description || s.prompt.slice(0, 120) })));
+  if (onDelete) {
+    const del = el('button', { className: 'small', textContent: 'Supprimer' });
+    del.addEventListener('click', onDelete);
+    row.append(del);
+  }
+  return row;
+};
+
+// Skill appliqué à la publication d'une transcription, par destination.
+async function renderPublishSkills() {
+  const skills = await getAllSkills();
+  for (const target of ['confluence', 'notion']) {
+    const select = $(`publish-${target}-skill`);
+    const current = settings.publish?.[target]?.skill || '';
+    select.replaceChildren(
+      el('option', { value: '', textContent: 'Aucun : compte rendu standard' }),
+      ...skills.map((s) => el('option', { value: s.id, textContent: `/${s.id} — ${s.name}` })),
+    );
+    if (current && !skills.some((s) => s.id === current)) select.append(el('option', { value: current, textContent: `/${current} (introuvable)` }));
+    select.value = current;
+  }
+}
+for (const target of ['confluence', 'notion']) {
+  $(`publish-${target}-skill`).addEventListener('change', async (e) => {
+    settings = await saveSettings({ publish: { [target]: { skill: e.target.value } } });
+  });
+}
+$('publish-after').addEventListener('change', async (e) => { settings = await saveSettings({ publish: { after: e.target.value } }); });
+
+async function renderSkills() {
+  renderPublishSkills();
+  renderRepoSkills();
+  const list = await getCustomSkills();
+  const hasRepo = !!settings.skillsRepo?.dir?.trim();
+  const overridden = new Set(list.map((s) => s.id));
+  // Skills intégrés : un skill perso du même identifiant les remplace ; le supprimer rétablit l'original.
+  $('builtin').replaceChildren(...BUILTIN_SKILLS.map((s) => {
+    if (!overridden.has(s.id)) return skillRow(s);
+    const row = skillRow({ ...s, name: `${s.name} · modifié` });
+    const restore = el('button', { className: 'small', textContent: 'Rétablir l’original', title: `Supprimer le skill perso « /${s.id} » qui remplace ce skill intégré` });
+    restore.addEventListener('click', async () => {
+      if (!confirm(`Rétablir le skill intégré « /${s.id} » ? Votre version modifiée sera supprimée.`)) return;
+      await saveCustomSkills((await getCustomSkills()).filter((x) => x.id !== s.id));
+      renderSkills();
+    });
+    row.append(restore);
+    return row;
+  }));
+  $('skills').replaceChildren(...(list.length ? list.map((s) => {
+    const row = skillRow(BUILTIN_SKILLS.some((b) => b.id === s.id) ? { ...s, name: `${s.name} · remplace l’intégré` } : s, async () => {
+      await saveCustomSkills(list.filter((x) => x.id !== s.id));
+      renderSkills();
+    });
+    if (hasRepo) {
+      // Publier un skill de Mia dans le dépôt partagé (commit + push), après confirmation.
+      const up = el('button', { className: 'small', textContent: '→ Dépôt', title: 'Enregistrer ce skill dans le dépôt partagé avec Copilot (commit + push)' });
+      up.addEventListener('click', async () => {
+        if (!confirm(`Enregistrer « /${s.id} » dans le dépôt de skills, puis faire commit + push sur GitHub ?`)) return;
+        up.disabled = true;
+        try {
+          $('skills-repo-result').textContent = saveSummary(await saveRepoSkill(settings, s), s.id);
+          renderRepoSkills();
+        } catch (e) { $('skills-repo-result').textContent = `✗ ${e.message}`; } finally { up.disabled = false; }
+      });
+      row.insertBefore(up, row.lastChild);
+    }
+    return row;
+  }) : [el('li', { className: 'empty', textContent: 'Aucun skill personnalisé.' })]));
+}
+
+// Skills lus dans le dépôt (cache local) : lecture seule ici, ils se modifient dans le dépôt.
+async function renderRepoSkills() {
+  const list = await cachedRepoSkills(settings);
+  $('repo-skills').replaceChildren(...(list.length
+    ? list.map((s) => el('li', {}, el('span', {}, `📚 /${s.id} — ${s.name}`, el('small', { textContent: `${s.description || s.prompt.slice(0, 120)} · ${s.path}` }))))
+    : settings.skillsRepo?.dir?.trim() ? [el('li', { className: 'empty', textContent: 'Aucun skill lu dans le dépôt pour l’instant : cliquez sur « Mettre à jour ».' })] : []));
+}
+$('skills-repo-pull').addEventListener('click', async () => {
+  const out = $('skills-repo-result');
+  out.textContent = 'Mise à jour…';
+  try {
+    settings = await getSettings();
+    const { skills } = await refreshRepoSkills(settings, { pull: true });
+    out.textContent = `✓ ${skills.length} skill(s) dans le dépôt.`;
+  } catch (e) {
+    out.textContent = `✗ ${e.message}`;
+  }
+  renderSkills();
+});
+$('skills-repo-dir').addEventListener('change', () => setTimeout(renderSkills, 300));
+$('skill-add').addEventListener('click', async () => {
+  const name = $('skill-name').value.trim();
+  const prompt = $('skill-prompt').value.trim();
+  const id = slugify(name);
+  if (!id || !prompt) return;
+  const { list } = upsertCustomSkill(await getCustomSkills(), { id, name, description: $('skill-desc').value.trim(), prompt, context: $('skill-context').value });
+  await saveCustomSkills(list);
+  for (const f of ['skill-name', 'skill-desc', 'skill-prompt']) $(f).value = '';
+  renderSkills();
+});
+
+// ---------- Expérimental ----------
+
+function paintUsage() {
+  $('usage-meter').checked = !!settings.usage?.meter;
+  $('usage-detail').hidden = !settings.usage?.meter;
+}
+$('usage-meter').addEventListener('change', async (e) => { settings = await saveSettings({ usage: { meter: e.target.checked } }); paintUsage(); });
+// Jeton changé : la consommation en cache est relue.
+$('usage-token').addEventListener('change', () => chrome.storage.local.remove('copilotQuota'));
+
+function paintLabs() {
+  paintUsage();
+  $('exp-page-actions').checked = !!settings.experimental?.pageActions;
+  $('exp-open-url').checked = !!settings.experimental?.openUrl;
+  $('exp-split-view').checked = !!settings.experimental?.splitView;
+  $('exp-mcp-suggest').checked = !!settings.experimental?.mcpSuggest;
+  $('mcp-suggest-detail').hidden = !settings.experimental?.mcpSuggest || !settings.mcpSuggestHidden?.length;
+  $('exp-watch').checked = !!settings.experimental?.watch;
+  $('exp-routines').checked = !!settings.experimental?.routines;
+  $('routines-detail').hidden = !settings.experimental?.routines;
+  $('exp-topics').checked = !!settings.experimental?.topics;
+  $('topics-detail').hidden = !settings.experimental?.topics;
+  renderRoutines();
+  $('watch-detail').hidden = !settings.experimental?.watch;
+  $('exp-self-improve').checked = !!settings.experimental?.selfImprove;
+  $('self-improve-detail').hidden = !settings.experimental?.selfImprove;
+  if (document.activeElement !== $('self-improve-dir')) $('self-improve-dir').value = settings.selfImprove?.dir || '';
+  $('exp-apps').checked = !!settings.experimental?.apps;
+  $('apps-detail').hidden = !settings.experimental?.apps;
+  renderApps();
+  renderWatches();
+  $('exp-grammar').checked = !!settings.experimental?.grammar;
+  $('grammar-detail').hidden = !settings.experimental?.grammar;
+  $('exp-dashboard').checked = !!settings.experimental?.dashboard;
+  $('exp-favorites').checked = !!settings.experimental?.favorites;
+  $('exp-tab-switcher').checked = !!settings.experimental?.tabSwitcher;
+  $('exp-meeting-ask').checked = !!settings.experimental?.meetingAsk;
+  $('meeting-ask-mode').value = settings.meetingAsk?.mode === 'chat' ? 'chat' : 'voice';
+  $('meeting-ask-mode-row').hidden = !settings.experimental?.meetingAsk;
+  paintSpeech();
+  $('favorites-detail').hidden = !settings.experimental?.favorites;
+  $('fav-chrome').checked = !!settings.favorites?.chrome;
+  paintChromeGrant();
+  $('fav-history').checked = !!settings.favorites?.history;
+  $('fav-auto').checked = !!settings.favorites?.auto;
+  $('fav-smart').checked = !!settings.favorites?.smartEnter;
+  $('fav-mia').checked = settings.favorites?.mia !== false;
+  $('fav-google').checked = settings.favorites?.google !== false;
+  $('fav-engine').replaceChildren(...Object.entries(SEARCH_ENGINES).map(([value, e]) => el('option', { value, textContent: value === 'chrome' ? `${e.name} (recommandé)` : e.name })));
+  $('fav-engine').value = searchEngine(settings);
+  $('fav-engine-row').hidden = settings.favorites?.google === false;
+  $('fav-chats').checked = !!settings.favorites?.chats;
+  $('fav-remove').checked = !!settings.favorites?.remove;
+  $('fav-confirm').checked = settings.favorites?.confirmRemove !== false;
+  $('fav-confirm-row').hidden = !settings.favorites?.remove;
+  $('favorites').hidden = settings.favorites?.mia === false;
+  $('dash-open').checked = settings.dashboard.autoOpen !== false;
+  $('dash-notify').checked = settings.dashboard.notify !== false;
+  $('dash-week').checked = settings.dashboard.week !== false;
+  $('dash-weekdays').value = settings.dashboard.weekDays === 'work' ? 'work' : 'full';
+  $('dash-calendar').checked = settings.dashboard.openCalendar === true;
+  $('dash-teams').checked = settings.dashboard.openTeams !== false;
+  renderFavorites();
+  renderChromeFolders();
+  paintCards();
+}
+// Cartes des fonctions et des services : les réglages ne s'affichent que si l'interrupteur est activé.
+function paintCards() {
+  for (const card of document.querySelectorAll('.svc')) {
+    const body = card.querySelector('.svc-body');
+    if (body) body.hidden = !card.querySelector('.svc-head input').checked;
+  }
+}
+function paintServices() {
+  for (const name of SERVICES) $(`svc-${name}`).checked = serviceOn(settings, name);
+  paintCards();
+}
+for (const name of SERVICES) {
+  $(`svc-${name}`).addEventListener('change', async (e) => {
+    settings = await saveSettings({ services: { [name]: { enabled: e.target.checked } } });
+    paintServices();
+  });
+}
+$('dash-weekdays').addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { weekDays: e.target.value } }); });
+for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], ['dash-week', 'week'], ['dash-calendar', 'openCalendar'], ['dash-teams', 'openTeams']]) {
+  $(id).addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { [key]: e.target.checked } }); });
+}
+for (const [id, key] of [['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-meeting-ask', 'meetingAsk'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+  $(id).addEventListener('change', async (e) => {
+    settings = await saveSettings({ experimental: { [key]: e.target.checked } });
+    paintLabs();
+  });
+}
+// Auto-amélioration (expérimental) : proposée seulement en mode développement. Le dossier est vérifié (et rendu
+// absolu) par l'hôte natif ; cocher la case sans dossier lance la détection.
+isDevMode().then((dev) => { $('self-improve-block').hidden = !dev; });
+async function checkSelfDir(dir) {
+  $('self-improve-result').textContent = 'Vérification…';
+  try {
+    const r = await detectSelfDir(dir);
+    settings = await saveSettings({ selfImprove: { dir: r.dir } });
+    $('self-improve-dir').value = r.dir;
+    $('self-improve-result').textContent = `✓ Mia ${r.version}${r.git ? '' : ' — pas de dépôt git dans ce dossier'}`;
+  } catch (e) { $('self-improve-result').textContent = `✗ ${e.message}`; }
+}
+$('exp-self-improve').addEventListener('change', async (e) => {
+  settings = await saveSettings({ experimental: { selfImprove: e.target.checked } });
+  paintLabs();
+  if (e.target.checked) checkSelfDir(settings.selfImprove?.dir || '');
+});
+$('self-improve-dir').addEventListener('change', (e) => {
+  const dir = e.target.value.trim();
+  if (dir) checkSelfDir(dir);
+  else { $('self-improve-result').textContent = ''; saveSettings({ selfImprove: { dir: '' } }).then((s) => { settings = s; }); }
+});
+$('self-improve-detect').addEventListener('click', () => checkSelfDir(''));
+$('mcp-suggest-reset').addEventListener('click', async () => { settings = await saveSettings({ mcpSuggestHidden: [] }); paintLabs(); });
+// Routines planifiées (expérimental) : liste, activation, lancement immédiat, édition, modèles.
+const DAY_LETTERS = [[1, 'L', 'lundi'], [2, 'M', 'mardi'], [3, 'M', 'mercredi'], [4, 'J', 'jeudi'], [5, 'V', 'vendredi'], [6, 'S', 'samedi'], [0, 'D', 'dimanche']];
+let editedRoutine = null;
+async function renderRoutines() {
+  if (!settings.experimental?.routines) return;
+  const list = await getRoutines();
+  const fmt = (t) => new Date(t).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  $('routines').replaceChildren(...(list.length ? list.map((r) => {
+    const on = el('input', { type: 'checkbox', checked: r.enabled, title: r.enabled ? 'Active' : 'Désactivée' });
+    on.setAttribute('aria-label', `Activer ${r.name}`);
+    on.addEventListener('change', async () => { await upsertRoutine({ id: r.id, enabled: on.checked }); renderRoutines(); });
+    const run = el('button', { className: 'small', textContent: 'Lancer', title: 'Lancer maintenant' });
+    run.addEventListener('click', async () => {
+      run.disabled = true; run.textContent = 'En cours…';
+      const res = await chrome.runtime.sendMessage({ type: 'mia:routine-run', id: r.id }).catch((e) => ({ error: e.message }));
+      run.disabled = false; run.textContent = 'Lancer';
+      if (res?.error) alert(`Routine en échec : ${res.error}`);
+      renderRoutines();
+    });
+    const edit = el('button', { className: 'small', textContent: 'Modifier' });
+    edit.addEventListener('click', () => openRoutineForm(r));
+    const del = el('button', { className: 'small', textContent: 'Supprimer' });
+    del.addEventListener('click', async () => { if (confirm(`Supprimer la routine « ${r.name} » ? Sa conversation est gardée.`)) { await removeRoutine(r.id); renderRoutines(); } });
+    const state = r.lastError ? `échec : ${r.lastError}` : r.lastRunAt ? `dernière : ${fmt(r.lastRunAt)}` : 'jamais lancée';
+    const conv = el('a', { href: chrome.runtime.getURL(`sidepanel/sidepanel.html?conv=${encodeURIComponent(r.convId)}`), target: '_blank', textContent: r.name });
+    return el('li', { className: 'routine' }, on, el('span', {}, conv, el('small', { textContent: `${scheduleLabel(r)} · ${state}` })), run, edit, del);
+  }) : [el('li', { className: 'empty', textContent: 'Aucune routine : ajoutez un modèle ci-dessous, ou demandez dans le chat « chaque lundi à 9 h, liste mes PR en attente ».' })]));
+  const have = new Set(list.map((r) => r.template).filter(Boolean));
+  $('routine-add').replaceChildren(el('option', { value: '', textContent: 'Ajouter une routine…' }),
+    ...ROUTINE_TEMPLATES.filter((t) => !have.has(t.template)).map((t) => el('option', { value: t.template, textContent: t.name })),
+    el('option', { value: 'blank', textContent: 'Routine vide' }));
+}
+function openRoutineForm(r) {
+  editedRoutine = r;
+  $('routine-name').value = r.name || '';
+  $('routine-prompt').value = r.prompt || '';
+  $('routine-time').value = r.time || '09:00';
+  $('routine-days').replaceChildren(...DAY_LETTERS.map(([d, letter, name]) => {
+    const box = el('input', { type: 'checkbox', value: String(d), checked: (r.days || [1, 2, 3, 4, 5]).includes(d) });
+    box.setAttribute('aria-label', name);
+    return el('label', { className: 'day', title: name }, box, el('span', { textContent: letter }));
+  }));
+  $('routine-form').hidden = false;
+  $('routine-name').focus();
+}
+$('routine-cancel').addEventListener('click', () => { $('routine-form').hidden = true; editedRoutine = null; });
+$('routine-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const days = [...$('routine-days').querySelectorAll('input:checked')].map((b) => Number(b.value));
+  if (!days.length) { alert('Choisissez au moins un jour.'); return; }
+  const fields = { name: $('routine-name').value.trim(), prompt: $('routine-prompt').value.trim(), time: $('routine-time').value, days };
+  await upsertRoutine(editedRoutine?.id ? { id: editedRoutine.id, ...fields } : { ...fields, enabled: true });
+  $('routine-form').hidden = true; editedRoutine = null;
+  renderRoutines();
+});
+$('routine-add').addEventListener('change', async (e) => {
+  const v = e.target.value; e.target.value = '';
+  if (v === 'blank') openRoutineForm({ name: '', prompt: '', days: [1, 2, 3, 4, 5], time: '09:00' });
+  else if (v) { openRoutineForm(await addTemplate(v)); renderRoutines(); }
+});
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.routines) renderRoutines(); });
+
+// Pages surveillées (expérimental) : fréquence modifiable, dernier changement, arrêt.
+async function renderWatches() {
+  if (!settings.experimental?.watch) return;
+  const list = await getWatches();
+  $('watches').replaceChildren(...(list.length ? list.map((w) => {
+    const every = el('select', { className: 'small', title: 'Fréquence de vérification' }, ...WATCH_EVERY.map((m) => el('option', { value: String(m), textContent: everyLabel(m) })));
+    every.value = String(w.every);
+    every.addEventListener('change', async () => { await setWatchEvery(w.id, every.value); renderWatches(); });
+    const del = el('button', { className: 'small', textContent: 'Arrêter' });
+    del.addEventListener('click', async () => { await removeWatch(w.id); renderWatches(); });
+    const info = watchStatus(w).join(' · ');
+    const link = el('a', { href: w.url, target: '_blank', rel: 'noopener', textContent: w.title || w.url });
+    return el('li', { className: 'watch' }, el('span', {}, link, el('small', { textContent: info })), every, del);
+  }) : [el('li', { className: 'empty', textContent: 'Aucune page surveillée : dans le chat, demandez « préviens-moi quand cette page change ».' })]));
+}
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.watches) renderWatches(); });
+// Applications locales : liste lue par l'hôte natif, autorisation app par app (empreinte de app.json).
+let appsShown = '';
+async function renderApps() {
+  if (!settings.experimental?.apps) return;
+  const shown = `${appsDir(settings)}|${JSON.stringify(settings.apps?.approved || {})}`;
+  if (shown === appsShown) return;
+  appsShown = shown;
+  $('apps-result').textContent = 'Recherche…';
+  let found;
+  try { found = await listApps(settings); } catch (e) {
+    $('apps-result').textContent = `✗ ${e.message}`; $('apps').replaceChildren(); appsShown = ''; return;
+  }
+  $('apps-result').textContent = found.apps.length ? '' : `Aucune app (sous-dossier avec app.json) dans ${found.dir}.`;
+  const act = (label, fn, cls = 'small') => {
+    const b = el('button', { type: 'button', className: cls, textContent: label });
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await fn(); } catch (e) { $('apps-result').textContent = `✗ ${e.message}`; }
+      appsShown = ''; renderApps();
+    });
+    return b;
+  };
+  $('apps').replaceChildren(...found.apps.map((a) => {
+    const state = a.problem ? `app.json à corriger : ${a.problem}` : a.changed ? 'app.json modifié depuis votre autorisation : à autoriser de nouveau'
+      : !a.approved ? 'non autorisée' : a.running ? `en marche · ${a.url}` : `arrêtée · ${a.url}`;
+    const cmd = a.start?.length ? el('code', { className: 'app-cmd', textContent: a.start.join(' ') })
+      : a.static ? el('small', { className: 'app-cmd', textContent: 'fichiers servis par Mia' }) : '';
+    const buttons = [];
+    if (!a.problem && !a.approved) buttons.push(act('Autoriser', async () => { settings = await saveSettings(approvalPatch(a.id, a.hash)); }, 'small primary'));
+    if (a.approved) {
+      buttons.push(act('Ouvrir', () => openApp(settings, a.id)));
+      if (a.running && a.managed) buttons.push(act('Arrêter', () => stopApp(settings, a.id)));
+      buttons.push(act('Retirer l’autorisation', async () => { settings = await saveSettings(approvalPatch(a.id, '')); }));
+    }
+    return el('li', { className: 'app' }, el('span', {}, `${a.name}`, el('small', { textContent: `${a.id}/ · ${state}` }), cmd), ...buttons);
+  }));
+}
+$('apps-refresh').addEventListener('click', () => { appsShown = ''; renderApps(); });
+$('apps-dir').addEventListener('change', () => setTimeout(() => { appsShown = ''; renderApps(); }, 300));
+async function renderFavorites() {
+  const list = await getFavorites();
+  $('favorites').replaceChildren(...(list.length ? list.map((f) => {
+    const ren = el('button', { className: 'small', textContent: 'Renommer' });
+    ren.addEventListener('click', async () => {
+      const title = prompt('Nouveau titre du favori :', f.title);
+      if (title && title.trim()) { await renameFavorite(f.id, title); renderFavorites(); }
+    });
+    const del = el('button', { className: 'small', textContent: 'Supprimer' });
+    del.addEventListener('click', async () => { await removeFavorite(f.id); renderFavorites(); });
+    return el('li', {}, el('span', {}, `☆ ${f.title}`, el('small', { textContent: `${f.url}${f.opens ? ` · ouvert ${f.opens} fois` : ''}` })), ren, del);
+  }) : [el('li', { className: 'empty', textContent: 'Aucun favori : cliquez sur ☆ dans l’en-tête du panneau de Mia pour ajouter la page affichée.' })]));
+}
+// Favoris de Chrome : l'autorisation n'est demandée qu'à l'activation de l'option.
+$('fav-chrome').addEventListener('change', async (e) => {
+  let on = e.target.checked;
+  if (on) on = await chrome.permissions.request({ permissions: ['bookmarks'] }).catch(() => false);
+  e.target.checked = on;
+  settings = await saveSettings({ favorites: { chrome: on } });
+  renderChromeFolders(); paintChromeGrant();
+});
+// Case synchronisée depuis un autre ordinateur : l'autorisation, elle, se donne sur chacun.
+async function paintChromeGrant() {
+  const missing = !!settings.favorites?.chrome && !(await chrome.permissions.contains({ permissions: ['bookmarks'] }).catch(() => true));
+  $('fav-chrome-grant').hidden = !missing;
+}
+$('fav-chrome-grant-btn').addEventListener('click', async () => {
+  if (await chrome.permissions.request({ permissions: ['bookmarks'] }).catch(() => false)) { paintChromeGrant(); renderChromeFolders(); }
+});
+// Dossiers de Chrome proposés : pastilles des dossiers choisis (sous-dossiers compris) et menu pour en ajouter.
+const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+async function renderChromeFolders() {
+  const folders = settings.favorites?.chrome ? await chromeFolders().catch(() => []) : [];
+  $('fav-chrome-folders').hidden = !folders.length;
+  const keys = new Set(folders.map((f) => f.key));
+  const selected = (settings.favorites?.chromeFolders || []).filter((k) => keys.has(k));
+  const under = (key, s) => key.startsWith(`${s}/`);
+  const save = async (list) => { settings = await saveSettings({ favorites: { chromeFolders: list } }); renderChromeFolders(); };
+  const chips = folders.filter((f) => selected.includes(f.key)).map((f) => {
+    const del = el('button', { type: 'button', title: `Retirer « ${f.label} »`, innerHTML: CLOSE_ICON });
+    del.setAttribute('aria-label', `Retirer ${f.label}`);
+    del.addEventListener('click', () => save(selected.filter((k) => k !== f.key)));
+    return el('span', { className: 'fav-chip', title: f.label }, el('span', { textContent: f.title }), del);
+  });
+  $('fav-chrome-folder-list').replaceChildren(...(chips.length ? chips : [el('span', { className: 'fav-chip all', textContent: 'Tous' })]));
+  const free = folders.filter((f) => !selected.some((s) => s === f.key || under(f.key, s)));
+  $('fav-chrome-add').hidden = !free.length;
+  $('fav-chrome-add').replaceChildren(el('option', { value: '', textContent: 'Ajouter un dossier…' }),
+    ...free.map((f) => el('option', { value: f.key, textContent: f.label })));
+  $('fav-chrome-add').onchange = (e) => {
+    const key = e.target.value;
+    if (key) save([...selected.filter((s) => !under(s, key)), key]);
+  };
+}
+// ---------- Voix de Mia (lib/voice.js) ----------
+let piperCatalog = null; // noms des voix Piper (catalogue en ligne, sinon liste par défaut)
+let voicesOnDisk = null; // voix déjà téléchargées (hôte natif), null tant qu'inconnu
+let voicesAsked = false;
+function paintSpeech() {
+  if (!settings) return; // liste des voix arrivée avant les réglages
+  const sp = speechSettings(settings);
+  if (!voicesAsked && sp.engine !== 'system') { voicesAsked = true; refreshVoicesOnDisk(); }
+  $('speech-engine').value = sp.engine;
+  $('speech-system-row').hidden = sp.engine !== 'system';
+  $('speech-piper-row').hidden = sp.engine !== 'piper';
+  $('speech-kokoro-row').hidden = sp.engine !== 'kokoro';
+  $('speech-download').hidden = sp.engine === 'system';
+  $('speech-speed').value = String([0.9, 1, 1.1, 1.25].includes(sp.speed) ? sp.speed : 1);
+  const voices = localVoices(globalThis.speechSynthesis?.getVoices() || [], sp.lang);
+  const auto = pickVoice(voices, sp.lang);
+  $('speech-system-voice').replaceChildren(
+    el('option', { value: '', textContent: auto ? `Automatique (${auto.name})` : 'Aucune voix locale dans cette langue' }),
+    ...voices.map((v) => el('option', { value: v.name, textContent: `${v.name} — ${v.lang}` })));
+  $('speech-system-voice').value = voices.some((v) => v.name === sp.systemVoice) ? sp.systemVoice : '';
+  const onDisk = (name) => (voicesOnDisk?.piper || []).includes(name);
+  const piper = [...new Set([sp.piperVoice, ...(piperCatalog || PIPER_DEFAULTS)])];
+  const groups = new Map();
+  for (const name of piper) { const lang = name.split('-')[0]; if (!groups.has(lang)) groups.set(lang, []); groups.get(lang).push(name); }
+  const langs = [...groups.keys()].sort((a, b) => (b.startsWith(sp.lang) - a.startsWith(sp.lang)) || a.localeCompare(b));
+  $('speech-piper-voice').replaceChildren(...langs.map((lang) => el('optgroup', { label: lang }, ...groups.get(lang).sort().map((name) =>
+    el('option', { value: name, textContent: `${name.split('-').slice(1).join(' · ')}${onDisk(name) ? ' (téléchargée)' : ''}` })))));
+  $('speech-piper-voice').value = sp.piperVoice;
+  $('speech-kokoro-voice').replaceChildren(...Object.entries(KOKORO_VOICES).map(([value, label]) => el('option', { value, textContent: label })));
+  $('speech-kokoro-voice').value = sp.kokoroVoice;
+  const ready = sp.engine === 'piper' ? onDisk(sp.piperVoice) : !!voicesOnDisk?.kokoro;
+  $('speech-download').disabled = voicesOnDisk !== null && ready;
+  $('speech-download').textContent = ready ? 'Voix téléchargée' : sp.engine === 'kokoro' ? 'Télécharger Kokoro (≈ 350 Mo)' : 'Télécharger la voix (≈ 60 Mo)';
+}
+async function refreshVoicesOnDisk() {
+  try { voicesOnDisk = await installedVoices(); } catch (e) { voicesOnDisk = null; if (speechSettings(settings).engine !== 'system') $('speech-status').textContent = e.message; }
+  paintSpeech();
+}
+globalThis.speechSynthesis?.addEventListener?.('voiceschanged', () => paintSpeech());
+fetch(PIPER_CATALOG).then((r) => r.json()).then((all) => { piperCatalog = Object.keys(all); paintSpeech(); }).catch(() => {});
+const saveSpeech = async (patch) => { settings = await saveSettings({ speech: patch }); $('speech-status').textContent = ''; paintSpeech(); if (patch.engine && patch.engine !== 'system') refreshVoicesOnDisk(); };
+$('speech-engine').addEventListener('change', (e) => saveSpeech({ engine: e.target.value }));
+$('speech-system-voice').addEventListener('change', (e) => saveSpeech({ systemVoice: e.target.value }));
+$('speech-piper-voice').addEventListener('change', (e) => saveSpeech({ piperVoice: e.target.value }));
+$('speech-kokoro-voice').addEventListener('change', (e) => saveSpeech({ kokoroVoice: e.target.value }));
+$('speech-speed').addEventListener('change', (e) => saveSpeech({ speed: Number(e.target.value) }));
+$('speech-download').addEventListener('click', async () => {
+  const sp = speechSettings(settings);
+  const out = $('speech-status');
+  $('speech-download').disabled = true;
+  out.textContent = 'Préparation…';
+  try {
+    await downloadVoice(sp.engine, sp.engine === 'piper' ? sp.piperVoice : sp.kokoroVoice, (text) => { out.textContent = text; });
+    out.textContent = '✓ Voix prête';
+  } catch (e) { out.textContent = `Téléchargement impossible : ${e.message}`; }
+  refreshVoicesOnDisk();
+});
+let speechTest = null;
+$('speech-test').addEventListener('click', () => {
+  if (speechTest) { speechTest.stop(); return; }
+  $('speech-test').textContent = 'Arrêter';
+  speechTest = speakText('Bonjour, je suis Mia. La démo est prévue jeudi à quatorze heures, salle Ada.', settings, {
+    onEnd: () => { speechTest = null; $('speech-test').textContent = 'Écouter'; },
+    onError: (message) => { if (message) $('speech-status').textContent = message; },
+  });
+});
+$('meeting-ask-mode').addEventListener('change', async (e) => { settings = await saveSettings({ meetingAsk: { mode: e.target.value } }); });
+$('fav-engine').addEventListener('change', async (e) => { settings = await saveSettings({ favorites: { engine: e.target.value } }); });
+for (const [id, key] of [['fav-mia', 'mia'], ['fav-history', 'history'], ['fav-auto', 'auto'], ['fav-smart', 'smartEnter'], ['fav-chats', 'chats'], ['fav-google', 'google'], ['fav-remove', 'remove'], ['fav-confirm', 'confirmRemove']]) {
+  $(id).addEventListener('change', async (e) => { settings = await saveSettings({ favorites: { [key]: e.target.checked } }); paintLabs(); });
+}
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.favorites) renderFavorites(); });
+$('dashboard-open').addEventListener('click', (e) => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/dashboard.html') }); });
+
+// ---------- Transcription ----------
+
+// Personnes : annuaire (nom complet = identité, nom affiché) et voix apprises rattachées, en une seule liste.
+// Nom affiché et nom complet se modifient sur place (Entrée valide, Échap annule) ; une voix sans identité se
+// rattache à un nom complet (suggestions de l'agenda) ; oubli d'une voix et retrait d'une personne confirmés sur
+// la ligne. Au premier affichage, les voix rangées sous un prénom sont rattachées à l'agenda (autoLink).
+const peopleUi = { edit: '', confirm: '', linked: false };
+const voiceHue = (name) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const dayFr = (t) => new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const iconBtn = (name, title, cls = '') => el('button', { type: 'button', className: `icon-btn ${cls}`.trim(), title, ariaLabel: title }, icon(name));
+/** Champ de saisie sur la ligne : Entrée enregistre, Échap annule, quitter le champ enregistre. */
+function inlineInput(value, label, onSave, { list } = {}) {
+  const input = el('input', { type: 'text', value, className: 'v-rename', ariaLabel: label, autocomplete: 'off' });
+  if (list) input.setAttribute('list', list);
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    peopleUi.edit = '';
+    if (save && input.value.trim() && input.value.trim() !== value) await onSave(input.value.trim());
+    renderPeople();
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } if (e.key === 'Escape') { e.preventDefault(); finish(false); } });
+  input.addEventListener('blur', () => finish(true));
+  setTimeout(() => { input.focus(); input.select(); });
+  return input;
+}
+/** Voix : renommée (fusion confirmée si le nom a déjà une voix). */
+async function moveVoice(from, to, voices) {
+  if (!voices[from] || sameName(from, to)) return;
+  if (voices[to] && !confirm(`« ${to} » a déjà une voix apprise : fusionner les deux voix ?`)) return;
+  await renameVoice(from, to);
+}
+async function renderPeople() {
+  if (!peopleUi.linked) {
+    peopleUi.linked = true;
+    const { renames } = await autoLink().catch(() => ({ renames: [] }));
+    if (renames.length) {
+      $('people-linked').hidden = false;
+      $('people-linked').className = 'status ok';
+      $('people-linked').textContent = `✓ ${renames.length} voix rattachée${renames.length > 1 ? 's' : ''} à leur identité : ${renames.map(([a, b]) => `${a} → ${b}`).join(', ')}.`;
+    }
+  }
+  const [dir, voices, known] = await Promise.all([getDirectory(), getVoices(), knownFullNames()]);
+  $('person-known').replaceChildren(...known.filter((n) => !dir.some((p) => sameName(p.full, n))).map((n) => el('option', { value: n })));
+  const voiceOf = (name) => Object.keys(voices).find((k) => sameName(k, name)) || '';
+  const rows = dir.map((p) => ({ person: p, key: voiceOf(p.full) || voiceOf(p.nick) }));
+  const orphans = Object.keys(voices).filter((k) => !dir.some((p) => sameName(p.full, k) || sameName(p.nick, k))).map((k) => ({ person: null, key: k }));
+  const all = [...rows, ...orphans].sort((a, b) => (a.person?.full || a.key).localeCompare(b.person?.full || b.key, 'fr'));
+  $('people-count').textContent = all.length ? `${dir.length} personne${dir.length > 1 ? 's' : ''}${orphans.length ? ` · ${orphans.length} voix sans identité` : ''}` : '';
+  $('people-filter').hidden = all.length < 6;
+  const q = fold($('people-filter').value.trim());
+  const shown = all.filter((r) => !q || [r.person?.full, r.person?.nick, r.key].some((n) => n && fold(n).includes(q)));
+  if (!all.length) { $('people-list').replaceChildren(el('li', { className: 'empty', textContent: 'Personne pour le moment : ajoutez quelqu’un ci-dessous, ou des participants depuis l’agenda dans l’enregistreur.' })); return; }
+  if (!shown.length) { $('people-list').replaceChildren(el('li', { className: 'empty', textContent: 'Personne ne correspond.' })); return; }
+  const save = async (next) => { await saveDirectory(next); };
+  $('people-list').replaceChildren(...shown.map(({ person, key }) => {
+    const id = person ? `p:${person.full}` : `v:${key}`;
+    const v = key ? voices[key] : null;
+    const display = person?.nick || key;
+    const avatar = el('span', { className: 'v-avatar', textContent: display.slice(0, 1).toUpperCase(), ariaHidden: 'true' });
+    avatar.style.setProperty('--h', voiceHue(person?.full || key));
+    const voiceInfo = v ? `voix : ${v.n} échantillon${v.n > 1 ? 's' : ''}${v.at ? ` · ${dayFr(v.at)}` : ''}` : 'pas de voix apprise';
+    let main;
+    // Identité (nom complet) en titre ; nom affiché dans les transcriptions en dessous.
+    if (peopleUi.edit === `nick:${id}`) {
+      main = el('span', {}, el('span', { className: 'v-name', textContent: person.full }), inlineInput(person.nick, `Nom affiché de ${person.full}`, async (nick) => {
+        await save(dir.map((p) => (p === person ? { ...p, nick } : p)));
+        // Voix encore rangée sous l'ancien nom affiché : elle passe sous l'identité.
+        if (key && key === person.nick) await moveVoice(key, person.full, voices);
+      }));
+    } else if (peopleUi.edit === `full:${id}`) {
+      main = el('span', {}, inlineInput(person.full, `Nom complet de ${person.nick}`, async (full) => {
+        if (dir.some((p) => p !== person && sameName(p.full, full))) { alert(`« ${full} » est déjà dans la liste.`); return; }
+        await save(dir.map((p) => (p === person ? { ...p, full } : p)));
+        if (key) await moveVoice(key, full, voices);
+      }, { list: 'person-known' }), el('small', { textContent: `affiché : ${person.nick}` }));
+    } else if (peopleUi.edit === `link:${id}`) {
+      main = el('span', {}, el('span', { className: 'v-name', textContent: key }), inlineInput('', `Nom complet de ${key}`, async (full) => {
+        if (!dir.some((p) => sameName(p.full, full))) await save([...dir, { full, nick: key }]);
+        await moveVoice(key, full, voices);
+      }, { list: 'person-known' }));
+    } else {
+      const name = el('button', { type: 'button', className: 'v-name', textContent: person ? person.full : key, title: person ? 'Modifier le nom complet' : 'Rattacher à une personne' });
+      name.addEventListener('click', () => { peopleUi.edit = person ? `full:${id}` : `link:${id}`; peopleUi.confirm = ''; renderPeople(); });
+      const sub = el('small');
+      if (person) {
+        const nick = el('button', { type: 'button', className: 'v-full v-nick', textContent: person.nick, title: 'Modifier le nom affiché dans les transcriptions' });
+        nick.addEventListener('click', () => { peopleUi.edit = `nick:${id}`; peopleUi.confirm = ''; renderPeople(); });
+        sub.append('affiché : ', nick, ` · ${voiceInfo}`);
+        if (v && v.n < 3) sub.append(el('span', { className: 'weak', textContent: ' · à renforcer', title: 'Peu d’échantillons : la reconnaissance est moins sûre. Cliquez sur ce prénom pendant un prochain enregistrement.' }));
+      } else {
+        sub.append(el('span', { className: 'weak', textContent: 'Voix sans identité', title: 'Rangée sous un prénom : rattachez-la au nom complet de la personne' }), ` · ${voiceInfo}`);
+      }
+      main = el('span', {}, name, sub);
+    }
+    let actions;
+    if (peopleUi.confirm === `voice:${id}` || peopleUi.confirm === `person:${id}`) {
+      const forget = peopleUi.confirm.startsWith('voice:');
+      const yes = el('button', { type: 'button', className: 'small danger', textContent: forget ? 'Oublier' : 'Retirer' });
+      const no = el('button', { type: 'button', className: 'small', textContent: 'Annuler' });
+      yes.addEventListener('click', async () => {
+        peopleUi.confirm = '';
+        if (forget) await forgetVoice(key);
+        else await save(dir.filter((p) => p !== person));
+        renderPeople();
+      });
+      no.addEventListener('click', () => { peopleUi.confirm = ''; renderPeople(); });
+      actions = el('span', { className: 'v-actions confirm' }, el('span', { className: 'v-ask', textContent: forget ? 'Oublier sa voix ?' : 'Retirer cette personne ?' }), no, yes);
+    } else {
+      const btns = [];
+      if (!person) {
+        const link = iconBtn('plug', 'Rattacher à une personne (nom complet)');
+        link.addEventListener('click', () => { peopleUi.edit = `link:${id}`; peopleUi.confirm = ''; renderPeople(); });
+        btns.push(link);
+      } else {
+        const ren = iconBtn('pen', 'Modifier le nom affiché');
+        ren.addEventListener('click', () => { peopleUi.edit = `nick:${id}`; peopleUi.confirm = ''; renderPeople(); });
+        btns.push(ren);
+      }
+      if (v) {
+        const drop = iconBtn('trash', 'Oublier sa voix', 'danger');
+        drop.addEventListener('click', () => { peopleUi.confirm = `voice:${id}`; peopleUi.edit = ''; renderPeople(); });
+        btns.push(drop);
+      }
+      if (person) {
+        const rm = iconBtn('x', 'Retirer cette personne', 'danger');
+        rm.addEventListener('click', () => { peopleUi.confirm = `person:${id}`; peopleUi.edit = ''; renderPeople(); });
+        btns.push(rm);
+      }
+      actions = el('span', { className: 'v-actions' }, ...btns);
+    }
+    const li = el('li', { className: `voice${person ? '' : ' orphan'}` }, avatar, main, actions);
+    li.dataset.name = display;
+    if (person) li.dataset.full = person.full;
+    return li;
+  }));
+}
+$('people-filter').addEventListener('input', () => renderPeople());
+// Ajout d'une personne : nom affiché proposé d'après le nom complet (prénom, ou initiale du nom s'il est déjà pris).
+let nickTouched = false;
+$('person-nick').addEventListener('input', () => { nickTouched = !!$('person-nick').value.trim(); });
+$('person-full').addEventListener('input', async () => {
+  if (nickTouched) return;
+  const full = $('person-full').value.trim();
+  const dir = await getDirectory();
+  const { first, last } = nameParts(full);
+  $('person-nick').value = full ? (dir.some((p) => sameName(p.nick, first)) && last ? `${first} ${last.charAt(0).toUpperCase()}.` : first) : '';
+});
+async function addPerson() {
+  const full = $('person-full').value.trim();
+  const nick = $('person-nick').value.trim() || nameParts(full).first;
+  if (!full) { $('person-full').focus(); return; }
+  const dir = await getDirectory();
+  if (dir.some((p) => sameName(p.full, full))) { $('person-full').setCustomValidity('Déjà dans la liste'); $('person-full').reportValidity(); return; }
+  await saveDirectory([...dir, { full, nick }]);
+  // Une voix déjà rangée sous ce nom affiché passe sous l'identité.
+  const voices = await getVoices();
+  if (voices[nick] && !voices[full]) await renameVoice(nick, full);
+  $('person-full').value = ''; $('person-nick').value = ''; nickTouched = false;
+  renderPeople();
+}
+// Vider la to-do : confirmation sur la ligne, avec le nombre de tâches.
+$('todo-clear').addEventListener('click', async () => {
+  const n = (await getTodos()).filter((t) => !t.deleted).length;
+  $('todo-clear-result').textContent = '';
+  if (!n) { $('todo-clear-result').textContent = 'La to-do list est déjà vide.'; return; }
+  $('todo-clear-n').textContent = `${n} tâche${n > 1 ? 's' : ''}`;
+  $('todo-clear').hidden = true; $('todo-clear-ask').hidden = false;
+});
+$('todo-clear-no').addEventListener('click', () => { $('todo-clear-ask').hidden = true; $('todo-clear').hidden = false; });
+$('todo-clear-yes').addEventListener('click', async () => {
+  const n = await clearTodos();
+  $('todo-clear-ask').hidden = true; $('todo-clear').hidden = false;
+  $('todo-clear-result').className = 'status ok';
+  $('todo-clear-result').textContent = `✓ ${n} tâche${n > 1 ? 's' : ''} vidée${n > 1 ? 's' : ''}.`;
+  paintRestore();
+});
+// Restaurer : annule le dernier vidage (bouton visible tant qu'il reste des tâches vidées).
+async function paintRestore() {
+  const n = lastCleared(await getTodos()).length;
+  $('todo-restore').hidden = !n;
+  $('todo-restore').textContent = `Restaurer les ${n} tâche${n > 1 ? 's' : ''} vidée${n > 1 ? 's' : ''}`;
+}
+$('todo-restore').addEventListener('click', async () => {
+  const n = await restoreCleared();
+  $('todo-clear-result').className = 'status ok';
+  $('todo-clear-result').textContent = `✓ ${n} tâche${n > 1 ? 's' : ''} restaurée${n > 1 ? 's' : ''}.`;
+  paintRestore();
+});
+paintRestore();
+$('person-add').addEventListener('click', addPerson);
+$('people-import').addEventListener('click', async () => {
+  const text = $('people-import-text').value;
+  if (!text.trim()) return;
+  const { added, voices } = await importPeople(text);
+  $('people-import-result').className = 'status ok';
+  $('people-import-result').textContent = `✓ ${added} personne${added > 1 ? 's' : ''} ajoutée${added > 1 ? 's' : ''}, ${voices.length} voix rattachée${voices.length > 1 ? 's' : ''}.`;
+  $('people-import-text').value = '';
+  renderPeople();
+});
+for (const id of ['person-full', 'person-nick']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addPerson(); } });
+$('person-full').addEventListener('input', () => $('person-full').setCustomValidity(''));
+
+const combosUi = mountComboManager({ list: 'asr-combos', catalogue: 'asr-catalogue', name: 'asr-combo-name', model: 'asr-combo-model', language: 'asr-combo-language', add: 'asr-combo-add', error: 'asr-combo-error' },
+  (s) => { settings = s; });
+
+function showAsrEngine() {
+  $('asr-local').hidden = $('asr-engine').value !== 'local';
+  $('asr-api').hidden = $('asr-engine').value !== 'api';
+}
+$('asr-engine').addEventListener('change', showAsrEngine);
+$('asr-test').addEventListener('click', async () => {
+  const result = $('asr-result');
+  result.textContent = 'Démarrage du moteur…';
+  const transcriber = createTranscriber(withCombo(await getSettings()), (status) => { result.textContent = status; });
+  try {
+    const info = await transcriber.ready;
+    // Une seconde de silence suffit à vérifier que le moteur répond.
+    await transcriber.transcribe(encodeWav(new Float32Array(16000)));
+    result.textContent = `✓ ${info} : prêt`;
+  } catch (e) {
+    result.textContent = `✗ ${e.message}`;
+  } finally {
+    transcriber.close();
+  }
+});
+
+// ---------- Démarrage ----------
+
+// Réaffiche les valeurs après une synchronisation qui a pu modifier les réglages.
+async function reloadFromStorage() {
+  settings = await getSettings();
+  showProvider(settings.provider);
+  for (const [id, read] of FIELDS) $(id).value = read(settings);
+  for (const [id, key] of CHECKS) $(id).checked = settings[key];
+  for (const f of MODULES) $(`feat-${f}`).checked = feature(settings, f);
+  paintServices();
+  $('tabbar').checked = settings.tabBar.enabled; $('tabbar-side').value = settings.tabBar.side;
+  $('asr-voices').checked = settings.transcription.voices;
+  $('publish-after').value = afterTranscript(settings);
+  $('lexicon-enabled').checked = settings.transcription.lexicon?.enabled !== false;
+  combosUi.refresh(settings);
+  showAsrEngine();
+  paintLabs();
+  await Promise.all([renderMemories(), renderSkills(), renderPeople(), refreshGithubSync()]);
+}
+
+(async () => {
+  $('version').textContent = `v${versionLabel()}`;
+  // Clic sur la version : les nouveautés de Mia.
+  $('version').title = 'Voir les nouveautés';
+  $('version').classList.add('version-link');
+  $('version').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('changelog/changelog.html') }));
+  $('grammar-language').replaceChildren(...Object.entries(GRAMMAR_LANGUAGES).map(([value, name]) => el('option', { value, textContent: name })));
+  settings = await getSettings();
+  showProvider(settings.provider);
+  $('publish-after').value = afterTranscript(settings);
+  $('lexicon-enabled').checked = settings.transcription.lexicon?.enabled !== false;
+  document.querySelectorAll('input[name=provider]').forEach((r) => r.addEventListener('change', async () => {
+    settings = await saveSettings({ provider: r.value });
+    showProvider(r.value);
+    $('test-result').textContent = '';
+  }));
+  for (const [id, read, patch] of FIELDS) {
+    $(id).value = read(settings);
+    $(id).addEventListener('change', async (e) => { settings = await saveSettings(patch(e.target.value)); });
+  }
+  for (const [id, key] of CHECKS) {
+    $(id).checked = settings[key];
+    $(id).addEventListener('change', async (e) => { settings = await saveSettings({ [key]: e.target.checked }); });
+  }
+  // Modules de Mia (to-do) et services activés un à un : rien d'activé = socle façon Dia.
+  // Raccourci sur le chat du nouvel onglet : proposé seulement quand la fonction est activée.
+  const paintShortcuts = () => {
+    for (const f of ['todo', 'dashboard', 'record']) {
+      $(`nts-${f}`).checked = !!settings.newTabShortcuts?.[f];
+      if (f === 'todo') $(`nts-${f}-row`).hidden = $('nt-todos-row').hidden = !feature(settings, f);
+    }
+  };
+  for (const f of MODULES) {
+    $(`feat-${f}`).checked = feature(settings, f);
+    $(`feat-${f}`).addEventListener('change', async (e) => { settings = await saveSettings({ features: { [f]: e.target.checked } }); paintShortcuts(); paintCards(); paintTaskModels(); });
+  }
+  for (const task of TASK_MODELS) {
+    $(`task-model-${task}`).addEventListener('change', async (e) => {
+      settings = await saveSettings({ taskModels: { [task]: { [settings.provider]: e.target.value } } });
+    });
+  }
+  paintServices();
+  for (const f of ['todo', 'dashboard', 'record']) {
+    $(`nts-${f}`).addEventListener('change', async (e) => { settings = await saveSettings({ newTabShortcuts: { [f]: e.target.checked } }); });
+  }
+  paintShortcuts();
+
+  // Tempo : case d'activation (réglage imbriqué)
+  const paintTempo = () => { $('tempo-enabled').checked = !!settings.services.tempo.enabled; $('tempo-detail').hidden = !settings.services.tempo.enabled; };
+  paintTempo();
+  $('tempo-enabled').addEventListener('change', async (e) => { settings = await saveSettings({ services: { tempo: { enabled: e.target.checked } } }); paintTempo(); });
+
+  // Connecteurs MCP (mode Copilot CLI) : tous actifs ; « tout autoriser » approuve aussi leurs écritures.
+  $('cli-allow-all').checked = !!settings.copilotCli?.allowAll;
+  $('cli-workiq-off').checked = !!settings.copilotCli?.workiqOff;
+  $('cli-shell-write').checked = !!settings.copilotCli?.shellWrite;
+  $('cli-engine').value = settings.copilotCli?.engine === 'claude' ? 'claude' : 'copilot';
+  $('cli-workdir').value = settings.copilotCli?.workdir || '';
+  // Work IQ coupé d'un clic : le serveur est repéré dans la liste lue dans la CLI (lue une fois si elle ne l'est pas encore).
+  $('cli-workiq-off').addEventListener('change', async (e) => {
+    settings = await saveSettings({ copilotCli: { workiqOff: e.target.checked } });
+    if (e.target.checked && !(await mcpSeenAt(cliEngine(settings)))) $('mcp-list').click();
+  });
+  $('cli-allow-all').addEventListener('change', async (e) => { settings = await saveSettings({ copilotCli: { allowAll: e.target.checked } }); });
+  // Changer d'agent : les modèles annoncés par l'ancien ne valent plus, on revient au modèle par défaut.
+  $('cli-engine').addEventListener('change', async (e) => {
+    const reset = Object.fromEntries(TASK_MODELS.map((t) => [t, { 'copilot-cli': '' }]));
+    settings = await saveSettings({ copilotCli: { engine: e.target.value }, model: { 'copilot-cli': '' }, taskModels: reset });
+    await chrome.storage.session.remove('acpModels');
+    paintTaskModels();
+  });
+  $('cli-shell-write').addEventListener('change', async (e) => { settings = await saveSettings({ copilotCli: { shellWrite: e.target.checked } }); });
+  $('cli-long-context').checked = !!settings.copilotCli?.longContext;
+  $('cli-long-context').addEventListener('change', async (e) => { settings = await saveSettings({ copilotCli: { longContext: e.target.checked } }); });
+  $('cli-workdir').addEventListener('change', async (e) => { settings = await saveSettings({ copilotCli: { workdir: e.target.value.trim() } }); });
+
+  // Serveurs MCP désactivés pour Mia : liste lue dans la CLI (/mcp), décochés = coupés au lancement.
+  let mcpServers = null;
+  const SOURCES = { user: 'personnel', plugin: 'plugin', connector: 'GitHub', builtin: 'intégré', 'claude.ai': 'claude.ai' };
+  // État lu dans /mcp : connecté, à connecter, en erreur… (« err » = la connexion a échoué ou a été annulée).
+  const STATES = {
+    connected: ['connecté', 'ok'], pending: ['connexion…', ''], disabled: ['désactivé', ''],
+    'needs-auth': ['non connecté', 'err'], failed: ['en erreur', 'err'], stopped: ['arrêté', 'err'], not_configured: ['non configuré', 'err'],
+  };
+  const inError = (r) => STATES[r.status]?.[1] === 'err';
+  const paintMcpOff = () => {
+    // Copilot : lue par /mcp ; Claude Code : par « claude mcp list » (hôte natif).
+    const claude = $('cli-engine').value === 'claude';
+    // Aide propre à l'agent : sans id, pour rester repliée derrière le ⓘ du titre.
+    document.querySelectorAll('#mcp-off-block .hint[data-engine]').forEach((h) => { h.hidden = (h.dataset.engine === 'claude') !== claude; });
+    const off = settings.copilotCli?.mcpOff || [];
+    const isOff = (name) => off.some((o) => o.name.toLowerCase() === name.toLowerCase());
+    // Avant tout inventaire, on montre au moins les serveurs déjà coupés (pour pouvoir les réactiver).
+    const rows = mcpServers || off.map((o) => ({ ...o, source: '', status: '' }));
+    $('mcp-servers').replaceChildren(...rows.map((r) => {
+      const box = el('input', { type: 'checkbox', checked: !isOff(r.name), title: r.name });
+      box.addEventListener('change', async () => {
+        const rest = (settings.copilotCli?.mcpOff || []).filter((o) => o.name.toLowerCase() !== r.name.toLowerCase());
+        settings = await saveSettings({ copilotCli: { mcpOff: box.checked ? rest : [...rest, { name: r.name, label: r.label || r.name }] } });
+        paintMcpOff();
+      });
+      const src = SOURCES[r.source.toLowerCase()] || r.source;
+      const [state, tone] = isOff(r.name) ? ['coupé pour Mia', ''] : STATES[r.status] || [r.status, ''];
+      const badge = state ? [el('em', { className: `mcp-state ${tone}`, textContent: state, title: r.error || '' })] : [];
+      return el('label', { className: `check${inError(r) && !isOff(r.name) ? ' err' : ''}`, title: r.error ? `${r.name} : ${r.error}` : r.name },
+        box, el('span', { textContent: r.label || r.name }), ...badge, el('small', { textContent: src }));
+    }));
+  };
+  paintMcpOff();
+  $('cli-engine').addEventListener('change', () => { mcpServers = null; $('mcp-list-status').textContent = ''; paintMcpOff(); });
+  $('mcp-list').addEventListener('click', async () => {
+    const status = $('mcp-list-status');
+    $('mcp-list').disabled = true; status.className = 'status'; status.textContent = 'Lecture… (jusqu’à 30 s si une connexion est en cours)';
+    try {
+      mcpServers = (await listMcpServers(settings)).sort((x, y) => inError(y) - inError(x));
+      await saveMcpSeen(cliEngine(settings), mcpServers);
+      const broken = mcpServers.filter((r) => inError(r) && !(settings.copilotCli?.mcpOff || []).some((o) => o.name.toLowerCase() === r.name.toLowerCase()));
+      status.className = broken.length ? 'status err' : 'status';
+      status.textContent = !mcpServers.length ? 'Aucun serveur MCP dans la CLI.'
+        : broken.length ? `${broken.length} en erreur : à décocher` : '';
+      paintMcpOff();
+    } catch (e) {
+      status.className = 'status err'; status.textContent = `✗ ${e.message}`;
+    } finally { $('mcp-list').disabled = false; }
+  });
+  chrome.storage.onChanged.addListener((c) => { if (c.memories) renderMemories(); if (c.customSkills) renderSkills(); });
+
+  $('voices-export').addEventListener('click', async () => {
+    const data = await exportVoicesWithPeople();
+    const count = Object.keys(data.voices).length;
+    if (!count) { $('voices-io').textContent = 'Aucune voix à exporter.'; return; }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })), download: `voix-mia-${new Date().toISOString().slice(0, 10)}.json` });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    $('voices-io').textContent = `${count} voix exportée(s).`;
+  });
+  $('voices-import').addEventListener('click', () => $('voices-file').click());
+  $('voices-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      const { added, merged, people } = await importVoicesWithPeople(JSON.parse(await file.text()));
+      $('voices-io').textContent = `${added} ajoutée(s), ${merged} fusionnée(s)${people ? `, ${people} personne(s) retrouvée(s)` : ''}.`;
+      renderPeople();
+    } catch (err) { $('voices-io').textContent = `Import impossible : ${err.message}`; }
+  });
+  $('acp-install').textContent = devInstallCommand(chrome.runtime.id);
+  $('acp-copy').addEventListener('click', () => navigator.clipboard.writeText($('acp-install').textContent));
+  $('asr-install').textContent = devInstallCommand(chrome.runtime.id, { transcription: true });
+  $('asr-copy').addEventListener('click', () => navigator.clipboard.writeText($('asr-install').textContent));
+  // Version distribuée : les outils de Mia s'installent par l'installateur macOS / Windows / Linux, pas par le script.
+  const installer = toolsInstaller();
+  if (installer) {
+    const link = (text) => Object.assign(document.createElement('a'), { href: installer, target: '_blank', rel: 'noopener', textContent: text });
+    $('acp-install-intro').textContent = "Chrome ne peut pas lancer un programme local sans les outils de Mia. À installer une fois : ils ajoutent aussi Node.js et la CLI Copilot s'ils manquent.";
+    $('acp-install-row').replaceChildren(link('Télécharger les outils de Mia ↗'));
+    $('asr-install-intro').textContent = "À installer une fois avec les outils de Mia : lancez l'installateur et acceptez la transcription locale (environ 1 Go). Déjà installés : relancez-le.";
+    $('asr-install-row').replaceChildren(link('Télécharger les outils de Mia ↗'));
+  }
+  $('tabbar').checked = settings.tabBar.enabled; $('tabbar-side').value = settings.tabBar.side;
+  $('asr-voices').checked = settings.transcription.voices;
+  $('asr-voices').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { voices: e.target.checked } }); });
+  renderPeople();
+  chrome.storage.onChanged.addListener((c) => { if (c.voices || c.recSettings) renderPeople(); });
+  // Participants des réunions : rangés dans recSettings, comme l'enregistreur 🎙 qui les relit.
+  const recFields = [['rec-user-name', 'userName', ''], ['rec-first-names', 'firstNames', true], ['rec-voices-all', 'voicesAll', true], ['rec-keep-audio', 'keepAudioDays', 7]];
+  const recStored = async () => (await chrome.storage.local.get('recSettings')).recSettings || {};
+  const paintRec = async () => {
+    const rec = await recStored();
+    for (const [id, key, def] of recFields) {
+      const v = rec[key] ?? def;
+      if (typeof def === 'boolean') $(id).checked = v; else if (document.activeElement !== $(id)) $(id).value = v;
+    }
+  };
+  await paintRec();
+  for (const [id, key] of recFields) $(id).addEventListener('change', async (e) => {
+    const t = e.target;
+    const value = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(0, Number(t.value) || 0) : t.value.trim();
+    await chrome.storage.local.set({ recSettings: { ...await recStored(), [key]: value } });
+  });
+  chrome.storage.onChanged.addListener((c) => { if (c.recSettings) paintRec(); });
+  settings = await ensureCombos();
+  combosUi.refresh(settings);
+  showAsrEngine();
+  $('m365-redirect').textContent = m365RedirectUri();
+  paintLabs();
+  await Promise.all([refreshM365(), refreshSync(), refreshGithubSync(), renderMemories(), renderSkills()]);
+})();
+
+
+// ---------- Onglets de réglages ----------
+(() => {
+  const tabs = document.getElementById('toptabs');
+  if (!tabs) return;
+  const panes = [...document.querySelectorAll('.tabpane')];
+  const show = (name) => {
+    panes.forEach((p) => p.classList.toggle('on', p.dataset.tab === name));
+    tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+    try { localStorage.setItem('mia-settings-tab', name); } catch { /* localStorage indisponible */ }
+  };
+  tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); });
+  let saved = location.hash.slice(1) || null; // lien depuis une autre page (#transcription)
+  if (!saved) try { saved = localStorage.getItem('mia-settings-tab'); } catch { /* ignore */ }
+  show(panes.some((p) => p.dataset.tab === saved) ? saved : 'model');
+})();
+
+// ---------- Explications repliées derrière une icône ⓘ ----------
+// Les textes d'aide (.hint) sont masqués ; un clic sur ⓘ, à côté du titre ou du libellé concerné, les affiche.
+// Restent visibles : messages dynamiques (avec id), avertissements, liens d'action seuls, aides marquées
+// .keep, et celles d'un bloc déjà replié (<details>). Les aides des blocs masqués au chargement (détails d'une
+// case à cocher) sont repliées aussi : leur ⓘ apparaît avec le bloc.
+(() => {
+  const INFO = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
+  const isTip = (h) => !h.id && !h.matches('.warn, .keep') && h.parentElement.tagName !== 'DETAILS'
+    && [...h.childNodes].some((n) => n.nodeName !== 'A' && n.textContent.replace(/[\s·]/g, ''));
+  const tips = [...document.querySelectorAll('.hint')].filter(isTip);
+  const groups = new Map(); // ancre → aides qu'elle affiche
+  const add = (anchor, h) => { if (!groups.has(anchor)) groups.set(anchor, []); groups.get(anchor).push(h); };
+  for (const h of tips) {
+    if (h.tagName === 'SPAN' && h.closest('label')) { add(h.closest('label'), h); continue; }
+    // Bloc : on remonte les aides voisines jusqu'au titre ou au libellé qui les précède.
+    let prev = h.previousElementSibling;
+    while (prev && tips.includes(prev)) prev = prev.previousElementSibling;
+    add(prev && prev.matches('h2, h3, h4, label') ? prev : h, h);
+  }
+  for (const [anchor, hints] of groups) {
+    const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'info', innerHTML: INFO, title: 'Plus d’informations' });
+    btn.setAttribute('aria-label', 'Plus d’informations');
+    btn.setAttribute('aria-expanded', 'false');
+    hints.forEach((h) => h.classList.add('tip-off'));
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      hints.forEach((h) => h.classList.toggle('tip-off', !open));
+    });
+    if (anchor.matches('h2, h3, h4')) anchor.append(btn);
+    else if (anchor.matches('label.check')) {
+      // Case à cocher : libellé et ⓘ ensemble (le ⓘ ne part pas seul à la ligne), l'aide ouverte sur sa ligne dessous.
+      const text = document.createElement('span');
+      text.className = 'check-text';
+      text.append(...[...anchor.childNodes].filter((n) => !(n.nodeType === 1 && (n.matches('input, .hint')))), btn);
+      anchor.insertBefore(text, anchor.querySelector(':scope > .hint'));
+    } else if (anchor.tagName === 'LABEL') {
+      // Juste après le libellé, avant le champ (ou en fin de ligne pour une case à cocher).
+      const field = [...anchor.children].find((c) => c.matches('input:not([type=checkbox]):not([type=radio]), select, textarea, .row, .hint'));
+      anchor.insertBefore(btn, field || null);
+    } else {
+      // Aide sans titre ni libellé au-dessus : un lien « En savoir plus » à sa place.
+      btn.insertAdjacentText('beforeend', ' En savoir plus');
+      btn.classList.add('more');
+      anchor.before(btn);
+    }
+  }
+})();

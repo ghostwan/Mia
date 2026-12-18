@@ -1,0 +1,28 @@
+// Gestes communs à la visionneuse et à « Mes pages » : télécharger une page, demander à Mia de la retoucher.
+import { openSidePanel } from '../lib/panel.js';
+
+let windowId = null;
+chrome.windows.getCurrent().then((w) => { windowId = w.id; }, () => {});
+
+export function downloadPage(page) {
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([page.html], { type: 'text/html' })),
+    download: `${page.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'page'}.html`,
+  });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+/**
+ * Ouvre le chat de Mia avec une demande pré-remplie (jamais envoyée d'office : c'est à l'utilisateur de dire
+ * ce qu'il veut changer). Sans page : demande d'une nouvelle page.
+ */
+export function askMia(page) {
+  openSidePanel(windowId); // avant tout await, dans le geste de l'utilisateur
+  const text = page
+    ? `Retouche ma page « ${page.title} » (id ${page.id}) : `
+    : 'Crée-moi une page web qui ';
+  chrome.storage.session.set({ pending: {
+    id: crypto.randomUUID(), ...(windowId !== null ? { windowId } : {}), mode: 'global', fresh: !page, autoSend: false, text,
+  } });
+}

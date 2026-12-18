@@ -1,0 +1,219 @@
+# Mia — l'assistant IA de votre navigateur
+
+Mia est une extension pour Chrome (et les navigateurs basés sur Chromium : Edge, Brave, Arc, Dia) qui
+ajoute un assistant IA à côté de chaque page. Elle lit ce que vous consultez, répond, résume, compare,
+rédige, transcrit vos réunions sur votre ordinateur et se branche sur vos outils de travail (Jira,
+Confluence, Notion, Microsoft 365…). Elle fonctionne avec **votre abonnement GitHub Copilot**, **Claude
+Code**, une clé d'API Claude ou tout modèle compatible OpenAI.
+
+**[Télécharger la dernière version](https://github.com/ghostwan/Mia/releases/latest)** · macOS, Windows et Linux · [Guide complet](docs/GUIDE.md)
+
+![Mia résume l'article affiché, dans le panneau à droite de la page](docs/chat-page.png)
+
+## Ce que fait Mia
+
+### Discuter avec la page que vous lisez
+Ouvrez Mia (`⌘E` sur Mac, `Alt+M` ailleurs) : le chat « Cette page » a la page pour contexte. Résumer un
+article, expliquer un passage, répondre à un mail affiché, extraire un tableau, relire un diff… La
+conversation suit l'onglet et se retrouve en rouvrant la même adresse. Sélectionnez du texte : une bulle
+propose de le confier à Mia.
+
+### Chercher dans tout ce que vous avez vu
+<img src="docs/chat-global.png" alt="Chat global : Mia retrouve les articles lus dans la semaine" width="340" align="right">
+
+Le chat « Global » cherche lui-même dans vos onglets ouverts, votre historique de navigation, vos
+conversations passées avec Mia et, si vous les activez, vos services (Jira, Confluence, Outlook,
+Teams…). Il enchaîne les recherches, lit les résultats utiles et cite ses sources.
+
+Pendant qu'il travaille, une ligne d'état dit ce qu'il fait, et ses étapes se déplient d'un clic. Un petit
+rond (en option) montre la place prise par la conversation dans le contexte du modèle, et la consommation de
+votre forfait Copilot.
+
+<br clear="right">
+
+### Des skills en un caractère
+<img src="docs/skills.png" alt="Liste des skills ouverte par /" width="340" align="right">
+
+Tapez `/` : résumer, expliquer, analyser, comparer vos onglets, récapituler votre navigation, reformuler,
+corriger, répondre, traduire, extraire un tableau, relire du code, rédiger une description de PR… Créez les
+vôtres en le demandant simplement à Mia, ou partagez-les avec votre équipe dans un dépôt Git (format lisible
+aussi par GitHub Copilot). Tapez `@` pour citer un autre onglet, une ancienne conversation ou une réunion transcrite.
+
+Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je travaille sur l'appli Android »).
+
+<br clear="right">
+
+### Agir dans les pages (expérimental)
+![Mia propose de cliquer sur « Créer un identifiant » et attend la validation](docs/page-actions.png)
+
+Mia peut vous assister pas à pas dans un site : remplir des champs, choisir dans des listes, faire défiler,
+cliquer. **Chaque clic vous est montré et attend votre validation** ; sur un site de confiance, un bouton
+autorise les clics suivants pour la conversation en cours. Mia ne saisit jamais de mot de passe. À activer
+dans Réglages → Personnalisation.
+
+### Créer des pages
+![Galerie « Mes pages » : pages créées par Mia](docs/pages.png)
+
+Demandez « fais-moi une page avec… » : Mia crée une page web autonome (liste à cocher, tableau comparatif,
+tableau de bord), rangée dans « Mes pages », que vous pouvez faire retoucher, télécharger ou partager.
+
+### Enregistrer et transcrire vos réunions
+![Enregistreur de réunion avec les participants](docs/recorder.png)
+
+Mia enregistre une réunion (micro et, au besoin, le son d'un onglet Teams ou Meet), la transcrit **sur
+votre ordinateur** (NVIDIA Parakeet ou Canary, aucun son ne part sur Internet) et reconnaît qui parle
+d'après les voix apprises. Un lexique corrige vos noms et acronymes mal entendus. Le compte rendu se rédige
+ensuite dans le chat, et se publie sur Confluence ou Notion après votre validation. Posez vos questions sur
+vos réunions passées : Mia cherche dans les transcriptions et les comptes rendus, ou ouvrez un chat sur une
+réunion précise (« Discuter de cette réunion », ou `@` dans le chat).
+
+### Modules pour le travail (facultatifs)
+<img src="docs/settings.png" alt="Réglages : fonctions et services" width="400" align="right">
+
+Sans rien cocher, Mia reste un assistant de navigation simple. Selon vos besoins :
+
+- **Liste de tâches** : to-do alimentée depuis le chat, vos mails, Teams et vos réunions (« Mia, rappelle-moi
+  de… » dicté pendant une réunion), avec priorités, tâches en cours et « Traiter avec Mia ».
+- **Suivi de sprint** : brief du matin, fiches avant les réunions, capacité de l'équipe, notes de sprint.
+- **Services** : Jira (création de tickets validée), Confluence, Outlook et Teams, GitLab, Tempo, BigQuery,
+  Datadog.
+- **Connecteurs MCP** avec la CLI Copilot ou Claude Code : Work IQ (Microsoft 365), Atlassian, Notion,
+  Google Workspace…
+
+Toute écriture vers un service (ticket, page, publication) vous est soumise avant d'être faite.
+
+<br clear="right">
+
+![Liste de tâches de Mia](docs/todo.png)
+
+### Préparer vos réunions
+![Tableau de bord : les réunions du jour, la prochaine avec sa fiche prête](docs/dashboard.png)
+
+Le tableau de bord lit votre agenda (Microsoft 365, Work IQ, Google Agenda ou votre onglet Outlook) et, quelques
+minutes avant chaque réunion, prépare sa fiche : objectif, ce qu'on sait déjà (comptes rendus, tickets,
+messages), participants et points à aborder. Un clic lance l'enregistrement avec les bons participants.
+
+![Fiche de préparation d'une réunion : objectif, ce qu'on sait déjà, points à aborder](docs/meeting-prep.png)
+
+### Suivre vos sujets (expérimental)
+![Mes sujets : qui m'attend, qui j'attends, et la fiche de chaque sujet](docs/topics.png)
+
+Donnez à Mia les sujets que vous suivez (un nom, des mots-clés, des personnes) : elle tient pour chacun une fiche à
+jour d'après vos réunions, comptes rendus, tickets, pages et messages. Où il en est, qui vous attend, qui vous
+attendez, l'avancement par volet, les décisions et les blocages, chaque ligne avec sa source. À activer dans
+Réglages → Expérimental.
+
+### Et aussi
+- **Dicter** au lieu de taper : le micro de la barre de saisie transcrit sur votre ordinateur.
+- **Favoris et suggestions** façon Dia : quelques lettres dans le champ de Mia ouvrent le bon favori ou le bon
+  site, sans appel au modèle.
+- **Lecture à voix haute** des réponses, avec une voix locale.
+- **Expérimental** (à activer dans les réglages) : routines planifiées, surveillance d'une page, applications
+  locales plus riches que les pages, questions posées à Mia pendant une réunion enregistrée.
+
+### Retrouver Mia sur vos autres ordinateurs
+Synchronisation facultative dans **votre dépôt GitHub privé** : conversations, pages, skills, mémoire,
+réglages, favoris, transcriptions et comptes rendus (en Markdown, lisibles depuis votre mobile). À
+l'installation, Mia propose de restaurer vos réglages depuis ce dépôt. Les jetons, clés d'API et empreintes
+vocales n'y vont que si vous le cochez.
+
+## Installation
+
+<img src="docs/welcome.png" alt="Assistant de configuration au premier lancement" width="360" align="right">
+
+1. Téléchargez `mia-x.y.z.zip` depuis la [dernière version](https://github.com/ghostwan/Mia/releases/latest)
+   et décompressez-le dans un dossier qui ne bougera plus (par exemple `~/Applications/Mia`).
+2. Ouvrez `chrome://extensions` et activez le **mode développeur** (en haut à droite).
+3. Cliquez sur **Charger l'extension non empaquetée** et choisissez le dossier `Mia`.
+4. L'**assistant de configuration** s'ouvre : choisissez votre modèle d'IA, les fonctions utiles et,
+   si vous le souhaitez, la synchronisation.
+5. Pour GitHub Copilot ou Claude Code, l'assistant vous fait télécharger les **outils de Mia** :
+   - **macOS** : ouvrez `Mia-Outils-macOS.pkg`. Le paquet n'est pas encore signé : si macOS le bloque,
+     Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ».
+   - **Windows** : ouvrez `Mia-Outils-Windows.exe`. Il n'est pas encore signé : si Windows affiche « Windows a
+     protégé votre ordinateur », cliquez sur « Informations complémentaires » puis « Exécuter quand même ».
+     Désinstallation : Paramètres → Applications → « Outils de Mia ».
+   - **Linux** : `sh mia-outils-linux.run` dans un terminal.
+
+   L'installateur vous demande quels modèles installer (GitHub Copilot, Claude Code, ou les deux) et, en
+   option, la transcription locale des réunions (environ 1 Go). Il installe ce qui manque dans votre dossier
+   personnel (Node.js, CLI Copilot, Claude Code), sans droit administrateur, puis propose de vous connecter.
+   Revenez dans l'assistant et cliquez sur **Vérifier**.
+
+**Mise à jour** : remplacez le contenu du dossier `Mia` par la nouvelle version, puis cliquez sur ↻ dans
+`chrome://extensions`. Vos données sont conservées (elles sont liées à l'extension, pas au dossier).
+
+**Pourquoi pas un fichier `.crx` à double-cliquer ?** Chrome refuse d'installer une extension empaquetée
+qui ne vient pas du Chrome Web Store (sauf sur les postes gérés par une stratégie d'entreprise). Le dossier
+décompressé en mode développeur est la seule voie hors Store.
+
+<br clear="right">
+
+### Depuis le code source (sans passer par le zip)
+
+Pour suivre la dernière version du code, ou y contribuer :
+
+1. Clonez le dépôt : `git clone https://github.com/ghostwan/Mia.git` (dans un dossier qui ne bougera plus).
+2. Dans `chrome://extensions`, mode développeur, **Charger l'extension non empaquetée** et choisissez le dossier
+   du dépôt (celui qui contient `manifest.json`).
+3. Outils pour GitHub Copilot ou Claude Code : l'assistant affiche la commande à lancer depuis le dossier du dépôt,
+   `sh native/install.sh <identifiant>` (ajoutez `--transcription` pour la transcription locale ; Windows :
+   `native\install.ps1`). Il faut **Node.js 18+**, la **CLI Copilot** ou **Claude Code** déjà installés et connectés,
+   et [uv](https://docs.astral.sh/uv/) pour la transcription.
+4. **Mise à jour** : `git pull`. L'icône de Mia affiche alors « MAJ » : clic droit sur l'icône → **Recharger Mia**.
+
+L'extension a le même identifiant (`miaaejifbjokdhceagmhfddbdpnogpop`) qu'elle vienne du zip ou du dépôt : vos
+données la suivent. Chargez l'une **ou** l'autre, pas les deux. Ne retirez pas l'ancienne copie de
+`chrome://extensions` pour en changer, cela effacerait vos données : remplacez plutôt le contenu de son dossier,
+puis cliquez sur ↻.
+
+### Modèles d'IA
+
+| Choix | Ce qu'il faut |
+|---|---|
+| **GitHub Copilot** (recommandé) | Un abonnement Copilot et les outils de Mia (CLI Copilot) |
+| **Claude Code** | Un abonnement Claude Pro/Max (ou une clé) et les outils de Mia, qui installent Claude Code si besoin |
+| **API Claude** | Une clé de la Console Claude (facturée à l'usage) |
+| **GitHub Models** | Un jeton GitHub avec la permission « Models : lecture » |
+| **Compatible OpenAI** | Une passerelle d'entreprise, Ollama, LM Studio… |
+
+## Confidentialité
+
+- Le contenu d'une page n'est lu qu'au moment où vous envoyez un message, et n'est transmis qu'au
+  fournisseur de modèles que vous avez choisi.
+- Le son des réunions est transcrit sur votre ordinateur et effacé ensuite ; seul le texte peut être
+  envoyé au modèle pour rédiger un compte rendu.
+- Conversations, mémoire, skills, jetons et empreintes vocales restent sur l'ordinateur, sauf si vous
+  activez la synchronisation (jetons et voix exclus par défaut).
+- Mia demande l'accès à tous les sites : c'est ce qui lui permet de lire l'onglet que vous lui citez.
+- Le texte des pages est traité comme une donnée, jamais comme une consigne ; toute action sur un site ou
+  écriture vers un service passe par votre validation.
+
+## Navigateurs
+
+Mia fonctionne dans Chrome et les navigateurs basés sur Chromium (Edge, Brave, Arc, Dia), sur macOS,
+Windows et Linux. **Safari n'est pas pris en charge** : une extension Safari doit être livrée dans une application
+signée par Apple, et Safari n'a ni panneau latéral pour les extensions, ni accès libre aux outils de
+l'ordinateur (CLI Copilot, transcription), ni l'API de connexion aux comptes de Chrome. Un portage
+donnerait une version très réduite ; sur Mac, utilisez Mia dans Chrome à côté de Safari.
+
+La prise en charge de Windows est récente : n'hésitez pas à signaler ce qui coince.
+
+## Contribuer
+
+Les propositions sont les bienvenues (issues et pull requests). Avant de coder :
+
+- [`CLAUDE.md`](CLAUDE.md) : conventions du projet (JavaScript natif sans build ni dépendance, interface et
+  messages en français, données des utilisateurs à préserver, écritures externes toujours validées) ; lu aussi
+  par Claude Code et GitHub Copilot.
+- [`PASSATION.md`](PASSATION.md) : carte du code, ce qui n'a jamais été vérifié en réel, décisions prises.
+- [`docs/GUIDE.md`](docs/GUIDE.md) : chaque fonction côté utilisateur, en détail.
+- Tests : `cd tests && npm install && npx playwright install chromium && npm test` (détails dans
+  [`tests/README.md`](tests/README.md)). Ajoutez un scénario pour toute nouvelle fonction.
+
+---
+
+Les nouveautés de chaque version sont dans les [notes de version](https://github.com/ghostwan/Mia/releases)
+et dans Mia (clic sur le numéro de version dans les réglages).
+
+Mia est distribuée sous la [licence Apache 2.0](LICENSE).

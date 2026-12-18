@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mia</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand" title="Mia"><span class="logo">✦</span><span class="name">Mia</span><button id="app-version" class="app-version" title="Voir les nouveautés" hidden></button><span id="sync-age" class="sync-age" hidden></span></span>
+    <div id="mode" class="mode">
+      <button data-mode="page" title="Conversation liée à l'onglet actif"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10Z"/><path d="M14 3.5v5h5"/></svg><span>Cette page</span></button>
+      <button data-mode="global" title="Recherche dans tous vos onglets et services"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5S9.6 5.9 12 3.5Z"/></svg><span>Global</span></button>
+    </div>
+    <span class="spacer"></span>
+    <nav class="topactions" aria-label="Actions">
+    <button id="btn-fav" class="icon" title="Ajouter cette page aux favoris" aria-label="Favori" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z"/></svg></button>
+    <button id="btn-dash" class="icon" title="Tableau de bord : réunions du jour et fiches de préparation" aria-label="Tableau de bord" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
+    <button id="btn-topics" class="icon" title="Mes sujets : où en est chaque sujet que je suis, qui m'attend, qui j'attends (expérimental)" aria-label="Mes sujets" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg></button>
+    <button id="btn-record" class="icon" title="Enregistrer une réunion (transcription à coller dans le chat)" aria-label="Enregistrer une réunion"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></button>
+    <button id="btn-todo" class="icon" title="Ma to-do list" aria-label="To-do list"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></button>
+    <button id="btn-pages" class="icon" title="Mes pages : les pages web générées par Mia" aria-label="Mes pages" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></button>
+    <button id="btn-full" class="icon" title="Ouvrir cette conversation en pleine page" aria-label="Pleine page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3.5h5.5V9M9 20.5H3.5V15M20.5 3.5 14 10M3.5 20.5 10 14"/></svg></button>
+    <button id="btn-new" class="icon" title="Nouvelle conversation" aria-label="Nouvelle conversation"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5a2 2 0 0 1-2 2H8l-4.5 4v-14a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"/><path d="M12 7.5v6M9 10.5h6"/></svg></button>
+    <span class="conv-menu-wrap"><button id="btn-conv" class="icon" title="Archiver ou supprimer cette conversation" aria-label="Actions de la conversation" aria-haspopup="menu" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg></button></span>
+    <button id="btn-history" class="icon" title="Conversations précédentes" aria-label="Historique"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/></svg></button>
+    <span class="more-wrap"><button id="btn-more" class="icon" title="Autres actions" aria-label="Autres actions" aria-haspopup="menu" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5 12 12l-5.5 5.5M12.5 6.5 18 12l-5.5 5.5"/></svg></button></span>
+    <button id="btn-settings" class="icon" title="Réglages" aria-label="Réglages"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-8.5M12.5 17H4"/><circle cx="7" cy="7" r="2.8"/><circle cx="17" cy="17" r="2.8"/></svg></button>
+    </nav>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main id="messages"></main>
+
+  <section id="history" class="overlay" hidden>
+    <div class="overlay-head"><strong id="history-title">Conversations</strong><button id="history-close" class="icon" title="Fermer" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+    <input id="history-filter" type="search" placeholder="Filtrer les conversations…" aria-label="Filtrer les conversations" autocomplete="off" hidden>
+    <div id="history-list"></div>
+  </section>
+
+  <footer>
+    <div id="lift" class="lift" title="Glisser pour monter ou descendre la zone de saisie (double-clic : position par défaut)"></div>
+    <div id="popup" class="popup" hidden></div>
+    <div id="mcp-suggest" class="chips"></div>
+    <div id="trust" class="chips trust" hidden></div>
+    <div id="chips" class="chips"></div>
+    <textarea id="input" rows="1" placeholder="Demandez n'importe quoi…  @ pour citer un onglet, / pour un skill"></textarea>
+    <div class="toolbar">
+      <button id="btn-mention" class="icon" title="Citer un onglet (@)" aria-label="Citer un onglet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.8"/><path d="M15.8 8.2v5.3a2.7 2.7 0 0 0 5.2 1A9 9 0 1 0 17 19.6"/></svg></button>
+      <button id="btn-skill" class="icon" title="Skills (/)" aria-label="Skills"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9 19.5 11 13.8 13 12 18.5 10.2 13 4.5 11 10.2 9Z"/><path d="M19 3.5v3M17.5 5h3"/></svg></button>
+      <button id="btn-attach" class="icon" title="Joindre un fichier ou une image" aria-label="Joindre"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m20.5 11.5-8.3 8.3a5.5 5.5 0 0 1-7.8-7.8l8.3-8.3a3.7 3.7 0 0 1 5.2 5.2l-8.3 8.3a1.8 1.8 0 0 1-2.6-2.6L14.5 7"/></svg></button>
+      <button id="btn-shot" class="icon" title="Capture de l'onglet visible" aria-label="Capture"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5h-5L7.5 7H5a2 2 0 0 0-2 2v8.5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2.5Z"/><circle cx="12" cy="13" r="3.3"/></svg></button>
+      <button id="btn-dictate" class="icon dictate" aria-label="Dicter"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></button>
+      <span id="dictate-wave" class="dictate-wave" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <input id="file" type="file" multiple hidden>
+      <span class="spacer"></span>
+      <button id="ctx-meter" class="icon ctx-meter" hidden aria-label="Occupation du contexte"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="8"/><circle class="fill" cx="12" cy="12" r="8" pathLength="100"/></svg></button>
+      <div id="ctx-pop" class="ctx-pop" hidden></div>
+      <select id="model" title="Modèle"></select>
+      <button id="btn-send" class="send" title="Envoyer (Entrée)" aria-label="Envoyer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
+  </footer>
+
+  <script type="module" src="sidepanel.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

@@ -1,0 +1,131 @@
+# Release officielle de Mia, uniquement à la demande (Actions → « Release officielle » → Run workflow,
+# sur master) : zip de l'extension à identifiant fixe, outils pour macOS (.pkg), Windows (.exe, non signé) et Linux (.run),
+# version GitHub vX.Y.Z (version du manifeste ; refusée si elle existe déjà), publiée dans les releases de ce dépôt.
+# Secrets facultatifs pour signer le paquet macOS : MIA_INSTALLER_P12 (base64), MIA_INSTALLER_P12_PASSWORD,
+# MIA_INSTALLER_IDENTITY (« Developer ID Installer: … »). Sans eux, le paquet n'est pas signé.
+# Captures du README (docs/) : refaites ensuite par readme-public.yml.
+# Option « remplacer » : supprime d'abord la dernière release publiée (et son étiquette), pour la remplacer par
+# celle-ci ; les notes reprennent alors toutes les versions depuis la release précédente.
+name: Release officielle
+on:
+  workflow_dispatch:
+    inputs:
+      remplacer:
+        description: "Supprimer la dernière release publiée et la remplacer par celle-ci"
+        type: boolean
+        default: false
+jobs:
+  macos:
+    if: github.ref == 'refs/heads/master'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Certificat de signature (facultatif)
+        env:
+          P12: ${{ secrets.MIA_INSTALLER_P12 }}
+          P12_PASSWORD: ${{ secrets.MIA_INSTALLER_P12_PASSWORD }}
+        if: env.P12 != ''
+        run: |
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p ci "$RUNNER_TEMP/ci.keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$RUNNER_TEMP/ci.keychain" -P "$P12_PASSWORD" -T /usr/bin/productsign
+          security list-keychains -s "$RUNNER_TEMP/ci.keychain"
+          security unlock-keychain -p ci "$RUNNER_TEMP/ci.keychain"
+      - name: Paquet macOS
+        env:
+          MIA_INSTALLER_IDENTITY: ${{ secrets.MIA_INSTALLER_IDENTITY }}
+        run: sh release/installer/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/Mia-Outils-macOS.pkg
+  windows:
+    if: github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Installateur Windows
+        shell: powershell
+        run: '& .\\release\\installer\\windows\\build-windows.ps1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/Mia-Outils-Windows.exe
+  release:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPLACE: ${{ inputs.remplacer }}
+        run: |
+          version="$(node -p "require('./manifest.json').version")"
+          # Un build entre deux releases (4ᵉ nombre) ne se publie pas : la release fixe d'abord une version x.y.z.
+          case "$version" in *.*.*.*) echo "Version $version : passez à une version x.y.z (sans numéro de build) avant la release." >&2; exit 1 ;; esac
+          # Déjà publiée : refusée, sauf pour remplacer la dernière release par la même version (« remplacer »).
+          latest="$(gh release list --repo "$REPO" --exclude-drafts --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)"
+          if gh release view "v$version" --repo "$REPO" >/dev/null 2>&1 && ! { [ "$REPLACE" = "true" ] && [ "$latest" = "v$version" ]; }; then
+            echo "La version v$version est déjà publiée dans $REPO : montez la version." >&2; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Zip de l'extension et outils Linux
+        env:
+          MIA_RELEASE_REPO: ${{ github.repository }}
+        run: |
+          sh release/build.sh
+          sh release/installer/build-linux.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+      - name: Version GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.v.outputs.version }}
+          REPLACE: ${{ inputs.remplacer }}
+        run: |
+          # Releases publiées, de la plus récente à la plus ancienne. Notes : toutes les versions du CHANGELOG
+          # depuis la release précédente (en remplacement : celle d'avant la release remplacée), lue avant toute
+          # suppression ; sans release précédente, la seule version publiée.
+          tags="$(gh release list --repo "$REPO" --exclude-drafts --limit 50 --json tagName,createdAt -q 'sort_by(.createdAt) | reverse | .[].tagName' 2>/dev/null || true)"
+          if [ "$REPLACE" = "true" ]; then
+            last="$(printf '%s\n' "$tags" | sed -n 1p)"
+            prev="$(printf '%s\n' "$tags" | sed -n 2p | sed 's/^v//')"
+            if [ -n "$last" ]; then echo "Remplacement de $last"; gh release delete "$last" --repo "$REPO" --cleanup-tag --yes; fi
+          else
+            prev="$(printf '%s\n' "$tags" | sed -n 1p | sed 's/^v//')"
+          fi
+          echo "Notes depuis : ${prev:-(aucune release)}"
+          # Un titre couvre une version (« ## 1.2.3 — date ») ou une journée (« ## 1.2.0 → 1.2.5 — date ») : on lit
+          # jusqu'au premier titre dont la version la plus haute est déjà publiée ; sans release précédente, le premier.
+          notes=$(awk -v prev="$prev" '
+            function num(v,  a, k, i, s) { k = split(v, a, "."); s = 0; for (i = 1; i <= 3; i++) s = s * 1000 + (i <= k ? a[i] : 0); return s }
+            /^## / {
+              t = substr($0, 4); sub(/ — .*/, "", t); sub(/.*→ */, "", t)
+              if ((prev != "" && num(t) <= num(prev)) || (prev == "" && seen)) exit
+              seen = 1; on = 1; sub(/^## /, "### "); print; next
+            }
+            on' CHANGELOG.md)
+          # L'étiquette pointe sur le commit publié.
+          gh release create "v$VERSION" --repo "$REPO" --target "$GITHUB_SHA" --title "Mia $VERSION" --latest \
+            --notes "${notes:-Mia $VERSION}" \
+            "dist/mia-$VERSION.zip" dist/Mia-Outils-macOS.pkg dist/Mia-Outils-Windows.exe dist/mia-outils-linux.run
+  readme:
+    needs: release
+    uses: ./.github/workflows/readme-public.yml
+    permissions:
+      contents: write
