@@ -2,6 +2,7 @@
 
 ## Prochaine version
 - Installation depuis le dépôt : `sh native/install.sh` suffit, l'identifiant de Mia est pris par défaut.
+- Réglages → Synchronisation : un lien ouvre le dépôt GitHub de synchronisation.
 - Mia Lite, l'extension sœur limitée à l'enregistrement, n'est plus maintenue : l'enregistreur de Mia fait la même chose. Les voix apprises s'importent toujours d'un fichier JSON.
 
 ## 2.0.0 — 18/12/2026

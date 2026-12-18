@@ -306,6 +306,10 @@ async function refreshGithubSync(message) {
     sizeBox.textContent = `Taille des données de Mia dans le dépôt : ${mo(st.size.total)} (${parts.join(', ') || 'vide'})${repo}`;
     sizeBox.className = `status${st.size.repoKb > 500e3 ? ' err' : ''}`;
   }
+  // Lien vers le dépôt (et sa branche si elle est choisie), pour consulter les données ou leur historique.
+  const repo = /^[\w.-]+\/[\w.-]+$/.test(gh.repo || '') ? gh.repo : '';
+  $('gh-repo-open').hidden = !repo;
+  if (repo) $('gh-repo-open').querySelector('a').href = `https://github.com/${repo}${gh.branch ? `/tree/${encodeURIComponent(gh.branch)}` : ''}`;
   const status = $('gh-sync-status');
   const ready = await githubConfigured();
   const fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
@@ -326,7 +330,7 @@ $('gh-transcripts').addEventListener('change', async (e) => { settings = await s
 for (const k of GH_CHECKS) {
   $(`gh-${k}`).addEventListener('change', async (e) => { settings = await saveSettings({ sync: { github: { [k]: e.target.checked } } }); });
 }
-for (const id of ['gh-repo', 'gh-token']) $(id).addEventListener('change', () => setTimeout(() => refreshGithubSync(), 100));
+for (const id of ['gh-repo', 'gh-branch', 'gh-token']) $(id).addEventListener('change', () => setTimeout(() => refreshGithubSync(), 100));
 $('gh-sync-now').addEventListener('click', async () => {
   $('gh-sync-status').className = 'status';
   $('gh-sync-status').textContent = 'Synchronisation en cours…';

@@ -39,6 +39,7 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await o.check('#gh-voices');
   await o.waitForFunction(() => !document.getElementById('gh-sync-now').disabled);
   const gh = (await sw.evaluate(() => chrome.storage.local.get('settings'))).settings.sync.github;
+  check('lien vers le dépôt masqué sans dépôt puis affiché :', await o.waitForFunction(() => document.querySelector('#gh-repo-open a').href === 'https://github.com/me/mia-data' && !document.getElementById('gh-repo-open').hidden).then(() => true, () => false));
   check(`réglages enregistrés (dépôt nettoyé : ${gh.repo}) :`, gh.repo === 'me/mia-data' && gh.token === 'github_pat_x' && gh.voices === true && gh.secrets === false);
   await o.click('#gh-sync-now');
   await o.waitForFunction(() => /^✗/.test(document.getElementById('gh-sync-status').textContent));
