@@ -451,6 +451,8 @@
           <span class="hint">Une deuxième ligne pour la même personne est un alias : ses voix rangées sous ce nom sont rattachées à la personne (fusionnées s'il y en a plusieurs).</span></label>
         <div class="row"><button id="people-import" type="button" class="small">Importer</button><span id="people-import-result" class="status"></span></div>
       </details>
+      <label class="check"><input type="checkbox" id="exp-teams-speaker"> Savoir qui parle grâce à l'onglet Teams <span class="badge">Expérimental</span>
+        <span class="hint">Pendant un enregistrement, si la réunion se tient dans Teams web (un onglet de ce navigateur), Mia lit dans la page le nom de la personne qui parle (sous-titres en direct s'ils sont activés, sinon l'indicateur de prise de parole) et l'utilise comme un clic sur son bouton. Quand Teams ne tranche pas (personne, plusieurs voix), la reconnaissance des voix décide. Les personnes vues dans Teams rejoignent les participants, et leur voix est apprise sur les longues prises de parole (sur cet ordinateur seulement). Ne marche pas avec l'application Teams de bureau ; une salle de réunion n'apparaît que comme un participant.</span></label>
       <label>Garder le son <input id="rec-keep-audio" type="number" min="0" max="365" style="width:5em"> jours
         <span class="hint">Après transcription, pour pouvoir « Retranscrire » (environ 115 Mo par heure, sur cet ordinateur seulement). 0 : effacé dès la transcription.</span></label>
 

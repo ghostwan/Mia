@@ -12,6 +12,7 @@ import { icon } from '../sidepanel/icons.js';
 import { recStamp } from '../lib/sync.js';
 import { parseAsk, recentTranscript, askPrompt, speakable } from '../lib/meetask.js';
 import { speakText } from '../lib/voice.js';
+import { watchTeams, resolveTeamsName, cleanTeamsName } from '../lib/teamsspeaker.js';
 import { applyLexicon, learnVariants, addToLexicon, occurrences } from '../lib/lexicon.js';
 import {
   ensureCombos, fillComboSelect, asDefault, DEFAULT_MODEL,
@@ -212,6 +213,10 @@ async function drain(meeting, transcriber, onProgress) {
       if (chunk.clicked && speaker) {
         // Vous venez d'indiquer qui parle : échantillon sûr de sa voix, s'il dure au moins deux secondes.
         if (chunk.wav.length >= 44 + 4 * RATE) { await learnVoice(voiceKey(speaker, directory()), emb); }
+      } else if (chunk.teams && speaker) {
+        // Teams a dit qui parlait pendant tout le passage (expérimental) : le nom est gardé, la voix apprise
+        // sur un passage d'au moins 4 s (sur cet ordinateur, comme une voix apprise au clic).
+        if (chunk.wav.length >= 44 + 8 * RATE) await learnVoice(voiceKey(speaker, directory()), emb);
       } else {
         // Sinon la voix décide : elle prime sur un prénom cliqué il y a longtemps et resté affiché. Les voix sont
         // rangées sous le nom complet (annuaire) ; la transcription garde le nom affiché.
@@ -798,7 +803,7 @@ function renderSpeakers() {
   $('rec-speakers').replaceChildren(...buttons(), add(window));
   if (pip) pip.document.getElementById('pip-speakers').replaceChildren(...buttons(), add(pip));
 }
-const pickSpeaker = (name) => { if (!rec) return; changeSpeaker(rec.speaker === name ? '' : name); renderSpeakers(); };
+const pickSpeaker = (name) => { if (!rec) return; rec.clickedAt = Date.now(); changeSpeaker(rec.speaker === name ? '' : name); renderSpeakers(); };
 
 /** Personne oubliée en cours de réunion : ajoutée aux participants (pas au groupe enregistré) et désignée. */
 function addPerson(win) {
@@ -997,15 +1002,16 @@ $('live-copy-all').addEventListener('click', () => {
  * parole : si une pause récente existe, c'est là que passe la frontière, pour ne pas couper un mot en
  * deux ni attribuer le début de la phrase à la personne précédente.
  */
-function changeSpeaker(next) {
+function changeSpeaker(next, src = 'click') {
   const c = rec.chunk;
+  const teams = src === 'teams' && !!next;
   if (c.silence >= 3) {
     flushChunk(); // la personne précédente a fini sa phrase
   } else if (c.frames.length && !c.gap && c.frames.length <= 30) {
-    c.speaker = next; // la prise de parole vient de commencer : elle revient à la nouvelle personne
+    c.speaker = next; c.teams = teams; // la prise de parole vient de commencer : elle revient à la nouvelle personne
   } else if (c.gap > 1 && c.frames.length - c.gap <= 30) {
     const cut = c.gap - 1; // une trame de silence sert d'amorce
-    const tail = { frames: c.frames.slice(cut), speech: c.speech - c.speechAtGap, silence: c.silence, chunkT: c.chunkT + cut * FRAME_SEC, speaker: next, gap: 0, speechAtGap: 0 };
+    const tail = { frames: c.frames.slice(cut), speech: c.speech - c.speechAtGap, silence: c.silence, chunkT: c.chunkT + cut * FRAME_SEC, speaker: next, teams, gap: 0, speechAtGap: 0 };
     c.frames = c.frames.slice(0, cut);
     c.speech = c.speechAtGap;
     flushChunk();
@@ -1014,7 +1020,39 @@ function changeSpeaker(next) {
     flushChunk();
   }
   rec.speaker = next;
-  rec.pendingClick = next; // la prochaine prise de parole de cette personne servira à apprendre sa voix
+  rec.speakerSrc = next ? src : '';
+  // La prochaine prise de parole de la personne cliquée servira à apprendre sa voix (Teams : voir drain).
+  rec.pendingClick = src === 'click' ? next : '';
+}
+
+/** Teams désigne la personne qui parle (expérimental) : participant ajouté au besoin, puis comme un clic. */
+async function teamsSpeaker(session, raw) {
+  if (rec !== session || session.paused) return;
+  // Un clic récent sur un bouton « qui parle » prime sur Teams pendant 5 s.
+  if (session.speakerSrc === 'click' && Date.now() - (session.clickedAt || 0) < 5000) return;
+  if (!raw) { if (session.speakerSrc === 'teams') { changeSpeaker('', 'teams'); renderSpeakers(); } return; }
+  const { name, known } = resolveTeamsName(raw, {
+    people: people(), userName: state.settings.userName, dir: directory(), shorten: state.settings.firstNames !== false, voiceNames: await voiceNames(),
+  });
+  if (!name || rec !== session) return;
+  if (!known && !people().some((n) => sameName(n, name))) await addParticipant(name);
+  if (session.speaker !== name) { changeSpeaker(name, 'teams'); renderSpeakers(); }
+}
+
+function startTeamsWatch(session) {
+  if (!state.mia?.experimental?.teamsSpeaker) return;
+  $('rec-teams').hidden = false;
+  $('rec-teams').textContent = 'Teams : recherche de la réunion…';
+  session.teams = watchTeams({
+    onSpeaker: (raw) => teamsSpeaker(session, raw),
+    onState: ({ tab, call, speakers, via }) => {
+      if (rec !== session) return;
+      $('rec-teams').textContent = !tab ? 'Teams : aucun onglet Teams ouvert (la réunion doit être dans Teams web)'
+        : !call ? 'Teams : pas de réunion en cours dans l’onglet Teams'
+          : speakers.length === 1 ? `Teams : ${cleanTeamsName(speakers[0])} parle${via === 'captions' ? ' (sous-titres)' : ''}`
+            : speakers.length > 1 ? `Teams : ${speakers.length} personnes parlent, la voix décide` : 'Teams : réunion suivie';
+    },
+  });
 }
 
 /** Le moteur a lâché en cours de réunion : on continue d'enregistrer, la transcription se fera après. */
@@ -1029,8 +1067,8 @@ function degrade(session, error) {
 
 /** Range ce qui a été capté depuis la dernière coupure, et le transcrit si le direct est actif. */
 function flushChunk() {
-  const { frames, speech, chunkT, speaker } = rec.chunk;
-  rec.chunk = { frames: [], speech: 0, silence: 0, chunkT: 0, speaker: '', gap: 0, speechAtGap: 0 };
+  const { frames, speech, chunkT, speaker, teams } = rec.chunk;
+  rec.chunk = { frames: [], speech: 0, silence: 0, chunkT: 0, speaker: '', teams: false, gap: 0, speechAtGap: 0 };
   if (speech < 3) return; // moins de 300 ms de voix : bruit
   const clicked = !!speaker && rec.pendingClick === speaker;
   if (clicked) rec.pendingClick = '';
@@ -1039,7 +1077,7 @@ function flushChunk() {
   for (const f of frames) { samples.set(f, offset); offset += f.length; }
   const session = rec;
   const { meeting } = session;
-  const stored = chunks('readwrite', (s) => s.add({ meetingId: meeting.id, t: Math.round(chunkT), speaker, clicked, wav: encodeWav(samples, RATE) }));
+  const stored = chunks('readwrite', (s) => s.add({ meetingId: meeting.id, t: Math.round(chunkT), speaker, clicked, ...(teams && speaker ? { teams: true } : {}), wav: encodeWav(samples, RATE) }));
   session.stored++;
   const live = !!session.transcriber;
   if (live) session.waiting++;
@@ -1078,6 +1116,7 @@ function onFrame(frame) {
     if (!voiced) { rec.preRoll = frame; return; }
     c.chunkT = (rec.samples - frame.length) / RATE;
     c.speaker = rec.speaker;
+    c.teams = rec.speakerSrc === 'teams';
     if (rec.preRoll) c.frames.push(rec.preRoll);
   }
   c.frames.push(frame);
@@ -1121,8 +1160,8 @@ async function startRecording() {
   // Aucun participant indiqué (vous mis à part) : reconnaissance parmi toutes les voix pour toute la réunion (champ facultatif).
   if (state.settings.voicesAll !== false && !people().some((n) => !sameName(n, state.settings.userName))) meeting.openVoices = true;
   rec = {
-    meeting, ctx, node, streams, speaker: '', pendingClick: '', paused: false, samples: 0, noise: 0.01, preRoll: null,
-    chunk: { frames: [], speech: 0, silence: 0, chunkT: 0, speaker: '', gap: 0, speechAtGap: 0 },
+    meeting, ctx, node, streams, speaker: '', speakerSrc: '', pendingClick: '', paused: false, samples: 0, noise: 0.01, preRoll: null,
+    chunk: { frames: [], speech: 0, silence: 0, chunkT: 0, speaker: '', teams: false, gap: 0, speechAtGap: 0 },
     queue: Promise.resolve(), waiting: 0, stored: 0, copied: 0, failed: null, stopping: false,
     // En différé, le moteur n'est lancé qu'à la fin : rien ne tourne pendant la réunion.
     transcriber: state.settings.deferred ? null : startTranscriber(engineSettings(combo), (status) => { $('rec-status').textContent = status; }),
@@ -1139,6 +1178,7 @@ async function startRecording() {
   state.meetings.unshift(meeting);
   await persist();
   setupAsk(session);
+  startTeamsWatch(session);
   $('rec-idle').hidden = true;
   $('rec-live').hidden = false;
   $('rec-live').classList.remove('paused');
@@ -1154,6 +1194,8 @@ async function stopRecording() {
   if (!session || session.stopping) return;
   session.stopping = true;
   session.voice?.stop();
+  session.teams?.stop();
+  $('rec-teams').hidden = true;
   $('rec-ask').hidden = true;
   $('rec-stop').disabled = true;
   if (session.transcriber) $('rec-status').textContent = 'Fin de la transcription…';
