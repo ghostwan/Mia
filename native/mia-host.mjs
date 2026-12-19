@@ -416,7 +416,8 @@ async function skillsOp(req) {
 //
 // Un catalogue est un dépôt git (GitHub, GitLab, d'entreprise ou non) que Mia clone elle-même dans
 // ~/.mia/catalogues/<id> : un cache, remis à l'état du dépôt à chaque synchronisation, où l'on ne travaille jamais.
-//   .github/skills/<id>/SKILL.md   skills (lisibles aussi par les clients Copilot ; sinon skills/<id>/)
+//   skills/<id>/SKILL.md           skills (format SKILL.md ; un skill encore dans .github/skills/<id>/ est lu, et déplacé
+//                                  dans skills/ quand on le repartage)
 //   pages/<id>/page.json + page.html
 //   apps/<id>/app.json + fichiers
 //   mia-catalog.json               facultatif : { name, description, roles: [], tags: [], publish } (métiers et tags proposés ;
@@ -463,12 +464,14 @@ function catalogDir(req) {
 }
 
 /** Dossier d'un élément dans le clone (relatif, avec « / »). */
+/** Emplacements d'un skill : skills/<id> (celui où Mia écrit), puis l'ancien .github/skills/<id>. */
+const skillPaths = (item) => [`skills/${item}`, `.github/skills/${item}`];
+/** Chemins à suivre dans l'historique git d'un élément (un skill a pu changer de dossier). */
+const historyPaths = (dir, type, item) => (type === 'skill' ? skillPaths(item) : [itemPath(dir, type, item)]);
+
 function itemPath(dir, type, item) {
   if (!ITEM_ID.test(String(item || ''))) throw new Error(`Identifiant invalide : ${item}`);
-  if (type === 'skill') {
-    const base = ['.github/skills', 'skills'].find((s) => existsSync(join(dir, s))) || '.github/skills';
-    return `${base}/${item}`;
-  }
+  if (type === 'skill') return skillPaths(item).find((p) => existsSync(join(dir, p))) || `skills/${item}`;
   if (type === 'page') return `pages/${item}`;
   if (type === 'app') return `apps/${item}`;
   throw new Error(`Type inconnu : ${type}`);
@@ -529,11 +532,12 @@ async function catalogList(dir, branch) {
   const manifest = readJson(join(dir, 'mia-catalog.json')) || {};
   if (!branch) return { manifest, items: [], empty: true };
   const items = [];
-  const skillBase = ['.github/skills', 'skills'].find((s) => existsSync(join(dir, s)));
-  if (skillBase) {
+  const seen = new Set();
+  for (const skillBase of ['skills', '.github/skills'].filter((s) => existsSync(join(dir, s)))) {
     for (const e of readdirSync(join(dir, skillBase), { withFileTypes: true })) {
       const file = join(dir, skillBase, e.name, 'SKILL.md');
-      if (!e.isDirectory() || !ITEM_ID.test(e.name) || !existsSync(file)) continue;
+      if (!e.isDirectory() || !ITEM_ID.test(e.name) || !existsSync(file) || seen.has(e.name)) continue;
+      seen.add(e.name);
       const { meta, body } = frontMatter(readFileSync(file, 'utf8'));
       if (!body) continue;
       let source = null;
@@ -566,9 +570,15 @@ async function catalogList(dir, branch) {
 
 /** Fichiers d'un élément à une révision donnée (HEAD par défaut) : texte en clair, binaire ou trop gros à null. */
 async function catalogGet(dir, req) {
-  const path = itemPath(dir, req.type, req.item);
+  itemPath(dir, req.type, req.item); // contrôle l'identifiant et le type
   const rev = /^[0-9a-f]{7,40}$/i.test(String(req.rev || '')) ? req.rev : 'HEAD';
-  const ls = await git(dir, ['ls-tree', '-r', '-l', '--full-tree', rev, '--', path], { full: true });
+  // Le dossier où l'élément se trouvait à cette version (un skill a pu passer de .github/skills à skills).
+  let path = '', ls = null;
+  for (const p of historyPaths(dir, req.type, req.item)) {
+    ls = await git(dir, ['ls-tree', '-r', '-l', '--full-tree', rev, '--', p], { full: true });
+    path = p;
+    if (ls.code !== 0 || ls.out.trim()) break;
+  }
   if (ls.code !== 0) throw new Error(`Élément introuvable à cette version : ${path}`);
   const files = [];
   let total = 0;
@@ -592,13 +602,15 @@ async function catalogHistory(dir, req) {
   const since = /^[0-9a-f]{7,40}$/i.test(String(req.since || '')) ? req.since : '';
   // Révision de départ absente du dépôt (historique réécrit) : tout l'historique.
   const known = since && (await git(dir, ['cat-file', '-e', `${since}^{commit}`])).code === 0;
-  const r = await git(dir, ['log', '-30', `--format=%H${SEP}%an${SEP}%aI${SEP}%B\x1e`, ...(known ? [`${since}..HEAD`] : []), '--', path], { full: true });
+  const paths = historyPaths(dir, req.type, req.item);
+  const r = await git(dir, ['log', '-30', `--format=%H${SEP}%an${SEP}%aI${SEP}%B\x1e`, ...(known ? [`${since}..HEAD`] : []), '--', ...paths], { full: true });
   const meta = (type) => (type === 'skill' ? 'SKILL.md' : type === 'page' ? 'page.json' : 'app.json');
   const commits = [];
   for (const chunk of r.out.split('\x1e')) {
     const [commit, author, date, message] = chunk.replace(/^\s+/, '').split(SEP);
     if (!commit || !/^[0-9a-f]{40}$/.test(commit)) continue;
-    const head = await git(dir, ['show', `${commit}:${path}/${meta(req.type)}`], { full: true });
+    let head = { code: 1 };
+    for (const p of paths) if (head.code !== 0) head = await git(dir, ['show', `${commit}:${p}/${meta(req.type)}`], { full: true });
     let version = '';
     if (head.code === 0) version = req.type === 'skill' ? frontMatter(head.out).meta['mia-version'] || '' : String(readJsonText(head.out)?.version || '');
     commits.push({ commit, author, date, message: (message || '').trim(), version });
@@ -607,10 +619,9 @@ async function catalogHistory(dir, req) {
 }
 
 async function catalogDiff(dir, req) {
-  const path = itemPath(dir, req.type, req.item);
   const from = /^[0-9a-f]{7,40}$/i.test(String(req.from || '')) ? req.from : '';
   if (!from) throw new Error('Révision de départ manquante.');
-  const r = await git(dir, ['diff', '--no-color', from, 'HEAD', '--', path], { full: true });
+  const r = await git(dir, ['diff', '--no-color', '-M', from, 'HEAD', '--', ...historyPaths(dir, req.type, req.item)], { full: true });
   if (r.code !== 0) throw new Error(`git diff a échoué : ${r.out.slice(-400)}`);
   return { diff: r.out.length > 60000 ? `${r.out.slice(0, 60000)}\n[… diff tronqué]` : r.out };
 }
@@ -624,7 +635,9 @@ async function catalogPublish(req) {
   const dir = catalogDir(req);
   const branch = String(req.branch || '');
   if (!/^mia\/[\w./-]{1,100}$/.test(branch) || branch.includes('..')) throw new Error(`Nom de branche refusé : ${branch}`);
-  const path = itemPath(dir, req.type, req.item);
+  // Un skill s'écrit toujours dans skills/<id> ; s'il était dans l'ancien .github/skills/<id>, il y est retiré (déplacé).
+  const path = req.type === 'skill' ? (itemPath(dir, 'skill', req.item), `skills/${req.item}`) : itemPath(dir, req.type, req.item);
+  const moved = req.type === 'skill' ? [`.github/skills/${req.item}`] : [];
   const files = Array.isArray(req.files) ? req.files : [];
   if (!files.length || files.length > 200) throw new Error('Rien à partager (ou plus de 200 fichiers).');
   const direct = !base || readJson(join(dir, 'mia-catalog.json'))?.publish === 'direct';
@@ -635,6 +648,7 @@ async function catalogPublish(req) {
   if (r.code !== 0) throw new Error(`Création de la branche impossible : ${r.out}`);
   const full = join(dir, path);
   rmSync(full, { recursive: true, force: true });
+  for (const old of moved) rmSync(join(dir, old), { recursive: true, force: true });
   mkdirSync(full, { recursive: true });
   for (const f of files) {
     const p = String(f?.path || '').replace(/^\.\//, '');
@@ -652,8 +666,9 @@ async function catalogPublish(req) {
   const back = () => (base ? git(dir, ['checkout', '-q', '-f', base]) : Promise.resolve());
   try {
     r = await git(dir, ['add', '-A', '--', path]);
+    if (r.code === 0 && moved.length) r = await git(dir, ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...moved]);
     if (r.code !== 0) throw new Error(`git add a échoué : ${r.out}`);
-    if (base && (await git(dir, ['diff', '--cached', '--quiet', `origin/${base}`, '--', path])).code === 0) return { unchanged: true, path };
+    if (base && (await git(dir, ['diff', '--cached', '--quiet', `origin/${base}`, '--', path, ...moved])).code === 0) return { unchanged: true, path };
     const message = String(req.message || `Partage de ${path} depuis Mia`).slice(0, 2000);
     r = await git(dir, ['commit', '-q', '-m', message]);
     // Pas d'identité git sur cet ordinateur : commit signé « Utilisateur de Mia » plutôt qu'un échec.

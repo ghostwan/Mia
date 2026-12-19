@@ -360,7 +360,8 @@ Format d'un catalogue (à créer vide sur la forge, ou à compléter à la main)
 
 ```
 mia-catalog.json             facultatif : { "name": "Équipe", "roles": [...], "tags": [...], "publish": "direct" }
-.github/skills/<id>/SKILL.md  en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-requires
+skills/<id>/SKILL.md         en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-requires
+                             (un skill encore dans .github/skills/<id>/ est lu, et déplacé dans skills/ quand on le repartage)
 pages/<id>/page.json         { title, summary, version, roles, tags, recipe } + page.html
 apps/<id>/app.json           { name, description, static ou start, version, roles, tags } + fichiers
 <élément>/README.md           facultatif : descriptif affiché dans la fiche

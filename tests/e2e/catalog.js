@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   put('.github/skills/standup/README.md', '# Standup\n\nPrépare le **point du matin** en trois puces.\n');
   put('.github/skills/standup/screenshots/exemple.png', PNG);
-  put('.github/skills/revue/SKILL.md', '---\nname: "Revue"\ndescription: "Relire une PR"\nmia-roles: "Dev"\nmia-tags: "code"\n---\n\nRelis la PR.\n');
+  put('skills/revue/SKILL.md', '---\nname: "Revue"\ndescription: "Relire une PR"\nmia-roles: "Dev"\nmia-tags: "code"\n---\n\nRelis la PR.\n');
   put('pages/comparatif/page.json', JSON.stringify({ title: 'Comparatif', summary: 'Trois offres', recipe: 'Compare les offres ouvertes', roles: ['PM'] }));
   put('pages/comparatif/page.html', '<h1>COMPARATIF_PARTAGE</h1>');
   put('apps/suivi/app.json', JSON.stringify({ name: 'Suivi', description: 'Suivi d’équipe', static: true, version: '0.1.0' }));
@@ -215,7 +215,7 @@ const server = http.createServer((req, res) => {
   check('commit : « ce qui change » en titre', branch && sh(remote, 'log', '-1', '--format=%s', branch) === 'Un skill pour animer la rétro');
   check('main intacte', !sh(remote, 'ls-tree', '-r', '--name-only', 'main').includes('retro'));
   const tree = branch ? sh(remote, 'ls-tree', '-r', '--name-only', branch) : '';
-  check('descriptif et capture poussés', tree.includes('.github/skills/retro/README.md') && tree.includes('.github/skills/retro/screenshots/capture-1.webp'));
+  check('descriptif et capture poussés', tree.includes('skills/retro/README.md') && tree.includes('skills/retro/screenshots/capture-1.webp') && !tree.includes('.github/skills/retro'));
   const retro = (await store('customSkills')).find((s) => s.id === 'retro');
   check('skill partagé : en attente de fusion', retro.source?.pending === true && retro.source.catalog === 'equipe');
   await opt.click('dialog.mia-dlg .dlg-head button');
