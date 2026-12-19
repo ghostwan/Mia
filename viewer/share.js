@@ -226,8 +226,8 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
   } else {
     d.body.append(h('div', { className: 'dlg-row' }, field('Catalogue', catSel), field('Identifiant', idIn), field('Version', verIn)),
       h('div', { className: 'dlg-row' }, field('Métiers concernés', rolesIn), field('Tags ou catégories', tagsIn)), rolesList, tagSugg,
-      field('Ce qui change', changesIn), ...(type === 'page' ? [field('Recette (refaire la page avec ses données)', recipeIn)] : []),
-      field('Descriptif', readmeIn), field('Captures d’écran', shotBox));
+      field('Descriptif', readmeIn), field('Ce qui change', changesIn),
+      ...(type === 'page' ? [field('Recette (refaire la page avec ses données)', recipeIn)] : []), field('Captures d’écran', shotBox));
     d.dlg.addEventListener('paste', (e) => { const imgs = [...(e.clipboardData?.files || [])]; if (imgs.length) { e.preventDefault(); takeImages(imgs); } });
   }
   d.body.append(findBox, previewBox, modeNote);
