@@ -27,14 +27,16 @@ assert.strictEqual(catalogSlug('Équipe Produit !'), 'equipe-produit');
 
 // Format : aller-retour skill, page, app.
 const skill = { id: 'standup', name: 'Standup', description: 'Point du matin', prompt: 'Résume en 3 puces.', context: 'tabs' };
-const sf = toFiles('skill', skill, { version: '1.2.0', roles: 'PM, Team lead', requires: '2.1', forkedFrom: 'equipe/standup@1.1.0' });
+const sf = toFiles('skill', skill, { version: '1.2.0', roles: 'PM, Team lead', tags: 'réunions, #Jira, Réunions', requires: '2.1', forkedFrom: 'equipe/standup@1.1.0' });
 assert.deepStrictEqual(sf.map((f) => f.path), ['SKILL.md']);
-assert.ok(sf[0].content.includes('mia-version: "1.2.0"') && sf[0].content.includes('mia-roles: "PM, Team lead"'));
+assert.ok(sf[0].content.includes('mia-version: "1.2.0"') && sf[0].content.includes('mia-roles: "PM, Team lead"') && sf[0].content.includes('mia-tags: "réunions, Jira"'), 'tags : # retiré, doublon fusionné');
 const back = fromFiles('skill', 'standup', sf);
 assert.deepStrictEqual(back.data, skill);
-assert.deepStrictEqual(back.meta, { version: '1.2.0', roles: ['PM', 'Team lead'], requires: '2.1', forkedFrom: 'equipe/standup@1.1.0' });
+assert.deepStrictEqual(back.meta, { version: '1.2.0', roles: ['PM', 'Team lead'], tags: ['réunions', 'Jira'], requires: '2.1', forkedFrom: 'equipe/standup@1.1.0' });
 const page = { title: 'Comparatif', summary: 'Trois offres', html: '<h1>x</h1>', external: true };
-const pb = fromFiles('page', 'comparatif', toFiles('page', page, { recipe: 'Compare les offres', roles: ['PM'] }));
+const pb = fromFiles('page', 'comparatif', toFiles('page', page, { recipe: 'Compare les offres', roles: ['PM'], tags: ['achats'] }));
+assert.deepStrictEqual(pb.meta.tags, ['achats']);
+assert.deepStrictEqual(fromFiles('page', 'x', toFiles('page', page, {})).meta.tags, [], 'sans tag : liste vide');
 assert.deepStrictEqual(pb.data, page);
 assert.strictEqual(pb.meta.recipe, 'Compare les offres');
 const app = { id: 'suivi', name: 'Suivi', description: 'd', start: ['node', 'server.mjs'], url: 'http://localhost:4800', files: [{ path: 'server.mjs', content: 'x' }, { path: 'logo.png', content: null }] };

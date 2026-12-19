@@ -21,6 +21,9 @@ select { font: inherit; color: inherit; background: var(--panel); border: 1px so
 .item .meta { color: var(--muted); font-size: 12px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item .roles { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
 .item .roles span { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; color: var(--muted); }
+/* Tags : pastilles pleines (les métiers sont cerclés), un clic filtre le catalogue sur ce tag. */
+.item .roles .tag { font: inherit; font-size: 11px; line-height: 17px; border: 1px solid transparent; border-radius: 999px; padding: 0 7px; color: var(--accent); background: var(--soft); cursor: pointer; }
+.item .roles .tag:hover, .item .roles .tag.on { border-color: var(--accent); }
 .item .acts { display: flex; flex-direction: column; gap: 6px; flex: none; align-items: stretch; }
 .item .acts button { padding: 5px 10px; font-size: 13px; justify-content: center; }
 .item .acts button:disabled { opacity: .6; cursor: default; }

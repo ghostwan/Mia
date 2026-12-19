@@ -1,5 +1,5 @@
 // Catalogue : skills, pages et apps partagés dans les catalogues de l'utilisateur (dépôts git d'équipe, de métier
-// ou entre amis, lib/catalog.js). Filtres par type, catalogue et métier ; installer, mettre à jour, résoudre.
+// ou entre amis, lib/catalog.js). Filtres par type, catalogue, métier et tag ; installer, mettre à jour, résoudre.
 import { icon } from '../sidepanel/icons.js';
 import { getSettings, saveSettings } from '../lib/storage.js';
 import { fold } from '../lib/favorites.js';
@@ -20,7 +20,8 @@ const settingsUrl = chrome.runtime.getURL('options/options.html#memory');
 
 let settings = await getSettings();
 let view = { catalogs: [], entries: [], installed: [] };
-const ui = { type: new URLSearchParams(location.search).get('type') || '', catalog: '', role: settings.share?.role || '' };
+const params = new URLSearchParams(location.search);
+const ui = { type: params.get('type') || '', catalog: '', role: settings.share?.role || '', tag: params.get('tag') || '' };
 
 $('search-icon').replaceWith(icon('search'));
 $('import').append(icon('download'), 'Importer');
@@ -74,7 +75,12 @@ function card(entry, { row = false } = {}) {
       h('div', { className: 'name' }, h('span', { textContent: entry.type === 'skill' ? `/${entry.id} · ${entry.name}` : entry.name, title: entry.name })),
       h('div', { className: 'desc', textContent: entry.description || entry.recipe || '' }),
       h('div', { className: 'meta', textContent: meta, title: meta }),
-      entry.roles?.length ? h('div', { className: 'roles' }, ...entry.roles.map((r) => h('span', { textContent: r }))) : null),
+      entry.roles?.length || entry.tags?.length ? h('div', { className: 'roles' }, ...(entry.roles || []).map((r) => h('span', { textContent: r, title: 'Métier' })),
+        ...(entry.tags || []).map((t) => {
+          const b = h('button', { type: 'button', className: `tag${fold(t) === fold(ui.tag) ? ' on' : ''}`, textContent: t, title: fold(t) === fold(ui.tag) ? 'Retirer ce filtre' : 'Voir les éléments avec ce tag' });
+          b.addEventListener('click', () => { ui.tag = fold(t) === fold(ui.tag) ? '' : t; paint(); });
+          return b;
+        })) : null),
     actions(entry));
   el.dataset.key = `${entry.catalog}:${entry.type}:${entry.id}`;
   return el;
@@ -91,11 +97,18 @@ function paint() {
   $('role-filter').hidden = !roles.length;
   $('role-filter').replaceChildren(h('option', { value: '', textContent: 'Tous les métiers' }), ...roles.map((r) => h('option', { value: r, textContent: r })));
   $('role-filter').value = ui.role;
+  // Tags : ceux proposés par les catalogues (mia-catalog.json), puis ceux des éléments ; même tag à la casse près fusionné.
+  const tags = [...new Map([...cats.flatMap((c) => c.manifest?.tags || []), ...view.entries.flatMap((e) => e.tags || []), ...(ui.tag ? [ui.tag] : [])]
+    .map((t) => [fold(t), t])).values()].sort((a, b) => a.localeCompare(b));
+  $('tag-filter').hidden = !tags.length;
+  $('tag-filter').replaceChildren(h('option', { value: '', textContent: 'Tous les tags' }), ...tags.map((t) => h('option', { value: t, textContent: t })));
+  $('tag-filter').value = tags.find((t) => fold(t) === fold(ui.tag)) || '';
   const words = fold($('filter').value).split(/\s+/).filter(Boolean);
   const shown = view.entries.filter((e) => (!ui.type || e.type === ui.type) && (!ui.catalog || e.catalog === ui.catalog)
     // Métier : les éléments sans métier déclaré conviennent à tous.
     && (!ui.role || !e.roles?.length || e.roles.some((r) => fold(r) === fold(ui.role)))
-    && words.every((w) => fold(`${e.id} ${e.name} ${e.description} ${e.recipe || ''} ${(e.roles || []).join(' ')} ${e.author}`).includes(w)));
+    && (!ui.tag || (e.tags || []).some((t) => fold(t) === fold(ui.tag)))
+    && words.every((w) => fold(`${e.id} ${e.name} ${e.description} ${e.recipe || ''} ${(e.roles || []).join(' ')} ${(e.tags || []).join(' ')} ${e.author}`).includes(w)));
   const updates = view.entries.filter((e) => ['update', 'conflict'].includes(e.installed?.state));
   $('updates-sec').hidden = !updates.length;
   $('updates').replaceChildren(...updates.map((e) => card(e, { row: true })));
@@ -126,6 +139,7 @@ async function refresh(force = false) {
 
 $('filter').addEventListener('input', paint);
 $('catalog-filter').addEventListener('change', (e) => { ui.catalog = e.target.value; paint(); });
+$('tag-filter').addEventListener('change', (e) => { ui.tag = e.target.value; paint(); });
 $('role-filter').addEventListener('change', async (e) => {
   ui.role = e.target.value;
   paint();

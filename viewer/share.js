@@ -4,7 +4,8 @@
 import { icon } from '../sidepanel/icons.js';
 import { TYPES, TYPE_WORDS, catalogsOf, cachedCatalogs, shareItem, forkedFrom, installItem, updateSource,
   changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, fits, miaVersion, localData } from '../lib/catalog.js';
-import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel } from '../lib/catalogdata.js';
+import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel, tagList } from '../lib/catalogdata.js';
+const foldTag = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const h = (tag, props = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), props);
@@ -75,6 +76,9 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
   const rolesIn = h('input', { placeholder: 'Ex. PM, Team lead', spellcheck: false });
   const rolesList = h('datalist', { id: `roles-${Date.now()}` });
   rolesIn.setAttribute('list', rolesList.id);
+  const tagsIn = h('input', { placeholder: 'Ex. réunions, Jira', spellcheck: false });
+  // Suggestions : tags proposés par le catalogue (mia-catalog.json) puis ceux déjà utilisés, un clic les ajoute.
+  const tagSugg = h('div', { className: 'dlg-tags' });
   const changesIn = h('input', { maxLength: 120 });
   const recipeIn = h('textarea', { rows: 3, placeholder: 'Ce qu’il faut demander à Mia pour refaire cette page avec ses propres données.' });
   const findBox = h('div', { className: 'dlg-row', style: 'grid-template-columns: 1fr' });
@@ -86,10 +90,19 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
     const entry = entryFor();
     const manifest = cache[catSel.value]?.manifest || {};
     rolesList.replaceChildren(...(manifest.roles || []).map((r) => h('option', { value: r })));
+    const mine = tagList(tagsIn.value).map(foldTag);
+    const known = tagList([...(manifest.tags || []), ...(cache[catSel.value]?.items || []).flatMap((e) => e.tags || [])]);
+    tagSugg.replaceChildren(...known.length ? known.filter((t) => !mine.includes(foldTag(t))).slice(0, 10).map((t) => {
+      const b = h('button', { type: 'button', title: 'Ajouter ce tag' }, icon('plus'), t);
+      b.addEventListener('click', () => { tagsIn.value = tagList([...tagList(tagsIn.value), t]).join(', '); refresh(); });
+      return b;
+    }) : []);
+    tagSugg.hidden = !tagSugg.children.length;
     if (reset) {
       const prev = entry?.version || (local.source?.catalog === catSel.value ? local.source.version : '');
       verIn.value = entry ? nextVersion(prev, changeKind(type, entry, data)) : prev || '';
       rolesIn.value = (entry?.roles || []).join(', ') || settings.share?.role || '';
+      tagsIn.value = (entry?.tags || []).join(', ');
       recipeIn.value = recipeIn.value || entry?.recipe || local.data?.summary || '';
     }
     changesIn.placeholder = entry ? 'Une ligne : ce qui change pour les autres (titre de la pull request)' : 'Une ligne : à quoi il sert (titre de la pull request)';
@@ -100,7 +113,7 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
     findBox.replaceChildren(...found.map((f) => h('p', { className: `dlg-find ${f.level}`, textContent: f.text })));
     propose.disabled = blocked || !cats.length;
   }
-  const meta = () => ({ version: verIn.value.trim(), roles: rolesIn.value, ...(type === 'page' ? { recipe: recipeIn.value.trim() } : {}),
+  const meta = () => ({ version: verIn.value.trim(), roles: rolesIn.value, tags: tagsIn.value, ...(type === 'page' ? { recipe: recipeIn.value.trim() } : {}),
     forkedFrom: forkedFrom(local, catSel.value) });
 
   const propose = button('Proposer au catalogue', { primary: true, iconName: 'share' });
@@ -136,7 +149,8 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
       h('a', { href: settingsUrl(), target: '_blank', textContent: 'Réglages → Mémoire & skills → Partage' }), '. En attendant, vous pouvez exporter un fichier .mia.'));
   } else {
     d.body.append(h('div', { className: 'dlg-row' }, field('Catalogue', catSel), field('Identifiant', idIn), field('Version', verIn)),
-      field('Métiers concernés', rolesIn), rolesList, field('Ce qui change', changesIn), ...(type === 'page' ? [field('Recette (refaire la page avec ses données)', recipeIn)] : []));
+      h('div', { className: 'dlg-row' }, field('Métiers concernés', rolesIn), field('Tags ou catégories', tagsIn)), rolesList, tagSugg,
+      field('Ce qui change', changesIn), ...(type === 'page' ? [field('Recette (refaire la page avec ses données)', recipeIn)] : []));
   }
   d.body.append(findBox, previewBox,
     h('p', { className: 'dlg-note', textContent: type === 'page'
@@ -144,7 +158,7 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
       : 'Mia pousse une branche avec vos identifiants git, puis ouvre la pull request : rien n’est publié tant qu’elle n’est pas fusionnée.' }));
   d.foot.append(cancel, exp, propose);
   for (const el of [catSel, idIn]) el.addEventListener('change', () => refresh({ reset: true }));
-  for (const el of [verIn, rolesIn, recipeIn]) el.addEventListener('input', () => refresh());
+  for (const el of [verIn, rolesIn, tagsIn, recipeIn]) el.addEventListener('input', () => refresh());
   refresh({ reset: true });
   changesIn.focus();
 }

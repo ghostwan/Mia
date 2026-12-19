@@ -59,7 +59,7 @@ tableau de bord), rangée dans « Mes pages », que vous pouvez faire retoucher,
 
 ### Partager avec son équipe ou ses amis
 Skills, pages et apps se partagent dans des **catalogues** : des dépôts GitHub ou GitLab, d'entreprise ou
-perso. « Partager » ouvre une pull request ; le catalogue filtre par métier, installe en un clic et propose
+perso. « Partager » ouvre une pull request ; le catalogue filtre par métier et par tag, installe en un clic et propose
 les nouvelles versions avec leur changelog. Modifié des deux côtés ? Gardez la vôtre, prenez la leur ou
 laissez Mia fusionner.
 

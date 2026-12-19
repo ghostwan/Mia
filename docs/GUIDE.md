@@ -309,19 +309,23 @@ Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à déc
   son clone. Nécessite les outils de Mia (hôte natif).
 - **Mon métier** : le catalogue montre d'abord ce qui est partagé pour ce métier (les éléments sans métier
   conviennent à tous) ; il est aussi proposé quand vous partagez.
+- **Tags** : chaque élément partagé peut porter des tags ou catégories libres (« réunions », « Jira »…), en plus
+  des métiers. Le catalogue peut en proposer une liste (`mia-catalog.json`), affichée en suggestions cliquables
+  quand vous partagez ; les tags déjà utilisés sont aussi proposés.
 - **Partager** : bouton « Partager » d'un skill (réglages), d'une page ou d'une app (« Mes pages »), ou en le
   demandant au chat. La fenêtre montre exactement ce qui sera écrit, repère ce qui ressemble à une donnée
   personnelle (adresses, téléphones, adresses internes) et **refuse un jeton ou une clé d'API**. Vous
   choisissez le catalogue, la version (**facultative** : Mia propose la suivante si l'élément était numéroté),
-  les métiers et « ce qui change » (une ligne, titre de la pull request). Mia pousse une branche
+  les métiers, les tags et « ce qui change » (une ligne, titre de la pull request). Mia pousse une branche
   `mia/<type>-<id>-<date>` puis ouvre la page de **pull request** (GitHub) ou de **merge request** (GitLab),
   pré-remplie : rien n'est publié tant qu'elle n'est pas fusionnée. Dépôt encore vide : le premier élément est
   ajouté directement. Une page est partagée avec sa **recette** (ce qu'il faut demander à Mia pour la refaire
   avec ses propres données) : relisez son aperçu, elle contient souvent vos données.
 - **Exporter (.mia)** : même fenêtre, sans dépôt : un fichier à envoyer à qui vous voulez, installé par
   « Importer » dans le catalogue (copie locale, sans mises à jour).
-- **Catalogue** (lien dans « Mes pages ») : tout ce que les catalogues contiennent, filtré par type, catalogue
-  et métier, avec version, auteur et date. « Installer » montre d'abord le contenu (consignes, recette, ou
+- **Catalogue** (lien dans « Mes pages ») : tout ce que les catalogues contiennent, filtré par type, catalogue,
+  métier et tag (un clic sur un tag d'un élément filtre dessus ; la recherche porte aussi sur les tags), avec
+  version, auteur et date. « Installer » montre d'abord le contenu (consignes, recette, ou
   commande et fichiers d'une app). Un skill installé devient un skill perso, une page rejoint « Mes pages »
   (bouton « Refaire avec mes données »), une app rejoint les applications locales (à activer) et est autorisée
   à l'installation : une app exécute du code écrit par quelqu'un d'autre, n'installez que celles d'un auteur
@@ -348,10 +352,10 @@ Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à déc
 Format d'un catalogue (à créer vide sur la forge, ou à compléter à la main) :
 
 ```
-mia-catalog.json             facultatif : { "name": "Équipe", "roles": ["PM", "Team lead"] }
-.github/skills/<id>/SKILL.md  en-tête name, description, mia-version, mia-roles, mia-context, mia-requires
-pages/<id>/page.json         { title, summary, version, roles, recipe } + page.html
-apps/<id>/app.json           { name, description, static ou start, version, roles } + fichiers
+mia-catalog.json             facultatif : { "name": "Équipe", "roles": ["PM", "Team lead"], "tags": ["réunions", "Jira"] }
+.github/skills/<id>/SKILL.md  en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-requires
+pages/<id>/page.json         { title, summary, version, roles, tags, recipe } + page.html
+apps/<id>/app.json           { name, description, static ou start, version, roles, tags } + fichiers
 ```
 
 Les skills d'un catalogue sont aussi lisibles par les clients Copilot (même format que le dépôt de skills).

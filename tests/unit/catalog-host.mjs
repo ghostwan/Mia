@@ -19,15 +19,15 @@ sh(root, 'init', '-q', '--bare', '-b', 'main', remote);
 const seed = join(root, 'seed');
 sh(root, 'clone', '-q', remote, seed);
 const put = (path, text) => { mkdirSync(dirname(join(seed, path)), { recursive: true }); writeFileSync(join(seed, path), text); };
-put('mia-catalog.json', JSON.stringify({ name: 'Équipe', roles: ['PM', 'Team lead'] }));
+put('mia-catalog.json', JSON.stringify({ name: 'Équipe', roles: ['PM', 'Team lead'], tags: ['réunions', 'Jira'] }));
 put('.github/skills/standup/SKILL.md', '---\nname: "Standup"\ndescription: "Point du matin"\nmia-version: "1.2.0"\nmia-roles: "PM, Team lead"\n---\n\nRésume en 3 puces.\n');
-put('pages/comparatif/page.json', JSON.stringify({ title: 'Comparatif', summary: 'Trois offres', version: '1.0.0', recipe: 'Compare les offres ouvertes', roles: ['PM'] }));
+put('pages/comparatif/page.json', JSON.stringify({ title: 'Comparatif', summary: 'Trois offres', version: '1.0.0', recipe: 'Compare les offres ouvertes', roles: ['PM'], tags: ['achats'] }));
 put('pages/comparatif/page.html', '<h1>Comparatif</h1>');
 put('apps/suivi/app.json', JSON.stringify({ name: 'Suivi', description: 'Suivi d’équipe', static: true, version: '0.1.0' }));
 put('apps/suivi/index.html', '<h1>Suivi</h1>');
 sh(seed, 'add', '-A'); sh(seed, ...ident, 'commit', '-qm', 'Catalogue initial'); sh(seed, 'push', '-q', 'origin', 'main');
 const first = sh(seed, 'rev-parse', 'HEAD');
-put('.github/skills/standup/SKILL.md', '---\nname: "Standup"\ndescription: "Point du matin"\nmia-version: "1.3.0"\nmia-roles: "PM, Team lead"\n---\n\nRésume en 3 puces.\nAjoute les tickets bloqués.\n');
+put('.github/skills/standup/SKILL.md', '---\nname: "Standup"\ndescription: "Point du matin"\nmia-version: "1.3.0"\nmia-roles: "PM, Team lead"\nmia-tags: "réunions"\n---\n\nRésume en 3 puces.\nAjoute les tickets bloqués.\n');
 sh(seed, 'add', '-A'); sh(seed, ...ident, 'commit', '-qm', 'Standup : ajoute les tickets bloqués'); sh(seed, 'push', '-q', 'origin', 'main');
 
 function call(req) {
@@ -59,6 +59,10 @@ assert.deepStrictEqual(Object.keys(by).sort(), ['app:suivi', 'page:comparatif', 
 const skill = by['skill:standup'];
 assert.strictEqual(skill.version, '1.3.0');
 assert.deepStrictEqual(skill.roles, ['PM', 'Team lead']);
+assert.deepStrictEqual(skill.tags, ['réunions']);
+assert.deepStrictEqual(r.manifest.tags, ['réunions', 'Jira']);
+assert.deepStrictEqual(by['page:comparatif'].tags, ['achats']);
+assert.deepStrictEqual(by['app:suivi'].tags, [], 'sans tag : liste vide');
 assert.ok(skill.prompt.includes('tickets bloqués'));
 assert.strictEqual(skill.author, 'Alice');
 assert.ok(/^[0-9a-f]{40}$/.test(skill.commit) && /^[0-9a-f]{40}$/.test(skill.tree), 'commit et arbre');
@@ -97,7 +101,7 @@ assert.ok(sh(remote, 'ls-tree', '-r', '--name-only', 'mia/skill-retro-1').includ
 assert.ok(!sh(remote, 'ls-tree', '-r', '--name-only', 'main').includes('retro'), 'main intacte');
 r = await call({ op: 'list', id: 'equipe' });
 assert.ok(!r.items.some((i) => i.id === 'retro'), 'le clone revient sur la branche principale');
-r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'skill', item: 'standup', branch: 'mia/skill-standup-2', files: [{ path: 'SKILL.md', content: '---\nname: "Standup"\ndescription: "Point du matin"\nmia-version: "1.3.0"\nmia-roles: "PM, Team lead"\n---\n\nRésume en 3 puces.\nAjoute les tickets bloqués.\n' }] });
+r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'skill', item: 'standup', branch: 'mia/skill-standup-2', files: [{ path: 'SKILL.md', content: '---\nname: "Standup"\ndescription: "Point du matin"\nmia-version: "1.3.0"\nmia-roles: "PM, Team lead"\nmia-tags: "réunions"\n---\n\nRésume en 3 puces.\nAjoute les tickets bloqués.\n' }] });
 assert.ok(r.ok && r.unchanged, 'rien de changé : pas de branche');
 r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'app', item: 'suivi', branch: 'mia/x', files: [{ path: '../evade.txt', content: 'x' }] });
 assert.ok(!r.ok && /refusé/.test(r.error), 'chemin qui sort du dossier refusé');

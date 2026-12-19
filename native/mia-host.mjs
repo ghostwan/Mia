@@ -419,7 +419,7 @@ async function skillsOp(req) {
 //   .github/skills/<id>/SKILL.md   skills (lisibles aussi par les clients Copilot ; sinon skills/<id>/)
 //   pages/<id>/page.json + page.html
 //   apps/<id>/app.json + fichiers
-//   mia-catalog.json               facultatif : { name, description, roles: [] }
+//   mia-catalog.json               facultatif : { name, description, roles: [], tags: [] } (métiers et tags proposés)
 // Partager = une branche poussée (jamais la branche principale, sauf dépôt encore vide) : l'extension ouvre ensuite
 // la page de pull request (merge request) de la forge. Identifiants git habituels de l'utilisateur, aucun jeton.
 const CATALOGS_ROOT = join(homedir(), '.mia', 'catalogues');
@@ -513,7 +513,7 @@ async function catalogList(dir, branch) {
       try { source = meta['mia-source'] ? JSON.parse(meta['mia-source']) : null; } catch { source = null; }
       items.push({ type: 'skill', id: e.name, path: `${skillBase}/${e.name}`, name: meta.name || e.name, description: meta.description || '',
         prompt: body, ...(meta['mia-context'] ? { context: meta['mia-context'] } : {}), version: meta['mia-version'] || '',
-        roles: list(meta['mia-roles']), requires: meta['mia-requires'] || '', forkedFrom: meta['mia-forked-from'] || source?.forkedFrom || '' });
+        roles: list(meta['mia-roles']), tags: list(meta['mia-tags']), requires: meta['mia-requires'] || '', forkedFrom: meta['mia-forked-from'] || source?.forkedFrom || '' });
     }
   }
   for (const [type, folder, file] of [['page', 'pages', 'page.json'], ['app', 'apps', 'app.json']]) {
@@ -521,7 +521,7 @@ async function catalogList(dir, branch) {
     for (const e of readdirSync(join(dir, folder), { withFileTypes: true })) {
       const meta = e.isDirectory() && ITEM_ID.test(e.name) ? readJson(join(dir, folder, e.name, file)) : null;
       if (!meta) continue;
-      const base = { type, id: e.name, path: `${folder}/${e.name}`, version: String(meta.version || ''), roles: list(meta.roles),
+      const base = { type, id: e.name, path: `${folder}/${e.name}`, version: String(meta.version || ''), roles: list(meta.roles), tags: list(meta.tags),
         requires: String(meta.requires || ''), forkedFrom: String(meta.forkedFrom || ''), description: String(meta.description || meta.summary || '') };
       items.push(type === 'page'
         ? { ...base, name: String(meta.title || e.name), recipe: String(meta.recipe || ''), external: meta.external === true }
