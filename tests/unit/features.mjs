@@ -58,6 +58,14 @@ store = { settings: { provider: 'copilot-cli', features: { todo: true } } };
 assert.ok(!board.test(await buildSystemPrompt(await getSettings())), 'tableau blanc : rien sans Services');
 store = { settings: { provider: 'custom', features: { services: true }, services: { confluence: { enabled: true } } } };
 assert.ok(!board.test(await buildSystemPrompt(await getSettings())), 'tableau blanc : rien hors CLI');
+// Applications locales : le vrai dossier et les outils de Mia sont donnés à l'agent (sinon un agent CLI cherche
+// sur tout le disque ou écrit dans une ancienne copie git), avec ou sans module.
+for (const features of [{ services: true }, {}]) {
+  store = { settings: { provider: 'copilot-cli', features, experimental: { apps: true }, sync: { github: { repo: 'moi/mia-data' } } } };
+  const withApps = await buildSystemPrompt(await getSettings(), { tools: ['list_apps', 'read_app', 'create_app', 'update_app'] });
+  assert.ok(withApps.includes('~/.mia/applications/moi-mia-data') && /read_app puis create_app ou update_app/.test(withApps), `apps : dossier et outils donnés (${JSON.stringify(features)})`);
+  assert.ok(!/~\/\.mia\/applications/.test(await buildSystemPrompt(await getSettings(), { tools: ['list_tabs'] })), 'apps : rien sans les outils');
+}
 const { boardCapture } = await import('../../lib/prompt.js');
 const cli = { provider: 'copilot-cli', features: { services: true }, services: { confluence: { enabled: true } } };
 assert.ok(boardCapture(cli, 'https://x.atlassian.net/wiki/spaces/SE/whiteboard/6939213885'), 'capture : tableau blanc');
