@@ -4,7 +4,7 @@
 import { icon } from '../sidepanel/icons.js';
 import { TYPES, TYPE_WORDS, catalogsOf, cachedCatalogs, shareItem, forkedFrom, installItem, updateSource,
   changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, getItemShots, publishesDirect, fits, miaVersion, localData } from '../lib/catalog.js';
-import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel, tagList, isExtraFile } from '../lib/catalogdata.js';
+import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel, tagList, isExtraFile, itemWebUrl } from '../lib/catalogdata.js';
 import { renderMarkdown } from '../lib/markdown.js';
 const foldTag = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -313,7 +313,10 @@ export async function openDetailDialog(settings, entry, { onDone, actions = null
   cancel.addEventListener('click', d.close);
   const go = inst ? null : button(entry.type === 'app' ? 'Installer et autoriser' : 'Installer', { primary: true, iconName: 'download' });
   d.foot.append(cancel, ...(go ? [go] : actions ? [actions(entry, d.close)] : []));
-  d.body.append(h('p', { className: 'dlg-note', textContent: [entry.catalogName, versionLabel(entry), entry.author, fmtDate(entry.date), entry.forkedFrom ? `dérivé de ${entry.forkedFrom}` : ''].filter(Boolean).join(' · ') }));
+  // Lien vers l'artefact sur la forge (dossier de l'élément, branche principale), pour lire ses fichiers sur place.
+  const web = itemWebUrl(catalogsOf(settings).find((c) => c.id === entry.catalog), entry.catalogBranch, entry.path);
+  d.body.append(h('p', { className: 'dlg-note dlg-meta' }, [entry.catalogName, versionLabel(entry), entry.author, fmtDate(entry.date), entry.forkedFrom ? `dérivé de ${entry.forkedFrom}` : ''].filter(Boolean).join(' · '),
+    web ? h('a', { href: web, target: '_blank', rel: 'noopener', className: 'dlg-web', title: web }, icon('external'), 'Voir dans le dépôt') : null));
   if (entry.roles?.length || entry.tags?.length) {
     d.body.append(h('div', { className: 'dlg-chips' }, ...(entry.roles || []).map((r) => h('span', { textContent: r, title: 'Métier' })),
       ...(entry.tags || []).map((t) => h('span', { className: 'tag', textContent: t, title: 'Tag' }))));

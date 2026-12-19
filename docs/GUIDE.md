@@ -333,7 +333,8 @@ Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à déc
   métier et tag (un clic sur un tag d'un élément filtre dessus ; la recherche porte aussi sur les tags), avec
   version, auteur et date. **Un clic sur un élément ouvre sa fiche** : descriptif, captures (un clic les
   agrandit), consignes d'un skill, recette et aperçu vivant d'une page, commande et fichiers d'une app,
-  historique des versions, et le bouton d'installation ou de mise à jour. Un skill installé devient un skill perso, une page rejoint « Mes pages »
+  historique des versions, le bouton d'installation ou de mise à jour, et le lien « Voir dans le dépôt » (son
+  dossier sur GitHub ou GitLab). Un skill installé devient un skill perso, une page rejoint « Mes pages »
   (bouton « Refaire avec mes données »), une app rejoint les applications locales (à activer) et est autorisée
   à l'installation : une app exécute du code écrit par quelqu'un d'autre, n'installez que celles d'un auteur
   de confiance.

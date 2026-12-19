@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import { webBase, forgeOf, prUrl, catalogSlug, toFiles, fromFiles, canonical, compareVersions, nextVersion, changeKind,
   requiresOk, versionLabel, itemState, genericMessage, commitNotes, shareMessage, privacyFindings, exportFile, parseFile,
-  planMerge, unfence, isExtraFile } from '../../lib/catalogdata.js';
+  planMerge, unfence, isExtraFile, itemWebUrl } from '../../lib/catalogdata.js';
 
 // Forge et adresses.
 assert.strictEqual(webBase('git@github.com:equipe/skills.git'), 'https://github.com/equipe/skills');
@@ -24,6 +24,10 @@ assert.strictEqual(gl.searchParams.get('merge_request[source_branch]'), 'mia/pag
 assert.strictEqual(gl.searchParams.get('merge_request[target_branch]'), 'main');
 assert.strictEqual(prUrl({ url: 'https://git.perso.test/a/b' }, { base: 'main', branch: 'x' }), '', 'forge inconnue');
 assert.strictEqual(catalogSlug('Équipe Produit !'), 'equipe-produit');
+// Lien vers l'élément sur la forge.
+assert.strictEqual(itemWebUrl({ url: 'git@github.com:equipe/catalogue.git' }, 'main', 'skills/standup'), 'https://github.com/equipe/catalogue/tree/main/skills/standup');
+assert.strictEqual(itemWebUrl({ url: 'https://gitlab.exemple.test/pm/cat.git', forge: 'gitlab' }, 'master', 'pages/menu du jour'), 'https://gitlab.exemple.test/pm/cat/-/tree/master/pages/menu%20du%20jour');
+assert.strictEqual(itemWebUrl({ url: '/tmp/depot.git' }, 'main', 'skills/x'), '', 'dépôt local : pas de lien');
 
 // Format : aller-retour skill, page, app.
 const skill = { id: 'standup', name: 'Standup', description: 'Point du matin', prompt: 'Résume en 3 puces.', context: 'tabs' };
