@@ -16,7 +16,6 @@ import {
 const MODULES = ['todo'];
 import { listModels, chatStream } from '../lib/providers.js';
 import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill } from '../lib/skills.js';
-import { cachedRepoSkills, refreshRepoSkills, saveRepoSkill, saveSummary } from '../lib/skillsrepo.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
 import { initSettingsSearch } from './search.js';
@@ -35,7 +34,7 @@ import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.js';
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
-import { shareOn, catalogsOf, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect } from '../lib/catalog.js';
+import { shareOn, catalogsOf, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect, migrateSkillsRepo } from '../lib/catalog.js';
 import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip } from '../viewer/share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -80,7 +79,6 @@ const FIELDS = [
   ['confluence-meetings', (s) => s.services.confluence.meetings, (v) => ({ services: { confluence: { meetings: v.trim() } } })],
   ['confluence-meetings-label', (s) => s.services.confluence.meetingsLabel, (v) => ({ services: { confluence: { meetingsLabel: v.trim() } } })],
   ['publish-notion-page', (s) => s.publish.notion.page, (v) => ({ publish: { notion: { page: v.trim() } } })],
-  ['skills-repo-dir', (s) => s.skillsRepo.dir, (v) => ({ skillsRepo: { dir: v.trim() } })],
   ['share-role', (s) => s.share.role, (v) => ({ share: { role: v.trim() } })],
   ['apps-dir', (s) => s.apps.dir, (v) => ({ apps: { dir: v.trim() } })],
   ['dash-lead', (s) => s.dashboard.lead, (v) => ({ dashboard: { lead: Math.min(120, Math.max(1, Math.round(Number(v) || 15))) } })],
@@ -432,7 +430,6 @@ $('publish-after').addEventListener('change', async (e) => { settings = await sa
 const sharedSkills = new Map();
 async function renderSkills() {
   renderPublishSkills();
-  renderRepoSkills();
   renderCatalogs();
   sharedSkills.clear();
   if (shareOn(settings) && catalogsOf(settings).length) {
@@ -440,7 +437,6 @@ async function renderSkills() {
     for (const i of view.installed) if (i.local.type === 'skill') sharedSkills.set(i.local.id, i);
   }
   const list = await getCustomSkills();
-  const hasRepo = !!settings.skillsRepo?.dir?.trim();
   const overridden = new Set(list.map((s) => s.id));
   // Skills intégrés : un skill perso du même identifiant les remplace ; le supprimer rétablit l'original.
   $('builtin').replaceChildren(...BUILTIN_SKILLS.map((s) => {
@@ -477,48 +473,11 @@ async function renderSkills() {
       share.addEventListener('click', () => openShareDialog(settings, { type: 'skill', id: s.id, name: s.name || s.id, data: s, source: s.source || null }, { onDone: renderSkills }));
       row.insertBefore(share, row.lastChild);
     }
-    if (hasRepo) {
-      // Publier un skill de Mia dans le dépôt partagé (commit + push), après confirmation.
-      const up = el('button', { className: 'small', textContent: '→ Dépôt', title: 'Enregistrer ce skill dans le dépôt partagé avec Copilot (commit + push)' });
-      up.addEventListener('click', async () => {
-        if (!confirm(`Enregistrer « /${s.id} » dans le dépôt de skills, puis faire commit + push sur GitHub ?`)) return;
-        up.disabled = true;
-        try {
-          $('skills-repo-result').textContent = saveSummary(await saveRepoSkill(settings, s), s.id);
-          renderRepoSkills();
-        } catch (e) { $('skills-repo-result').textContent = `✗ ${e.message}`; } finally { up.disabled = false; }
-      });
-      row.insertBefore(up, row.lastChild);
-    }
     return row;
   }) : [el('li', { className: 'empty', textContent: 'Aucun skill personnalisé.' })]));
 }
 
-// Skills lus dans le dépôt (cache local) ; « Modifier » réécrit leur SKILL.md (commit + push après confirmation).
-async function renderRepoSkills() {
-  const list = await cachedRepoSkills(settings);
-  $('repo-skills').replaceChildren(...(list.length
-    ? list.map((s) => {
-      const row = skillRow({ ...s, description: `${s.description || s.prompt.slice(0, 120)} · ${s.path}` }, null, () => editSkill('repo', s));
-      row.firstChild.prepend(icon('book'), ' ');
-      return row;
-    })
-    : settings.skillsRepo?.dir?.trim() ? [el('li', { className: 'empty', textContent: 'Aucun skill lu dans le dépôt pour l’instant : cliquez sur « Mettre à jour ».' })] : []));
-}
-$('skills-repo-pull').addEventListener('click', async () => {
-  const out = $('skills-repo-result');
-  out.textContent = 'Mise à jour…';
-  try {
-    settings = await getSettings();
-    const { skills } = await refreshRepoSkills(settings, { pull: true });
-    out.textContent = `✓ ${skills.length} skill(s) dans le dépôt.`;
-  } catch (e) {
-    out.textContent = `✗ ${e.message}`;
-  }
-  renderSkills();
-});
-$('skills-repo-dir').addEventListener('change', () => setTimeout(renderSkills, 300));
-// Modification d'un skill dans le formulaire : { kind: 'custom' | 'builtin' | 'repo', id, skill }, sinon création.
+// Modification d'un skill dans le formulaire : { kind: 'custom' | 'builtin', id, skill }, sinon création.
 // Un skill intégré modifié devient un skill perso du même identifiant (« Rétablir l'original » le retire) ; un skill
 // du dépôt est réécrit dans le dépôt. L'identifiant (/nom) ne change pas, seul le nom affiché suit le champ Nom.
 let editing = null;
@@ -529,10 +488,10 @@ function editSkill(kind, s) {
   $('skill-desc').value = s.description || '';
   $('skill-prompt').value = s.prompt || '';
   $('skill-context').value = ['tabs', 'history'].includes(s.context) ? s.context : '';
-  const note = { builtin: 'votre version remplacera le skill intégré ; « Rétablir l’original » la retire', repo: `dépôt partagé (${s.path || 'SKILL.md'}) : commit + push après confirmation`, custom: '' }[kind];
+  const note = { builtin: 'votre version remplacera le skill intégré ; « Rétablir l’original » la retire', custom: '' }[kind];
   $('skill-editing').replaceChildren(`Modifier /${s.id}`, ...(note ? [el('small', { textContent: note })] : []));
   $('skill-editing').hidden = false;
-  $('skill-add').textContent = kind === 'repo' ? 'Enregistrer dans le dépôt' : 'Enregistrer les modifications';
+  $('skill-add').textContent = 'Enregistrer les modifications';
   $('skill-cancel').hidden = false;
   $('skill-prompt').rows = 10;
   $('skill-editing').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -555,18 +514,6 @@ $('skill-add').addEventListener('click', async () => {
   const context = $('skill-context').value;
   const id = editing ? editing.id : slugify(name);
   if (!id || !prompt) return;
-  if (editing?.kind === 'repo') {
-    if (!confirm(`Réécrire « /${id} » dans le dépôt de skills, puis faire commit + push sur GitHub ?`)) return;
-    const out = $('skills-repo-result');
-    $('skill-add').disabled = true;
-    try {
-      const { context: _old, ...rest } = editing.skill;
-      out.textContent = saveSummary(await saveRepoSkill(settings, { ...rest, name: name || id, description, prompt, ...(context ? { context } : {}) }), id);
-      endSkillEdit();
-      renderSkills();
-    } catch (e) { out.textContent = `✗ ${e.message}`; } finally { $('skill-add').disabled = false; }
-    return;
-  }
   const { list } = upsertCustomSkill(await getCustomSkills(), { id, name, description, prompt, context });
   await saveCustomSkills(list);
   endSkillEdit();
@@ -1436,6 +1383,13 @@ async function reloadFromStorage() {
   $('m365-redirect').textContent = m365RedirectUri();
   paintLabs();
   await Promise.all([refreshM365(), refreshSync(), refreshGithubSync(), renderMemories(), renderSkills()]);
+  // Ancien dépôt de skills : devient un catalogue, ses skills des skills perso.
+  migrateSkillsRepo(settings).then(async (r) => {
+    if (!r) return;
+    settings = await getSettings();
+    $('catalog-result').textContent = `✓ Votre dépôt de skills est devenu ${r.catalog ? `le catalogue « ${r.catalog.name} »` : 'des skills perso'} : ${r.installed.length} skill(s) installé(s).`;
+    renderSkills();
+  }, () => {});
 })();
 
 

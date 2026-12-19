@@ -34,7 +34,7 @@ function viaRelay(socket, message) {
   });
 }
 
-const request = { skills: { op: 'list', repo: join(dir, 'pas-un-clone') } };
+const request = { catalog: { op: 'legacy-skills', dir: join(dir, 'pas-un-clone') } };
 
 // Comme launchd (inetdCompatibility) : un hôte par connexion, le socket en guise de stdin/stdout.
 const hosts = [];
@@ -48,18 +48,18 @@ const server = createServer((conn) => {
 await new Promise((r) => server.listen(sock, r));
 
 let r = await viaRelay(sock, request);
-assert.ok(r.reply?.skillsResult && !r.reply.skillsResult.ok && /n'est pas un clone git/.test(r.reply.skillsResult.error), 'réponse de l\'hôte relayée');
+assert.ok(r.reply?.catalogResult && !r.reply.catalogResult.ok && /n'est pas un clone git/.test(r.reply.catalogResult.error), 'réponse de l\'hôte relayée');
 assert.strictEqual(r.code, 0, 'le relais se termine quand le port est fermé');
 assert.strictEqual(hosts.length, 1, 'un hôte lancé par le service');
 await new Promise((res) => (hosts[0].exitCode !== null ? res() : hosts[0].on('exit', res)));
 r = await viaRelay(sock, request);
-assert.ok(r.reply?.skillsResult, 'deuxième connexion : nouvel hôte');
+assert.ok(r.reply?.catalogResult, 'deuxième connexion : nouvel hôte');
 assert.strictEqual(hosts.length, 2);
 server.close();
 
 // Agent launchd absent : l'hôte est lancé directement.
 r = await viaRelay(join(dir, 'absent.sock'), request);
-assert.ok(r.reply?.skillsResult && /n'est pas un clone git/.test(r.reply.skillsResult.error), 'repli : hôte lancé directement');
+assert.ok(r.reply?.catalogResult && /n'est pas un clone git/.test(r.reply.catalogResult.error), 'repli : hôte lancé directement');
 assert.strictEqual(r.code, 0);
 
 console.log('relais : OK');

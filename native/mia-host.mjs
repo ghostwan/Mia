@@ -326,18 +326,16 @@ function listLocalSessions() {
   return sessions.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100);
 }
 
-// ---------- Dépôt de skills (clone git local, partagé avec les clients Copilot) ----------
+// ---------- Ancien dépôt de skills (remplacé par les catalogues) ----------
 //
-// Un dossier par skill contenant un SKILL.md (en-tête name/description, puis les consignes), rangés dans
-// .github/skills/, sinon skills/, sinon à la racine du clone. Git est lancé sans shell, avec les
-// identifiants git habituels de l'utilisateur : l'extension ne manipule aucun jeton GitHub.
+// Mia lisait un clone git local (dossier réglé par l'utilisateur) : un dossier par skill avec son SKILL.md, dans
+// .github/skills/, sinon skills/, sinon à la racine. Il n'en reste que la lecture servant à la migration : l'adresse
+// du dépôt (qui devient un catalogue) et ses skills (installés comme skills perso). Aucune écriture.
 
 const expandHome = (p) => (p.startsWith('~/') ? join(homedir(), p.slice(2)) : p);
-const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-function skillsBase(repo, { create = false } = {}) {
+function skillsBase(repo) {
   for (const sub of ['.github/skills', 'skills']) if (existsSync(join(repo, sub))) return join(repo, sub);
-  if (create) { const dir = join(repo, '.github/skills'); mkdirSync(dir, { recursive: true }); return dir; }
   return repo;
 }
 
@@ -379,37 +377,13 @@ function git(repo, args, { full = false } = {}) {
   });
 }
 
-const yamlLine = (v) => JSON.stringify(String(v || '').replace(/\s+/g, ' ').trim());
 
-async function skillsOp(req) {
-  const repo = expandHome(String(req.repo || '').trim());
-  if (!repo || !existsSync(join(repo, '.git'))) throw new Error(`« ${repo || '(vide)'} » n'est pas un clone git : clonez votre dépôt de skills puis indiquez son dossier.`);
-  if (req.op === 'list') return { skills: listRepoSkills(repo) };
-  if (req.op === 'pull') {
-    const r = await git(repo, ['pull', '--ff-only']);
-    if (r.code !== 0) throw new Error(`git pull a échoué : ${r.out}`);
-    return { skills: listRepoSkills(repo), pulled: r.out };
-  }
-  if (req.op === 'save') {
-    const s = req.skill || {};
-    const id = String(s.id || '').toLowerCase();
-    if (!SKILL_ID.test(id)) throw new Error(`Identifiant de skill invalide : « ${id} » (lettres minuscules, chiffres et tirets).`);
-    if (!String(s.prompt || '').trim()) throw new Error('Consignes du skill vides.');
-    const dir = join(skillsBase(repo, { create: true }), id);
-    mkdirSync(dir, { recursive: true });
-    const file = join(dir, 'SKILL.md');
-    const existed = existsSync(file);
-    writeFileSync(file, `---\nname: ${yamlLine(s.name || id)}\ndescription: ${yamlLine(s.description)}\n${s.context ? `mia-context: ${yamlLine(s.context)}\n` : ''}---\n\n${String(s.prompt).trim()}\n`);
-    const rel = relPath(repo, file);
-    let r = await git(repo, ['add', '--', rel]);
-    if (r.code !== 0) throw new Error(`git add a échoué : ${r.out}`);
-    if ((await git(repo, ['diff', '--cached', '--quiet', '--', rel])).code === 0) return { path: rel, unchanged: true, skills: listRepoSkills(repo) };
-    r = await git(repo, ['commit', '-m', `${existed ? 'Mise à jour' : 'Ajout'} du skill ${id} (depuis Mia)`, '--', rel]);
-    if (r.code !== 0) throw new Error(`git commit a échoué : ${r.out}`);
-    const push = await git(repo, ['push']);
-    return { path: rel, created: !existed, pushed: push.code === 0, pushError: push.code === 0 ? '' : push.out, skills: listRepoSkills(repo) };
-  }
-  throw new Error(`Opération inconnue : ${req.op}`);
+/** Migration de l'ancien dépôt de skills : adresse du dépôt (origin) et skills qu'il contient. */
+async function legacySkillsRepo(req) {
+  const repo = expandHome(String(req.dir || '').trim());
+  if (!repo || !existsSync(join(repo, '.git'))) throw new Error(`« ${repo || '(vide)'} » n'est pas un clone git.`);
+  const url = await git(repo, ['remote', 'get-url', 'origin']);
+  return { url: url.code === 0 ? url.out.trim() : '', skills: listRepoSkills(repo) };
 }
 
 // ---------- Catalogues partagés (skills, pages, apps) ----------
@@ -720,6 +694,7 @@ async function catalogConfigure(req) {
 }
 
 async function catalogOp(req) {
+  if (req.op === 'legacy-skills') return legacySkillsRepo(req);
   if (req.op === 'sync') return catalogSync(req);
   if (req.op === 'configure') return catalogConfigure(req);
   if (req.op === 'publish') return catalogPublish(req);
@@ -1121,9 +1096,6 @@ function onExtensionMessage(msg) {
   else if (msg.transcribe && worker?.stdin.writable) worker.stdin.write(`${JSON.stringify(msg.transcribe)}\n`);
   else if (msg.tools) tools = msg.tools;
   else if (msg.listSessions) send({ localSessions: engine === 'copilot' ? listLocalSessions() : [] });
-  else if (msg.skills) {
-    skillsOp(msg.skills).then((r) => send({ skillsResult: { ok: true, ...r } }), (e) => send({ skillsResult: { ok: false, error: e.message } }));
-  }
   else if (msg.catalog) {
     catalogOp(msg.catalog).then((r) => send({ catalogResult: { ok: true, ...r } }), (e) => send({ catalogResult: { ok: false, error: e.message } }));
   }

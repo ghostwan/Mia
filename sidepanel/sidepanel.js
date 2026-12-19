@@ -10,7 +10,7 @@ import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } 
 import { getAllSkills, skillPrompt, todoSources, builtinSkill } from '../lib/skills.js';
 import { icon, skillIcon } from './icons.js';
 import { mountDictation } from './dictate.js';
-import { refreshRepoSkillsIfStale } from '../lib/skillsrepo.js';
+import { migrateSkillsRepo } from '../lib/catalog.js';
 import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
 import { favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
 import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
@@ -2701,8 +2701,8 @@ chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
   const { pending } = await chrome.storage.session.get('pending');
   await consumePending(pending);
   input.focus();
-  // Dépôt de skills : relu en arrière-plan si le cache date (le changement de « repoSkills » recharge la liste).
-  refreshRepoSkillsIfStale(state.settings).catch(() => {});
+  // Ancien dépôt de skills : devient un catalogue, ses skills des skills perso (le changement recharge la liste).
+  migrateSkillsRepo(state.settings).catch(() => {});
 })();
 
 $('btn-todo').addEventListener('click', async () => {

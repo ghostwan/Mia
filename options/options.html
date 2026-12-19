@@ -688,17 +688,6 @@
         </div>
       </div>
 
-      <h3>Dépôt de skills partagé avec Copilot</h3>
-      <p class="hint">Un dépôt git <b>privé</b>, cloné sur cet ordinateur : un dossier par skill avec son <code>SKILL.md</code>
-        (dans <code>.github/skills/</code>, sinon <code>skills/</code>, sinon à la racine). Mia lit ces skills (<code>/nom</code>, icône livre)
-        et peut en créer ou en modifier : chaque écriture est un commit + push, après votre validation. Vos clients Copilot lisent le même dépôt
-        (CLI : dossier de skills ; github.com et mobile : un Copilot Space qui inclut le dépôt). Passe par l'hôte natif et vos identifiants git :
-        Mia ne manipule aucun jeton GitHub. Ordre de priorité : skills ci-dessus, puis dépôt, puis skills intégrés.</p>
-      <label>Dossier du clone local
-        <span class="row"><input id="skills-repo-dir" placeholder="~/dev/mes-skills" spellcheck="false"><button id="skills-repo-pull">Mettre à jour (git pull)</button></span>
-        <span id="skills-repo-result" class="hint"></span>
-      </label>
-      <ul id="repo-skills" class="list"></ul>
       <details>
         <summary>Skills intégrés</summary>
         <ul id="builtin" class="list"></ul>

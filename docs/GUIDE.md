@@ -271,30 +271,12 @@ pour qu'il fasse 3 puces ». Mia lit le skill (perso ou intégré), montre la ve
 modifiable et n'enregistre qu'après validation. Le résultat est un **skill perso**, synchronisé avec les autres
 réglages. Modifier un **skill intégré** crée un skill perso du même nom qui le remplace : il apparaît
 « modifié » dans *Mémoire & skills → Skills intégrés*, avec « Rétablir l'original ». Mia peut aussi supprimer
-un skill perso (après validation). Le dépôt de skills n'est utilisé que si vous le demandez.
+un skill perso (après validation).
 
-Sans passer par le chat : *Réglages → Mémoire & skills*, bouton **Modifier** sur un skill perso, un skill intégré
-ou un skill du dépôt. Le formulaire du bas se remplit (nom, description, consignes, contexte) ; l'identifiant
+Sans passer par le chat : *Réglages → Mémoire & skills*, bouton **Modifier** sur un skill perso ou un skill
+intégré. Le formulaire du bas se remplit (nom, description, consignes, contexte) ; l'identifiant
 (`/nom`) ne change pas. **Enregistrer les modifications** le met à jour, **Annuler** n'enregistre rien. Un skill
-intégré modifié devient une version perso qui le remplace (« Rétablir l'original » la retire) ; un skill du dépôt
-est réécrit dans son `SKILL.md`, puis commit et push après confirmation.
-
-### Dépôt de skills partagé avec Copilot
-
-Vos skills peuvent vivre dans un **dépôt git privé** (sur votre compte d'entreprise), lu à la fois par Mia
-et par vos clients Copilot. Clonez-le sur l'ordinateur, puis indiquez le dossier du clone dans *Mémoire &
-skills → Dépôt de skills*. Format standard des *agent skills* : un dossier par skill avec un `SKILL.md`
-(en-tête `name` / `description`, puis les consignes), dans `.github/skills/` (sinon `skills/`, sinon la
-racine). Une clé facultative `mia-context` (`tabs`, `history`, `none`) règle le contexte joint par Mia.
-
-- **Lecture** : ces skills apparaissent dans le menu `/` (icône livre). Le panneau fait un `git pull` au plus
-  une fois par heure à son ouverture ; le bouton « Mettre à jour » le fait tout de suite. Priorité : skills
-  créés dans Mia, puis dépôt, puis skills intégrés.
-- **Écriture** : « → Dépôt » sur un skill de Mia, « Modifier » sur un skill du dépôt, ou en demandant au chat de l'enregistrer **dans le dépôt** : Mia
-  montre le `SKILL.md` et attend votre validation, puis fait le commit et le push.
-- **Côté Copilot** : la CLI lit le même dossier (déclarez-le comme dossier de skills, ou liez-le depuis
-  `~/.copilot/skills`) ; sur github.com et mobile, un Copilot Space qui inclut le dépôt.
-- Tout passe par l'hôte natif et vos identifiants git habituels : Mia ne manipule aucun jeton GitHub.
+intégré modifié devient une version perso qui le remplace (« Rétablir l'original » la retire).
 
 ### Partager skills, pages et apps : les catalogues
 
@@ -369,7 +351,10 @@ apps/<id>/app.json           { name, description, static ou start, version, role
 <élément>/screenshots/*.png   facultatif : captures (PNG, JPEG, WebP ; 400 Ko au plus chacune, 6 au plus)
 ```
 
-Les skills d'un catalogue sont aussi lisibles par les clients Copilot (même format que le dépôt de skills).
+Les skills d'un catalogue suivent le format standard des *agent skills* (`SKILL.md`) : la CLI Copilot peut lire
+le dossier `skills/` du clone. L'ancien « Dépôt de skills partagé avec Copilot » des réglages est devenu un
+catalogue : à la mise à jour, le dossier réglé est ajouté comme catalogue (son adresse git) et ses skills sont
+installés comme skills perso, suivis avec leurs nouvelles versions ; un skill perso du même nom est gardé.
 
 ### Mes réunions (`/reunions`)
 
@@ -852,7 +837,7 @@ service (Jira, Confluence, Outlook et Teams, GitLab, BigQuery, Datadog), chacune
 interrupteur. Les réglages d'un service n'apparaissent qu'une fois activé ; un service désactivé retire ses
 outils du chat et ses boutons (publication Confluence, synchronisation Jira…).
 
-Le dépôt de skills et les connecteurs MCP de la CLI Copilot restent disponibles quels que soient les modules. Désactiver un module ne supprime aucune donnée : seuls l'affichage, le prompt
+Les catalogues et les connecteurs MCP de la CLI Copilot restent disponibles quels que soient les modules. Désactiver un module ne supprime aucune donnée : seuls l'affichage, le prompt
 et la palette d'outils changent.
 
 Mise à jour depuis une version précédente : l'ancien interrupteur « Mode Dia » est converti au premier
