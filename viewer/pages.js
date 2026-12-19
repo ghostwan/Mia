@@ -2,7 +2,7 @@
 import { getPages, deletePage } from '../lib/storage.js';
 import { fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
-import { downloadPage, askMia, askRecipe } from './common.js';
+import { downloadPage, askMia, askMiaApp, askRecipe } from './common.js';
 import { getSettings } from '../lib/storage.js';
 import { appsEnabled, listApps, openApp, stopApp } from '../lib/apps.js';
 import { shareOn, catalogView, syncCatalogs, catalogsOf } from '../lib/catalog.js';
@@ -169,6 +169,12 @@ function appCard(settings, a) {
     upd.addEventListener('click', () => (inst.state === 'update' ? openUpdateDialog : openConflictDialog)(settings, inst, { onDone: refreshShared }));
     acts.append(upd);
   }
+  // Retoucher avec Mia, comme une page : la demande est pré-remplie dans le panneau.
+  const edit = Object.assign(document.createElement('button'), { title: 'Retoucher avec Mia', className: 'icon-only' });
+  edit.setAttribute('aria-label', 'Retoucher avec Mia');
+  edit.append(icon('pen'));
+  edit.addEventListener('click', () => askMiaApp(a));
+  acts.append(edit);
   if (shareOn(settings) && !a.problem) {
     const share = Object.assign(document.createElement('button'), { title: 'Partager', className: 'icon-only' });
     share.setAttribute('aria-label', 'Partager');

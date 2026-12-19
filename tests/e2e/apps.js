@@ -52,6 +52,9 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   await pages.waitForSelector('#apps-grid .app');
   console.log('mes pages: section', await pages.isVisible('#apps-sec'), '| arrêtée', /Arrêtée/.test(await pages.textContent('#apps-grid .app .state')));
   await pages.screenshot({ path: shot('apps-pages.png') });
+  await pages.click('#apps-grid .app button[aria-label="Retoucher avec Mia"]');
+  const pend = await sw.evaluate(() => new Promise((r) => { const t = Date.now(); (function poll() { chrome.storage.session.get('pending').then(({ pending }) => (pending || Date.now() - t > 3000 ? r(pending) : setTimeout(poll, 100))); })(); }));
+  console.log('   retoucher avec Mia: demande pré-remplie, non envoyée', /Retouche mon app « Démo » \(id demo\)/.test(pend?.text || '') && pend.autoSend === false);
   const [tab] = await Promise.all([ctx.waitForEvent('page'), pages.click('#apps-grid .app button:has-text("Ouvrir")')]);
   await tab.waitForLoadState();
   console.log('   ouvrir: serveur lancé et onglet ouvert', tab.url() === `http://localhost:${port}/`, '| contenu', (await tab.textContent('body')).includes('DEMO_OK'));

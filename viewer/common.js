@@ -27,6 +27,15 @@ export function askMia(page) {
   } });
 }
 
+/** App locale : retouche par Mia (read_app → update_app, validée dans la carte) ; demande pré-remplie, non envoyée. */
+export function askMiaApp(app) {
+  openSidePanel(windowId); // avant tout await, dans le geste de l'utilisateur
+  chrome.storage.session.set({ pending: {
+    id: crypto.randomUUID(), ...(windowId !== null ? { windowId } : {}), mode: 'global', fresh: false, autoSend: false,
+    text: `Retouche mon app « ${app.name} » (id ${app.id}) : `,
+  } });
+}
+
 /** Page reçue d'un catalogue : la refaire avec ses propres données, d'après sa recette (demande pré-remplie, non envoyée). */
 export function askRecipe(page) {
   openSidePanel(windowId);

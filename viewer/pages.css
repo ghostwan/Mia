@@ -32,16 +32,16 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 @media (prefers-color-scheme: dark) { .ext { background: #3d2a14; color: #ffb86b; } }
 /* Applications locales (expérimental) : sites avec serveur, lancés par l'hôte natif. */
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 10px; font-weight: 600; }
-#apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; margin-bottom: 26px; }
-.app { display: flex; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+#apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 12px; margin-bottom: 26px; }
+.app { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .app > svg.i { width: 26px; height: 26px; color: var(--accent); }
-.app .info { padding: 0; flex: 1; }
+.app .info { padding: 0; flex: 1 1 150px; }
 .app .info { min-width: 0; }
 .app .state { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 .app .dot.on { background: #1f9d55; }
 .app .dot.warn { background: #d9822b; }
-.app .acts { display: flex; gap: 6px; flex: none; }
+.app .acts { display: flex; gap: 6px; flex: none; margin-left: auto; } /* étroit : passent sous le nom */
 .app .acts button { padding: 5px 10px; }
 .app.err .state { color: var(--danger); }
 .app .acts a { color: var(--accent); font-size: 13px; }
