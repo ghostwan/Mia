@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Réglages : un souvenir ou un élément de liste contenant un lien très long passe à la ligne au lieu de déborder du panneau.
 - Réglages → Mémoire & skills : « Importer un fichier » ou « Importer un dossier » reprend des skills de votre disque (SKILL.md, format partagé avec Copilot), avec un aperçu avant de les enregistrer.
 - « Mes pages » : bouton « Retoucher avec Mia » sur les applications locales, comme sur les pages.
 - Le dépôt de skills partagé avec Copilot devient un catalogue : à la mise à jour, il est ajouté à vos catalogues et ses skills sont installés comme skills perso, avec leurs mises à jour. Le réglage « Dépôt de skills » disparaît.

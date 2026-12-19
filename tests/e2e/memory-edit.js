@@ -13,6 +13,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
       { id: 'a', text: 'Je préfère des réponses en trois puces.', ts: 1 },
       { id: 'b', text: 'Mon équipe s’appelle Orion.', ts: 2 },
       { id: 'c', text: 'Souvenir à oublier.', ts: 3 },
+      { id: 'd', text: `Mon calendrier est https://exemple.test/agenda/?cle=${'0123456789abcdef'.repeat(8)}`, ts: 4 },
     ] }));
     const errors = [];
     const opt = await ctx.newPage(); opt.on('pageerror', (e) => errors.push(e.message));
@@ -37,7 +38,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     await opt.waitForSelector(row('six personnes'));
     let list = await stored();
     const b = list.find((m) => m.id === 'b');
-    check('Entrée : texte modifié, identifiant, date et ordre gardés :', b?.text === 'Mon équipe s’appelle Orion, six personnes.' && b.ts === 2 && list.map((m) => m.id).join() === 'a,b,c');
+    check('Entrée : texte modifié, identifiant, date et ordre gardés :', b?.text === 'Mon équipe s’appelle Orion, six personnes.' && b.ts === 2 && list.map((m) => m.id).join() === 'a,b,c,d');
 
     // Échap renonce, Annuler aussi.
     await opt.click(`${row('trois puces')} button:has-text("Modifier")`);
@@ -55,7 +56,16 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     await opt.click('#memories button:has-text("Enregistrer")');
     await opt.waitForFunction(() => !document.querySelector('#memories textarea'));
     list = await stored();
-    check('texte vidé : souvenir oublié :', list.length === 2 && !list.some((m) => m.id === 'c'));
+    check('texte vidé : souvenir oublié :', list.length === 3 && !list.some((m) => m.id === 'c'));
+    // Lien long sans espace : il passe à la ligne au lieu de déborder du panneau.
+    for (const w of [380, 470, 1000]) {
+      await opt.setViewportSize({ width: w, height: 800 });
+      check(`${w} px : lien long sans débordement :`, await opt.evaluate(() => {
+        const li = [...document.querySelectorAll('#memories li')].find((x) => x.textContent.includes('exemple.test'));
+        const span = li.querySelector('span'), btn = li.querySelector('button');
+        return span.scrollWidth <= span.clientWidth + 1 && btn.getBoundingClientRect().right <= li.getBoundingClientRect().right + 1 && document.documentElement.scrollWidth <= innerWidth;
+      }));
+    }
     check('aucune erreur :', !errors.length);
     if (errors.length) console.log(errors);
   } finally {
