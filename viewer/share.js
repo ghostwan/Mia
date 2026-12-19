@@ -455,9 +455,14 @@ export function shareChip(inst) {
   if (!inst) return null;
   const maj = inst.state === 'update' || inst.state === 'conflict';
   const cat = inst.entry?.catalogName || inst.local.source.catalog;
-  const text = maj ? 'MAJ' : inst.state === 'pending' ? 'Proposé' : inst.local.source.version || cat;
-  return h('span', { className: `share-chip${maj ? ' maj' : ''}`, textContent: text, title: `${cat} · ${({ update: 'nouvelle version disponible', conflict: 'modifié chez vous et dans le catalogue', modified: 'modifié chez vous', pinned: 'version épinglée', pending: 'en attente de fusion de votre pull request', orphan: 'retiré du catalogue' })[inst.state] || 'à jour'}` });
+  const mod = inst.state === 'modified';
+  const text = maj ? 'MAJ' : inst.state === 'pending' ? 'Proposé' : mod ? 'Modifié' : inst.local.source.version || cat;
+  return h('span', { className: `share-chip${maj ? ' maj' : mod ? ' mod' : ''}`, textContent: text, title: `${cat} · ${({ update: 'nouvelle version disponible', conflict: 'modifié chez vous et dans le catalogue', modified: 'modifié chez vous depuis sa publication : « Republier » propose la nouvelle version', pinned: 'version épinglée', pending: 'en attente de fusion de votre pull request', orphan: 'retiré du catalogue' })[inst.state] || 'à jour'}` });
 }
+
+/** Modifié chez soi depuis la publication : le bouton Partager devient « Republier » (titre et mise en avant). */
+export const republishes = (inst) => inst?.state === 'modified';
+export const republishTitle = (inst) => `Vous l’avez modifié : republier la nouvelle version dans « ${inst.entry?.catalogName || inst.local.source.catalog} »`;
 
 
 /**

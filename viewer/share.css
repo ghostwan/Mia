@@ -39,7 +39,8 @@ dialog.mia-dlg::backdrop { background: rgba(20, 16, 36, .35); }
 /* Repère d'un élément venu d'un catalogue (version, mise à jour disponible). */
 .share-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; line-height: 1.6; padding: 0 7px; border-radius: 999px; background: var(--soft, #f1ecfe); color: var(--accent, #6d3df5); white-space: nowrap; vertical-align: 1px; }
 .share-chip.maj { background: #ffe9d1; color: #a05200; }
-@media (prefers-color-scheme: dark) { .share-chip.maj { background: #3d2a14; color: #ffb86b; } }
+.share-chip.mod { background: #e3f1ff; color: #0b5cad; }
+@media (prefers-color-scheme: dark) { .share-chip.maj { background: #3d2a14; color: #ffb86b; } .share-chip.mod { background: #12304d; color: #8cc4ff; } }
 /* Tags proposés sous le champ « Tags » : un clic les ajoute. */
 .mia-dlg .dlg-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -4px; }
 .mia-dlg .dlg-tags button { font: inherit; font-size: 11px; line-height: 18px; padding: 0 8px; border: 1px dashed var(--line, #e6e2f0); border-radius: 999px; background: none; color: var(--muted, #6f6b7d); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }

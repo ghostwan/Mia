@@ -35,7 +35,7 @@ import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.j
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
 import { shareOn, catalogsOf, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect, migrateSkillsRepo } from '../lib/catalog.js';
-import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip, openSkillImportDialog } from '../viewer/share.js';
+import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip, openSkillImportDialog, republishes, republishTitle } from '../viewer/share.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -469,7 +469,8 @@ async function renderSkills() {
       row.firstChild.insertBefore(chip, row.firstChild.querySelector('small'));
     }
     if (shareOn(settings)) {
-      const share = el('button', { className: 'small', textContent: 'Partager', title: 'Proposer ce skill à un catalogue (pull request) ou l’exporter en fichier .mia' });
+      const again = republishes(inst);
+      const share = el('button', { className: again ? 'small primary' : 'small', textContent: again ? 'Republier' : 'Partager', title: again ? republishTitle(inst) : 'Proposer ce skill à un catalogue (pull request) ou l’exporter en fichier .mia' });
       share.addEventListener('click', () => openShareDialog(settings, { type: 'skill', id: s.id, name: s.name || s.id, data: s, source: s.source || null }, { onDone: renderSkills }));
       row.insertBefore(share, row.lastChild);
     }

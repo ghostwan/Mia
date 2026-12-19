@@ -2,7 +2,7 @@
 // une page), nouvelle version avec changelog et mise à jour, modification des deux côtés fusionnée avec Mia (faux
 // modèle), partage d'un skill (branche poussée), données sensibles bloquantes, outils du chat, désactivation.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp } = require('../lib');
+const { EXT, ID, tmp, shot } = require('../lib');
 const { execFileSync } = require('child_process');
 const http = require('http');
 const fs = require('fs');
@@ -191,7 +191,9 @@ const server = http.createServer((req, res) => {
   // Partage depuis les réglages : branche poussée, sans toucher à main.
   await opt.reload();
   await opt.waitForSelector('#skills li:has-text("/retro") button:has-text("Partager")');
-  check('repère de version sur le skill installé', (await opt.textContent('#skills li:has-text("/standup")')).includes('1.4.0'));
+  // standup, fusionné, diffère de la version du catalogue : repère « Modifié » et « Republier » à la place de « Partager ».
+  const standupRow = await opt.textContent('#skills li:has-text("/standup")');
+  check('skill modifié depuis sa publication : repère « Modifié » et bouton « Republier »', standupRow.includes('Modifié') && standupRow.includes('Republier') && !standupRow.includes('Partager'));
   await opt.click('#skills li:has-text("/retro") button:has-text("Partager")');
   await opt.waitForSelector('dialog.mia-dlg');
   check('aperçu exact du SKILL.md', (await opt.textContent('dialog.mia-dlg pre')).includes('Anime la rétrospective.'));
@@ -253,10 +255,20 @@ const server = http.createServer((req, res) => {
   check('pas en attente de fusion', !(await store('customSkills')).find((x) => x.id === 'bilan').source?.pending);
   await opt.click('dialog.mia-dlg .dlg-head button');
 
+  // App installée puis retouchée sur le disque : « Republier » à la place de l'icône Partager.
+  fs.writeFileSync(path.join(home, '.mia/applications/local/suivi/index.html'), '<h1>APP_SUIVI v2</h1>');
   // « Mes pages » : bouton Partager, lien vers le catalogue.
   const gallery = await ctx.newPage(); gallery.on('pageerror', (e) => errors.push(e.message));
   await gallery.goto(`chrome-extension://${ID}/viewer/pages.html`);
   await gallery.waitForSelector('#catalog:not([hidden])');
+  await gallery.waitForSelector('.app:has-text("Suivi") button.republish', { timeout: 20000 });
+  check('app retouchée : repère « Modifié » et bouton « Republier »', /Modifié/.test(await gallery.textContent('.app:has-text("Suivi")')) && (await gallery.textContent('.app:has-text("Suivi") button.republish')).includes('Republier'));
+  for (const w of [380, 470]) {
+    await gallery.setViewportSize({ width: w, height: 900 });
+    check(`${w} px : carte d'app avec « Republier » sans débordement`, await gallery.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.app')].every((a) => a.scrollWidth <= a.clientWidth + 1)));
+    await gallery.locator('.app:has-text("Suivi")').screenshot({ path: shot(`catalog-republish-${w}.png`) });
+  }
+  await gallery.setViewportSize({ width: 1100, height: 900 });
   check('Mes pages : lien Catalogue et bouton Partager', !!(await gallery.$('.card .tools button[aria-label="Partager"]')));
   check('page du catalogue : « Refaire avec mes données »', !!(await gallery.$('.card .tools button[aria-label="Refaire avec mes données"]')));
 
@@ -266,11 +278,13 @@ const server = http.createServer((req, res) => {
     const s = await getSettings();
     const k = await getToolkit(s);
     const none = await getToolkit({ ...s, share: { ...s.share, enabled: false } });
-    return { names: k.names.filter((n) => n.startsWith('catalog_')), confirm: !!k.confirmation('catalog_share') && !!k.confirmation('catalog_install'), off: none.names.some((n) => n.startsWith('catalog_')), search: await k.run('catalog_search', { query: 'standup' }) };
+    const saved = await k.run('skill_save', { id: 'standup', name: 'Standup', prompt: 'Résume en 3 puces.\nTermine par les absences du jour.\nSans jargon.' });
+    return { names: k.names.filter((n) => n.startsWith('catalog_')), confirm: !!k.confirmation('catalog_share') && !!k.confirmation('catalog_install'), off: none.names.some((n) => n.startsWith('catalog_')), search: await k.run('catalog_search', { query: 'standup' }), saved };
   });
   check('outils catalog_search / install / share, écriture validée', kit.names.join(',') === 'catalog_search,catalog_install,catalog_share' && kit.confirm);
   check('recherche : version et état', kit.search.includes('/standup') && kit.search.includes('1.4.0'));
   check('partage désactivé : aucun outil', !kit.off);
+  check('chat : skill partagé retouché, Mia propose de le republier', /partagé dans le catalogue/.test(kit.saved) && /catalog_share, type skill, id standup/.test(kit.saved));
 
   // Désactivation : plus de bouton ni de lien.
   await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, share: { ...settings.share, enabled: false } } })));

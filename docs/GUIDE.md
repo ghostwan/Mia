@@ -335,8 +335,11 @@ Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à déc
 - **Modifié des deux côtés** (votre copie et le catalogue) : *Garder la mienne* (cette version n'est plus
   proposée, la suivante le sera), *Prendre la leur* (votre version est remplacée), *Fusionner avec Mia* (Mia
   reprend tel quel ce qui n'a changé que d'un côté, fusionne le reste par le modèle et vous montre le résultat,
-  modifiable, avant de l'enregistrer) ou *Proposer ma version* (pull request vers le catalogue). Une copie
-  modifiée peut aussi être proposée à tout moment.
+  modifiable, avant de l'enregistrer) ou *Proposer ma version* (pull request vers le catalogue).
+- **Modifié chez vous** depuis sa publication (skill, page ou app, retouché à la main ou avec Mia) : repère
+  bleu **Modifié**, et le bouton Partager devient **Republier** (skill dans les réglages, page ou app dans
+  « Mes pages ») pour envoyer la nouvelle version au même catalogue. Quand vous retouchez un élément partagé
+  dans le chat, Mia propose aussi de le republier, sans le faire avant votre accord.
 - **Après fusion de votre pull request**, l'élément partagé est suivi comme les autres (repère « Proposé »
   jusque-là).
 - **Dans le chat** : « qu'est-ce que l'équipe a comme skill de rétro ? » (recherche dans les catalogues),

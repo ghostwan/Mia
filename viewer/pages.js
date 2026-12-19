@@ -6,7 +6,7 @@ import { downloadPage, askMia, askMiaApp, askRecipe } from './common.js';
 import { getSettings } from '../lib/storage.js';
 import { appsEnabled, listApps, openApp, stopApp } from '../lib/apps.js';
 import { shareOn, catalogView, syncCatalogs, catalogsOf } from '../lib/catalog.js';
-import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip } from './share.js';
+import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip, republishes, republishTitle } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -63,7 +63,7 @@ function card(page) {
   if (inst) info.querySelector('.date').append(shareChip(inst));
   tools.append(
     ...(inst && ['update', 'conflict'].includes(inst.state) ? [toolButton('refresh', inst.state === 'update' ? 'Mettre à jour depuis le catalogue' : 'Modifiée ici et dans le catalogue : résoudre', () => (inst.state === 'update' ? openUpdateDialog : openConflictDialog)(shareSettings, inst, { onDone: refreshShared }))] : []),
-    ...(shareSettings && shareOn(shareSettings) ? [toolButton('share', 'Partager', () => openShareDialog(shareSettings, { type: 'page', id: page.id, name: page.title, data: page, source: page.source || null }, { onDone: refreshShared }))] : []),
+    ...(shareSettings && shareOn(shareSettings) ? [toolButton('share', republishes(inst) ? republishTitle(inst) : 'Partager', () => openShareDialog(shareSettings, { type: 'page', id: page.id, name: page.title, data: page, source: page.source || null }, { onDone: refreshShared }), republishes(inst) ? 'republish' : '')] : []),
     ...(page.recipe ? [toolButton('sparkles', 'Refaire avec mes données', () => askRecipe(page))] : []),
     toolButton('pen', 'Retoucher avec Mia', () => askMia(page)),
     toolButton('download', 'Télécharger en .html', () => downloadPage(page)),
@@ -176,9 +176,10 @@ function appCard(settings, a) {
   edit.addEventListener('click', () => askMiaApp(a));
   acts.append(edit);
   if (shareOn(settings) && !a.problem) {
-    const share = Object.assign(document.createElement('button'), { title: 'Partager', className: 'icon-only' });
-    share.setAttribute('aria-label', 'Partager');
-    share.append(icon('share'));
+    const again = republishes(inst);
+    const share = Object.assign(document.createElement('button'), { title: again ? republishTitle(inst) : 'Partager', className: again ? 'republish' : 'icon-only' });
+    share.setAttribute('aria-label', again ? 'Republier' : 'Partager');
+    share.append(icon('share'), ...(again ? ['Republier'] : []));
     share.addEventListener('click', () => openShareDialog(settings, { type: 'app', id: a.id, name: a.name, data: a, source: a.source || null }, { onDone: refreshShared }));
     acts.append(share);
   }

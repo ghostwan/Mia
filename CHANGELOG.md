@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Catalogues : un skill, une page ou une app partagé que vous avez modifié porte le repère « Modifié » et un bouton « Republier » ; après une retouche dans le chat, Mia propose de republier la nouvelle version.
 - Applications locales : pour retoucher une app, l'agent (Claude Code, Copilot) va droit à son dossier et passe par les outils de Mia, avec l'aperçu à valider ; il ne fouille plus le disque et ne modifie plus une ancienne copie dans le dépôt mia-data.
 - Réglages : un souvenir ou un élément de liste contenant un lien très long passe à la ligne au lieu de déborder du panneau.
 - Réglages → Mémoire & skills : « Importer un fichier » ou « Importer un dossier » reprend des skills de votre disque (SKILL.md, format partagé avec Copilot), avec un aperçu avant de les enregistrer.
