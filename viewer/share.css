@@ -45,3 +45,28 @@ dialog.mia-dlg::backdrop { background: rgba(20, 16, 36, .35); }
 .mia-dlg .dlg-tags button { font: inherit; font-size: 11px; line-height: 18px; padding: 0 8px; border: 1px dashed var(--line, #e6e2f0); border-radius: 999px; background: none; color: var(--muted, #6f6b7d); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
 .mia-dlg .dlg-tags svg { width: 12px; height: 12px; }
 .mia-dlg .dlg-tags button:hover { color: var(--text, #1c1b22); border-style: solid; }
+/* Fiche d'un élément du catalogue. */
+.mia-dlg .dlg-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mia-dlg .dlg-chips span { font-size: 11px; line-height: 17px; border: 1px solid var(--line, #e6e2f0); border-radius: 999px; padding: 0 7px; color: var(--muted, #6f6b7d); }
+.mia-dlg .dlg-chips .tag { border-color: transparent; color: var(--accent, #6d3df5); background: var(--soft, #f1ecfe); }
+.mia-dlg .dlg-readme { font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.mia-dlg .dlg-readme > :first-child { margin-top: 0; }
+.mia-dlg .dlg-readme > :last-child { margin-bottom: 0; }
+.mia-dlg .dlg-readme h1, .mia-dlg .dlg-readme h2, .mia-dlg .dlg-readme h3 { font-size: 15px; margin: 12px 0 4px; }
+.mia-dlg .dlg-readme ul, .mia-dlg .dlg-readme ol { padding-left: 20px; margin: 4px 0; }
+.mia-dlg .dlg-readme pre { max-height: 160px; }
+.mia-dlg .dlg-readme .code-head { display: none; }
+.mia-dlg .dlg-shots { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.mia-dlg .dlg-shots img { height: 150px; max-width: 100%; object-fit: contain; border: 1px solid var(--line, #e6e2f0); border-radius: 8px; cursor: zoom-in; flex: none; background: #fff; }
+.mia-dlg .dlg-shots.zoom { flex-direction: column; overflow: visible; }
+.mia-dlg .dlg-shots.zoom img { height: auto; width: 100%; cursor: zoom-out; }
+.mia-dlg .dlg-thumb { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line, #e6e2f0); border-radius: 8px; background: #fff; }
+.mia-dlg .dlg-thumb iframe { position: absolute; top: 0; left: 0; width: 200%; height: 200%; border: 0; transform: scale(.5); transform-origin: 0 0; }
+.mia-dlg .dlg-foot .acts { display: flex; gap: 8px; align-items: center; }
+.mia-dlg .dlg-foot .acts .done { color: var(--muted, #6f6b7d); font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
+.mia-dlg .dlg-foot .acts .done svg { width: 14px; height: 14px; }
+.mia-dlg .dlg-shot-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mia-dlg .dlg-shot-pick figure { position: relative; margin: 0; }
+.mia-dlg .dlg-shot-pick img { height: 56px; border: 1px solid var(--line, #e6e2f0); border-radius: 6px; display: block; }
+.mia-dlg .dlg-shot-pick figure button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.mia-dlg .dlg-shot-pick figure button svg { width: 12px; height: 12px; }

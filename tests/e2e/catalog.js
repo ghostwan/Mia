@@ -45,6 +45,9 @@ const server = http.createServer((req, res) => {
   const skillMd = (ver, body) => `---\nname: "Standup"\ndescription: "Point du matin"\nmia-version: "${ver}"\nmia-roles: "PM"\nmia-tags: "réunions"\n---\n\n${body}\n`;
   put('mia-catalog.json', JSON.stringify({ name: 'Équipe', roles: ['PM', 'Dev'], tags: ['réunions', 'Jira'] }));
   put('.github/skills/standup/SKILL.md', skillMd('1.2.0', 'Résume en 3 puces.'));
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  put('.github/skills/standup/README.md', '# Standup\n\nPrépare le **point du matin** en trois puces.\n');
+  put('.github/skills/standup/screenshots/exemple.png', PNG);
   put('.github/skills/revue/SKILL.md', '---\nname: "Revue"\ndescription: "Relire une PR"\nmia-roles: "Dev"\nmia-tags: "code"\n---\n\nRelis la PR.\n');
   put('pages/comparatif/page.json', JSON.stringify({ title: 'Comparatif', summary: 'Trois offres', recipe: 'Compare les offres ouvertes', roles: ['PM'] }));
   put('pages/comparatif/page.html', '<h1>COMPARATIF_PARTAGE</h1>');
@@ -104,17 +107,32 @@ const server = http.createServer((req, res) => {
   await page.waitForFunction(() => document.querySelectorAll('#items .item').length === 3);
   check('filtre métier PM : la revue (Dev) masquée', !(await page.textContent('#items')).includes('/revue'));
   check('métier retenu comme filtre par défaut', (await store('settings')).share.role === 'PM');
-  await page.click('.item:has-text("/standup") button:has-text("Installer")');
+  // Clic sur la carte : la fiche (descriptif rendu, capture, consignes), d'où l'on installe.
+  await page.click('.item:has-text("/standup") .desc');
   await page.waitForSelector('dialog.mia-dlg button.primary:not([disabled])');
+  check('fiche : descriptif rendu en Markdown', (await page.textContent('dialog.mia-dlg .dlg-readme strong')) === 'point du matin');
+  await page.waitForSelector('dialog.mia-dlg .dlg-shots img');
+  check('fiche : capture affichée', (await page.$$('dialog.mia-dlg .dlg-shots img')).length === 1);
   check('installation : consignes montrées', (await page.textContent('dialog.mia-dlg')).includes('Résume en 3 puces.'));
   await page.click('dialog.mia-dlg button.primary');
   await page.waitForFunction(() => /Installé/.test(document.querySelector('dialog.mia-dlg .dlg-status')?.textContent || ''));
   let skill = (await store('customSkills')).find((s) => s.id === 'standup');
   check('skill installé avec sa provenance', skill?.prompt === 'Résume en 3 puces.' && skill.source?.catalog === 'equipe' && skill.source.version === '1.2.0' && /^[0-9a-f]{40}$/.test(skill.source.tree));
   await page.click('dialog.mia-dlg .dlg-head button');
+  await page.waitForFunction(() => !document.querySelector('dialog.mia-dlg'));
+  await page.click('#items .item:has-text("/standup") .desc');
+  await page.waitForSelector('dialog.mia-dlg .dlg-foot .acts');
+  check('fiche d’un élément installé : son état au pied', /À jour/.test(await page.textContent('dialog.mia-dlg .dlg-foot')));
+  await page.click('dialog.mia-dlg .dlg-head button');
   await page.click('.item:has-text("Comparatif") button:has-text("Installer")');
   await page.waitForSelector('dialog.mia-dlg button.primary:not([disabled])');
   check('page : recette montrée', (await page.textContent('dialog.mia-dlg')).includes('Compare les offres ouvertes'));
+  let shown = false;
+  for (let i = 0; i < 50 && !shown; i++) {
+    for (const f of page.frames()) if (f.url().includes('sandbox.html')) shown ||= await f.evaluate(() => document.body.textContent.includes('COMPARATIF_PARTAGE')).catch(() => false);
+    if (!shown) await page.waitForTimeout(100);
+  }
+  check('page : aperçu vivant dans la fiche', shown);
   await page.click('dialog.mia-dlg button.primary');
   await page.waitForFunction(() => /Installé/.test(document.querySelector('dialog.mia-dlg .dlg-status')?.textContent || ''));
   const pages = await store('pages');
@@ -183,6 +201,11 @@ const server = http.createServer((req, res) => {
   await opt.waitForFunction(() => /mia-tags: "Jira"/.test(document.querySelector('dialog.mia-dlg pre')?.textContent || ''));
   check('tag ajouté d’un clic, écrit dans le SKILL.md', !(await opt.textContent('dialog.mia-dlg .dlg-tags')).includes('Jira'));
   await opt.fill('dialog.mia-dlg input[maxlength="120"]', 'Un skill pour animer la rétro');
+  await opt.fill('dialog.mia-dlg textarea[placeholder^="Facultatif (Markdown)"]', '# Rétro\n\nAnime une rétro en 30 minutes.');
+  await opt.setInputFiles('dialog.mia-dlg .dlg-shot-pick input[type=file]', { name: 'retro.png', mimeType: 'image/png', buffer: PNG });
+  await opt.waitForSelector('dialog.mia-dlg .dlg-shot-pick figure img');
+  const shareText = await opt.textContent('dialog.mia-dlg');
+  check('partage : descriptif et capture dans ce qui sera écrit', shareText.includes('===== README.md') && shareText.includes('screenshots/capture-1.webp') && shareText.includes('données personnelles'));
   await opt.click('dialog.mia-dlg button:has-text("Proposer au catalogue")');
   await opt.waitForFunction(() => /^[✓✗]/.test(document.querySelector('dialog.mia-dlg .dlg-status')?.textContent || ''), null, { timeout: 30000 });
   console.log('  ', await opt.textContent('dialog.mia-dlg .dlg-status'));
@@ -191,6 +214,8 @@ const server = http.createServer((req, res) => {
   check('branche mia/skill-retro-… poussée', !!branch);
   check('commit : « ce qui change » en titre', branch && sh(remote, 'log', '-1', '--format=%s', branch) === 'Un skill pour animer la rétro');
   check('main intacte', !sh(remote, 'ls-tree', '-r', '--name-only', 'main').includes('retro'));
+  const tree = branch ? sh(remote, 'ls-tree', '-r', '--name-only', branch) : '';
+  check('descriptif et capture poussés', tree.includes('.github/skills/retro/README.md') && tree.includes('.github/skills/retro/screenshots/capture-1.webp'));
   const retro = (await store('customSkills')).find((s) => s.id === 'retro');
   check('skill partagé : en attente de fusion', retro.source?.pending === true && retro.source.catalog === 'equipe');
   await opt.click('dialog.mia-dlg .dlg-head button');

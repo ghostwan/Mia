@@ -25,6 +25,10 @@ put('pages/comparatif/page.json', JSON.stringify({ title: 'Comparatif', summary:
 put('pages/comparatif/page.html', '<h1>Comparatif</h1>');
 put('apps/suivi/app.json', JSON.stringify({ name: 'Suivi', description: 'Suivi d’équipe', static: true, version: '0.1.0' }));
 put('apps/suivi/index.html', '<h1>Suivi</h1>');
+put('apps/suivi/README.md', '# Suivi\n\nTableau de suivi de l’équipe.\n');
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+put('apps/suivi/screenshots/1-accueil.png', PNG);
+put('apps/suivi/screenshots/notes.txt', 'pas une image');
 sh(seed, 'add', '-A'); sh(seed, ...ident, 'commit', '-qm', 'Catalogue initial'); sh(seed, 'push', '-q', 'origin', 'main');
 const first = sh(seed, 'rev-parse', 'HEAD');
 put('.github/skills/standup/SKILL.md', '---\nname: "Standup"\ndescription: "Point du matin"\nmia-version: "1.3.0"\nmia-roles: "PM, Team lead"\nmia-tags: "réunions"\n---\n\nRésume en 3 puces.\nAjoute les tickets bloqués.\n');
@@ -63,6 +67,13 @@ assert.deepStrictEqual(skill.tags, ['réunions']);
 assert.deepStrictEqual(r.manifest.tags, ['réunions', 'Jira']);
 assert.deepStrictEqual(by['page:comparatif'].tags, ['achats']);
 assert.deepStrictEqual(by['app:suivi'].tags, [], 'sans tag : liste vide');
+assert.ok(by['app:suivi'].readme.includes('Tableau de suivi'), 'descriptif (README.md) lu');
+assert.deepStrictEqual(by['app:suivi'].shots, ['1-accueil.png'], 'captures : images seulement');
+assert.ok(!by['skill:standup'].readme && !by['skill:standup'].shots, 'sans descriptif ni capture');
+let media = await call({ op: 'media', id: 'equipe', type: 'app', item: 'suivi' });
+assert.ok(media.ok, media.error);
+assert.deepStrictEqual(media.shots.map((x) => [x.path, x.mime]), [['screenshots/1-accueil.png', 'image/png']]);
+assert.ok(Buffer.from(media.shots[0].base64, 'base64').equals(PNG), 'capture rendue à l’octet près');
 assert.ok(skill.prompt.includes('tickets bloqués'));
 assert.strictEqual(skill.author, 'Alice');
 assert.ok(/^[0-9a-f]{40}$/.test(skill.commit) && /^[0-9a-f]{40}$/.test(skill.tree), 'commit et arbre');
@@ -103,6 +114,16 @@ r = await call({ op: 'list', id: 'equipe' });
 assert.ok(!r.items.some((i) => i.id === 'retro'), 'le clone revient sur la branche principale');
 r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'skill', item: 'standup', branch: 'mia/skill-standup-2', files: [{ path: 'SKILL.md', content: '---\nname: "Standup"\ndescription: "Point du matin"\nmia-version: "1.3.0"\nmia-roles: "PM, Team lead"\nmia-tags: "réunions"\n---\n\nRésume en 3 puces.\nAjoute les tickets bloqués.\n' }] });
 assert.ok(r.ok && r.unchanged, 'rien de changé : pas de branche');
+r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'app', item: 'suivi', branch: 'mia/x', files: [{ path: 'evil.sh', base64: 'eA==' }] });
+assert.ok(!r.ok && /binaire refusé/.test(r.error), 'binaire hors des captures refusé');
+// Repartager l'app en renvoyant sa capture telle quelle et un descriptif modifié.
+r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'app', item: 'suivi', branch: 'mia/app-suivi-2', files: [
+  { path: 'app.json', content: JSON.stringify({ name: 'Suivi', description: 'Suivi d’équipe', static: true, version: '0.1.0' }) },
+  { path: 'index.html', content: '<h1>Suivi</h1>' }, { path: 'README.md', content: '# Suivi\n\nNouveau descriptif.\n' },
+  { path: 'screenshots/1-accueil.png', base64: media.shots[0].base64 }] });
+assert.ok(r.ok && !r.unchanged, r.error);
+assert.ok(sh(remote, 'ls-tree', '-r', '--name-only', 'mia/app-suivi-2').includes('apps/suivi/screenshots/1-accueil.png'), 'capture poussée');
+assert.ok(execFileSync('git', ['show', 'mia/app-suivi-2:apps/suivi/screenshots/1-accueil.png'], { cwd: remote }).equals(PNG), 'capture identique');
 r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'app', item: 'suivi', branch: 'mia/x', files: [{ path: '../evade.txt', content: 'x' }] });
 assert.ok(!r.ok && /refusé/.test(r.error), 'chemin qui sort du dossier refusé');
 r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'app', item: 'suivi', branch: 'main', files: [{ path: 'a.txt', content: 'x' }] });

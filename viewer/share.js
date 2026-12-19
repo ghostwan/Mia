@@ -3,8 +3,9 @@
 // proposer ma version). Utilisées par « Mes pages », le catalogue et les réglages. Styles : viewer/share.css.
 import { icon } from '../sidepanel/icons.js';
 import { TYPES, TYPE_WORDS, catalogsOf, cachedCatalogs, shareItem, forkedFrom, installItem, updateSource,
-  changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, fits, miaVersion, localData } from '../lib/catalog.js';
-import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel, tagList } from '../lib/catalogdata.js';
+  changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, getItemShots, fits, miaVersion, localData } from '../lib/catalog.js';
+import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel, tagList, isExtraFile } from '../lib/catalogdata.js';
+import { renderMarkdown } from '../lib/markdown.js';
 const foldTag = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const h = (tag, props = {}, ...kids) => {
@@ -41,12 +42,26 @@ function preview(files, max = 14000) {
   const parts = [];
   for (const f of files) {
     if (left <= 0) { parts.push('[… suite non affichée]'); break; }
-    const text = typeof f.content === 'string' ? f.content : '(fichier binaire ou trop gros : non repris)';
+    const text = typeof f.content === 'string' ? f.content : f.base64 ? '(capture d’écran)' : '(fichier binaire ou trop gros : non repris)';
     const cut = text.length > Math.min(left, 5000) ? `${text.slice(0, Math.min(left, 5000))}\n[… tronqué]` : text;
     left -= cut.length;
     parts.push(files.length > 1 ? `===== ${f.path}\n${cut}` : cut);
   }
   return h('pre', { textContent: parts.join('\n\n') });
+}
+
+/** Image réduite (1600 px de large au plus) en WebP, sous 400 Ko : rend son base64. */
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / bmp.width);
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
+  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  for (const q of [0.85, 0.7, 0.55, 0.4]) {
+    const url = canvas.toDataURL('image/webp', q);
+    const base64 = url.slice(url.indexOf(',') + 1);
+    if (base64.length * 0.75 <= 400_000) return base64;
+  }
+  throw new Error('Capture trop lourde, même réduite : recadrez-la.');
 }
 
 function download(name, text) {
@@ -81,6 +96,36 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
   const tagSugg = h('div', { className: 'dlg-tags' });
   const changesIn = h('input', { maxLength: 120 });
   const recipeIn = h('textarea', { rows: 3, placeholder: 'Ce qu’il faut demander à Mia pour refaire cette page avec ses propres données.' });
+  const readmeIn = h('textarea', { rows: 4, placeholder: 'Facultatif (Markdown) : à quoi il sert, comment s’en servir, ce qu’il faut avant (connecteurs, données)…' });
+  // Captures d'écran : celles du catalogue (reprises telles quelles), plus celles ajoutées (fichier ou collage).
+  let shots = [];
+  let shotsTouched = false;
+  const shotBox = h('div', { className: 'dlg-shot-pick' });
+  const shotFile = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+  const addShot = button('Ajouter une capture', { iconName: 'plus' });
+  addShot.title = 'Image (PNG, JPEG…), ou collez-la (⌘V / Ctrl+V) dans cette fenêtre';
+  addShot.addEventListener('click', () => shotFile.click());
+  const paintShots = () => {
+    shotBox.replaceChildren(...shots.map((sh) => {
+      const del = h('button', { type: 'button', title: 'Retirer cette capture' }, icon('x'));
+      del.addEventListener('click', () => { shots = shots.filter((x) => x !== sh); shotsTouched = true; paintShots(); refresh(); });
+      return h('figure', {}, h('img', { src: `data:${sh.mime};base64,${sh.base64}`, alt: sh.path }), del);
+    }), ...(shots.length < 6 ? [addShot] : []), shotFile);
+  };
+  async function takeImages(list) {
+    for (const f of [...list].filter((x) => x.type.startsWith('image/')).slice(0, 6 - shots.length)) {
+      try {
+        const base64 = await shrinkImage(f);
+        let n = shots.length + 1;
+        while (shots.some((x) => x.path === `screenshots/capture-${n}.webp`)) n++;
+        shots.push({ path: `screenshots/capture-${n}.webp`, mime: 'image/webp', base64 });
+        shotsTouched = true;
+      } catch (e) { d.status(`✗ ${e.message}`, 'err'); }
+    }
+    paintShots();
+    refresh();
+  }
+  shotFile.addEventListener('change', () => { takeImages(shotFile.files); shotFile.value = ''; });
   const findBox = h('div', { className: 'dlg-row', style: 'grid-template-columns: 1fr' });
   const previewBox = h('div');
   let blocked = false;
@@ -104,16 +149,37 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
       rolesIn.value = (entry?.roles || []).join(', ') || settings.share?.role || '';
       tagsIn.value = (entry?.tags || []).join(', ');
       recipeIn.value = recipeIn.value || entry?.recipe || local.data?.summary || '';
+      if (entry) loadExtras(entry);
+      else { extrasFor = ''; extrasReady = true; }
     }
     changesIn.placeholder = entry ? 'Une ligne : ce qui change pour les autres (titre de la pull request)' : 'Une ligne : à quoi il sert (titre de la pull request)';
     const files = toFiles(type, data, meta());
     previewBox.replaceChildren(h('details', { open: type === 'skill' }, h('summary', { textContent: `Ce qui sera écrit dans le dépôt (${files.length} fichier${files.length > 1 ? 's' : ''})` }), preview(files)));
-    const found = privacyFindings(files.map((f) => f.content).join('\n'));
+    const found = privacyFindings(files.filter((f) => typeof f.content === 'string').map((f) => f.content).join('\n'));
+    if (shots.length) found.push({ level: 'warn', text: 'Vérifiez que les captures ne montrent pas de données personnelles ou internes.' });
     blocked = found.some((f) => f.level === 'danger');
     findBox.replaceChildren(...found.map((f) => h('p', { className: `dlg-find ${f.level}`, textContent: f.text })));
     propose.disabled = blocked || !cats.length;
   }
-  const meta = () => ({ version: verIn.value.trim(), roles: rolesIn.value, tags: tagsIn.value, ...(type === 'page' ? { recipe: recipeIn.value.trim() } : {}),
+  // Descriptif et captures déjà dans le catalogue : repris (le dossier de l'élément est réécrit à chaque partage).
+  let extrasFor = '';
+  let extrasReady = false;
+  async function loadExtras(entry) {
+    const key = `${catSel.value}:${entry.id}`;
+    if (extrasFor === key) return;
+    extrasFor = key;
+    extrasReady = false;
+    const [files, list] = await Promise.all([getItemFiles(catSel.value, type, entry.id).catch(() => []), entry.shots?.length ? getItemShots(catSel.value, type, entry.id) : []]);
+    if (extrasFor !== key) return;
+    const readme = files.find((f) => f.path === 'README.md')?.content;
+    if (readme && !readmeIn.value.trim()) readmeIn.value = readme.trim();
+    if (!shotsTouched) shots = list;
+    extrasReady = true;
+    paintShots();
+    refresh();
+  }
+  const meta = () => ({ version: verIn.value.trim(), roles: rolesIn.value, tags: tagsIn.value, // Pas encore relus : undefined, shareItem reprend ceux du catalogue.
+    readme: extrasReady || readmeIn.value.trim() ? readmeIn.value : undefined, shots: extrasReady || shotsTouched ? shots : undefined, ...(type === 'page' ? { recipe: recipeIn.value.trim() } : {}),
     forkedFrom: forkedFrom(local, catSel.value) });
 
   const propose = button('Proposer au catalogue', { primary: true, iconName: 'share' });
@@ -150,7 +216,9 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
   } else {
     d.body.append(h('div', { className: 'dlg-row' }, field('Catalogue', catSel), field('Identifiant', idIn), field('Version', verIn)),
       h('div', { className: 'dlg-row' }, field('Métiers concernés', rolesIn), field('Tags ou catégories', tagsIn)), rolesList, tagSugg,
-      field('Ce qui change', changesIn), ...(type === 'page' ? [field('Recette (refaire la page avec ses données)', recipeIn)] : []));
+      field('Ce qui change', changesIn), ...(type === 'page' ? [field('Recette (refaire la page avec ses données)', recipeIn)] : []),
+      field('Descriptif', readmeIn), field('Captures d’écran', shotBox));
+    d.dlg.addEventListener('paste', (e) => { const imgs = [...(e.clipboardData?.files || [])]; if (imgs.length) { e.preventDefault(); takeImages(imgs); } });
   }
   d.body.append(findBox, previewBox,
     h('p', { className: 'dlg-note', textContent: type === 'page'
@@ -158,7 +226,8 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
       : 'Mia pousse une branche avec vos identifiants git, puis ouvre la pull request : rien n’est publié tant qu’elle n’est pas fusionnée.' }));
   d.foot.append(cancel, exp, propose);
   for (const el of [catSel, idIn]) el.addEventListener('change', () => refresh({ reset: true }));
-  for (const el of [verIn, rolesIn, tagsIn, recipeIn]) el.addEventListener('input', () => refresh());
+  for (const el of [verIn, rolesIn, tagsIn, recipeIn, readmeIn]) el.addEventListener('input', () => refresh());
+  paintShots();
   refresh({ reset: true });
   changesIn.focus();
 }
@@ -198,28 +267,79 @@ function diffDetails(catId, entry, from) {
 
 const appLine = (data) => (data.static || !data.start?.length ? 'Servie par Mia (aucune commande lancée)' : `Commande lancée : ${data.start.join(' ')}`);
 
-/** Installer un élément du catalogue : aperçu de ce qui sera ajouté (commande et fichiers pour une app), puis installation. */
-export async function openInstallDialog(settings, entry, { onDone } = {}) {
-  const d = dialog(`Installer ${TYPE_WORDS[entry.type]} « ${entry.name} »`, 'catalog');
-  const go = button(entry.type === 'app' ? 'Installer et autoriser' : 'Installer', { primary: true, iconName: 'download' });
-  const cancel = button('Annuler');
+/** Captures d'écran (chargées après coup) : vignettes, un clic agrandit ou réduit. */
+function shotsGallery(shots) {
+  const box = h('div', { className: 'dlg-shots' });
+  box.hidden = true;
+  shots.then((list) => {
+    box.replaceChildren(...list.map((s) => {
+      const img = h('img', { src: `data:${s.mime};base64,${s.base64}`, alt: 'Capture d’écran', title: 'Agrandir' });
+      img.addEventListener('click', () => { const z = box.classList.toggle('zoom'); for (const i of box.children) i.title = z ? 'Réduire' : 'Agrandir'; });
+      return img;
+    }));
+    box.hidden = !list.length;
+  });
+  return box;
+}
+
+/** Aperçu vivant d'une page (cadre isolé, comme les vignettes de « Mes pages »). */
+function pagePreview(html, external) {
+  const frame = h('iframe', { title: 'Aperçu de la page', className: 'dlg-frame' });
+  const onMsg = (e) => {
+    if (e.source !== frame.contentWindow || e.data?.type !== 'mia-ready') return;
+    e.source.postMessage({ type: 'mia-render', html, state: [], external: !!external }, '*');
+  };
+  window.addEventListener('message', onMsg);
+  frame.src = chrome.runtime.getURL('viewer/sandbox.html');
+  return h('div', { className: 'dlg-thumb' }, frame);
+}
+
+/**
+ * Fiche d'un élément du catalogue : descriptif, captures, contenu (consignes, aperçu de la page, commande et fichiers
+ * de l'app), métiers et tags, historique. Pied : installer, ou l'action de son état chez l'utilisateur.
+ * `actions(entry)` : boutons supplémentaires (état installé), fournis par la page du catalogue.
+ */
+export async function openDetailDialog(settings, entry, { onDone, actions = null } = {}) {
+  const inst = entry.installed;
+  const d = dialog(`${TYPES[entry.type]} « ${entry.name} »`, 'catalog');
+  const cancel = button(inst ? 'Fermer' : 'Annuler');
   cancel.addEventListener('click', d.close);
-  d.foot.append(cancel, go);
-  d.body.append(h('p', { className: 'dlg-note', textContent: `${entry.catalogName} · ${versionLabel(entry)} · ${entry.author} · ${fmtDate(entry.date)}${entry.forkedFrom ? ` · dérivé de ${entry.forkedFrom}` : ''}` }));
-  if (!fits(entry)) { d.body.append(h('p', { className: 'dlg-find danger', textContent: `Nécessite Mia ${entry.requires} (vous avez la ${miaVersion()}) : mettez Mia à jour pour l’installer.` })); go.disabled = true; return; }
-  go.disabled = true;
+  const go = inst ? null : button(entry.type === 'app' ? 'Installer et autoriser' : 'Installer', { primary: true, iconName: 'download' });
+  d.foot.append(cancel, ...(go ? [go] : actions ? [actions(entry, d.close)] : []));
+  d.body.append(h('p', { className: 'dlg-note', textContent: [entry.catalogName, versionLabel(entry), entry.author, fmtDate(entry.date), entry.forkedFrom ? `dérivé de ${entry.forkedFrom}` : ''].filter(Boolean).join(' · ') }));
+  if (entry.roles?.length || entry.tags?.length) {
+    d.body.append(h('div', { className: 'dlg-chips' }, ...(entry.roles || []).map((r) => h('span', { textContent: r, title: 'Métier' })),
+      ...(entry.tags || []).map((t) => h('span', { className: 'tag', textContent: t, title: 'Tag' }))));
+  }
+  const readme = h('div', { className: 'dlg-readme' });
+  if (entry.description && !entry.readme) readme.append(h('p', { textContent: entry.description }));
+  d.body.append(readme, shotsGallery(entry.shots?.length ? getItemShots(entry.catalog, entry.type, entry.id) : Promise.resolve([])));
+  if (go && !fits(entry)) { d.body.append(h('p', { className: 'dlg-find danger', textContent: `Nécessite Mia ${entry.requires} (vous avez la ${miaVersion()}) : mettez Mia à jour pour l’installer.` })); go.disabled = true; }
+  if (go) go.disabled = true;
   d.status('Lecture du contenu…');
   let files;
   try { files = await getItemFiles(entry.catalog, entry.type, entry.id); } catch (e) { d.status(`✗ ${e.message}`, 'err'); return; }
   const { data, meta } = fromFiles(entry.type, entry.id, files);
-  if (entry.type === 'page' && meta.recipe) d.body.append(field('Recette', h('pre', { textContent: meta.recipe })));
-  if (entry.type === 'app') d.body.append(h('p', { className: `dlg-find${data.static ? '' : ' danger'}`, textContent: appLine(data) }),
-    h('p', { className: 'dlg-note', textContent: 'Une app partagée exécute du code écrit par quelqu’un d’autre : installez seulement celles d’un auteur de confiance. Installer l’autorise à se lancer.' }));
-  d.body.append(h('details', { open: entry.type !== 'app' }, h('summary', { textContent: entry.type === 'skill' ? 'Consignes du skill' : `Contenu (${files.length} fichier${files.length > 1 ? 's' : ''})` }),
-    preview(entry.type === 'skill' ? [{ path: 'SKILL.md', content: data.prompt }] : files)));
-  d.body.append(field('Historique', await changelogList(settings, entry.catalog, entry, '')));
-  d.status(entry.type === 'skill' ? 'Le skill devient un skill perso, mis à jour quand le catalogue évolue (avec votre accord).' : '');
-  go.disabled = false;
+  // Descriptif complet (README.md) : Markdown rendu (texte échappé, sans HTML brut).
+  if (meta.readme) readme.innerHTML = renderMarkdown(meta.readme);
+  const content = files.filter((f) => !isExtraFile(f.path));
+  if (entry.type === 'skill') {
+    d.body.append(h('details', { open: true }, h('summary', { textContent: 'Consignes du skill' }), preview([{ path: 'SKILL.md', content: data.prompt }])));
+    if (data.context) d.body.append(h('p', { className: 'dlg-note', textContent: `Contexte joint : ${data.context}` }));
+  }
+  if (entry.type === 'page') {
+    if (meta.recipe) d.body.append(field('Recette (pour la refaire avec ses données)', h('pre', { textContent: meta.recipe })));
+    d.body.append(field('Aperçu', pagePreview(data.html, data.external)));
+  }
+  if (entry.type === 'app') {
+    d.body.append(h('p', { className: `dlg-find${data.static ? '' : ' danger'}`, textContent: appLine(data) }));
+    if (go) d.body.append(h('p', { className: 'dlg-note', textContent: 'Une app partagée exécute du code écrit par quelqu’un d’autre : installez seulement celles d’un auteur de confiance. Installer l’autorise à se lancer.' }));
+    d.body.append(h('details', {}, h('summary', { textContent: `Fichiers (${content.length}) : ${content.map((f) => f.path).join(', ')}` }), preview(content)));
+  }
+  d.body.append(h('details', {}, h('summary', { textContent: 'Historique des versions' }), await changelogList(settings, entry.catalog, entry, '')));
+  d.status(go && entry.type === 'skill' ? 'Le skill devient un skill perso, mis à jour quand le catalogue évolue (avec votre accord).' : '');
+  if (!go) return;
+  go.disabled = !fits(entry);
   go.addEventListener('click', async () => {
     go.disabled = true;
     d.status('Installation…');
@@ -231,6 +351,8 @@ export async function openInstallDialog(settings, entry, { onDone } = {}) {
     } catch (e) { d.status(`✗ ${e.message}`, 'err'); go.disabled = false; }
   });
 }
+/** Installer = la fiche de l'élément, avec son bouton « Installer ». */
+export const openInstallDialog = openDetailDialog;
 
 /** Nouvelle version disponible : nouveautés depuis la version installée, diff, puis Mettre à jour / Plus tard / Épingler. */
 export async function openUpdateDialog(settings, inst, { onDone } = {}) {

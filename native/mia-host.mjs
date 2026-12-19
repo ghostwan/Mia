@@ -420,6 +420,7 @@ async function skillsOp(req) {
 //   pages/<id>/page.json + page.html
 //   apps/<id>/app.json + fichiers
 //   mia-catalog.json               facultatif : { name, description, roles: [], tags: [] } (métiers et tags proposés)
+//   <élément>/README.md            facultatif : descriptif (Markdown) ; <élément>/screenshots/*.png|jpg|webp : captures
 // Partager = une branche poussée (jamais la branche principale, sauf dépôt encore vide) : l'extension ouvre ensuite
 // la page de pull request (merge request) de la forge. Identifiants git habituels de l'utilisateur, aucun jeton.
 const CATALOGS_ROOT = join(homedir(), '.mia', 'catalogues');
@@ -428,6 +429,30 @@ const ITEM_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const CATALOG_URL = /^(https?:\/\/|ssh:\/\/|git@[\w.-]+:|file:\/\/|\/)[^\s]+$/;
 const CATALOG_MAX = 900_000; // un message de l'hôte vers l'extension fait 1 Mo au plus
 const SEP = '\x1f';
+const SHOT_EXT = /\.(png|jpe?g|webp|gif)$/i;
+const SHOT_MAX = 400_000; // octets par capture
+const SHOT_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+
+/** Descriptif (README.md, tronqué) et noms des captures d'un élément, lus dans le clone. */
+function itemExtras(dir, path) {
+  const readme = existsSync(join(dir, path, 'README.md')) ? readFileSync(join(dir, path, 'README.md'), 'utf8').trim() : '';
+  const shotDir = join(dir, path, 'screenshots');
+  const shots = existsSync(shotDir) ? readdirSync(shotDir).filter((f) => SHOT_EXT.test(f) && statSync(join(shotDir, f)).size <= SHOT_MAX).sort().slice(0, 6) : [];
+  return { ...(readme ? { readme: readme.length > 4000 ? `${readme.slice(0, 4000)}…` : readme } : {}), ...(shots.length ? { shots } : {}) };
+}
+
+/** Captures d'un élément, en base64 (fiche détaillée, et renvoyées telles quelles quand on repartage l'élément). */
+function catalogMedia(dir, req) {
+  const path = itemPath(dir, req.type, req.item);
+  const out = [];
+  let total = 0;
+  for (const name of itemExtras(dir, path).shots || []) {
+    const buf = readFileSync(join(dir, path, 'screenshots', name));
+    if ((total += buf.length * 1.37) > CATALOG_MAX) break;
+    out.push({ path: `screenshots/${name}`, mime: SHOT_MIME[name.split('.').pop().toLowerCase()], base64: buf.toString('base64') });
+  }
+  return { shots: out };
+}
 
 function catalogDir(req) {
   const id = String(req.id || '');
@@ -513,7 +538,8 @@ async function catalogList(dir, branch) {
       try { source = meta['mia-source'] ? JSON.parse(meta['mia-source']) : null; } catch { source = null; }
       items.push({ type: 'skill', id: e.name, path: `${skillBase}/${e.name}`, name: meta.name || e.name, description: meta.description || '',
         prompt: body, ...(meta['mia-context'] ? { context: meta['mia-context'] } : {}), version: meta['mia-version'] || '',
-        roles: list(meta['mia-roles']), tags: list(meta['mia-tags']), requires: meta['mia-requires'] || '', forkedFrom: meta['mia-forked-from'] || source?.forkedFrom || '' });
+        roles: list(meta['mia-roles']), tags: list(meta['mia-tags']), requires: meta['mia-requires'] || '', forkedFrom: meta['mia-forked-from'] || source?.forkedFrom || '',
+        ...itemExtras(dir, `${skillBase}/${e.name}`) });
     }
   }
   for (const [type, folder, file] of [['page', 'pages', 'page.json'], ['app', 'apps', 'app.json']]) {
@@ -522,7 +548,8 @@ async function catalogList(dir, branch) {
       const meta = e.isDirectory() && ITEM_ID.test(e.name) ? readJson(join(dir, folder, e.name, file)) : null;
       if (!meta) continue;
       const base = { type, id: e.name, path: `${folder}/${e.name}`, version: String(meta.version || ''), roles: list(meta.roles), tags: list(meta.tags),
-        requires: String(meta.requires || ''), forkedFrom: String(meta.forkedFrom || ''), description: String(meta.description || meta.summary || '') };
+        requires: String(meta.requires || ''), forkedFrom: String(meta.forkedFrom || ''), description: String(meta.description || meta.summary || ''),
+        ...itemExtras(dir, `${folder}/${e.name}`) };
       items.push(type === 'page'
         ? { ...base, name: String(meta.title || e.name), recipe: String(meta.recipe || ''), external: meta.external === true }
         : { ...base, name: String(meta.name || e.name), static: meta.static === true || !Array.isArray(meta.start), start: Array.isArray(meta.start) ? meta.start.map(String) : [] });
@@ -611,7 +638,10 @@ async function catalogPublish(req) {
     if (!APP_FILE.test(p) || p.length > 200) throw new Error(`Chemin de fichier refusé : ${f?.path}`);
     const out = resolve(full, p);
     if (!out.startsWith(full + sep)) throw new Error(`Chemin de fichier refusé : ${f?.path}`);
-    const content = String(f.content ?? '');
+    // Capture d'écran : seul contenu binaire accepté (base64), dans screenshots/.
+    if (f.base64 != null && !(/^screenshots\/[^/]+$/.test(p) && SHOT_EXT.test(p))) throw new Error(`Fichier binaire refusé : ${p}`);
+    const content = f.base64 != null ? Buffer.from(String(f.base64), 'base64') : String(f.content ?? '');
+    if (f.base64 != null && content.length > SHOT_MAX) throw new Error(`Capture trop lourde : ${p} (400 Ko au plus)`);
     if (Buffer.byteLength(content) > FILE_MAX) throw new Error(`Fichier trop gros : ${p} (2 Mo au plus)`);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, content);
@@ -646,6 +676,7 @@ async function catalogOp(req) {
   if (req.op === 'get') return catalogGet(dir, req);
   if (req.op === 'history') return catalogHistory(dir, req);
   if (req.op === 'diff') return catalogDiff(dir, req);
+  if (req.op === 'media') return catalogMedia(dir, req);
   throw new Error(`Opération inconnue : ${req.op}`);
 }
 

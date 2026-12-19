@@ -5,7 +5,7 @@ import { getSettings, saveSettings } from '../lib/storage.js';
 import { fold } from '../lib/favorites.js';
 import { catalogsOf, shareOn, syncCatalogs, catalogView, adoptMerged, importItem, updateSource, fits, miaVersion } from '../lib/catalog.js';
 import { parseFile, fromFiles, versionLabel, STATE_LABELS } from '../lib/catalogdata.js';
-import { openInstallDialog, openUpdateDialog, openConflictDialog, openShareDialog } from './share.js';
+import { openInstallDialog, openUpdateDialog, openConflictDialog, openShareDialog, openDetailDialog } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
@@ -83,6 +83,16 @@ function card(entry, { row = false } = {}) {
         })) : null),
     actions(entry));
   el.dataset.key = `${entry.catalog}:${entry.type}:${entry.id}`;
+  // Clic sur la carte (hors boutons) : la fiche de l'élément (descriptif, captures, contenu, historique).
+  const open = () => openDetailDialog(settings, entry, { onDone: reload, actions: (e, close) => {
+    const acts = actions(e);
+    acts.addEventListener('click', (ev) => { if (ev.target.closest('button')) close(); }, true); // la fiche se ferme, l'action prend le relais
+    return acts;
+  } });
+  el.tabIndex = 0;
+  el.title = 'Voir le détail';
+  el.addEventListener('click', (ev) => { if (!ev.target.closest('button, a')) open(); });
+  el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target === el) open(); });
   return el;
 }
 

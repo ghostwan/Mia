@@ -316,7 +316,8 @@ Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à déc
   demandant au chat. La fenêtre montre exactement ce qui sera écrit, repère ce qui ressemble à une donnée
   personnelle (adresses, téléphones, adresses internes) et **refuse un jeton ou une clé d'API**. Vous
   choisissez le catalogue, la version (**facultative** : Mia propose la suivante si l'élément était numéroté),
-  les métiers, les tags et « ce qui change » (une ligne, titre de la pull request). Mia pousse une branche
+  les métiers, les tags, un **descriptif** (Markdown, facultatif) et des **captures d'écran** (bouton ou collage
+  d'image ; réduites à l'envoi, à relire : elles peuvent montrer vos données) et « ce qui change » (une ligne, titre de la pull request). Mia pousse une branche
   `mia/<type>-<id>-<date>` puis ouvre la page de **pull request** (GitHub) ou de **merge request** (GitLab),
   pré-remplie : rien n'est publié tant qu'elle n'est pas fusionnée. Dépôt encore vide : le premier élément est
   ajouté directement. Une page est partagée avec sa **recette** (ce qu'il faut demander à Mia pour la refaire
@@ -325,8 +326,9 @@ Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à déc
   « Importer » dans le catalogue (copie locale, sans mises à jour).
 - **Catalogue** (lien dans « Mes pages ») : tout ce que les catalogues contiennent, filtré par type, catalogue,
   métier et tag (un clic sur un tag d'un élément filtre dessus ; la recherche porte aussi sur les tags), avec
-  version, auteur et date. « Installer » montre d'abord le contenu (consignes, recette, ou
-  commande et fichiers d'une app). Un skill installé devient un skill perso, une page rejoint « Mes pages »
+  version, auteur et date. **Un clic sur un élément ouvre sa fiche** : descriptif, captures (un clic les
+  agrandit), consignes d'un skill, recette et aperçu vivant d'une page, commande et fichiers d'une app,
+  historique des versions, et le bouton d'installation ou de mise à jour. Un skill installé devient un skill perso, une page rejoint « Mes pages »
   (bouton « Refaire avec mes données »), une app rejoint les applications locales (à activer) et est autorisée
   à l'installation : une app exécute du code écrit par quelqu'un d'autre, n'installez que celles d'un auteur
   de confiance.
@@ -356,6 +358,8 @@ mia-catalog.json             facultatif : { "name": "Équipe", "roles": ["PM", "
 .github/skills/<id>/SKILL.md  en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-requires
 pages/<id>/page.json         { title, summary, version, roles, tags, recipe } + page.html
 apps/<id>/app.json           { name, description, static ou start, version, roles, tags } + fichiers
+<élément>/README.md           facultatif : descriptif affiché dans la fiche
+<élément>/screenshots/*.png   facultatif : captures (PNG, JPEG, WebP ; 400 Ko au plus chacune, 6 au plus)
 ```
 
 Les skills d'un catalogue sont aussi lisibles par les clients Copilot (même format que le dépôt de skills).

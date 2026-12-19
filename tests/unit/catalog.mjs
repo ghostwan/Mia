@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import { webBase, forgeOf, prUrl, catalogSlug, toFiles, fromFiles, canonical, compareVersions, nextVersion, changeKind,
   requiresOk, versionLabel, itemState, genericMessage, commitNotes, shareMessage, privacyFindings, exportFile, parseFile,
-  planMerge, unfence } from '../../lib/catalogdata.js';
+  planMerge, unfence, isExtraFile } from '../../lib/catalogdata.js';
 
 // Forge et adresses.
 assert.strictEqual(webBase('git@github.com:equipe/skills.git'), 'https://github.com/equipe/skills');
@@ -37,6 +37,13 @@ const page = { title: 'Comparatif', summary: 'Trois offres', html: '<h1>x</h1>',
 const pb = fromFiles('page', 'comparatif', toFiles('page', page, { recipe: 'Compare les offres', roles: ['PM'], tags: ['achats'] }));
 assert.deepStrictEqual(pb.meta.tags, ['achats']);
 assert.deepStrictEqual(fromFiles('page', 'x', toFiles('page', page, {})).meta.tags, [], 'sans tag : liste vide');
+// Descriptif et captures : fichiers à part, hors du contenu (empreinte inchangée).
+const withExtras = toFiles('page', page, { readme: '# Comparatif\n\nÀ quoi il sert.', shots: [{ path: 'screenshots/a.webp', base64: 'AAA' }, { path: '../x.png', base64: 'AAA' }] });
+assert.deepStrictEqual(withExtras.map((f) => f.path), ['page.json', 'page.html', 'README.md', 'screenshots/a.webp'], 'capture hors du dossier écartée');
+const reread = fromFiles('page', 'comparatif', withExtras.map((f) => (f.base64 ? { path: f.path, content: null } : f)));
+assert.strictEqual(reread.meta.readme, '# Comparatif\n\nÀ quoi il sert.');
+assert.strictEqual(canonical('page', reread.data), canonical('page', page), 'descriptif hors de l’empreinte');
+assert.ok(isExtraFile('README.md') && isExtraFile('screenshots/a.png') && !isExtraFile('index.html'));
 assert.deepStrictEqual(pb.data, page);
 assert.strictEqual(pb.meta.recipe, 'Compare les offres');
 const app = { id: 'suivi', name: 'Suivi', description: 'd', start: ['node', 'server.mjs'], url: 'http://localhost:4800', files: [{ path: 'server.mjs', content: 'x' }, { path: 'logo.png', content: null }] };

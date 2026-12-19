@@ -29,3 +29,6 @@ select { font: inherit; color: inherit; background: var(--panel); border: 1px so
 .item .acts button:disabled { opacity: .6; cursor: default; }
 .item .acts .done { color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; padding: 5px 0; }
 .row-upd .meta { white-space: normal; }
+/* La carte ouvre la fiche de l'élément. */
+.item { cursor: pointer; transition: border-color .15s; }
+.item:hover, .item:focus-visible { border-color: var(--accent); outline: none; }
