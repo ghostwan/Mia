@@ -3,7 +3,7 @@
 // proposer ma version). Utilisées par « Mes pages », le catalogue et les réglages. Styles : viewer/share.css.
 import { icon } from '../sidepanel/icons.js';
 import { TYPES, TYPE_WORDS, catalogsOf, cachedCatalogs, shareItem, forkedFrom, installItem, updateSource,
-  changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, getItemShots, fits, miaVersion, localData } from '../lib/catalog.js';
+  changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, getItemShots, publishesDirect, fits, miaVersion, localData } from '../lib/catalog.js';
 import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel, tagList, isExtraFile } from '../lib/catalogdata.js';
 import { renderMarkdown } from '../lib/markdown.js';
 const foldTag = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -127,6 +127,7 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
   }
   shotFile.addEventListener('change', () => { takeImages(shotFile.files); shotFile.value = ''; });
   const findBox = h('div', { className: 'dlg-row', style: 'grid-template-columns: 1fr' });
+  const modeNote = h('p', { className: 'dlg-note' });
   const previewBox = h('div');
   let blocked = false;
 
@@ -160,6 +161,12 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
     blocked = found.some((f) => f.level === 'danger');
     findBox.replaceChildren(...found.map((f) => h('p', { className: `dlg-find ${f.level}`, textContent: f.text })));
     propose.disabled = blocked || !cats.length;
+    // Mode choisi par qui gère le catalogue : publication directe (ou dépôt encore vide), sinon pull request.
+    const direct = publishesDirect(cache[catSel.value]) || !!cache[catSel.value]?.empty;
+    propose.lastChild.textContent = direct ? 'Publier dans le catalogue' : 'Proposer au catalogue';
+    modeNote.textContent = `${type === 'page' ? 'Une page contient souvent vos données : relisez l’aperçu. ' : ''}${direct
+      ? 'Ce catalogue publie directement : votre partage est visible de tous dès l’envoi (avec vos identifiants git).'
+      : 'Mia pousse une branche avec vos identifiants git, puis ouvre la pull request : rien n’est publié tant qu’elle n’est pas fusionnée.'}`;
   }
   // Descriptif et captures déjà dans le catalogue : repris (le dossier de l'élément est réécrit à chaque partage).
   let extrasFor = '';
@@ -198,8 +205,11 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
     try {
       const r = await shareItem(settings, catSel.value, { type, item, data, meta: meta(), changes: changesIn.value, local });
       if (r.unchanged) d.status('Rien à proposer : le catalogue contient déjà cette version.', 'ok');
-      else if (r.direct) d.status('✓ Publié : premier élément de ce catalogue, ajouté directement.', 'ok');
-      else if (r.url) { d.status('✓ Branche envoyée. La page de pull request s’est ouverte : créez-la pour soumettre votre partage.', 'ok'); chrome.tabs.create({ url: r.url }); }
+      else if (r.direct) d.status('✓ Publié : visible dans le catalogue dès maintenant.', 'ok');
+      else if (r.url) {
+        d.status(`✓ ${r.directRefused ? 'Publication directe refusée par le dépôt (branche protégée ?) : partage envoyé en pull request. ' : 'Branche envoyée. '}La page de pull request s’est ouverte : créez-la pour soumettre votre partage.`, 'ok');
+        chrome.tabs.create({ url: r.url });
+      }
       else d.status(`✓ Branche ${r.branch} envoyée. Ouvrez une pull request depuis cette branche sur votre forge.`, 'ok');
       onDone?.(r);
       cancel.textContent = 'Fermer';
@@ -220,10 +230,7 @@ export async function openShareDialog(settings, local, { catalog = '', onDone } 
       field('Descriptif', readmeIn), field('Captures d’écran', shotBox));
     d.dlg.addEventListener('paste', (e) => { const imgs = [...(e.clipboardData?.files || [])]; if (imgs.length) { e.preventDefault(); takeImages(imgs); } });
   }
-  d.body.append(findBox, previewBox,
-    h('p', { className: 'dlg-note', textContent: type === 'page'
-      ? 'Une page contient souvent vos données : relisez l’aperçu. Rien n’est publié tant que la pull request n’est pas fusionnée.'
-      : 'Mia pousse une branche avec vos identifiants git, puis ouvre la pull request : rien n’est publié tant qu’elle n’est pas fusionnée.' }));
+  d.body.append(findBox, previewBox, modeNote);
   d.foot.append(cancel, exp, propose);
   for (const el of [catSel, idIn]) el.addEventListener('change', () => refresh({ reset: true }));
   for (const el of [verIn, rolesIn, tagsIn, recipeIn, readmeIn]) el.addEventListener('input', () => refresh());

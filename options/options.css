@@ -187,3 +187,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .catalog-add { flex-wrap: wrap; } .catalog-add input { flex: 1 1 160px; min-width: 0; } .catalog-add select { flex: 0 1 auto; }
 .list li .share-chip { margin-left: 6px; }
 .list li .cat-acts { display: flex; gap: 6px; flex: none; }
+.list li .cat-acts select.small { width: auto; padding: 2px 6px; font-size: 12px; }
+#catalogs li { flex-wrap: wrap; row-gap: 6px; }
+#catalogs li > span:first-child { flex: 1 1 240px; }
+#catalogs li > span:first-child small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

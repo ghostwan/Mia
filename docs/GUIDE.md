@@ -320,7 +320,12 @@ Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à déc
   d'image ; réduites à l'envoi, à relire : elles peuvent montrer vos données) et « ce qui change » (une ligne, titre de la pull request). Mia pousse une branche
   `mia/<type>-<id>-<date>` puis ouvre la page de **pull request** (GitHub) ou de **merge request** (GitLab),
   pré-remplie : rien n'est publié tant qu'elle n'est pas fusionnée. Dépôt encore vide : le premier élément est
-  ajouté directement. Une page est partagée avec sa **recette** (ce qu'il faut demander à Mia pour la refaire
+  ajouté directement.
+- **Publication directe ou pull request** : c'est le choix de qui gère le catalogue, dans la liste des catalogues
+  (« Par pull request » / « Publication directe »). Le réglage est écrit dans le dépôt (`mia-catalog.json`) et
+  vaut pour tous ses membres ; seul qui peut écrire sur sa branche principale peut le changer. En publication
+  directe, « Publier dans le catalogue » pousse sur la branche principale et c'est visible de tous aussitôt ;
+  si la branche est protégée pour vous, le partage repart en pull request. Une page est partagée avec sa **recette** (ce qu'il faut demander à Mia pour la refaire
   avec ses propres données) : relisez son aperçu, elle contient souvent vos données.
 - **Exporter (.mia)** : même fenêtre, sans dépôt : un fichier à envoyer à qui vous voulez, installé par
   « Importer » dans le catalogue (copie locale, sans mises à jour).
@@ -354,7 +359,7 @@ Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à déc
 Format d'un catalogue (à créer vide sur la forge, ou à compléter à la main) :
 
 ```
-mia-catalog.json             facultatif : { "name": "Équipe", "roles": ["PM", "Team lead"], "tags": ["réunions", "Jira"] }
+mia-catalog.json             facultatif : { "name": "Équipe", "roles": [...], "tags": [...], "publish": "direct" }
 .github/skills/<id>/SKILL.md  en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-requires
 pages/<id>/page.json         { title, summary, version, roles, tags, recipe } + page.html
 apps/<id>/app.json           { name, description, static ou start, version, roles, tags } + fichiers

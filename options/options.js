@@ -35,7 +35,7 @@ import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.js';
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
-import { shareOn, catalogsOf, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView } from '../lib/catalog.js';
+import { shareOn, catalogsOf, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect } from '../lib/catalog.js';
 import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip } from '../viewer/share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -597,7 +597,26 @@ async function renderCatalogs() {
       settings = await removeCatalog(settings, c.id);
       renderSkills();
     });
-    return el('li', {}, el('span', {}, c.name, el('small', { textContent: `${c.url} · ${state}` })), el('span', { className: 'cat-acts' }, sync, del));
+    // Mode de publication : choisi par qui gère le dépôt (écrit dans son mia-catalog.json, sur la branche principale).
+    const mode = el('select', { className: 'small', title: 'Comment les partages arrivent dans ce catalogue (réglage du dépôt, pour tous ses membres)' },
+      el('option', { value: 'review', textContent: 'Par pull request' }), el('option', { value: 'direct', textContent: 'Publication directe' }));
+    mode.value = publishesDirect(k) ? 'direct' : 'review';
+    mode.disabled = !k || !!k.error;
+    mode.addEventListener('change', async () => {
+      const want = mode.value;
+      const ok = confirm(want === 'direct'
+        ? `Publier directement les partages de « ${c.name} » ? Ils seront poussés sur la branche principale, sans pull request, pour tous les membres. Ce réglage est écrit dans le dépôt (mia-catalog.json) : il faut avoir le droit d'écrire sur sa branche principale.`
+        : `Faire passer les partages de « ${c.name} » par une pull request ? Ce réglage est écrit dans le dépôt (mia-catalog.json).`);
+      if (!ok) { mode.value = want === 'direct' ? 'review' : 'direct'; return; }
+      mode.disabled = true;
+      $('catalog-result').textContent = `Réglage de « ${c.name} »…`;
+      try {
+        await configureCatalog(c, want);
+        $('catalog-result').textContent = want === 'direct' ? `✓ « ${c.name} » : partages publiés directement.` : `✓ « ${c.name} » : partages par pull request.`;
+      } catch (e) { $('catalog-result').textContent = `✗ ${e.message}`; }
+      renderCatalogs();
+    });
+    return el('li', {}, el('span', {}, c.name, el('small', { textContent: `${c.url} · ${state}` })), el('span', { className: 'cat-acts' }, mode, sync, del));
   }) : [el('li', { className: 'empty', textContent: 'Aucun catalogue.' })]));
 }
 $('share-enabled').addEventListener('change', async (e) => { settings = await saveSettings({ share: { enabled: e.target.checked } }); renderSkills(); });

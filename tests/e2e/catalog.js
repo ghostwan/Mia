@@ -236,6 +236,23 @@ const server = http.createServer((req, res) => {
   check('jeton repéré : « Proposer » désactivé', await opt.isDisabled('dialog.mia-dlg button:has-text("Proposer au catalogue")'));
   await opt.click('dialog.mia-dlg .dlg-head button');
 
+  // Mode de publication du catalogue : publication directe, réglée dans les réglages (écrite dans le dépôt).
+  check('mode par défaut : pull request', (await opt.inputValue('#catalogs li select')) === 'review');
+  await opt.selectOption('#catalogs li select', 'direct');
+  await opt.waitForFunction(() => /^[✓✗]/.test(document.getElementById('catalog-result').textContent), null, { timeout: 30000 });
+  check('publication directe réglée et écrite dans le dépôt', /✓/.test(await opt.textContent('#catalog-result')) && JSON.parse(sh(remote, 'show', 'main:mia-catalog.json')).publish === 'direct');
+  await sw.evaluate(() => chrome.storage.local.get('customSkills').then(({ customSkills }) => chrome.storage.local.set({ customSkills: [...customSkills.filter((x) => x.id !== 'secret'), { id: 'bilan', name: 'Bilan', description: 'Bilan de sprint', prompt: 'Fais le bilan du sprint.' }] })));
+  await opt.reload();
+  await opt.click('#skills li:has-text("/bilan") button:has-text("Partager")');
+  await opt.waitForSelector('dialog.mia-dlg button:has-text("Publier dans le catalogue")');
+  check('fenêtre de partage : « Publier », visible dès l’envoi', /visible de tous dès l’envoi/.test(await opt.textContent('dialog.mia-dlg')));
+  await opt.fill('dialog.mia-dlg input[maxlength="120"]', 'Bilan de sprint en 5 lignes');
+  await opt.click('dialog.mia-dlg button:has-text("Publier dans le catalogue")');
+  await opt.waitForFunction(() => /^[✓✗]/.test(document.querySelector('dialog.mia-dlg .dlg-status')?.textContent || ''), null, { timeout: 30000 });
+  check('publié directement sur main', /visible dans le catalogue/.test(await opt.textContent('dialog.mia-dlg .dlg-status')) && sh(remote, 'log', '-1', '--format=%s', 'main') === 'Bilan de sprint en 5 lignes');
+  check('pas en attente de fusion', !(await store('customSkills')).find((x) => x.id === 'bilan').source?.pending);
+  await opt.click('dialog.mia-dlg .dlg-head button');
+
   // « Mes pages » : bouton Partager, lien vers le catalogue.
   const gallery = await ctx.newPage(); gallery.on('pageerror', (e) => errors.push(e.message));
   await gallery.goto(`chrome-extension://${ID}/viewer/pages.html`);

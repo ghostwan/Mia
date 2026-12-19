@@ -2,7 +2,7 @@
 // sur une branche poussée). Dépôt « distant » nu local, HOME temporaire (clones dans <HOME>/.mia/catalogues).
 import assert from 'node:assert';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -128,6 +128,29 @@ r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'app', item: 's
 assert.ok(!r.ok && /refusé/.test(r.error), 'chemin qui sort du dossier refusé');
 r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'app', item: 'suivi', branch: 'main', files: [{ path: 'a.txt', content: 'x' }] });
 assert.ok(!r.ok && /branche refusé/.test(r.error), 'jamais sur la branche principale');
+
+// Mode de publication choisi par qui gère le catalogue : direct sur main, sinon pull request.
+r = await call({ op: 'configure', id: 'equipe', url: remote, publish: 'direct' });
+assert.ok(r.ok && r.publish === 'direct' && r.manifest.publish === 'direct', r.error);
+assert.strictEqual(JSON.parse(sh(remote, 'show', 'main:mia-catalog.json')).publish, 'direct', 'réglage écrit dans le dépôt');
+assert.deepStrictEqual(JSON.parse(sh(remote, 'show', 'main:mia-catalog.json')).tags, ['réunions', 'Jira'], 'le reste du manifeste gardé');
+r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'skill', item: 'direct', branch: 'mia/skill-direct-1', message: 'Ajout du skill direct',
+  files: [{ path: 'SKILL.md', content: '---\nname: "Direct"\ndescription: "d"\n---\n\nPublié tout de suite.\n' }] });
+assert.ok(r.ok && r.direct && r.branch === 'main', r.error);
+assert.strictEqual(sh(remote, 'log', '-1', '--format=%s', 'main'), 'Ajout du skill direct');
+assert.ok(!sh(remote, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').includes('mia/skill-direct'), 'pas de branche');
+// Branche principale protégée (crochet du dépôt) : repli sur la pull request.
+writeFileSync(join(remote, 'hooks', 'pre-receive'), '#!/bin/sh\nwhile read o n ref; do [ "$ref" = refs/heads/main ] && { echo "main protégée" >&2; exit 1; }; done\nexit 0\n', { mode: 0o755 });
+r = await call({ op: 'publish', id: 'equipe', url: remote, type: 'skill', item: 'direct', branch: 'mia/skill-direct-2', message: 'Direct : précision',
+  files: [{ path: 'SKILL.md', content: '---\nname: "Direct"\ndescription: "d"\n---\n\nPublié tout de suite, précisé.\n' }] });
+assert.ok(r.ok && !r.direct && r.branch === 'mia/skill-direct-2' && /protégée/.test(r.directRefused), JSON.stringify(r));
+r = await call({ op: 'configure', id: 'equipe', url: remote, publish: 'review' });
+assert.ok(!r.ok && /Réglage refusé/.test(r.error), 'réglage refusé sans droit sur main');
+rmSync(join(remote, 'hooks', 'pre-receive'));
+r = await call({ op: 'configure', id: 'equipe', url: remote, publish: 'review' });
+assert.ok(r.ok && !r.manifest.publish, r.error);
+r = await call({ op: 'configure', id: 'equipe', url: remote, publish: 'review' });
+assert.ok(r.ok && r.unchanged, 'déjà réglé : rien de poussé');
 
 // Dépôt vide : premier partage directement sur main.
 const empty = join(root, 'potes.git');

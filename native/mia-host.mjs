@@ -419,10 +419,12 @@ async function skillsOp(req) {
 //   .github/skills/<id>/SKILL.md   skills (lisibles aussi par les clients Copilot ; sinon skills/<id>/)
 //   pages/<id>/page.json + page.html
 //   apps/<id>/app.json + fichiers
-//   mia-catalog.json               facultatif : { name, description, roles: [], tags: [] } (métiers et tags proposés)
+//   mia-catalog.json               facultatif : { name, description, roles: [], tags: [], publish } (métiers et tags proposés ;
+//                                  publish: "direct" = partages poussés sur la branche principale, sinon par pull request)
 //   <élément>/README.md            facultatif : descriptif (Markdown) ; <élément>/screenshots/*.png|jpg|webp : captures
-// Partager = une branche poussée (jamais la branche principale, sauf dépôt encore vide) : l'extension ouvre ensuite
-// la page de pull request (merge request) de la forge. Identifiants git habituels de l'utilisateur, aucun jeton.
+// Partager = une branche poussée : l'extension ouvre ensuite la page de pull request (merge request) de la forge.
+// Poussé directement sur la branche principale si le catalogue le veut (publish: "direct", choisi par qui peut y
+// écrire) ou s'il est encore vide ; branche protégée ou droits insuffisants : repli sur la pull request. Identifiants git habituels de l'utilisateur, aucun jeton.
 const CATALOGS_ROOT = join(homedir(), '.mia', 'catalogues');
 const CATALOG_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ITEM_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
@@ -625,7 +627,8 @@ async function catalogPublish(req) {
   const path = itemPath(dir, req.type, req.item);
   const files = Array.isArray(req.files) ? req.files : [];
   if (!files.length || files.length > 200) throw new Error('Rien à partager (ou plus de 200 fichiers).');
-  const target = base ? branch : 'main';
+  const direct = !base || readJson(join(dir, 'mia-catalog.json'))?.publish === 'direct';
+  let refused = '';
   let r = base
     ? await git(dir, ['checkout', '-q', '-f', '-B', branch, `origin/${base}`])
     : await git(dir, ['checkout', '-q', '-f', '--orphan', 'main']);
@@ -656,18 +659,54 @@ async function catalogPublish(req) {
     // Pas d'identité git sur cet ordinateur : commit signé « Utilisateur de Mia » plutôt qu'un échec.
     if (r.code !== 0 && /user\.(name|email)|identity/i.test(r.out)) r = await git(dir, ['-c', 'user.name=Utilisateur de Mia', '-c', 'user.email=mia@localhost', 'commit', '-q', '-m', message]);
     if (r.code !== 0) throw new Error(`git commit a échoué : ${r.out}`);
-    const push = await git(dir, ['push', '-q', '-u', 'origin', target]);
-    if (push.code !== 0) throw new Error(`Envoi impossible (git push) : ${push.out}. Vérifiez votre droit d'écriture sur le dépôt.`);
     const remote = (await git(dir, ['remote', 'get-url', 'origin'])).out;
-    return { path, branch: target, base: base || 'main', direct: !base, remote };
+    if (direct) {
+      const main = base || 'main';
+      const push = await git(dir, ['push', '-q', 'origin', `HEAD:refs/heads/${main}`]);
+      if (push.code === 0) return { path, branch: main, base: main, direct: true, remote };
+      if (!base) throw new Error(`Envoi impossible (git push) : ${push.out}. Vérifiez votre droit d'écriture sur le dépôt.`);
+      // Branche principale protégée, ou pas le droit d'y écrire : la branche part en pull request.
+      refused = push.out;
+    }
+    const push = await git(dir, ['push', '-q', '-u', 'origin', branch]);
+    if (push.code !== 0) throw new Error(`Envoi impossible (git push) : ${push.out}. Vérifiez votre droit d'écriture sur le dépôt.`);
+    return { path, branch, base, direct: false, remote, ...(refused ? { directRefused: refused.slice(0, 300) } : {}) };
   } finally {
     await back();
     if (base) await git(dir, ['branch', '-q', '-D', branch]);
   }
 }
 
+/**
+ * Mode de publication du catalogue (« direct » ou « review ») : écrit dans mia-catalog.json et poussé sur la branche
+ * principale. Refusé par la forge à qui n'a pas le droit d'y écrire : c'est le choix de qui gère le dépôt.
+ */
+async function catalogConfigure(req) {
+  if (!['direct', 'review'].includes(req.publish)) throw new Error(`Mode inconnu : ${req.publish}`);
+  const { branch: base } = await catalogSync(req);
+  const dir = catalogDir(req);
+  const file = join(dir, 'mia-catalog.json');
+  const manifest = readJson(file) || {};
+  if ((manifest.publish === 'direct' ? 'direct' : 'review') === req.publish) return { publish: req.publish, unchanged: true };
+  if (req.publish === 'direct') manifest.publish = 'direct'; else delete manifest.publish;
+  if (!base) await git(dir, ['checkout', '-q', '-f', '--orphan', 'main']);
+  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+  const message = req.publish === 'direct' ? 'Catalogue : partages publiés directement' : 'Catalogue : partages par pull request';
+  let r = await git(dir, ['add', 'mia-catalog.json']);
+  if (r.code === 0) r = await git(dir, ['commit', '-q', '-m', message]);
+  if (r.code !== 0 && /user\.(name|email)|identity/i.test(r.out)) r = await git(dir, ['-c', 'user.name=Utilisateur de Mia', '-c', 'user.email=mia@localhost', 'commit', '-q', '-m', message]);
+  if (r.code !== 0) throw new Error(`git commit a échoué : ${r.out}`);
+  const push = await git(dir, ['push', '-q', 'origin', `HEAD:refs/heads/${base || 'main'}`]);
+  if (push.code !== 0) {
+    rmSync(dir, { recursive: true, force: true }); // commit local non poussé : le clone est refait à la prochaine lecture
+    throw new Error(`Réglage refusé par le dépôt : seul qui peut écrire sur sa branche principale (non protégée) peut le changer. ${push.out}`);
+  }
+  return { publish: req.publish, ...(await catalogSync(req)) };
+}
+
 async function catalogOp(req) {
   if (req.op === 'sync') return catalogSync(req);
+  if (req.op === 'configure') return catalogConfigure(req);
   if (req.op === 'publish') return catalogPublish(req);
   const dir = catalogDir(req);
   if (req.op === 'forget') { rmSync(dir, { recursive: true, force: true }); return { removed: true }; }
