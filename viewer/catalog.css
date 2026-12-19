@@ -1,0 +1,28 @@
+/* Catalogue partagé (viewer/catalog.html) : mêmes bases que « Mes pages » (pages.css). */
+[hidden] { display: none !important; }
+select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 200px; }
+.filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -6px 0 18px; }
+.filters a { color: var(--accent); font-size: 13px; text-decoration: none; }
+.filters a:hover { text-decoration: underline; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; border-radius: 0; padding: 5px 12px; background: none; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-selected="true"] { background: var(--soft); color: var(--accent); font-weight: 600; }
+#status { margin: 0 0 14px; font-size: 13px; }
+#status.err { color: var(--danger); }
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 26px; }
+.item { display: flex; gap: 12px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.item > svg.i { width: 22px; height: 22px; margin-top: 2px; color: var(--accent); }
+.item .body { flex: 1; min-width: 0; }
+.item .name { font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.item .name span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .desc { color: var(--muted); font-size: 12.5px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.item .meta { color: var(--muted); font-size: 12px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .roles { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.item .roles span { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; color: var(--muted); }
+.item .acts { display: flex; flex-direction: column; gap: 6px; flex: none; align-items: stretch; }
+.item .acts button { padding: 5px 10px; font-size: 13px; justify-content: center; }
+.item .acts button:disabled { opacity: .6; cursor: default; }
+.item .acts .done { color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; padding: 5px 0; }
+.row-upd .meta { white-space: normal; }

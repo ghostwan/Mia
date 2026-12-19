@@ -57,6 +57,12 @@ dans Réglages → Personnalisation.
 Demandez « fais-moi une page avec… » : Mia crée une page web autonome (liste à cocher, tableau comparatif,
 tableau de bord), rangée dans « Mes pages », que vous pouvez faire retoucher, télécharger ou partager.
 
+### Partager avec son équipe ou ses amis
+Skills, pages et apps se partagent dans des **catalogues** : des dépôts GitHub ou GitLab, d'entreprise ou
+perso. « Partager » ouvre une pull request ; le catalogue filtre par métier, installe en un clic et propose
+les nouvelles versions avec leur changelog. Modifié des deux côtés ? Gardez la vôtre, prenez la leur ou
+laissez Mia fusionner.
+
 ### Enregistrer et transcrire vos réunions
 ![Enregistreur de réunion avec les participants](docs/recorder.png)
 

@@ -2,9 +2,11 @@
 import { getPages, deletePage } from '../lib/storage.js';
 import { fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
-import { downloadPage, askMia } from './common.js';
+import { downloadPage, askMia, askRecipe } from './common.js';
 import { getSettings } from '../lib/storage.js';
 import { appsEnabled, listApps, openApp, stopApp } from '../lib/apps.js';
+import { shareOn, catalogView, syncCatalogs, catalogsOf } from '../lib/catalog.js';
+import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -57,7 +59,12 @@ function card(page) {
   );
   if (page.external) info.querySelector('.date').append(Object.assign(document.createElement('span'), { className: 'ext', textContent: 'Contenu externe', title: 'Cette page charge des sites tiers à chaque ouverture' }));
   const tools = Object.assign(document.createElement('div'), { className: 'tools' });
+  const inst = shared.get(`page:${page.id}`);
+  if (inst) info.querySelector('.date').append(shareChip(inst));
   tools.append(
+    ...(inst && ['update', 'conflict'].includes(inst.state) ? [toolButton('refresh', inst.state === 'update' ? 'Mettre à jour depuis le catalogue' : 'Modifiée ici et dans le catalogue : résoudre', () => (inst.state === 'update' ? openUpdateDialog : openConflictDialog)(shareSettings, inst, { onDone: refreshShared }))] : []),
+    ...(shareSettings && shareOn(shareSettings) ? [toolButton('share', 'Partager', () => openShareDialog(shareSettings, { type: 'page', id: page.id, name: page.title, data: page, source: page.source || null }, { onDone: refreshShared }))] : []),
+    ...(page.recipe ? [toolButton('sparkles', 'Refaire avec mes données', () => askRecipe(page))] : []),
     toolButton('pen', 'Retoucher avec Mia', () => askMia(page)),
     toolButton('download', 'Télécharger en .html', () => downloadPage(page)),
     toolButton('trash', 'Supprimer', async () => { if (confirm(`Supprimer « ${page.title} » ?`)) await deletePage(page.id); }, 'danger'),
@@ -89,6 +96,24 @@ async function render() {
   $('count').textContent = pages.length ? `${pages.length} page${pages.length > 1 ? 's' : ''}` : '';
   $('empty').hidden = pages.length > 0;
   applyFilter();
+}
+
+// Partage (lib/catalog.js) : repère des éléments venus d'un catalogue, lien vers le catalogue avec les mises à jour.
+let shareSettings = null;
+const shared = new Map(); // « type:id » → élément installé (état, entrée du catalogue)
+async function refreshShared({ sync = false } = {}) {
+  shareSettings = await getSettings();
+  const on = shareOn(shareSettings);
+  $('catalog').hidden = !on;
+  if (!on) { shared.clear(); return; }
+  if (sync && catalogsOf(shareSettings).length) await syncCatalogs(shareSettings).catch(() => {});
+  const view = await catalogView(shareSettings).catch(() => ({ installed: [] }));
+  shared.clear();
+  for (const i of view.installed) shared.set(`${i.local.type}:${i.local.id}`, i);
+  const n = view.installed.filter((i) => ['update', 'conflict'].includes(i.state)).length;
+  $('catalog').replaceChildren(icon('catalog'), 'Catalogue', ...(n ? [Object.assign(document.createElement('span'), { className: 'share-chip maj', textContent: String(n), title: `${n} mise${n > 1 ? 's' : ''} à jour en attente` })] : []));
+  await render();
+  renderApps();
 }
 
 // Applications locales (expérimental) : « Ouvrir » lance le serveur au besoin (hôte natif), puis ouvre le site.
@@ -137,6 +162,20 @@ function appCard(settings, a) {
     acts.append(open);
     if (a.running && a.managed) acts.append(btn('Arrêter', '', () => stopApp(settings, a.id)));
   }
+  const inst = shared.get(`app:${a.id}`);
+  if (inst) info.querySelector('.title').append(' ', shareChip(inst));
+  if (inst && ['update', 'conflict'].includes(inst.state)) {
+    const upd = Object.assign(document.createElement('button'), { textContent: inst.state === 'update' ? 'Mettre à jour' : 'Résoudre' });
+    upd.addEventListener('click', () => (inst.state === 'update' ? openUpdateDialog : openConflictDialog)(settings, inst, { onDone: refreshShared }));
+    acts.append(upd);
+  }
+  if (shareOn(settings) && !a.problem) {
+    const share = Object.assign(document.createElement('button'), { title: 'Partager', className: 'icon-only' });
+    share.setAttribute('aria-label', 'Partager');
+    share.append(icon('share'));
+    share.addEventListener('click', () => openShareDialog(settings, { type: 'app', id: a.id, name: a.name, data: a, source: a.source || null }, { onDone: refreshShared }));
+    acts.append(share);
+  }
   box.append(icon('server'), info, acts);
   return box;
 }
@@ -154,5 +193,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   const next = signature(changes.pages.newValue || []);
   if (next !== last) { last = next; await render(); }
 });
+shareSettings = await getSettings(); // bouton « Partager » dès le premier affichage
 await render();
 last = signature(pages);
+refreshShared({ sync: true });

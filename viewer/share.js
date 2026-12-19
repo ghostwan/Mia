@@ -1,0 +1,315 @@
+// Fenêtres du partage par catalogues (lib/catalog.js) : partager un élément (pull request), l'installer, le mettre à
+// jour avec son changelog, résoudre une modification faite des deux côtés (garder, prendre, fusionner avec Mia,
+// proposer ma version). Utilisées par « Mes pages », le catalogue et les réglages. Styles : viewer/share.css.
+import { icon } from '../sidepanel/icons.js';
+import { TYPES, TYPE_WORDS, catalogsOf, cachedCatalogs, shareItem, forkedFrom, installItem, updateSource,
+  changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, fits, miaVersion, localData } from '../lib/catalog.js';
+import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel } from '../lib/catalogdata.js';
+
+const h = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k);
+  return e;
+};
+const fmtDate = (d) => (d ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d)) : '');
+const settingsUrl = () => chrome.runtime.getURL('options/options.html#memory');
+
+/** Fenêtre modale : rend { dlg, body, foot, status(text, kind), close }. */
+function dialog(title, iconName = 'share') {
+  const dlg = h('dialog', { className: 'mia-dlg' });
+  const body = h('div', { className: 'dlg-body' });
+  const statusEl = h('span', { className: 'dlg-status' });
+  const foot = h('div', { className: 'dlg-foot' }, statusEl);
+  const close = h('button', { type: 'button', title: 'Fermer' }, icon('x'));
+  close.setAttribute('aria-label', 'Fermer');
+  close.addEventListener('click', () => dlg.close());
+  dlg.append(h('form', { method: 'dialog', onsubmit: (e) => e.preventDefault() },
+    h('div', { className: 'dlg-head' }, icon(iconName), h('strong', { textContent: title, title }), close), body, foot));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  const status = (text, kind = '') => { statusEl.textContent = text; statusEl.className = `dlg-status ${kind}`; };
+  return { dlg, body, foot, status, close: () => dlg.close() };
+}
+const field = (label, input) => h('label', {}, label, input);
+const button = (text, { primary = false, iconName = '' } = {}) => h('button', { type: 'button', className: primary ? 'primary' : '' }, iconName ? icon(iconName) : null, text);
+
+/** Aperçu texte des fichiers (tronqué) : ce qui sera écrit, ou installé. */
+function preview(files, max = 14000) {
+  let left = max;
+  const parts = [];
+  for (const f of files) {
+    if (left <= 0) { parts.push('[… suite non affichée]'); break; }
+    const text = typeof f.content === 'string' ? f.content : '(fichier binaire ou trop gros : non repris)';
+    const cut = text.length > Math.min(left, 5000) ? `${text.slice(0, Math.min(left, 5000))}\n[… tronqué]` : text;
+    left -= cut.length;
+    parts.push(files.length > 1 ? `===== ${f.path}\n${cut}` : cut);
+  }
+  return h('pre', { textContent: parts.join('\n\n') });
+}
+
+function download(name, text) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+const slug = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64);
+
+/**
+ * Partager un élément : choix du catalogue, version (facultative, proposée), métiers, « ce qui change », aperçu
+ * exact de ce qui sera écrit et repérage des données personnelles. « Proposer » pousse une branche et ouvre la
+ * pull request ; « Exporter » enregistre un fichier .mia, sans dépôt.
+ * `local` : { type, id, name, data, source } (copie locale) ; `catalog` : catalogue imposé (proposer ma version).
+ */
+export async function openShareDialog(settings, local, { catalog = '', onDone } = {}) {
+  const type = local.type;
+  const data = await localData(settings, local);
+  const cats = catalogsOf(settings);
+  const cache = await cachedCatalogs();
+  const d = dialog(`Partager ${TYPE_WORDS[type]} « ${local.name} »`);
+  const catSel = h('select', {}, ...cats.map((c) => h('option', { value: c.id, textContent: c.name })));
+  catSel.value = catalog || (cats.some((c) => c.id === local.source?.catalog) ? local.source.catalog : cats[0]?.id || '');
+  const idIn = h('input', { value: local.source?.item || (type === 'page' ? slug(local.name) : local.id), spellcheck: false });
+  const verIn = h('input', { placeholder: 'Facultative, ex. 1.0.0', spellcheck: false });
+  const rolesIn = h('input', { placeholder: 'Ex. PM, Team lead', spellcheck: false });
+  const rolesList = h('datalist', { id: `roles-${Date.now()}` });
+  rolesIn.setAttribute('list', rolesList.id);
+  const changesIn = h('input', { maxLength: 120 });
+  const recipeIn = h('textarea', { rows: 3, placeholder: 'Ce qu’il faut demander à Mia pour refaire cette page avec ses propres données.' });
+  const findBox = h('div', { className: 'dlg-row', style: 'grid-template-columns: 1fr' });
+  const previewBox = h('div');
+  let blocked = false;
+
+  const entryFor = () => (cache[catSel.value]?.items || []).find((e) => e.type === type && e.id === idIn.value.trim());
+  function refresh({ reset = false } = {}) {
+    const entry = entryFor();
+    const manifest = cache[catSel.value]?.manifest || {};
+    rolesList.replaceChildren(...(manifest.roles || []).map((r) => h('option', { value: r })));
+    if (reset) {
+      const prev = entry?.version || (local.source?.catalog === catSel.value ? local.source.version : '');
+      verIn.value = entry ? nextVersion(prev, changeKind(type, entry, data)) : prev || '';
+      rolesIn.value = (entry?.roles || []).join(', ') || settings.share?.role || '';
+      recipeIn.value = recipeIn.value || entry?.recipe || local.data?.summary || '';
+    }
+    changesIn.placeholder = entry ? 'Une ligne : ce qui change pour les autres (titre de la pull request)' : 'Une ligne : à quoi il sert (titre de la pull request)';
+    const files = toFiles(type, data, meta());
+    previewBox.replaceChildren(h('details', { open: type === 'skill' }, h('summary', { textContent: `Ce qui sera écrit dans le dépôt (${files.length} fichier${files.length > 1 ? 's' : ''})` }), preview(files)));
+    const found = privacyFindings(files.map((f) => f.content).join('\n'));
+    blocked = found.some((f) => f.level === 'danger');
+    findBox.replaceChildren(...found.map((f) => h('p', { className: `dlg-find ${f.level}`, textContent: f.text })));
+    propose.disabled = blocked || !cats.length;
+  }
+  const meta = () => ({ version: verIn.value.trim(), roles: rolesIn.value, ...(type === 'page' ? { recipe: recipeIn.value.trim() } : {}),
+    forkedFrom: forkedFrom(local, catSel.value) });
+
+  const propose = button('Proposer au catalogue', { primary: true, iconName: 'share' });
+  const exp = button('Exporter (.mia)', { iconName: 'download' });
+  const cancel = button('Annuler');
+  cancel.addEventListener('click', d.close);
+  exp.addEventListener('click', () => {
+    download(`${idIn.value.trim() || 'partage'}.mia`, exportFile(type, idIn.value.trim() || local.id, toFiles(type, data, meta())));
+    d.status('Fichier enregistré : à envoyer à qui vous voulez, il s’importe depuis le catalogue.', 'ok');
+  });
+  propose.addEventListener('click', async () => {
+    const item = idIn.value.trim();
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(item)) { d.status('Identifiant : lettres, chiffres et tirets.', 'err'); return; }
+    for (const b of [propose, exp, cancel]) b.disabled = true;
+    d.status('Envoi de la branche vers le dépôt…');
+    try {
+      const r = await shareItem(settings, catSel.value, { type, item, data, meta: meta(), changes: changesIn.value, local });
+      if (r.unchanged) d.status('Rien à proposer : le catalogue contient déjà cette version.', 'ok');
+      else if (r.direct) d.status('✓ Publié : premier élément de ce catalogue, ajouté directement.', 'ok');
+      else if (r.url) { d.status('✓ Branche envoyée. La page de pull request s’est ouverte : créez-la pour soumettre votre partage.', 'ok'); chrome.tabs.create({ url: r.url }); }
+      else d.status(`✓ Branche ${r.branch} envoyée. Ouvrez une pull request depuis cette branche sur votre forge.`, 'ok');
+      onDone?.(r);
+      cancel.textContent = 'Fermer';
+      cancel.disabled = false;
+    } catch (e) {
+      d.status(`✗ ${e.message}`, 'err');
+      for (const b of [propose, exp, cancel]) b.disabled = false;
+      propose.disabled = blocked;
+    }
+  });
+  if (!cats.length) {
+    d.body.append(h('p', { className: 'dlg-note' }, 'Aucun catalogue pour l’instant. Ajoutez-en un (dépôt GitHub ou GitLab de votre équipe ou de vos amis) dans ',
+      h('a', { href: settingsUrl(), target: '_blank', textContent: 'Réglages → Mémoire & skills → Partage' }), '. En attendant, vous pouvez exporter un fichier .mia.'));
+  } else {
+    d.body.append(h('div', { className: 'dlg-row' }, field('Catalogue', catSel), field('Identifiant', idIn), field('Version', verIn)),
+      field('Métiers concernés', rolesIn), rolesList, field('Ce qui change', changesIn), ...(type === 'page' ? [field('Recette (refaire la page avec ses données)', recipeIn)] : []));
+  }
+  d.body.append(findBox, previewBox,
+    h('p', { className: 'dlg-note', textContent: type === 'page'
+      ? 'Une page contient souvent vos données : relisez l’aperçu. Rien n’est publié tant que la pull request n’est pas fusionnée.'
+      : 'Mia pousse une branche avec vos identifiants git, puis ouvre la pull request : rien n’est publié tant qu’elle n’est pas fusionnée.' }));
+  d.foot.append(cancel, exp, propose);
+  for (const el of [catSel, idIn]) el.addEventListener('change', () => refresh({ reset: true }));
+  for (const el of [verIn, rolesIn, recipeIn]) el.addEventListener('input', () => refresh());
+  refresh({ reset: true });
+  changesIn.focus();
+}
+
+/** Liste des versions (changelog) : notes de chaque commit ; un commit sans description est résumé par le modèle. */
+async function changelogList(settings, catId, entry, since, sinceVersion = '') {
+  const box = h('ol', { className: 'dlg-log' }, h('li', { textContent: 'Lecture de l’historique…' }));
+  (async () => {
+    let commits;
+    try { commits = await changelog(catId, entry, since, sinceVersion); } catch (e) { box.replaceChildren(h('li', { textContent: `Historique indisponible : ${e.message}` })); return; }
+    if (!commits.length) { box.replaceChildren(h('li', { textContent: 'Aucun changement enregistré.' })); return; }
+    box.replaceChildren(...commits.map((c) => h('li', {}, h('b', { textContent: c.label }), h('small', { textContent: ` · ${c.author} · ${fmtDate(c.date)}` }),
+      c.generic ? h('div', { className: 'auto', textContent: 'Modification sans description' }) : h('ul', {}, ...c.notes.map((n) => h('li', { textContent: n }))))));
+    // Commits sans description depuis la version installée : un résumé automatique du diff, marqué comme tel.
+    if (since && commits.some((c) => c.generic)) {
+      const auto = h('li', {}, h('b', { textContent: 'Résumé automatique' }), h('div', { className: 'auto', textContent: 'Mia résume les modifications sans description…' }));
+      box.append(auto);
+      try {
+        const notes = await summarizeChanges(settings, catId, entry, since);
+        auto.replaceChildren(h('b', { textContent: 'Résumé automatique' }), h('small', { textContent: ' · rédigé par Mia d’après les modifications' }), h('ul', {}, ...(notes.length ? notes : ['Aucune différence de contenu.']).map((n) => h('li', { textContent: n }))));
+      } catch (e) { auto.replaceChildren(h('b', { textContent: 'Résumé automatique' }), h('div', { className: 'auto', textContent: `indisponible : ${e.message}` })); }
+    }
+  })();
+  return box;
+}
+
+function diffDetails(catId, entry, from) {
+  const pre = h('pre', { textContent: 'Chargement…' });
+  const det = h('details', {}, h('summary', { textContent: 'Voir le diff' }), pre);
+  det.addEventListener('toggle', async () => {
+    if (!det.open || pre.dataset.done) return;
+    pre.dataset.done = '1';
+    try { pre.textContent = (await itemDiff(catId, entry, from)) || 'Aucune différence.'; } catch (e) { pre.textContent = e.message; }
+  }, { once: false });
+  return det;
+}
+
+const appLine = (data) => (data.static || !data.start?.length ? 'Servie par Mia (aucune commande lancée)' : `Commande lancée : ${data.start.join(' ')}`);
+
+/** Installer un élément du catalogue : aperçu de ce qui sera ajouté (commande et fichiers pour une app), puis installation. */
+export async function openInstallDialog(settings, entry, { onDone } = {}) {
+  const d = dialog(`Installer ${TYPE_WORDS[entry.type]} « ${entry.name} »`, 'catalog');
+  const go = button(entry.type === 'app' ? 'Installer et autoriser' : 'Installer', { primary: true, iconName: 'download' });
+  const cancel = button('Annuler');
+  cancel.addEventListener('click', d.close);
+  d.foot.append(cancel, go);
+  d.body.append(h('p', { className: 'dlg-note', textContent: `${entry.catalogName} · ${versionLabel(entry)} · ${entry.author} · ${fmtDate(entry.date)}${entry.forkedFrom ? ` · dérivé de ${entry.forkedFrom}` : ''}` }));
+  if (!fits(entry)) { d.body.append(h('p', { className: 'dlg-find danger', textContent: `Nécessite Mia ${entry.requires} (vous avez la ${miaVersion()}) : mettez Mia à jour pour l’installer.` })); go.disabled = true; return; }
+  go.disabled = true;
+  d.status('Lecture du contenu…');
+  let files;
+  try { files = await getItemFiles(entry.catalog, entry.type, entry.id); } catch (e) { d.status(`✗ ${e.message}`, 'err'); return; }
+  const { data, meta } = fromFiles(entry.type, entry.id, files);
+  if (entry.type === 'page' && meta.recipe) d.body.append(field('Recette', h('pre', { textContent: meta.recipe })));
+  if (entry.type === 'app') d.body.append(h('p', { className: `dlg-find${data.static ? '' : ' danger'}`, textContent: appLine(data) }),
+    h('p', { className: 'dlg-note', textContent: 'Une app partagée exécute du code écrit par quelqu’un d’autre : installez seulement celles d’un auteur de confiance. Installer l’autorise à se lancer.' }));
+  d.body.append(h('details', { open: entry.type !== 'app' }, h('summary', { textContent: entry.type === 'skill' ? 'Consignes du skill' : `Contenu (${files.length} fichier${files.length > 1 ? 's' : ''})` }),
+    preview(entry.type === 'skill' ? [{ path: 'SKILL.md', content: data.prompt }] : files)));
+  d.body.append(field('Historique', await changelogList(settings, entry.catalog, entry, '')));
+  d.status(entry.type === 'skill' ? 'Le skill devient un skill perso, mis à jour quand le catalogue évolue (avec votre accord).' : '');
+  go.disabled = false;
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    d.status('Installation…');
+    try {
+      const r = await installItem(settings, entry.catalog, entry, { files });
+      d.status(`✓ Installé${r.type === 'skill' ? ` : /${r.id}` : ''}${r.skipped?.length ? ` (fichiers non repris : ${r.skipped.join(', ')})` : ''}.`, 'ok');
+      cancel.textContent = 'Fermer';
+      onDone?.(r);
+    } catch (e) { d.status(`✗ ${e.message}`, 'err'); go.disabled = false; }
+  });
+}
+
+/** Nouvelle version disponible : nouveautés depuis la version installée, diff, puis Mettre à jour / Plus tard / Épingler. */
+export async function openUpdateDialog(settings, inst, { onDone } = {}) {
+  const { local, entry } = inst;
+  const d = dialog(`${TYPES[entry.type]} « ${local.name} » : ${versionLabel(local.source)} → ${versionLabel(entry)}`, 'refresh');
+  d.body.append(h('p', { className: 'dlg-note', textContent: `${entry.catalogName} · nouveautés depuis votre version` }),
+    await changelogList(settings, entry.catalog, entry, local.source.commit, local.source.version), diffDetails(entry.catalog, entry, local.source.commit));
+  if (entry.type === 'app') d.body.append(h('p', { className: 'dlg-note', textContent: `${appLine(entry)}. Mettre à jour autorise la nouvelle version à se lancer.` }));
+  const update = button('Mettre à jour', { primary: true, iconName: 'download' });
+  const later = button('Plus tard');
+  const pin = button('Épingler cette version', { iconName: 'pushpin' });
+  later.addEventListener('click', d.close);
+  pin.addEventListener('click', async () => { await updateSource(settings, local, { pinned: true }); onDone?.(); d.close(); });
+  if (!fits(entry)) { update.disabled = true; d.status(`Nécessite Mia ${entry.requires} (vous avez la ${miaVersion()}).`, 'err'); }
+  update.addEventListener('click', async () => {
+    for (const b of [update, later, pin]) b.disabled = true;
+    d.status('Mise à jour…');
+    try { await installItem(settings, entry.catalog, entry, { local }); onDone?.(); d.close(); } catch (e) { d.status(`✗ ${e.message}`, 'err'); for (const b of [update, later, pin]) b.disabled = false; }
+  });
+  d.foot.append(pin, later, update);
+}
+
+/**
+ * Modifié des deux côtés : garder ma version (cette version du catalogue est écartée), prendre la leur, fusionner
+ * avec Mia (résultat relu et corrigeable avant d'être enregistré), ou proposer ma version au catalogue.
+ */
+export async function openConflictDialog(settings, inst, { onDone } = {}) {
+  const { local, entry } = inst;
+  const d = dialog(`« ${local.name} » : modifié chez vous et dans le catalogue`, 'merge');
+  const choice = (iconName, title, text, fn) => {
+    const b = h('button', { type: 'button' }, h('b', {}, icon(iconName), title), h('small', { textContent: text }));
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const choices = h('div', { className: 'dlg-choices' });
+  const close = button('Fermer');
+  close.addEventListener('click', d.close);
+  d.foot.append(close);
+  const run = async (fn) => {
+    for (const b of choices.children) b.disabled = true;
+    try { await fn(); } catch (e) { d.status(`✗ ${e.message}`, 'err'); for (const b of choices.children) b.disabled = false; }
+  };
+  choices.append(
+    choice('check', 'Garder la mienne', `Cette version (${versionLabel(entry)}) n’est plus proposée ; la suivante le sera.`, () => run(async () => {
+      await updateSource(settings, local, { ignore: entry.tree }); onDone?.(); d.close();
+    })),
+    choice('download', 'Prendre la leur', 'Votre version est remplacée (exportez-la d’abord si besoin).', () => run(async () => {
+      if (!confirm(`Remplacer votre version de « ${local.name} » par celle du catalogue ? Vos modifications seront perdues.`)) { for (const b of choices.children) b.disabled = false; return; }
+      d.status('Mise à jour…');
+      await installItem(settings, entry.catalog, entry, { local }); onDone?.(); d.close();
+    })),
+    choice('merge', 'Fusionner avec Mia', 'Mia combine les deux ; vous relisez le résultat avant de l’enregistrer.', () => run(() => mergeFlow(settings, inst, d, choices, onDone))),
+    choice('share', 'Proposer ma version', 'Pull request vers le catalogue, pour que tout le monde en profite.', () => { d.close(); openShareDialog(settings, local, { catalog: entry.catalog, onDone }); }),
+  );
+  d.body.append(h('p', { className: 'dlg-note', textContent: `${entry.catalogName} : ${versionLabel(local.source)} → ${versionLabel(entry)}. Nouveautés du catalogue :` }),
+    await changelogList(settings, entry.catalog, entry, local.source.commit, local.source.version), choices);
+}
+
+async function mergeFlow(settings, inst, d, choices, onDone) {
+  const { local, entry } = inst;
+  const t0 = Date.now();
+  const tick = setInterval(() => d.status(`${d.dlg.dataset.step || 'Fusion en cours…'} ${Math.round((Date.now() - t0) / 1000)} s`), 1000);
+  let result;
+  try {
+    result = await mergeWithMia(settings, inst, { onStep: (s) => { d.dlg.dataset.step = s; } });
+  } finally { clearInterval(tick); }
+  choices.remove();
+  const area = entry.type === 'skill' ? h('textarea', { rows: 12, value: result.data.prompt }) : null;
+  d.body.append(h('p', { className: 'dlg-note', textContent: result.merged.length
+    ? `Fusionné par Mia : ${result.merged.join(', ')}. Relisez avant d’enregistrer.`
+    : 'Les modifications ne se chevauchaient pas : chaque côté a été repris tel quel.' }),
+  area ? field('Consignes fusionnées (modifiables)', area) : preview(entry.type === 'page' ? [{ path: 'page.html', content: result.data.html }] : result.data.files));
+  if (entry.type === 'app') d.body.append(h('p', { className: 'dlg-note', textContent: `${appLine(result.data)}. Enregistrer autorise cette version à se lancer.` }));
+  const save = button('Enregistrer la fusion', { primary: true, iconName: 'check' });
+  d.foot.append(save);
+  d.status('Votre copie gardera des différences avec le catalogue : vous pourrez les proposer ensuite.');
+  save.addEventListener('click', async () => {
+    save.disabled = true;
+    const data = area ? { ...result.data, prompt: area.value.trim() } : result.data;
+    try {
+      await installItem(settings, entry.catalog, entry, { local, data, files: result.theirFiles });
+      onDone?.();
+      d.close();
+    } catch (e) { d.status(`✗ ${e.message}`, 'err'); save.disabled = false; }
+  });
+}
+
+/** Repère d'un élément venu d'un catalogue : catalogue et version, ou « MAJ » quand une décision l'attend. */
+export function shareChip(inst) {
+  if (!inst) return null;
+  const maj = inst.state === 'update' || inst.state === 'conflict';
+  const cat = inst.entry?.catalogName || inst.local.source.catalog;
+  const text = maj ? 'MAJ' : inst.state === 'pending' ? 'Proposé' : inst.local.source.version || cat;
+  return h('span', { className: `share-chip${maj ? ' maj' : ''}`, textContent: text, title: `${cat} · ${({ update: 'nouvelle version disponible', conflict: 'modifié chez vous et dans le catalogue', modified: 'modifié chez vous', pinned: 'version épinglée', pending: 'en attente de fusion de votre pull request', orphan: 'retiré du catalogue' })[inst.state] || 'à jour'}` });
+}
+

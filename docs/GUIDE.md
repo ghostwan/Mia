@@ -296,6 +296,66 @@ racine). Une clé facultative `mia-context` (`tabs`, `history`, `none`) règle l
   `~/.copilot/skills`) ; sur github.com et mobile, un Copilot Space qui inclut le dépôt.
 - Tout passe par l'hôte natif et vos identifiants git habituels : Mia ne manipule aucun jeton GitHub.
 
+### Partager skills, pages et apps : les catalogues
+
+Pour échanger ce que vous créez dans Mia avec votre équipe, les gens de votre métier ou des amis. Un
+**catalogue** est un dépôt git sur GitHub ou GitLab, d'entreprise ou non (un dépôt privé entre amis convient).
+Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à décocher pour tout masquer).
+
+- **Ajouter un catalogue** : nom et adresse du dépôt (`https://…` ou `git@…`), forge devinée d'après l'adresse
+  (à choisir pour une forge d'entreprise sans « github » ni « gitlab » dans son nom). Mia le clone sur
+  l'ordinateur (`~/.mia/catalogues/<id>`) avec vos identifiants git habituels (clé SSH ou gestionnaire
+  d'identifiants) : aucun jeton n'est demandé. La liste des catalogues est synchronisée ; chaque ordinateur a
+  son clone. Nécessite les outils de Mia (hôte natif).
+- **Mon métier** : le catalogue montre d'abord ce qui est partagé pour ce métier (les éléments sans métier
+  conviennent à tous) ; il est aussi proposé quand vous partagez.
+- **Partager** : bouton « Partager » d'un skill (réglages), d'une page ou d'une app (« Mes pages »), ou en le
+  demandant au chat. La fenêtre montre exactement ce qui sera écrit, repère ce qui ressemble à une donnée
+  personnelle (adresses, téléphones, adresses internes) et **refuse un jeton ou une clé d'API**. Vous
+  choisissez le catalogue, la version (**facultative** : Mia propose la suivante si l'élément était numéroté),
+  les métiers et « ce qui change » (une ligne, titre de la pull request). Mia pousse une branche
+  `mia/<type>-<id>-<date>` puis ouvre la page de **pull request** (GitHub) ou de **merge request** (GitLab),
+  pré-remplie : rien n'est publié tant qu'elle n'est pas fusionnée. Dépôt encore vide : le premier élément est
+  ajouté directement. Une page est partagée avec sa **recette** (ce qu'il faut demander à Mia pour la refaire
+  avec ses propres données) : relisez son aperçu, elle contient souvent vos données.
+- **Exporter (.mia)** : même fenêtre, sans dépôt : un fichier à envoyer à qui vous voulez, installé par
+  « Importer » dans le catalogue (copie locale, sans mises à jour).
+- **Catalogue** (lien dans « Mes pages ») : tout ce que les catalogues contiennent, filtré par type, catalogue
+  et métier, avec version, auteur et date. « Installer » montre d'abord le contenu (consignes, recette, ou
+  commande et fichiers d'une app). Un skill installé devient un skill perso, une page rejoint « Mes pages »
+  (bouton « Refaire avec mes données »), une app rejoint les applications locales (à activer) et est autorisée
+  à l'installation : une app exécute du code écrit par quelqu'un d'autre, n'installez que celles d'un auteur
+  de confiance.
+- **Versions** : chaque copie installée garde sa provenance (synchronisée avec elle). Une nouvelle version est
+  repérée même sans numéro (le contenu a changé dans le dépôt) ; elle est alors désignée par sa date. Le
+  repère **MAJ** apparaît sur l'élément et sur le lien Catalogue. La fenêtre de mise à jour liste les
+  nouveautés depuis votre version (le titre de chaque modification ; pour une modification faite sans
+  description, un résumé rédigé par Mia d'après le diff, signalé comme tel) et le diff. « Épingler cette
+  version » arrête les propositions.
+- **Modifié des deux côtés** (votre copie et le catalogue) : *Garder la mienne* (cette version n'est plus
+  proposée, la suivante le sera), *Prendre la leur* (votre version est remplacée), *Fusionner avec Mia* (Mia
+  reprend tel quel ce qui n'a changé que d'un côté, fusionne le reste par le modèle et vous montre le résultat,
+  modifiable, avant de l'enregistrer) ou *Proposer ma version* (pull request vers le catalogue). Une copie
+  modifiée peut aussi être proposée à tout moment.
+- **Après fusion de votre pull request**, l'élément partagé est suivi comme les autres (repère « Proposé »
+  jusque-là).
+- **Dans le chat** : « qu'est-ce que l'équipe a comme skill de rétro ? » (recherche dans les catalogues),
+  « installe le skill standup de l'équipe », « partage ma page comparatif avec l'équipe » : installer et
+  partager passent par une carte de validation.
+- Un élément peut exiger une version minimale de Mia (`mia-requires` / `requires`) : il ne s'installe pas
+  avant la mise à jour de Mia.
+
+Format d'un catalogue (à créer vide sur la forge, ou à compléter à la main) :
+
+```
+mia-catalog.json             facultatif : { "name": "Équipe", "roles": ["PM", "Team lead"] }
+.github/skills/<id>/SKILL.md  en-tête name, description, mia-version, mia-roles, mia-context, mia-requires
+pages/<id>/page.json         { title, summary, version, roles, recipe } + page.html
+apps/<id>/app.json           { name, description, static ou start, version, roles } + fichiers
+```
+
+Les skills d'un catalogue sont aussi lisibles par les clients Copilot (même format que le dépôt de skills).
+
 ### Mes réunions (`/reunions`)
 
 `/reunions` n'est proposé que si un service de documents est connecté : **Confluence**

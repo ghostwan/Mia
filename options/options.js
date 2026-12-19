@@ -35,6 +35,8 @@ import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.js';
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
+import { shareOn, catalogsOf, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView } from '../lib/catalog.js';
+import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip } from '../viewer/share.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -79,6 +81,7 @@ const FIELDS = [
   ['confluence-meetings-label', (s) => s.services.confluence.meetingsLabel, (v) => ({ services: { confluence: { meetingsLabel: v.trim() } } })],
   ['publish-notion-page', (s) => s.publish.notion.page, (v) => ({ publish: { notion: { page: v.trim() } } })],
   ['skills-repo-dir', (s) => s.skillsRepo.dir, (v) => ({ skillsRepo: { dir: v.trim() } })],
+  ['share-role', (s) => s.share.role, (v) => ({ share: { role: v.trim() } })],
   ['apps-dir', (s) => s.apps.dir, (v) => ({ apps: { dir: v.trim() } })],
   ['dash-lead', (s) => s.dashboard.lead, (v) => ({ dashboard: { lead: Math.min(120, Math.max(1, Math.round(Number(v) || 15))) } })],
   ['dash-min', (s) => s.dashboard.minAttendees, (v) => ({ dashboard: { minAttendees: Math.max(0, Math.round(Number(v) || 0)) } })],
@@ -425,9 +428,17 @@ for (const target of ['confluence', 'notion']) {
 }
 $('publish-after').addEventListener('change', async (e) => { settings = await saveSettings({ publish: { after: e.target.value } }); });
 
+// Skills installés depuis un catalogue, par identifiant (état : à jour, MAJ, conflit…).
+const sharedSkills = new Map();
 async function renderSkills() {
   renderPublishSkills();
   renderRepoSkills();
+  renderCatalogs();
+  sharedSkills.clear();
+  if (shareOn(settings) && catalogsOf(settings).length) {
+    const view = await catalogView(settings).catch(() => ({ installed: [] }));
+    for (const i of view.installed) if (i.local.type === 'skill') sharedSkills.set(i.local.id, i);
+  }
   const list = await getCustomSkills();
   const hasRepo = !!settings.skillsRepo?.dir?.trim();
   const overridden = new Set(list.map((s) => s.id));
@@ -450,6 +461,22 @@ async function renderSkills() {
       if (editing?.id === s.id && editing.kind === 'custom') endSkillEdit();
       renderSkills();
     }, () => editSkill('custom', s));
+    // Partage (catalogues) : repère de version / MAJ pour un skill installé, bouton « Partager ».
+    const inst = sharedSkills.get(s.id);
+    if (inst) {
+      const chip = shareChip(inst);
+      if (['update', 'conflict'].includes(inst.state)) {
+        const go = el('button', { className: 'small', textContent: inst.state === 'update' ? 'Mettre à jour' : 'Résoudre', title: 'Nouvelle version dans le catalogue' });
+        go.addEventListener('click', () => (inst.state === 'update' ? openUpdateDialog : openConflictDialog)(settings, inst, { onDone: renderSkills }));
+        row.insertBefore(go, row.lastChild);
+      }
+      row.firstChild.insertBefore(chip, row.firstChild.querySelector('small'));
+    }
+    if (shareOn(settings)) {
+      const share = el('button', { className: 'small', textContent: 'Partager', title: 'Proposer ce skill à un catalogue (pull request) ou l’exporter en fichier .mia' });
+      share.addEventListener('click', () => openShareDialog(settings, { type: 'skill', id: s.id, name: s.name || s.id, data: s, source: s.source || null }, { onDone: renderSkills }));
+      row.insertBefore(share, row.lastChild);
+    }
     if (hasRepo) {
       // Publier un skill de Mia dans le dépôt partagé (commit + push), après confirmation.
       const up = el('button', { className: 'small', textContent: '→ Dépôt', title: 'Enregistrer ce skill dans le dépôt partagé avec Copilot (commit + push)' });
@@ -543,6 +570,50 @@ $('skill-add').addEventListener('click', async () => {
   const { list } = upsertCustomSkill(await getCustomSkills(), { id, name, description, prompt, context });
   await saveCustomSkills(list);
   endSkillEdit();
+  renderSkills();
+});
+
+// ---------- Partage : catalogues ----------
+
+async function renderCatalogs() {
+  $('share-enabled').checked = shareOn(settings);
+  $('share-opts').hidden = !shareOn(settings);
+  $('catalog-open').href = chrome.runtime.getURL('viewer/catalog.html');
+  const cache = await cachedCatalogs();
+  const cats = catalogsOf(settings);
+  $('catalogs').replaceChildren(...(cats.length ? cats.map((c) => {
+    const k = cache[c.id];
+    const state = !k ? 'jamais lu' : k.error ? `✗ ${k.error}` : `${(k.items || []).length} élément(s) · lu le ${new Date(k.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`;
+    const sync = el('button', { className: 'small', textContent: 'Actualiser' });
+    sync.addEventListener('click', async () => {
+      sync.disabled = true;
+      $('catalog-result').textContent = `Lecture de « ${c.name} »…`;
+      try { await syncCatalog(c); $('catalog-result').textContent = `✓ « ${c.name} » à jour.`; } catch (e) { $('catalog-result').textContent = `✗ ${e.message}`; }
+      renderSkills();
+    });
+    const del = el('button', { className: 'small danger', textContent: 'Retirer' });
+    del.addEventListener('click', async () => {
+      if (!confirm(`Retirer le catalogue « ${c.name} » ? Ce que vous en avez installé reste, sans plus recevoir ses mises à jour.`)) return;
+      settings = await removeCatalog(settings, c.id);
+      renderSkills();
+    });
+    return el('li', {}, el('span', {}, c.name, el('small', { textContent: `${c.url} · ${state}` })), el('span', { className: 'cat-acts' }, sync, del));
+  }) : [el('li', { className: 'empty', textContent: 'Aucun catalogue.' })]));
+}
+$('share-enabled').addEventListener('change', async (e) => { settings = await saveSettings({ share: { enabled: e.target.checked } }); renderSkills(); });
+$('catalog-add').addEventListener('click', async () => {
+  const url = $('catalog-url').value.trim();
+  if (!url) return;
+  const cat = newCatalog(settings, { name: $('catalog-name').value.trim() || url.replace(/\.git$/, '').split(/[/:]/).pop(), url, forge: $('catalog-forge').value });
+  settings = await saveSettings({ share: { catalogs: [...catalogsOf(settings), cat] } });
+  for (const f of ['catalog-name', 'catalog-url']) $(f).value = '';
+  $('catalog-result').textContent = `Lecture de « ${cat.name} »…`;
+  renderCatalogs();
+  try {
+    await syncCatalog(cat);
+    const n = ((await cachedCatalogs())[cat.id]?.items || []).length;
+    $('catalog-result').textContent = `✓ « ${cat.name} » ajouté : ${n} élément(s).`;
+  } catch (e) { $('catalog-result').textContent = `✗ ${e.message} Le catalogue reste dans la liste : corrigez vos accès puis « Actualiser ».`; }
   renderSkills();
 });
 

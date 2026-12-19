@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <title>Réglages de Mia</title>
   <link rel="stylesheet" href="options.css">
+  <link rel="stylesheet" href="../viewer/share.css">
 </head>
 <body>
   <main>
@@ -702,6 +703,31 @@
         <summary>Skills intégrés</summary>
         <ul id="builtin" class="list"></ul>
       </details>
+    </section>
+
+    <section class="tabpane" data-tab="memory">
+      <h2>Partage</h2>
+      <label class="check"><input type="checkbox" id="share-enabled"> Partager des skills, pages et apps par des catalogues
+        <span class="hint">Un bouton « Partager » sur vos skills, vos pages et vos apps, et un catalogue (dans « Mes pages ») pour installer ce que les autres ont partagé et recevoir leurs nouvelles versions, avec leur changelog. Décochée : ni boutons ni catalogue ; ce qui est déjà installé reste.</span></label>
+      <div id="share-opts">
+        <label>Mon métier <input id="share-role" placeholder="Ex. PM, Team lead, Développeur" spellcheck="false">
+          <span class="hint">Le catalogue montre d'abord ce qui est partagé pour ce métier (les éléments sans métier conviennent à tous). Proposé aussi quand vous partagez.</span></label>
+        <h3>Catalogues</h3>
+        <p class="hint">Un catalogue est un dépôt git sur GitHub ou GitLab, d'entreprise ou non : celui de votre équipe, de votre métier, ou un dépôt privé entre amis. Mia le clone sur cet ordinateur avec vos identifiants git habituels (clé SSH ou gestionnaire d'identifiants, comme un <code>git clone</code>) ; aucun jeton n'est demandé. Partager pousse une branche puis ouvre la pull request (merge request) : rien n'est publié avant sa fusion. La liste des catalogues est synchronisée ; les clones sont propres à chaque ordinateur (<code>~/.mia/catalogues</code>). Nécessite les outils de Mia (hôte natif) ; sans eux, l'export et l'import de fichiers .mia restent possibles.</p>
+        <ul id="catalogs" class="list"></ul>
+        <div class="row catalog-add">
+          <input id="catalog-name" placeholder="Nom (ex. Équipe produit)">
+          <input id="catalog-url" placeholder="Adresse du dépôt (https://… ou git@…)" spellcheck="false">
+          <select id="catalog-forge" aria-label="Forge">
+            <option value="">Forge : automatique</option>
+            <option value="github">GitHub</option>
+            <option value="gitlab">GitLab</option>
+          </select>
+          <button id="catalog-add">Ajouter</button>
+        </div>
+        <p id="catalog-result" class="hint"></p>
+        <p><a id="catalog-open" href="#" target="_blank" rel="noopener">Ouvrir le catalogue ↗</a></p>
+      </div>
     </section>
   </main>
   <script type="module" src="options.js"></script>

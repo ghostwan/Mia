@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalogue — Mia</title>
+  <link rel="stylesheet" href="pages.css">
+  <link rel="stylesheet" href="catalog.css">
+  <link rel="stylesheet" href="share.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Catalogue</h1>
+      <span id="count" class="muted"></span>
+      <span class="spacer"></span>
+      <label class="search"><span id="search-icon"></span><input id="filter" type="search" placeholder="Rechercher" aria-label="Rechercher dans les catalogues"></label>
+      <button id="import" title="Installer un fichier .mia reçu"></button>
+      <button id="refresh" title="Relire les catalogues"></button>
+      <input id="import-file" type="file" accept=".mia,application/json" hidden>
+    </header>
+    <nav class="filters">
+      <div class="seg" id="types" role="tablist" aria-label="Type"></div>
+      <select id="catalog-filter" aria-label="Catalogue"></select>
+      <select id="role-filter" aria-label="Métier"></select>
+      <a id="pages-link" href="pages.html">Mes pages</a>
+      <a id="settings-link" target="_blank">Gérer les catalogues</a>
+    </nav>
+    <p id="status" class="muted" hidden></p>
+    <p id="intro" class="muted" hidden>Aucun catalogue pour l'instant. Un catalogue est un dépôt GitHub ou GitLab (de votre équipe, de votre métier ou entre amis) où chacun partage ses skills, pages et apps. Ajoutez-en un dans <a id="intro-link" target="_blank">Réglages → Mémoire &amp; skills → Partage</a>.</p>
+    <section id="updates-sec" hidden>
+      <h2>À mettre à jour</h2>
+      <div id="updates" class="rows"></div>
+    </section>
+    <section id="items-sec">
+      <div id="items" class="items"></div>
+      <p id="none" class="muted" hidden>Rien ne correspond à ces filtres.</p>
+    </section>
+  </main>
+  <script type="module" src="catalog.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

@@ -184,3 +184,6 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 #people-linked { margin: 6px 0; }
 .people-import { margin: 4px 0 12px; }
 .people-import summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.catalog-add { flex-wrap: wrap; } .catalog-add input { flex: 1 1 160px; min-width: 0; } .catalog-add select { flex: 0 1 auto; }
+.list li .share-chip { margin-left: 6px; }
+.list li .cat-acts { display: flex; gap: 6px; flex: none; }

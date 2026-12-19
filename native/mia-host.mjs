@@ -374,7 +374,8 @@ function git(repo, args, { full = false } = {}) {
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { out += d; });
     p.on('error', (e) => resolve({ code: -1, out: e.message }));
-    p.on('exit', (code) => resolve({ code, out: full ? out : out.trim().slice(-800) }));
+    // « close » et non « exit » : exit peut arriver avant la fin de la lecture de la sortie (résultat vide sous charge).
+    p.on('close', (code) => resolve({ code, out: full ? out : out.trim().slice(-800) }));
   });
 }
 
@@ -408,6 +409,243 @@ async function skillsOp(req) {
     const push = await git(repo, ['push']);
     return { path: rel, created: !existed, pushed: push.code === 0, pushError: push.code === 0 ? '' : push.out, skills: listRepoSkills(repo) };
   }
+  throw new Error(`Opération inconnue : ${req.op}`);
+}
+
+// ---------- Catalogues partagés (skills, pages, apps) ----------
+//
+// Un catalogue est un dépôt git (GitHub, GitLab, d'entreprise ou non) que Mia clone elle-même dans
+// ~/.mia/catalogues/<id> : un cache, remis à l'état du dépôt à chaque synchronisation, où l'on ne travaille jamais.
+//   .github/skills/<id>/SKILL.md   skills (lisibles aussi par les clients Copilot ; sinon skills/<id>/)
+//   pages/<id>/page.json + page.html
+//   apps/<id>/app.json + fichiers
+//   mia-catalog.json               facultatif : { name, description, roles: [] }
+// Partager = une branche poussée (jamais la branche principale, sauf dépôt encore vide) : l'extension ouvre ensuite
+// la page de pull request (merge request) de la forge. Identifiants git habituels de l'utilisateur, aucun jeton.
+const CATALOGS_ROOT = join(homedir(), '.mia', 'catalogues');
+const CATALOG_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ITEM_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+const CATALOG_URL = /^(https?:\/\/|ssh:\/\/|git@[\w.-]+:|file:\/\/|\/)[^\s]+$/;
+const CATALOG_MAX = 900_000; // un message de l'hôte vers l'extension fait 1 Mo au plus
+const SEP = '\x1f';
+
+function catalogDir(req) {
+  const id = String(req.id || '');
+  if (!CATALOG_ID.test(id)) throw new Error(`Identifiant de catalogue invalide : ${id}`);
+  return join(CATALOGS_ROOT, id);
+}
+
+/** Dossier d'un élément dans le clone (relatif, avec « / »). */
+function itemPath(dir, type, item) {
+  if (!ITEM_ID.test(String(item || ''))) throw new Error(`Identifiant invalide : ${item}`);
+  if (type === 'skill') {
+    const base = ['.github/skills', 'skills'].find((s) => existsSync(join(dir, s))) || '.github/skills';
+    return `${base}/${item}`;
+  }
+  if (type === 'page') return `pages/${item}`;
+  if (type === 'app') return `apps/${item}`;
+  throw new Error(`Type inconnu : ${type}`);
+}
+
+const readJsonText = (text) => { try { return JSON.parse(text); } catch { return null; } };
+const readJson = (file) => { try { return readJsonText(readFileSync(file, 'utf8')); } catch { return null; } };
+const list = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim()).filter(Boolean);
+
+async function defaultBranch(dir) {
+  await git(dir, ['remote', 'set-head', 'origin', '-a']);
+  const r = await git(dir, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
+  if (r.code === 0 && r.out.startsWith('origin/')) return r.out.slice(7);
+  // Dépôt sans HEAD distant connu : première branche distante, sinon dépôt vide.
+  const b = await git(dir, ['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin']);
+  const first = b.out.split('\n').map((x) => x.trim()).find((x) => x && x !== 'origin/HEAD' && x !== 'origin');
+  return first ? first.replace(/^origin\//, '') : '';
+}
+
+/** Clone (ou met à jour) le catalogue : le clone suit exactement la branche principale du dépôt. */
+async function catalogSync(req) {
+  const dir = catalogDir(req);
+  const url = String(req.url || '').trim();
+  if (!CATALOG_URL.test(url) || url.startsWith('-')) throw new Error(`Adresse de dépôt non reconnue : « ${url} » (https://…, git@…, ssh://…).`);
+  if (existsSync(join(dir, '.git'))) {
+    const cur = await git(dir, ['remote', 'get-url', 'origin']);
+    if (cur.code !== 0 || cur.out !== url) rmSync(dir, { recursive: true, force: true });
+  }
+  if (!existsSync(join(dir, '.git'))) {
+    mkdirSync(CATALOGS_ROOT, { recursive: true });
+    rmSync(dir, { recursive: true, force: true });
+    const r = await git(CATALOGS_ROOT, ['clone', '-q', '--', url, dir]);
+    if (r.code !== 0) throw new Error(`Clonage impossible : ${r.out || 'raison inconnue'}. Vérifiez l'adresse et vos accès git (identifiants ou clé SSH).`);
+  } else {
+    const r = await git(dir, ['fetch', '-q', '--prune', 'origin']);
+    if (r.code !== 0) throw new Error(`Mise à jour impossible (git fetch) : ${r.out}`);
+  }
+  const branch = await defaultBranch(dir);
+  if (branch) {
+    const r = await git(dir, ['checkout', '-q', '-f', '-B', branch, `origin/${branch}`]);
+    if (r.code !== 0) throw new Error(`git checkout a échoué : ${r.out}`);
+    await git(dir, ['clean', '-fdq']);
+  }
+  return { branch, ...(await catalogList(dir, branch)) };
+}
+
+/** Dernier commit qui touche un chemin, et empreinte (arbre git) de son contenu actuel. */
+async function lastChange(dir, path) {
+  const [log, tree] = await Promise.all([
+    git(dir, ['log', '-1', `--format=%H${SEP}%an${SEP}%aI${SEP}%s`, '--', path]),
+    git(dir, ['rev-parse', `HEAD:${path}`]),
+  ]);
+  const [commit, author, date, subject] = log.out.split(SEP);
+  return { commit: commit || '', author: author || '', date: date || '', subject: subject || '', tree: tree.code === 0 ? tree.out : '' };
+}
+
+async function catalogList(dir, branch) {
+  const manifest = readJson(join(dir, 'mia-catalog.json')) || {};
+  if (!branch) return { manifest, items: [], empty: true };
+  const items = [];
+  const skillBase = ['.github/skills', 'skills'].find((s) => existsSync(join(dir, s)));
+  if (skillBase) {
+    for (const e of readdirSync(join(dir, skillBase), { withFileTypes: true })) {
+      const file = join(dir, skillBase, e.name, 'SKILL.md');
+      if (!e.isDirectory() || !ITEM_ID.test(e.name) || !existsSync(file)) continue;
+      const { meta, body } = frontMatter(readFileSync(file, 'utf8'));
+      if (!body) continue;
+      let source = null;
+      try { source = meta['mia-source'] ? JSON.parse(meta['mia-source']) : null; } catch { source = null; }
+      items.push({ type: 'skill', id: e.name, path: `${skillBase}/${e.name}`, name: meta.name || e.name, description: meta.description || '',
+        prompt: body, ...(meta['mia-context'] ? { context: meta['mia-context'] } : {}), version: meta['mia-version'] || '',
+        roles: list(meta['mia-roles']), requires: meta['mia-requires'] || '', forkedFrom: meta['mia-forked-from'] || source?.forkedFrom || '' });
+    }
+  }
+  for (const [type, folder, file] of [['page', 'pages', 'page.json'], ['app', 'apps', 'app.json']]) {
+    if (!existsSync(join(dir, folder))) continue;
+    for (const e of readdirSync(join(dir, folder), { withFileTypes: true })) {
+      const meta = e.isDirectory() && ITEM_ID.test(e.name) ? readJson(join(dir, folder, e.name, file)) : null;
+      if (!meta) continue;
+      const base = { type, id: e.name, path: `${folder}/${e.name}`, version: String(meta.version || ''), roles: list(meta.roles),
+        requires: String(meta.requires || ''), forkedFrom: String(meta.forkedFrom || ''), description: String(meta.description || meta.summary || '') };
+      items.push(type === 'page'
+        ? { ...base, name: String(meta.title || e.name), recipe: String(meta.recipe || ''), external: meta.external === true }
+        : { ...base, name: String(meta.name || e.name), static: meta.static === true || !Array.isArray(meta.start), start: Array.isArray(meta.start) ? meta.start.map(String) : [] });
+    }
+  }
+  await Promise.all(items.map(async (it) => Object.assign(it, await lastChange(dir, it.path))));
+  // Garde-fou de taille : les consignes des skills sont tronquées au-delà (relues en entier par « get »).
+  let size = JSON.stringify(items).length;
+  for (const it of items) { if (size < CATALOG_MAX) break; if (it.prompt?.length > 2000) { size -= it.prompt.length - 2000; it.prompt = `${it.prompt.slice(0, 2000)}…`; it.truncated = true; } }
+  return { manifest, items: items.sort((a, b) => (b.date || '').localeCompare(a.date || '')) };
+}
+
+/** Fichiers d'un élément à une révision donnée (HEAD par défaut) : texte en clair, binaire ou trop gros à null. */
+async function catalogGet(dir, req) {
+  const path = itemPath(dir, req.type, req.item);
+  const rev = /^[0-9a-f]{7,40}$/i.test(String(req.rev || '')) ? req.rev : 'HEAD';
+  const ls = await git(dir, ['ls-tree', '-r', '-l', '--full-tree', rev, '--', path], { full: true });
+  if (ls.code !== 0) throw new Error(`Élément introuvable à cette version : ${path}`);
+  const files = [];
+  let total = 0;
+  for (const line of ls.out.split('\n')) {
+    const m = /^\d+ blob (\w+)\s+(\d+)\t(.+)$/.exec(line.trim());
+    if (!m) continue;
+    const rel = m[3].slice(path.length + 1);
+    const size = Number(m[2]);
+    if (size > 300_000 || !TEXT_EXT.test(rel) || total + size > CATALOG_MAX) { files.push({ path: rel, content: null, size }); continue; }
+    const show = await git(dir, ['show', `${rev}:${m[3]}`], { full: true });
+    total += size;
+    files.push({ path: rel, content: show.code === 0 ? show.out : null });
+  }
+  if (!files.length) throw new Error(`Élément introuvable : ${path}`);
+  return { path, rev, files };
+}
+
+/** Historique d'un élément (du plus récent au plus ancien), depuis une révision exclue si donnée. */
+async function catalogHistory(dir, req) {
+  const path = itemPath(dir, req.type, req.item);
+  const since = /^[0-9a-f]{7,40}$/i.test(String(req.since || '')) ? req.since : '';
+  // Révision de départ absente du dépôt (historique réécrit) : tout l'historique.
+  const known = since && (await git(dir, ['cat-file', '-e', `${since}^{commit}`])).code === 0;
+  const r = await git(dir, ['log', '-30', `--format=%H${SEP}%an${SEP}%aI${SEP}%B\x1e`, ...(known ? [`${since}..HEAD`] : []), '--', path], { full: true });
+  const meta = (type) => (type === 'skill' ? 'SKILL.md' : type === 'page' ? 'page.json' : 'app.json');
+  const commits = [];
+  for (const chunk of r.out.split('\x1e')) {
+    const [commit, author, date, message] = chunk.replace(/^\s+/, '').split(SEP);
+    if (!commit || !/^[0-9a-f]{40}$/.test(commit)) continue;
+    const head = await git(dir, ['show', `${commit}:${path}/${meta(req.type)}`], { full: true });
+    let version = '';
+    if (head.code === 0) version = req.type === 'skill' ? frontMatter(head.out).meta['mia-version'] || '' : String(readJsonText(head.out)?.version || '');
+    commits.push({ commit, author, date, message: (message || '').trim(), version });
+  }
+  return { path, commits, sinceKnown: !!known };
+}
+
+async function catalogDiff(dir, req) {
+  const path = itemPath(dir, req.type, req.item);
+  const from = /^[0-9a-f]{7,40}$/i.test(String(req.from || '')) ? req.from : '';
+  if (!from) throw new Error('Révision de départ manquante.');
+  const r = await git(dir, ['diff', '--no-color', from, 'HEAD', '--', path], { full: true });
+  if (r.code !== 0) throw new Error(`git diff a échoué : ${r.out.slice(-400)}`);
+  return { diff: r.out.length > 60000 ? `${r.out.slice(0, 60000)}\n[… diff tronqué]` : r.out };
+}
+
+/**
+ * Partage : écrit l'élément sur une nouvelle branche partie de la branche principale, commit, push. Dépôt encore
+ * vide : premier commit poussé directement sur « main » (il n'y a rien sur quoi ouvrir une pull request).
+ */
+async function catalogPublish(req) {
+  const { branch: base } = await catalogSync(req);
+  const dir = catalogDir(req);
+  const branch = String(req.branch || '');
+  if (!/^mia\/[\w./-]{1,100}$/.test(branch) || branch.includes('..')) throw new Error(`Nom de branche refusé : ${branch}`);
+  const path = itemPath(dir, req.type, req.item);
+  const files = Array.isArray(req.files) ? req.files : [];
+  if (!files.length || files.length > 200) throw new Error('Rien à partager (ou plus de 200 fichiers).');
+  const target = base ? branch : 'main';
+  let r = base
+    ? await git(dir, ['checkout', '-q', '-f', '-B', branch, `origin/${base}`])
+    : await git(dir, ['checkout', '-q', '-f', '--orphan', 'main']);
+  if (r.code !== 0) throw new Error(`Création de la branche impossible : ${r.out}`);
+  const full = join(dir, path);
+  rmSync(full, { recursive: true, force: true });
+  mkdirSync(full, { recursive: true });
+  for (const f of files) {
+    const p = String(f?.path || '').replace(/^\.\//, '');
+    if (!APP_FILE.test(p) || p.length > 200) throw new Error(`Chemin de fichier refusé : ${f?.path}`);
+    const out = resolve(full, p);
+    if (!out.startsWith(full + sep)) throw new Error(`Chemin de fichier refusé : ${f?.path}`);
+    const content = String(f.content ?? '');
+    if (Buffer.byteLength(content) > FILE_MAX) throw new Error(`Fichier trop gros : ${p} (2 Mo au plus)`);
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, content);
+  }
+  const back = () => (base ? git(dir, ['checkout', '-q', '-f', base]) : Promise.resolve());
+  try {
+    r = await git(dir, ['add', '-A', '--', path]);
+    if (r.code !== 0) throw new Error(`git add a échoué : ${r.out}`);
+    if (base && (await git(dir, ['diff', '--cached', '--quiet', `origin/${base}`, '--', path])).code === 0) return { unchanged: true, path };
+    const message = String(req.message || `Partage de ${path} depuis Mia`).slice(0, 2000);
+    r = await git(dir, ['commit', '-q', '-m', message]);
+    // Pas d'identité git sur cet ordinateur : commit signé « Utilisateur de Mia » plutôt qu'un échec.
+    if (r.code !== 0 && /user\.(name|email)|identity/i.test(r.out)) r = await git(dir, ['-c', 'user.name=Utilisateur de Mia', '-c', 'user.email=mia@localhost', 'commit', '-q', '-m', message]);
+    if (r.code !== 0) throw new Error(`git commit a échoué : ${r.out}`);
+    const push = await git(dir, ['push', '-q', '-u', 'origin', target]);
+    if (push.code !== 0) throw new Error(`Envoi impossible (git push) : ${push.out}. Vérifiez votre droit d'écriture sur le dépôt.`);
+    const remote = (await git(dir, ['remote', 'get-url', 'origin'])).out;
+    return { path, branch: target, base: base || 'main', direct: !base, remote };
+  } finally {
+    await back();
+    if (base) await git(dir, ['branch', '-q', '-D', branch]);
+  }
+}
+
+async function catalogOp(req) {
+  if (req.op === 'sync') return catalogSync(req);
+  if (req.op === 'publish') return catalogPublish(req);
+  const dir = catalogDir(req);
+  if (req.op === 'forget') { rmSync(dir, { recursive: true, force: true }); return { removed: true }; }
+  if (!existsSync(join(dir, '.git'))) throw new Error('Catalogue pas encore récupéré : mettez-le à jour.');
+  if (req.op === 'list') return catalogList(dir, await defaultBranch(dir));
+  if (req.op === 'get') return catalogGet(dir, req);
+  if (req.op === 'history') return catalogHistory(dir, req);
+  if (req.op === 'diff') return catalogDiff(dir, req);
   throw new Error(`Opération inconnue : ${req.op}`);
 }
 
@@ -526,7 +764,9 @@ function readApp(base, id) {
   const start = Array.isArray(a.start) && a.start.length && a.start.every((x) => typeof x === 'string' && x) ? a.start : null;
   const url = typeof a.url === 'string' && LOCAL_URL.test(a.url) ? a.url : '';
   const problem = !isStatic && !start ? '« start » doit être une liste [commande, arguments…].' : !url ? '« url » doit être une adresse http://localhost:port.' : '';
-  return { id, dir, hash, name: String(a.name || id), description: String(a.description || ''), start: isStatic ? [] : start || [], static: isStatic, url, problem, generated: a.generated === true };
+  // source : provenance d'une app installée depuis un catalogue partagé (lib/catalog.js), sinon absente.
+  const source = a.source && typeof a.source === 'object' && !Array.isArray(a.source) ? a.source : null;
+  return { id, dir, hash, name: String(a.name || id), description: String(a.description || ''), start: isStatic ? [] : start || [], static: isStatic, url, problem, generated: a.generated === true, ...(source ? { source } : {}) };
 }
 
 /** Le serveur répond-il (n'importe quel code HTTP) ? */
@@ -658,6 +898,8 @@ async function writeApp(base, req) {
     ...((start ?? (Array.isArray(meta.start) ? meta.start : [])).length ? { start: start ?? meta.start } : { static: true }),
     url: meta.url || `http://localhost:${port}`,
     generated: true,
+    // Provenance (catalogue partagé) : donnée à l'installation, gardée aux retouches ; null la retire.
+    ...(req.source && typeof req.source === 'object' ? { source: req.source } : req.source !== null && meta.source ? { source: meta.source } : {}),
   };
   if (!existsSync(join(dir, 'index.html')) && json.static && !targets.some(([f]) => f === join(dir, 'index.html'))) {
     throw new Error('Une app sans serveur doit contenir un fichier index.html.');
@@ -796,6 +1038,9 @@ function onExtensionMessage(msg) {
   else if (msg.listSessions) send({ localSessions: engine === 'copilot' ? listLocalSessions() : [] });
   else if (msg.skills) {
     skillsOp(msg.skills).then((r) => send({ skillsResult: { ok: true, ...r } }), (e) => send({ skillsResult: { ok: false, error: e.message } }));
+  }
+  else if (msg.catalog) {
+    catalogOp(msg.catalog).then((r) => send({ catalogResult: { ok: true, ...r } }), (e) => send({ catalogResult: { ok: false, error: e.message } }));
   }
   else if (msg.apps) {
     appsOp(msg.apps).then((r) => send({ appsResult: { ok: true, ...r } }), (e) => send({ appsResult: { ok: false, error: e.message } }));

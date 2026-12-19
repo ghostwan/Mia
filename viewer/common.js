@@ -26,3 +26,12 @@ export function askMia(page) {
     id: crypto.randomUUID(), ...(windowId !== null ? { windowId } : {}), mode: 'global', fresh: !page, autoSend: false, text,
   } });
 }
+
+/** Page reçue d'un catalogue : la refaire avec ses propres données, d'après sa recette (demande pré-remplie, non envoyée). */
+export function askRecipe(page) {
+  openSidePanel(windowId);
+  const text = `Crée-moi une page web « ${page.title} » à partir de mes propres données, d'après cette recette : ${page.recipe}`;
+  chrome.storage.session.set({ pending: {
+    id: crypto.randomUUID(), ...(windowId !== null ? { windowId } : {}), mode: 'global', fresh: true, autoSend: false, text,
+  } });
+}

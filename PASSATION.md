@@ -47,6 +47,7 @@ se lit dans le code (`grep` du nom cité).
 | `lib/routines.js` | Routines planifiées (expérimental, clé locale `routines` non synchronisée, `normalize`). `executeRoutine` : outils `READ_ONLY`, toute autorisation de la CLI refusée ; résultat dans la conversation `routine-<id>`. Tests : `unit/routines.mjs`, `e2e/routines.js`. |
 | `lib/watch.js` | Surveiller une page (expérimental, clé locale `watches`) : `readWatched` (API Jira/GitLab, sinon onglet muet), `lineDiff`, modèle appelé seulement s'il y a une différence. Tests : `unit/watch.mjs`, `e2e/watch.js`. |
 | `lib/apps.js` | Applications locales (expérimental `apps`), dossier vide = automatique `~/.mia/applications/<propriétaire>-<dépôt>` (`appsDir`, un par dépôt car l'hôte est commun aux profils Chrome ; anciens défauts migrés à la lecture par `withApps`, apps de l'ancien `mia-data/apps` recopiées une fois par l'hôte) : `create_app` / `update_app` → hôte `appsOp` (`app.json` écrit par l'hôte, empreinte sha256 dans `apps.approved`, `''` = retirée) ; app `static` servie par l'hôte (`--serve-static`) ; état dans `~/.mia/apps/<id>.pid|.log`. L'extension n'envoie jamais de commande. Tests : `unit/apps-host.mjs`, `e2e/apps.js`. |
+| `lib/catalog.js`, `lib/catalogdata.js`, `viewer/catalog.*`, `viewer/share.*` | **Partage par catalogues** (activé par défaut, `settings.share` = { enabled, role, catalogs: [{ id, name, url, forge }] }, synchronisé). Un catalogue = un dépôt git GitHub / GitLab cloné par l'hôte dans `~/.mia/catalogues/<id>` (`catalogOp` de `native/mia-host.mjs` : `sync` remet le clone sur la branche principale, `list`, `get` à une révision, `history`, `diff`, `publish` sur une branche `mia/…` jamais sur la principale, sauf dépôt vide ; `forget`). Format : `.github/skills/<id>/SKILL.md` (`mia-version`, `mia-roles`, `mia-requires`, `mia-forked-from`), `pages/<id>/page.json`+`page.html` (`recipe`), `apps/<id>/app.json`+fichiers (jamais d'`url`). Pur et testé dans Node (`catalogdata.js`) : `toFiles`/`fromFiles`, `canonical` (empreinte du contenu), `itemState`, `prUrl` (compare GitHub / merge request GitLab), `privacyFindings`, `planMerge`, fichier `.mia`. Copie installée = skill perso (`source` dans le `SKILL.md` de mia-data : `mia-source`), page (`source`, `recipe`) ou app (`source` dans `app.json`, gardé par `writeApp` de l'hôte) ; `source` = { catalog, item, type, tree (arbre git du dossier = détection d'une nouvelle version, numéro facultatif), commit (départ du changelog), hash (contenu du catalogue à cette version), pinned, ignore, pending }. Cache local `catalogCache` (liste, non synchronisé), `catalogSummaries` (résumés de changelog par le modèle). Fusion : `mergeWithMia` (base = fichiers à `source.commit`). Outils du chat `catalog_search`, `catalog_install`, `catalog_share` (cartes de validation) avec au moins un catalogue. Tests : `unit/catalog.mjs`, `unit/catalog-host.mjs`, `e2e/catalog.js`. |
 | `lib/selfimprove.js` | Auto-amélioration (expérimental, **mode dev seulement**, CLI seulement) : `addDirs` + `shellWrite` pour la CLI, consigne en fin de prompt ; dossier détecté par l'hôte (`selfDirOp`). Tests : `unit/selfimprove.mjs`, `e2e/self-improve.js`. |
 | `lib/pageactions.js` | Actions dans les pages (expérimental) : `page_elements` (`data-mia-ref`, cadres compris), `page_click` (validé, « faire confiance » par site et par conversation), `page_fill` (jamais de mot de passe)… |
 | `lib/grammar.js` + `content/grammar.js` | Correcteur pendant la saisie (expérimental, LanguageTool) : calque `mia-grammar` en shadow DOM, remplacement par `execCommand('insertText')` limité aux caractères changés. Tests : `unit/grammar.mjs`, `e2e/grammar.js`. |
@@ -139,6 +140,7 @@ se lit dans le code (`grep` du nom cité).
    `data-tid="voice-level-stream-outline"`, bouton `hangup-main-btn`) sont testés sur une fausse page seulement. À
    vérifier dans une vraie réunion (onglet en arrière-plan compris) ; sinon relever le DOM réel et ajuster la sonde.
 39. Capture de la page entière (expérimental) : testée sur des pages simples. À vérifier en réel sur Jira, Confluence et Teams (choix du bon conteneur défilant, listes virtualisées qui déchargent ce qui sort de l'écran, en-têtes collants restés visibles) et la lisibilité des images pour le modèle.
+40. Catalogues partagés : testés avec des dépôts locaux seulement. À vérifier en réel : clone et push par SSH et HTTPS (gestionnaire d'identifiants) sur github.com, GitHub Enterprise, gitlab.com et un GitLab d'entreprise ; pages de pull / merge request pré-remplies (titre, branche) ; fusion « squash » ou « rebase » sur la forge (l'élément partagé doit repasser « à jour ») ; hôte natif sous Windows (git dans le PATH de l'hôte) ; durée de lecture d'un gros catalogue (un `git log` par élément).
 
 - Panneau par onglet (chemin `?tab=`) non vérifié en réel : fermeture par la croix suivie par `sidePanel.onClosed` (Chrome 142+ seulement).
 
@@ -184,8 +186,8 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
    jamais de jeton dans l'app. Toute écriture = validation dans Mia, comme pour le chat.
 4. **Zéro maintenance** : port attribué automatiquement (pas de conflit entre apps), arrêt des serveurs
    inutilisés, erreurs en français avec « Demander à Mia de corriger » (journal `~/.mia/apps/<id>.log` joint).
-5. **Partage dans l'équipe** : exporter / importer une app (zip ou dépôt partagé), réautorisation des
-   capacités chez le destinataire.
+5. **Partage dans l'équipe** : fait par les catalogues (`lib/catalog.js`, avec export / import `.mia`) ; l'app est
+   réautorisée à l'installation (commande et fichiers montrés). Reste : les capacités déclarées (étape 2).
 6. **Parc des PM** : Windows probablement majoritaire (hôte natif encore préliminaire sous Windows),
    installation des outils de Mia sans droits administrateur, note claire pour la DSI (ce qui tourne en
    local, ce qui sort du poste).
@@ -194,6 +196,13 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
 `mia-relay.mjs`) survit à la fin de l'hôte.
 
 ## Décisions prises (à ne pas défaire sans l'utilisateur)
+
+- **Partage par catalogues** (19/12/2026) : activé par défaut, désactivable ; partager = toujours une pull request
+  (merge request), jamais d'écriture sur la branche principale (sauf dépôt encore vide) ; GitHub et GitLab,
+  d'entreprise ou non (amis compris). Numéro de version **facultatif** : la nouvelle version se repère au contenu
+  (arbre git), et chaque mise à jour montre ses nouveautés (titre des commits, sinon résumé du diff par le modèle).
+  Conflit : garder, prendre, fusionner avec Mia (fusion par le modèle, relue avant d'être enregistrée), proposer.
+  Le « Dépôt de skills partagé avec Copilot » reste à part (lecture en direct, sans copie).
 
 - **Modules** au lieu de l'ancien « Mode Dia » : `settings.features.todo|services`. Aucun module =
   socle façon Dia (prompt générique, sans vocabulaire métier). Migration à la lecture (`withFeatures`, et
