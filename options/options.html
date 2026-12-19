@@ -683,6 +683,10 @@
             <option value="tabs">Contexte : tous les onglets de la fenêtre</option>
             <option value="history">Contexte : historique de navigation</option>
           </select>
+          <button id="skill-import" title="Importer un SKILL.md (ou un fichier .md) depuis le disque">Importer un fichier</button>
+          <button id="skill-import-dir" title="Importer un dossier de skills (un sous-dossier par skill, avec son SKILL.md)">Importer un dossier</button>
+          <input id="skill-import-file" type="file" accept=".md,text/markdown" multiple hidden>
+          <input id="skill-import-folder" type="file" webkitdirectory multiple hidden>
           <button id="skill-cancel" hidden>Annuler</button>
           <button id="skill-add" class="primary">Enregistrer le skill</button>
         </div>

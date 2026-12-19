@@ -62,4 +62,20 @@ assert.throws(() => upsertCustomSkill([], { id: 'vide', prompt: ' ' }));
   assert.ok(/ne réessaie pas/.test(withCf), '/todo : pas de nouvel essai après une expiration');
   assert.ok(!ts({ features: { services: true } }, { recorded: 2 }).some((x) => /Comptes rendus/.test(x)), 'sources sans comptes rendus');
 }
+// Import depuis le disque : SKILL.md dans son dossier, .md isolé, README ignoré dans un dossier, doublons écartés.
+{
+  const { skillsFromFiles } = await import('../../lib/skills.js');
+  const found = skillsFromFiles([
+    { path: 'mes-skills/retro/SKILL.md', text: '---\nname: Rétro\ndescription: Prépare la rétro\nmia-context: history\n---\nListe ce qui a marché.' },
+    { path: 'mes-skills/retro/README.md', text: 'Descriptif, pas un skill' },
+    { path: 'mes-skills/vide/SKILL.md', text: '---\nname: Vide\n---\n' },
+    { path: 'mes-skills/Point Hebdo/SKILL.md', text: 'Fais le point de la semaine.' },
+    { path: 'mes-skills/retro2/../retro/SKILL.md', text: 'doublon' },
+  ]);
+  assert.deepStrictEqual(found.map((s) => [s.id, s.name, s.context || '']), [['retro', 'Rétro', 'history'], ['point-hebdo', 'Point Hebdo', '']]);
+  assert.strictEqual(found[0].prompt, 'Liste ce qui a marché.');
+  const single = skillsFromFiles([{ path: 'standup.md', text: '---\ndescription: Point du matin\n---\nHier, aujourd’hui.' }]);
+  assert.deepStrictEqual(single.map((s) => [s.id, s.description]), [['standup', 'Point du matin']]);
+  assert.deepStrictEqual(skillsFromFiles([{ path: 'SKILL.md', text: '---\nname: Mon Skill\n---\nOK' }]).map((s) => s.id), ['mon-skill']);
+}
 console.log('skills : OK');

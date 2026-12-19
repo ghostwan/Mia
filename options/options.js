@@ -15,7 +15,7 @@ import {
 // Modules à case propre ; les services de travail ont chacun leur interrupteur (SERVICES).
 const MODULES = ['todo'];
 import { listModels, chatStream } from '../lib/providers.js';
-import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill } from '../lib/skills.js';
+import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill, skillsFromFiles } from '../lib/skills.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
 import { initSettingsSearch } from './search.js';
@@ -35,7 +35,7 @@ import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.j
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
 import { shareOn, catalogsOf, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect, migrateSkillsRepo } from '../lib/catalog.js';
-import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip } from '../viewer/share.js';
+import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip, openSkillImportDialog } from '../viewer/share.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -519,6 +519,28 @@ $('skill-add').addEventListener('click', async () => {
   endSkillEdit();
   renderSkills();
 });
+
+// Import depuis le disque : un SKILL.md (ou un .md), ou un dossier (un sous-dossier par skill). Aperçu avant d'enregistrer.
+$('skill-import').addEventListener('click', () => $('skill-import-file').click());
+$('skill-import-dir').addEventListener('click', () => $('skill-import-folder').click());
+for (const input of [$('skill-import-file'), $('skill-import-folder')]) {
+  input.addEventListener('change', async () => {
+    const picked = [...input.files].filter((f) => /\.md$/i.test(f.name) && f.size < 512 * 1024);
+    input.value = '';
+    const files = await Promise.all(picked.map(async (f) => ({ path: f.webkitRelativePath || f.name, text: await f.text() })));
+    const found = skillsFromFiles(files);
+    if (!found.length) { alert('Aucun skill trouvé : il faut un fichier SKILL.md (ou un .md) avec des consignes.'); return; }
+    openSkillImportDialog(found, {
+      custom: await getCustomSkills(), builtin: BUILTIN_SKILLS,
+      onImport: async (chosen) => {
+        let list = await getCustomSkills();
+        for (const s of chosen) list = upsertCustomSkill(list, { id: s.id, name: s.name, description: s.description, prompt: s.prompt, context: s.context || '' }).list;
+        await saveCustomSkills(list);
+        renderSkills();
+      },
+    });
+  });
+}
 
 // ---------- Partage : catalogues ----------
 

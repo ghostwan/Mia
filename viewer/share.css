@@ -74,3 +74,9 @@ dialog.mia-dlg::backdrop { background: rgba(20, 16, 36, .35); }
 .mia-dlg .dlg-web { display: inline-flex; align-items: center; gap: 4px; color: var(--accent, #6d3df5); text-decoration: none; white-space: nowrap; }
 .mia-dlg .dlg-web:hover { text-decoration: underline; }
 .mia-dlg .dlg-web svg { width: 14px; height: 14px; }
+/* Import de skills : un skill par ligne dépliable (consignes). */
+.mia-dlg .dlg-skill summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; cursor: pointer; font-size: 13.5px; }
+.mia-dlg .dlg-skill summary input { width: auto; margin: 0 2px 0 0; }
+.mia-dlg .dlg-skill summary small { flex-basis: 100%; color: var(--muted, #6f6b7d); padding-left: 22px; font-size: 12px; }
+.mia-dlg .dlg-skill summary .dlg-find { padding: 1px 8px; font-size: 11.5px; }
+.mia-dlg .dlg-skill > pre, .mia-dlg .dlg-skill > .dlg-note { margin-top: 6px; }

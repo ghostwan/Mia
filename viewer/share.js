@@ -459,3 +459,34 @@ export function shareChip(inst) {
   return h('span', { className: `share-chip${maj ? ' maj' : ''}`, textContent: text, title: `${cat} · ${({ update: 'nouvelle version disponible', conflict: 'modifié chez vous et dans le catalogue', modified: 'modifié chez vous', pinned: 'version épinglée', pending: 'en attente de fusion de votre pull request', orphan: 'retiré du catalogue' })[inst.state] || 'à jour'}` });
 }
 
+
+/**
+ * Import de skills depuis le disque : aperçu de chaque skill trouvé (consignes), case à cocher, et ce qu'il remplace
+ * (skill perso du même identifiant, ou skill intégré qu'il surcharge). `onImport(skills)` enregistre ceux cochés.
+ */
+export function openSkillImportDialog(found, { custom = [], builtin = [], onImport }) {
+  const d = dialog(found.length > 1 ? `Importer ${found.length} skills` : `Importer le skill « ${found[0]?.name || ''} »`, 'download');
+  const rows = found.map((s) => {
+    const box = h('input', { type: 'checkbox', checked: true });
+    const note = custom.some((c) => c.id === s.id) ? 'remplace votre skill du même nom'
+      : builtin.some((b) => b.id === s.id) ? 'remplace le skill intégré (« Rétablir l’original » le rétablit)' : '';
+    const el = h('details', { className: 'dlg-skill' },
+      h('summary', {}, box, h('b', { textContent: ` /${s.id}` }), ` · ${s.name}`, note ? h('span', { className: 'dlg-find warn', textContent: note }) : null,
+        h('small', { textContent: s.description || '' })),
+      preview([{ path: 'SKILL.md', content: s.prompt }]),
+      h('p', { className: 'dlg-note', textContent: `${s.path}${s.context ? ` · contexte : ${s.context === 'tabs' ? 'tous les onglets' : 'historique'}` : ''}` }));
+    box.addEventListener('click', (e) => e.stopPropagation());
+    box.addEventListener('change', () => { go.disabled = !rows.some((r) => r.box.checked); });
+    return { s, box, el };
+  });
+  d.body.append(...rows.map((r) => r.el),
+    h('p', { className: 'dlg-note', textContent: 'Les skills importés deviennent des skills perso, synchronisés avec vos réglages, et modifiables comme les autres.' }));
+  const cancel = button('Annuler');
+  cancel.addEventListener('click', d.close);
+  const go = button('Importer', { primary: true, iconName: 'download' });
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    try { await onImport(rows.filter((r) => r.box.checked).map((r) => r.s)); d.close(); } catch (e) { d.status(`✗ ${e.message}`, 'err'); go.disabled = false; }
+  });
+  d.foot.append(cancel, go);
+}

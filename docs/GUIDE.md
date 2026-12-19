@@ -278,6 +278,12 @@ intégré. Le formulaire du bas se remplit (nom, description, consignes, context
 (`/nom`) ne change pas. **Enregistrer les modifications** le met à jour, **Annuler** n'enregistre rien. Un skill
 intégré modifié devient une version perso qui le remplace (« Rétablir l'original » la retire).
 
+**Importer un fichier** ou **Importer un dossier** (même formulaire) reprend des skills de votre disque : un
+`SKILL.md` (ou n'importe quel `.md`), ou un dossier avec un sous-dossier par skill (`<id>/SKILL.md`, les autres
+fichiers sont ignorés). L'identifiant vient du nom du dossier (ou du fichier), le nom et la description du
+front matter (`name`, `description`, `mia-context`). Une fenêtre montre chaque skill trouvé, ses consignes en
+dépliant, et ce qu'il remplace ; seuls les skills cochés deviennent des skills perso.
+
 ### Partager skills, pages et apps : les catalogues
 
 Pour échanger ce que vous créez dans Mia avec votre équipe, les gens de votre métier ou des amis. Un
