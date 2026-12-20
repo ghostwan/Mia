@@ -1,6 +1,8 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Retouche d'une application locale bien plus rapide : l'agent ne modifie que les passages concernés au lieu de réécrire les fichiers, et la carte de validation montre chaque passage retiré et ajouté.
+- Agent local (Claude Code, Copilot) : quand il rédige longtemps sans rien afficher, la ligne d'état le dit (« rédige la suite… » avec le temps écoulé) au lieu de laisser croire que Mia est bloquée. Il ne lance plus ses essais avec un dossier personnel temporaire, ce qui faisait proposer par macOS de réinitialiser le trousseau.
 - Applications locales : une app créée par Mia garde ses données (saisies, réglages de l'app) dans son dossier `data/`, synchronisé avec votre dépôt : vous les retrouvez sur vos autres ordinateurs. Seule l'app peut y écrire.
 - Sans abonnement payant : le fournisseur « Gratuit ou compatible OpenAI » propose Gemini, OpenRouter, Groq et Mistral (offres gratuites) et Ollama (local). L'adresse se remplit seule, un lien mène à la clé gratuite et les modèles gratuits sont proposés en premier.
 - Catalogues : un skill, une page ou une app partagé que vous avez modifié porte le repère « Modifié » et un bouton « Republier » ; après une retouche dans le chat, Mia propose de republier la nouvelle version.

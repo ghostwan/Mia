@@ -85,6 +85,8 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
     const { getToolkit } = await import('/lib/tools.js');
     const { getSettings } = await import('/lib/storage.js');
     const kit = await getToolkit(await getSettings());
+    const refused = await kit.check(n, a);
+    if (refused) return { refused };
     const card = await kit.confirmation(n, a);
     return { has: kit.names.includes(n), title: card?.title || '', fields: (card?.fields || []).map((f) => (f.show ? f.show(a) : a[f.key])).join(' / '), out: await kit.run(n, a) };
   }, [name, args]);
@@ -99,6 +101,17 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   const updated = await tk('update_app', { id: 'suivi', files: [{ path: 'index.html', content: index.replace('SUIVI_V1', 'SUIVI_V2') }] });
   await gen.waitForFunction(() => document.getElementById('h')?.textContent === 'SUIVI_V2', null, { timeout: 10000 }).catch(() => {});
   console.log('update_app: carte', /Retoucher/.test(updated.title), '| même onglet rechargé', (await gen.textContent('#h').catch(() => '')) === 'SUIVI_V2', '| pas de nouvel onglet', ctx.pages().filter((p) => p.url().startsWith(gen.url())).length === 1);
+  // Retouche ciblée (edits) : seul le passage change ; aperçu en − / + ; passage introuvable ou ambigu refusé avant la carte.
+  const edited = await tk('update_app', { id: 'suivi', edits: [{ path: 'index.html', old: 'SUIVI_V2', new: 'SUIVI_V3' }, { path: 'js/app.js', old: "' OK'", new: "' OK3'" }] });
+  await gen.waitForFunction(() => document.getElementById('h')?.textContent === 'SUIVI_V3', null, { timeout: 10000 }).catch(() => {});
+  const onDisk = fs.readFileSync(path.join(apps, 'suivi/index.html'), 'utf8');
+  console.log('update_app edits: aperçu', /index\.html — retouche\n− SUIVI_V2\n\+ SUIVI_V3/.test(edited.fields), '| fichier retouché, reste intact', onDisk === index.replace('SUIVI_V1', 'SUIVI_V3'),
+    '| onglet rechargé', (await gen.textContent('#h').catch(() => '')) === 'SUIVI_V3', '| 2e fichier', (await gen.title()) === 'Suivi OK3');
+  const missing = await tk('update_app', { id: 'suivi', edits: [{ path: 'index.html', old: 'ABSENT', new: 'x' }] });
+  const twice = await tk('update_app', { id: 'suivi', edits: [{ path: 'index.html', old: 'i', new: 'x' }] });
+  const nofile = await tk('update_app', { id: 'suivi', edits: [{ path: 'inconnu.js', old: 'a', new: 'b' }] });
+  console.log('   refusés avant la carte: introuvable', /apparaît 0 fois/.test(missing.refused || ''), '| ambigu', /apparaît \d+ fois.*élargir/.test(twice.refused || ''), '| fichier absent', /introuvable/.test(nofile.refused || ''),
+    '| rien d’écrit', fs.readFileSync(path.join(apps, 'suivi/index.html'), 'utf8') === onDisk);
   const listed = await tk('list_apps', {});
   console.log('   list_apps', listed.out.includes('suivi | Suivi équipe') && listed.out.includes('créée par Mia'));
   await opt.click('#apps-refresh');

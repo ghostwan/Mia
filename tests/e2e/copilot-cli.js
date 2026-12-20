@@ -293,6 +293,12 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
     const stepsTxt = await panel.$$eval('.msg.assistant:last-of-type .steps .step', (e) => e.map((x) => x.textContent));
     console.log('   activité: étape web', stepsTxt.some((t) => t.includes('Accès web : Recherche sur le web')), '| pas d’étape technique', !stepsTxt.some((t) => /Réflexion|Plan|Lancement|Session/.test(t)), '| outil de Mia sans doublon', stepsTxt.filter((t) => /list_tabs|Onglets ouverts/.test(t)).length === 1, '| outil interne masqué', !stepsTxt.some((t) => /ToolSearch/.test(t)), '| plus d’état', !(await panel.$('.live-status')));
     console.log('   étapes repliées:', await panel.$eval('.msg.assistant:last-of-type .steps-box', (d) => !d.open && /^\d+ étapes · /.test(d.querySelector('summary').textContent)), '| phrases non collées:', !/[a-z]\.[A-Z]/.test(await panel.$eval('.msg.assistant:last-of-type .body', (e) => e.innerText)));
+    // Agent silencieux plus de 10 s après un texte : la ligne d'état dit qu'il rédige, avec le temps écoulé.
+    await panel.fill('#input', 'SILENCE'); await panel.press('#input', 'Enter');
+    await panel.waitForFunction(() => /rédige la suite…\s*1\d s/.test(document.querySelector('.msg.live .live-status')?.textContent || ''), null, { timeout: 20000 }).then(() => true, () => false)
+      .then((seen) => console.log('   silence de l’agent : « rédige la suite » avec le temps écoulé', seen));
+    await done(4);
+    console.log('   silence : ligne d’état retirée à la fin', !(await panel.$('.live-status')));
     await ctx.serviceWorkers()[0].evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, showDetails: true } }); });
     await panel.reload(); await panel.waitForSelector('#model option', { state: 'attached' });
     await panel.fill('#input', 'ACTIVITE encore'); await panel.press('#input', 'Enter'); await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length >= 1 && !document.querySelector('.msg.live'));

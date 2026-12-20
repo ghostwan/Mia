@@ -1036,7 +1036,9 @@ app y a son sous-dossier avec un `app.json` :
   elle-même les fichiers** (`"static": true`, rien ne s'exécute hors du navigateur) sur un port libre choisi pour
   l'app (4800-4999) ; seule une app qui doit lire le disque ou lancer git a son serveur (`server.mjs`, dont le code
   est montré). Valider vaut autorisation : l'app s'ouvre aussitôt. « Change la couleur des titres de mon app de
-  suivi » : Mia la relit (`read_app`), la retouche (`update_app`, même validation) et recharge son onglet. Le
+  suivi » : Mia la relit (`read_app`), la retouche (`update_app`, même validation) et recharge son onglet. Une
+  retouche se fait par passages ciblés (la carte montre chaque passage retiré « − » et ajouté « + ») plutôt qu'en
+  réécrivant les fichiers : elle arrive en quelques secondes au lieu de plusieurs minutes. Le
   bouton **Retoucher avec Mia** (crayon) de la carte de l'app, dans « Mes pages », pré-remplit cette demande.
 - **Autorisation** (apps déposées à la main) : sous la case des réglages, Mia liste les apps trouvées avec leur commande ; « Autoriser »
   retient l'app telle quelle. Si son `app.json` change (commande, adresse), l'autorisation tombe et Mia vous la

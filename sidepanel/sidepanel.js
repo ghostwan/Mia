@@ -1189,12 +1189,14 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
       const calls = await Promise.all(turn.toolCalls.map(async (call) => {
         let args = {};
         try { args = JSON.parse(call.function.arguments || '{}'); } catch { /* arguments illisibles */ }
-        return { name: call.function.name, args, confirm: await toolkit.confirmation(call.function.name, args) };
+        const refused = await toolkit.check(call.function.name, args);
+        return { name: call.function.name, args, refused, confirm: refused ? undefined : await toolkit.confirmation(call.function.name, args) };
       }));
       const results = new Array(calls.length);
       // Les lectures partent en parallèle ; les créations passent une à une par la validation de l'utilisateur.
       await Promise.all(calls.map(async (c, i) => {
         if (c.confirm) return;
+        if (c.refused) { results[i] = c.refused; finishStep(addStep(msg, await toolkit.label(c.name, c.args), { detail: `${c.name} ${asJson(c.args)}`, state: 'run' }), { ok: false, result: c.refused }); return; }
         const step = addStep(msg, await toolkit.label(c.name, c.args), { detail: `${c.name} ${asJson(c.args)}`, state: 'run' });
         msg.status = `${step.text}…`;
         paint();
@@ -1339,6 +1341,12 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   conv.ctxParts = { system: estimateTokens(String(system || '').length), tools: estimateTokens(JSON.stringify(toolkit.defs).length) };
   // Exécution d'un outil de Mia demandé par la CLI, avec validation pour les créations.
   client.onToolCall = async (name, args) => {
+    const refused = await toolkit.check(name, args || {});
+    if (refused) {
+      finishStep(addStep(msg, await toolkit.label(name, args || {}), { detail: `${name} ${asJson(args)}`, state: 'run' }), { ok: false, result: refused });
+      status(`${cli} lit le résultat…`);
+      return refused;
+    }
     const confirm = await toolkit.confirmation(name, args || {});
     let finalArgs = args;
     if (confirm) {
@@ -1431,12 +1439,24 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
       if (done) { addStep(msg, `Confluence : largeur de la page rétablie (${done === 'fixed-width' ? 'largeur fixe' : done})`, { state: 'ok' }); paint(); }
     } catch (e) { addStep(msg, 'Confluence : largeur de la page non rétablie', { state: 'err', detail: e.message }); paint(); }
   };
+  // Silence de l'agent : il rédige sans rien envoyer (un long appel d'outil, ex. les fichiers d'une app, n'arrive
+  // qu'une fois écrit en entier). Au-delà de 10 s sans rien, la ligne d'état le dit, avec le temps écoulé depuis.
+  let quietSince = Date.now();
+  const quiet = setInterval(() => {
+    // Statut d'attente passé (« lit le résultat », « continue »…) : remplacé ; validation ou étape en cours : gardées.
+    const stale = !msg.status || / (lit le résultat|continue)…$|en attente de sa réponse…$/.test(msg.status);
+    const running = (msg.steps || []).some((x) => typeof x === 'object' && x.state === 'run' && (!x.tech || state.settings?.showDetails));
+    if (!stale || running || Date.now() - quietSince < 10000 || msg.status === `${cli} rédige la suite…`) return;
+    status(`${cli} rédige la suite…`);
+    msg.statusSeen = msg.status; msg.statusAt = quietSince;
+  }, 2000);
   const { text, stopReason, usage } = await client.prompt(sessionId, toAcpBlocks(last.content, prefix), {
     signal: ctl.signal,
     // Après l'annulation pour relance, la CLI répond « Info: Operation cancelled by user » : rien à montrer.
-    onText: (t) => { if (late) return; if (msg.status) msg.status = ''; onText(t); },
+    onText: (t) => { if (late) return; quietSince = Date.now(); if (msg.status) msg.status = ''; onText(t); },
     // Ce que fait la CLI elle-même (connecteurs MCP, lecture, web, commandes), traduit en étapes.
     onActivity: (u) => {
+      quietSince = Date.now();
       // Occupation exacte du contexte, annoncée par la CLI à chaque tour.
       if (u.sessionUpdate === 'usage_update' && u.size) { conv.cliContext = { used: u.used || 0, size: u.size }; if (state.conv === conv) renderMeter(); return; }
       if (u.sessionUpdate === 'tool_call') {
@@ -1495,7 +1515,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
       trustChip: t.label,
       trustHint: `« ${t.label} » passe sans validation jusqu'à la fin de cette conversation`,
     }, { title: `${toolCall.title || toolCall.kind || 'Action'}${view.rest && Object.keys(view.rest).length ? `\n${JSON.stringify(view.rest, null, 1).slice(0, 1500)}` : ''}` }, signal)); },
-  }).finally(() => signal.removeEventListener('abort', onAbort));
+  }).finally(() => { clearInterval(quiet); signal.removeEventListener('abort', onAbort); });
   if (late && !signal.aborted) {
     addStep(msg, `Connecteurs GitHub pas encore chargés : relance de ${cli}`, { tech: true });
     onText('');

@@ -92,6 +92,8 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       upd({ sessionUpdate: 'tool_call_update', toolCallId: 'cp1', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'Page mise à jour' } }] });
       await new Promise((r) => setTimeout(r, 1200));
     }
+    // Agent qui rédige longtemps sans rien envoyer (un gros appel d'outil n'arrive qu'une fois écrit).
+    if (/SILENCE/.test(text)) { say('J’envoie la retouche. '); await new Promise((r) => setTimeout(r, 13000)); say('Fini. '); }
     if (/CREER_TICKET/.test(text)) { const r = await mcp('tools/call', { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Depuis Copilot CLI', description: 'h2. Test' } }); say(`Jira: ${r.content[0].text} `); }
     // Connecteur MCP : la CLI annonce l'appel (kind « read » pour une lecture, « other » pour une écriture),
     // puis demande l'accord avec kind « other », sans fichier visé.
