@@ -1202,7 +1202,8 @@ Désactivée par défaut. Réglages › Synchronisation › **Dépôt GitHub pri
 pages générées, skills, mémoire et réglages dans un dépôt que vous possédez : des fichiers lisibles, un
 historique git, utilisables depuis un mobile. Google Drive et Dropbox ne sont plus proposés (retirés en 1.147) :
 si l'un d'eux était actif, Mia l'arrête sans rien effacer — ce qui y a déjà été envoyé y reste — et passe sur le
-dépôt GitHub s'il est configuré.
+dépôt GitHub s'il est configuré. Le bouton œil du champ **Jeton GitHub** (comme de tout champ de jeton ou de clé)
+affiche la valeur saisie, pour la vérifier.
 
 À savoir :
 
@@ -1482,6 +1483,7 @@ lib/todos.js           to-do list : dédoublonnage, semaines, archivage
 todo/                  page de la to-do list
 lib/sync.js            synchronisation : fusion des états, choix du service (dépôt GitHub)
 lib/githubsync.js      synchronisation avec un dépôt GitHub privé (API git, un commit par synchronisation)
+lib/secretfield.js     bouton œil des champs de jetons et de clés (réglages, accueil)
 lib/docx.js            lecture des transcriptions .docx
 lib/pdf.js             lecture du texte des PDF joints au chat
 viewer/                pages web générées : visionneuse isolée et galerie « Mes pages »

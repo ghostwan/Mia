@@ -10,6 +10,7 @@ import { DEV_COPY, TOOLS_INSTALLERS, toolsOs, devInstallCommand } from '../lib/c
 import { requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { cleanRepo } from '../lib/githubsync.js';
 import { openSidePanel } from '../lib/panel.js';
+import { addRevealButtons } from '../lib/secretfield.js';
 
 const $ = (id) => document.getElementById(id);
 const STEPS = [...document.querySelectorAll('.step')].map((s) => s.dataset.step);
@@ -198,3 +199,5 @@ $('open-settings').addEventListener('click', () => chrome.runtime.openOptionsPag
 
 paintSettings();
 show(0);
+
+addRevealButtons();

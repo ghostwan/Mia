@@ -1,5 +1,8 @@
 # Nouveautés de Mia
 
+## Prochaine version
+- Réglages et accueil : un bouton œil dans chaque champ de jeton ou de clé d'API (dont le jeton GitHub de synchronisation) affiche la valeur saisie pour la vérifier, puis la masque.
+
 ## 2.1.0 — 20/12/2026
 - Réglages : les aides de l'agent local (outils de Mia, connecteurs MCP, terminal et fichiers, dossier de travail) valent pour Claude Code comme pour la CLI Copilot.
 - Agent local : une carte de validation peut attendre votre réponse sans que l'agent abandonne au bout d'une minute. Si l'agent n'attend plus la réponse, la carte se retire et rien n'est écrit : valider une vieille carte ne peut plus remettre une ancienne version d'une app.

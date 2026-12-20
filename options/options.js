@@ -19,6 +19,7 @@ import { mountPresets } from '../lib/endpoints.js';
 import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill, skillsFromFiles } from '../lib/skills.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
+import { addRevealButtons } from '../lib/secretfield.js';
 import { initSettingsSearch } from './search.js';
 import { pickVoice, localVoices } from '../lib/meetask.js';
 import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
@@ -1446,6 +1447,8 @@ async function reloadFromStorage() {
   if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: 'center' }));
 })();
 
+addRevealButtons(); // avant les ⓘ : ils se placent avant le champ (.secret-field)
+
 // ---------- Explications repliées derrière une icône ⓘ ----------
 // Les textes d'aide (.hint) sont masqués ; un clic sur ⓘ, à côté du titre ou du libellé concerné, les affiche.
 // Restent visibles : messages dynamiques (avec id), avertissements, liens d'action seuls, aides marquées
@@ -1485,7 +1488,7 @@ async function reloadFromStorage() {
       anchor.insertBefore(text, anchor.querySelector(':scope > .hint'));
     } else if (anchor.tagName === 'LABEL') {
       // Juste après le libellé, avant le champ (ou en fin de ligne pour une case à cocher).
-      const field = [...anchor.children].find((c) => c.matches('input:not([type=checkbox]):not([type=radio]), select, textarea, .row, .hint'));
+      const field = [...anchor.children].find((c) => c.matches('input:not([type=checkbox]):not([type=radio]), select, textarea, .row, .secret-field, .hint'));
       anchor.insertBefore(btn, field || null);
     } else {
       // Aide sans titre ni libellé au-dessus : un lien « En savoir plus » à sa place.

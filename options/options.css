@@ -192,3 +192,11 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 #catalogs li { flex-wrap: wrap; row-gap: 6px; }
 #catalogs li > span:first-child { flex: 1 1 240px; }
 #catalogs li > span:first-child small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Jetons et clés : bouton œil dans le champ (lib/secretfield.js). */
+.secret-field { position: relative; display: block; flex: 1; min-width: 180px; }
+.secret-field input { padding-right: 36px; }
+.row .secret-field input { margin-top: 0; }
+button.secret-eye { position: absolute; right: 4px; bottom: 4px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); }
+button.secret-eye:hover { color: var(--accent); }
+button.secret-eye svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
