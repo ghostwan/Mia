@@ -947,7 +947,9 @@ l'ordinateur prend le relais. Aucun texte ne part chez un tiers.
 
 ### Questions à Mia pendant une réunion
 
-Activez **Répondre quand on s'adresse à Mia pendant un enregistrement** (onglet *Transcription*). Pendant un
+Cochez **Répondre quand on s'adresse à Mia** dans l'enregistreur, au lancement (case expérimentale, grisée en
+transcription différée ; le choix est gardé pour les enregistrements suivants). Le panneau de Mia s'ouvre avec
+l'enregistrement. Le mode de réponse par défaut (voix ou chat) reste dans l'onglet *Transcription*. Pendant un
 enregistrement transcrit en direct, une phrase qui commence par un mot d'appel (*Personnalisation*, par défaut
 « Mia » et « Jean-Michel ») part au chat de Mia comme une question tapée, avec la transcription des
 10 dernières minutes : Mia peut chercher dans vos onglets, services et connecteurs. « Mia, rappelle-moi de… »

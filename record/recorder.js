@@ -1415,7 +1415,7 @@ async function followMeetings(list) {
 
 // Combinaisons modifiées ailleurs (réglages, page Sprint, synchronisation).
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); if (rec) paintTeamsRow(rec); });
+  if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); paintAsk(); if (rec) paintTeamsRow(rec); });
   if (area === 'local' && changes.githubSyncStatus && state.meetings) loadSynced().then(() => { renderMeetings(); if (state.shownId) showMeeting(state.shownId); });
   if (area === 'local' && changes.recMeetings && state.meetings) followMeetings(changes.recMeetings.newValue || []);
   // Compte rendu publié par le chat (publication automatique ou non) : le lien est relevé sans attendre un clic.
@@ -1425,6 +1425,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (shown?.chatId && !shown.crUrl && !document.querySelector('#view-publish .cr-url')) renderPublish(shown);
 });
 for (const [id, key] of CHECKS) $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.checked }));
+// Mia répond pendant l'enregistrement (expérimental) : réglage de Mia (experimental.meetingAsk), choisi ici au
+// lancement. Il lui faut la transcription en direct : sans effet (grisé) en transcription différée.
+const paintAsk = () => {
+  $('opt-ask').checked = !!state.mia?.experimental?.meetingAsk;
+  $('opt-ask').disabled = !!state.settings.deferred;
+  $('opt-ask-row').classList.toggle('off', !!state.settings.deferred);
+};
+$('opt-ask').addEventListener('change', async (e) => { state.mia = await saveMiaSettings({ experimental: { meetingAsk: e.target.checked } }); });
+$('opt-deferred').addEventListener('change', () => setTimeout(paintAsk));
 for (const [id, key] of FIELDS) $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.type === 'number' ? Math.max(0, Number(e.target.value) || 0) : e.target.value }));
 
 $('install-copy').addEventListener('click', () => navigator.clipboard.writeText($('install').textContent));
@@ -1474,6 +1483,7 @@ $('test').addEventListener('click', async () => {
   // Voix rangées sous un prénom (avant l'annuaire) : rattachées au nom complet de l'agenda quand il n'y a pas de doute.
   autoLink().catch(() => {});
   for (const [id, key] of CHECKS) $(id).checked = state.settings[key];
+  paintAsk();
   for (const [id, key] of FIELDS) $(id).value = state.settings[key];
   peopleUi.render();
   // Ouverture depuis le tableau de bord : titre et participants de la réunion pré-remplis ; « embed » : affichage
