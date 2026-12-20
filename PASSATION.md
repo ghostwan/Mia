@@ -239,6 +239,10 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
   Essai hors release : `.github/workflows/firefox-sign.yml` (étiquette `firefox-essai-*`, version x.y.z.<n° d'exécution>,
   artefact `.xpi`). Signature acceptée par Mozilla (essai 2.1.0.3, 20/12/2026) ; mises à jour automatiques actives à partir de la première release qui joint `updates.json`.
   Le module temporaire (about:debugging) disparaît au redémarrage : réservé au développement.
+- Recherche web : Google sert à Firefox des liens opaques relatifs (`/goto?url=<code>`, sans l'adresse réelle) ;
+  `resultLinks` (lib/websearch.js) les garde (titre + domaine de `<cite>`), `web_read` suit la redirection.
+- Icônes d'onglet : Firefox n'affiche pas l'icône de l'extension sur ses pages ; chaque page ouverte en onglet
+  déclare `<link rel="icon">`.
 - Pas encore vérifié : ouverture de la barre latérale par le bouton et le raccourci (geste de l'utilisateur ;
   ⌘E est déjà un raccourci de Firefox), installateurs Linux et Windows pour Firefox, agent local et transcription
   depuis Firefox, audio des réunions, plusieurs fenêtres, `identity`. Pas de tests automatiques Firefox. Publication : signature AMO.
