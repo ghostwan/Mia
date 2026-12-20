@@ -202,6 +202,11 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
 - `lib/firefox.js` : `IS_FIREFOX`, `chrome.sidePanel` simulé sur `browser.sidebarAction` (barre latérale par fenêtre,
   pas par onglet), `showIsolated()` pour les pages générées. `showPanel` (background.js) : sous Firefox, bascule ou
   ouvre la barre latérale dans le geste de l'utilisateur ; hors geste (refus), fenêtre compagne.
+- Raccourci d'ouverture : `_execute_sidebar_action` dans le manifeste Firefox (commande native qui bascule la
+  barre latérale) ; `isMainCommand` (lib/shortcuts.js) reconnaît les deux noms. La barre latérale s'ouvre à gauche
+  par défaut : réglage de Firefox (« Déplacer la barre latérale à droite », ou `sidebar.position_start` à false),
+  hors de portée d'une extension. Piège : un module temporaire de même version garde son ancien manifeste
+  (cache de démarrage) ; relancer Firefox avec un profil neuf ou après avoir vidé `startupCache`.
 - Hôte natif : `native/install.sh` / `install.ps1` déclarent aussi `com.mia.host` pour Firefox (manifeste à
   `allowed_extensions` : `~/Library/Application Support/Mozilla/NativeMessagingHosts`, `~/.mozilla/native-messaging-hosts`,
   registre `HKCU\Software\Mozilla\NativeMessagingHosts`), même lanceur que Chrome (relais launchd sur macOS).

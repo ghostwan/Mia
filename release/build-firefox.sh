@@ -31,6 +31,9 @@ delete m.minimum_chrome_version;
 m.background = { scripts: ['background.js'], type: 'module' };
 m.sidebar_action = { default_panel: m.side_panel.default_path, default_title: 'Mia', default_icon: m.action.default_icon, open_at_install: false };
 delete m.side_panel;
+// Raccourci d'ouverture : commande native de Firefox qui bascule la barre latérale (sans passer par le script).
+m.commands._execute_sidebar_action = m.commands._execute_action;
+delete m.commands._execute_action;
 // Pages isolées : non prises en charge par Firefox (à remplacer, cf. PASSATION « Bêta Firefox »).
 delete m.sandbox;
 if (m.content_security_policy) delete m.content_security_policy.sandbox;

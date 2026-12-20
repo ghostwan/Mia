@@ -274,7 +274,7 @@ async function refreshSync() {
 async function refreshShortcut() {
   const commands = await chrome.commands.getAll();
   const show = (name, id) => { $(id).textContent = commands.find((c) => c.name === name)?.shortcut || 'aucun'; };
-  show('_execute_action', 'shortcut');
+  show(commands.some((c) => c.name === '_execute_sidebar_action') ? '_execute_sidebar_action' : '_execute_action', 'shortcut'); // Firefox : barre latérale
   show('open-todo', 'shortcut-todo');
   show('open-full', 'shortcut-full');
   show('copy-url', 'shortcut-url');
