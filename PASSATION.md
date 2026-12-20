@@ -227,7 +227,9 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
   raccourcis » appelle `browser.commands.openShortcutSettings()` (vérifié), « recharger Mia » `runtime.reload()`.
   Nouvel onglet : Firefox refuse aussi `about:newtab` / `about:home` ; la version Firefox ne remplace donc pas le
   nouvel onglet (`chrome_url_overrides` retiré au build) : background.js remplace `about:newtab` par Mia quand le
-  réglage « Mia dans chaque nouvel onglet » est coché ; décoché, la page de Firefox reste.
+  réglage « Mia dans chaque nouvel onglet » est coché ; décoché, la page de Firefox reste. Onglet tout juste ouvert
+  (⌘T) : remplacé par un onglet Mia créé à sa place (`tabs.create` + `remove`), car un onglet redirigé garde le focus
+  dans la barre d'adresse ; l'onglet retiré, vide, n'entre pas dans les onglets récemment fermés (vérifié, Firefox 162).
 - Autres différences : pas d'icônes de sites dans les suggestions (pas de `/_favicon/`) ; copie d'adresse sans
   document offscreen.
 - Installation durable : signature « non listée » de Mozilla (`release/sign-firefox.sh`, `web-ext sign --channel

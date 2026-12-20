@@ -77,15 +77,26 @@ chrome.tabs.onCreated.addListener((tab) => { if (!noPanel) setTabPanel(tab.id, f
 
 // Firefox : le nouvel onglet n'est pas remplacé par le manifeste (une extension ne peut pas renvoyer vers
 // about:newtab, le réglage ne pourrait pas être décoché). Réglage coché : la page Nouvel onglet de Firefox est
-// aussitôt remplacée par Mia ; décoché : elle reste.
+// aussitôt remplacée par Mia ; décoché : elle reste. Un onglet tout juste ouvert (⌘T) est remplacé par un nouvel
+// onglet Mia : redirigé, il garderait le focus dans la barre d'adresse au lieu de la saisie de Mia.
 if (IS_FIREFOX) {
   const NEW_TAB = /^about:(newtab|home)$/;
+  const fresh = new Set(); // onglets ouverts à l'instant, encore sans page
   const toMia = async (tabId) => {
     const { settings } = await chrome.storage.local.get('settings');
     if (settings?.newTab === false) return;
-    chrome.tabs.update(tabId, { url: chrome.runtime.getURL('newtab/newtab.html') }).catch(() => {});
+    const url = chrome.runtime.getURL('newtab/newtab.html');
+    if (!fresh.delete(tabId)) return chrome.tabs.update(tabId, { url }).catch(() => {});
+    try {
+      const tab = await chrome.tabs.get(tabId);
+      await chrome.tabs.create({ url, index: tab.index, windowId: tab.windowId, active: tab.active });
+      await chrome.tabs.remove(tabId);
+    } catch { chrome.tabs.update(tabId, { url }).catch(() => {}); }
   };
-  chrome.tabs.onCreated.addListener((tab) => { if (NEW_TAB.test(tab.url || '')) toMia(tab.id); });
+  chrome.tabs.onCreated.addListener((tab) => {
+    if (!tab.url || /^about:(blank|newtab|home)$/.test(tab.url)) { fresh.add(tab.id); setTimeout(() => fresh.delete(tab.id), 5000); }
+    if (NEW_TAB.test(tab.url || '')) toMia(tab.id);
+  });
   chrome.tabs.onUpdated.addListener((tabId, change) => { if (NEW_TAB.test(change.url || '')) toMia(tabId); });
 }
 chrome.tabs.onActivated.addListener(({ tabId }) => { if (!noPanel) setTabPanel(tabId, openTabs.has(tabId)); });

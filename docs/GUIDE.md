@@ -89,7 +89,8 @@ Différences avec Chrome :
   Firefox gardant ⌘E et ⌘⇧C ; *Modifier les raccourcis* ouvre la page des raccourcis de Firefox ;
 - les pages créées par Mia ne sont interactives qu'avec les outils de Mia installés (statiques sinon) ;
 - pas d'icône des sites dans les suggestions ;
-- nouvel onglet : Mia remplace la page de Firefox quand le réglage est coché (elle peut s'afficher un instant).
+- nouvel onglet : Mia remplace la page de Firefox quand le réglage est coché (elle peut s'afficher un instant),
+  la saisie de Mia prête à écrire.
 
 **Safari n'est pas pris en charge**, et le rendre compatible serait un chantier à part entière, pour une
 version dégradée.
