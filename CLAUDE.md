@@ -113,6 +113,11 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
   raccourcis de deux identifiants). Ne pas retirer ni changer cette `key` : les données de Mia y sont liées. Le
   mode développement se reconnaît à `DEV_COPY` (`lib/config.js`, mis à false par `release/build.sh`), pas à l'identifiant.
 - `native/` : hôte natif (pont ACP, outils MCP de Mia, moteur de transcription).
+- **Firefox (bêta)** : Mia tourne aussi dans Firefox (`release/build-firefox.sh`, adaptations dans `lib/firefox.js`).
+  Une API propre à Chrome (`sidePanel`, `offscreen`, `/_favicon/`, cadres `sandbox`, pages `chrome://`, raccourcis
+  pris par Firefox) passe par `lib/firefox.js` (`IS_FIREFOX`), pas d'appel direct. Le test `unit/firefox-lint.mjs`
+  (`web-ext lint`) le vérifie. Ce qui ne peut pas marcher dans Firefox est noté dans `PASSATION.md` (section Bêta
+  Firefox), sans bloquer la fonction dans Chrome.
 
 ## Reprendre le projet
 

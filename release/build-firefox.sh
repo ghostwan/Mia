@@ -9,7 +9,7 @@
 #   - sans native/ : l'hôte natif s'installe depuis le dépôt (son manifeste Firefox reste à faire).
 set -eu
 cd "$(dirname "$0")/.."
-STAGE=dist/Mia-firefox
+STAGE=${MIA_FIREFOX_STAGE:-dist/Mia-firefox} # dossier de sortie (les tests en donnent un temporaire)
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 
