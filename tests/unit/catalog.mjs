@@ -55,6 +55,11 @@ const af = toFiles('app', app, { version: '0.1.0' });
 assert.ok(!af[0].content.includes('localhost'), "jamais l'adresse locale");
 assert.deepStrictEqual(af.map((f) => f.path), ['app.json', 'server.mjs'], 'fichiers binaires non lus : non partagés');
 assert.deepStrictEqual(fromFiles('app', 'suivi', af).data.start, ['node', 'server.mjs']);
+// App : son README local (plus détaillé que celui du catalogue) ne la rend pas différente de la version fusionnée.
+const appLocal = { ...app, files: [{ path: 'server.mjs', content: 'x' }, { path: 'README.md', content: '# Long descriptif local' }] };
+const appMerged = fromFiles('app', 'suivi', [...toFiles('app', app, { readme: 'Court' })]).data;
+assert.strictEqual(canonical('app', appLocal), canonical('app', appMerged), 'README de l’app hors de l’empreinte');
+assert.notStrictEqual(canonical('app', appLocal, { extras: true }), canonical('app', appLocal), 'ancien calcul (empreintes enregistrées) disponible');
 assert.strictEqual(canonical('skill', skill), canonical('skill', back.data), 'empreinte stable');
 assert.notStrictEqual(canonical('skill', skill), canonical('skill', { ...skill, prompt: 'autre' }));
 assert.throws(() => fromFiles('skill', 'x', []), /SKILL\.md/);
