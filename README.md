@@ -1,7 +1,7 @@
 # Mia — l'assistant IA de votre navigateur
 
-Mia est une extension pour Chrome (et les navigateurs basés sur Chromium : Edge, Brave, Arc, Dia) qui
-ajoute un assistant IA à côté de chaque page. Elle lit ce que vous consultez, répond, résume, compare,
+Mia est une extension pour Chrome (et les navigateurs basés sur Chromium : Edge, Brave, Arc, Dia), et pour
+Firefox en bêta, qui ajoute un assistant IA à côté de chaque page. Elle lit ce que vous consultez, répond, résume, compare,
 rédige, transcrit vos réunions sur votre ordinateur et se branche sur vos outils de travail (Jira,
 Confluence, Notion, Microsoft 365…). Elle fonctionne avec **votre abonnement GitHub Copilot**, **Claude
 Code**, une clé d'API Claude, tout modèle compatible OpenAI, ou **gratuitement** avec Gemini, OpenRouter, Groq,
@@ -157,6 +157,32 @@ décompressé en mode développeur est la seule voie hors Store.
 
 <br clear="right">
 
+### Firefox (bêta)
+
+1. Téléchargez `mia-x.y.z.xpi` depuis la [dernière version](https://github.com/ghostwan/Mia/releases/latest).
+2. Dans Firefox, ouvrez `about:addons`, cliquez sur la roue dentée → **Installer un module depuis un fichier**,
+   puis choisissez le fichier `.xpi`.
+3. Pour GitHub Copilot ou Claude Code, installez les **outils de Mia** comme pour Chrome (étape 5 ci-dessus) :
+   ils se déclarent aussi auprès de Firefox s'il est installé.
+
+L'extension est signée par Mozilla (distribution hors catalogue) : Firefox la garde et **se met à jour tout
+seul** à chaque nouvelle version. Mia s'ouvre dans la barre latérale de Firefox, à gauche par défaut : clic droit
+sur la barre latérale → **Déplacer la barre latérale à droite**.
+
+Ce qui diffère de Chrome :
+
+| | Chrome | Firefox |
+|---|---|---|
+| Panneau | À droite, propre à chaque onglet | Barre latérale de Firefox, une par fenêtre |
+| Raccourcis sur Mac | ⌘E ouvre Mia, ⌘⇧E en pleine page… | ⌥M ouvre Mia, ⌥⇧M en pleine page… (Firefox se réserve ceux de Chrome ; Windows et Linux : identiques, Alt+M…) |
+| Pages créées par Mia | Interactives | Interactives avec les outils de Mia, statiques sans eux |
+| Icônes des sites dans les suggestions | Oui | Non |
+| Mise à jour | Remplacer le dossier | Automatique |
+
+Le reste est identique : vos réglages et votre historique se retrouvent d'un navigateur à l'autre par la
+synchronisation GitHub. Encore jamais essayés dans Firefox : transcription des réunions, connexions aux comptes
+(Google…) et plusieurs fenêtres ; signalez ce qui coince.
+
 ### Depuis le code source (sans passer par le zip)
 
 Pour suivre la dernière version du code, ou y contribuer :
@@ -200,7 +226,7 @@ puis cliquez sur ↻.
 ## Navigateurs
 
 Mia fonctionne dans Chrome et les navigateurs basés sur Chromium (Edge, Brave, Arc, Dia), sur macOS,
-Windows et Linux. **Safari n'est pas pris en charge** : une extension Safari doit être livrée dans une application
+Windows et Linux, et dans **Firefox** en bêta ([installation et différences](#firefox-bêta)). **Safari n'est pas pris en charge** : une extension Safari doit être livrée dans une application
 signée par Apple, et Safari n'a ni panneau latéral pour les extensions, ni accès libre aux outils de
 l'ordinateur (CLI Copilot, transcription), ni l'API de connexion aux comptes de Chrome. Un portage
 donnerait une version très réduite ; sur Mac, utilisez Mia dans Chrome à côté de Safari.
