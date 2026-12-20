@@ -197,7 +197,9 @@ le Markdown qui est collé. Deux options, décochées par défaut, se trouvent d
 - **Voir ce que Mia a envoyé au modèle** (expérimental) : un clic sur les tokens d'une réponse ouvre ce qui est
   parti, catégorie par catégorie, chacune dépliable pour le texte exact : consignes, messages (dont la page ou la
   transcription jointe), réponses précédentes, appels d'outils du modèle et leurs résultats, outils proposés, étapes ;
-  « Copier en JSON » pour tout récupérer. Les 30 dernières réponses seulement, gardées sur cet ordinateur et jamais
+  « Copier en JSON » pour tout récupérer. En tête, deux mesures : « Envoyé par Mia » (estimé sur le texte ; avec une CLI,
+  sans ses propres consignes ni outils) et « Rapporté par le modèle » (tous les tours, cache compris), détaillé en
+  entrée hors cache, lue en cache (facturée environ dix fois moins cher), mise en cache et sortie. Les 30 dernières réponses seulement, gardées sur cet ordinateur et jamais
   synchronisées. Avec la CLI Copilot : le préambule de session (consignes et historique, à l'ouverture) et le
   message ; les outils propres à la CLI ne passent pas par Mia.
 

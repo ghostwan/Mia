@@ -302,10 +302,11 @@ function assistantNode(msg, { streaming = false } = {}) {
     if ((state.settings?.replyTokens || sentView) && (msg.tokens || sentView)) {
       const nb = new Intl.NumberFormat('fr-FR');
       const label = msg.tokens ? formatTokens(msg.tokens.input + msg.tokens.output) : 'Envoyé au modèle';
-      const tip = msg.tokens ? `Tokens de l'échange — entrée : ${nb.format(msg.tokens.input)} · sortie : ${nb.format(msg.tokens.output)}` : '';
+      const t = msg.tokens; const fromCache = t && [t.cached && `${nb.format(t.cached)} lus en cache`, t.written && `${nb.format(t.written)} mis en cache`].filter(Boolean).join(', ');
+      const tip = t ? `Tokens de l'échange — entrée : ${nb.format(t.input)}${fromCache ? ` (dont ${fromCache})` : ''} · sortie : ${nb.format(t.output)}` : '';
       if (sentView) {
         const b = el('button', { className: 'took sent-view', title: `${tip ? `${tip}. ` : ''}Voir ce que Mia a envoyé au modèle`, textContent: label });
-        b.addEventListener('click', () => showSentRequest(msg.reqId));
+        b.addEventListener('click', () => showSentRequest(msg.reqId, msg.tokens));
         actions.append(b);
       } else actions.append(el('span', { className: 'took', title: tip, textContent: label }));
     }
@@ -316,7 +317,7 @@ function assistantNode(msg, { streaming = false } = {}) {
 
 // ---------- Ce qui a été envoyé au modèle (expérimental, requestView) ----------
 const ROLE_LABEL = { system: 'Consignes (système)', user: 'Message', assistant: 'Réponse précédente', tool: "Résultat d'outil" };
-async function showSentRequest(id) {
+async function showSentRequest(id, tokens) {
   const log = await getRequestLog(id);
   document.getElementById('sent-view')?.remove();
   const close = el('button', { className: 'icon', title: 'Fermer', ariaLabel: 'Fermer' }, icon('x'));
@@ -341,7 +342,19 @@ async function showSentRequest(id) {
     : "Session en cours : la CLI a déjà les consignes et l'historique (envoyés à son ouverture) ; seul le message part. Ses propres outils et connecteurs ne passent pas par Mia." }));
   const messages = log.messages || [];
   const total = messages.reduce((n, m) => n + m.text.length, 0) + JSON.stringify(log.tools || []).length;
-  box.append(el('p', { className: 'sent-meta', textContent: `Taille totale : ${formatTokens(estimateTokens(total))} env.` }));
+  // Deux mesures : ce que Mia a envoyé (estimé sur le texte) et ce que le modèle rapporte avoir traité.
+  const nb = new Intl.NumberFormat('fr-FR');
+  const rows = [['Envoyé par Mia (estimé)', `${formatTokens(estimateTokens(total))} env.`, log.kind === 'cli'
+    ? `Estimation sur le texte remis à ${log.cli || 'la CLI'} ; sans ses propres consignes ni ses outils, que Mia ne voit pas.` : 'Estimation sur le texte envoyé au modèle, au dernier tour.']];
+  if (tokens) {
+    const fresh = tokens.input - (tokens.cached || 0) - (tokens.written || 0);
+    rows.push(['Rapporté par le modèle', formatTokens(tokens.input + tokens.output), 'Compté par le fournisseur, sur tous les tours de la réponse (appels d’outils compris), cache compris.'],
+      [tokens.cached || tokens.written ? 'Entrée hors cache' : 'Entrée', nb.format(Math.max(0, fresh)), '', 'sub'],
+      ...(tokens.cached ? [['Lue en cache', nb.format(tokens.cached), 'Déjà vue par le modèle : facturée environ dix fois moins cher.', 'sub']] : []),
+      ...(tokens.written ? [['Mise en cache', nb.format(tokens.written), 'Gardée par le modèle pour les tours suivants : facturée un peu plus cher, une fois.', 'sub']] : []),
+      ['Sortie', nb.format(tokens.output), '', 'sub']);
+  }
+  box.append(el('div', { className: 'sent-count' }, ...rows.map(([k, v, tip, cls]) => el('div', { className: cls || '', title: tip || '' }, el('span', { textContent: k }), el('b', { textContent: v })))));
   const question = messages.findLastIndex((x) => x.role === 'user');
   messages.forEach((m, i) => box.append(section(`${m.calls?.length ? "Appel d'outils du modèle" : ROLE_LABEL[m.role] || m.role}${i === question ? ' (question)' : ''}`,
     [m.text && pre(m.text), m.calls?.length && pre(m.calls.join('\n'))].filter(Boolean), { open: i === question, meta: size(m.text + (m.calls || []).join('')) })));
@@ -358,6 +371,7 @@ function addUsage(msg, usage) {
   if (!usage) return;
   msg.tokens = { input: (msg.tokens?.input || 0) + usage.input, output: (msg.tokens?.output || 0) + usage.output,
     ...(usage.cached || msg.tokens?.cached ? { cached: (msg.tokens?.cached || 0) + (usage.cached || 0) } : {}),
+    ...(usage.written || msg.tokens?.written ? { written: (msg.tokens?.written || 0) + (usage.written || 0) } : {}),
     ...(usage.thought || msg.tokens?.thought ? { thought: (msg.tokens?.thought || 0) + (usage.thought || 0) } : {}) };
   // Dernier appel seul : ce qu'occupe la conversation dans le contexte du modèle (jauge d'usage).
   if (usage.input) { msg.lastInput = usage.input; msg.lastOutput = usage.output || 0; }

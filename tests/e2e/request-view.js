@@ -68,6 +68,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
       openQuestion: [...v.querySelectorAll('.sent-part[open] pre')].some((p) => p.textContent.includes('Et la ligne de bus ?')),
       overflow: v.scrollWidth > v.clientWidth + 1,
     }));
+    check('deux mesures : envoyé par Mia et rapporté par le modèle', /Envoyé par Mia.*env\./.test(view.text) && /Rapporté par le modèle.*2,5 k tokens/.test(view.text));
     check('consignes système', view.parts.some((p) => p.startsWith('Consignes')));
     check('question ouverte, page jointe envoyée', view.openQuestion && view.text.includes('MARQUEUR_PAGE'));
     check('appel et résultat d\'outil', view.text.includes('search_conversations') && view.parts.some((p) => p.startsWith('Étapes')));

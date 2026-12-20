@@ -1,7 +1,8 @@
 # Nouveautés de Mia
 
 ## Prochaine version
-- Expérimental, « Voir ce que Mia a envoyé au modèle » (Réglages → Personnalisation) : un clic sur les tokens d'une réponse montre tout ce qui est parti au modèle (consignes, page jointe, historique, outils proposés, appels d'outils et résultats), catégorie par catégorie. Gardé sur cet ordinateur seulement, pour les 30 dernières réponses.
+- Expérimental, « Voir ce que Mia a envoyé au modèle » (Réglages → Personnalisation) : un clic sur les tokens d'une réponse montre tout ce qui est parti au modèle (consignes, page jointe, historique, outils proposés, appels d'outils et résultats), catégorie par catégorie, avec en tête ce que Mia a envoyé et ce que le modèle rapporte (entrée hors cache, lue en cache, mise en cache, sortie). Gardé sur cet ordinateur seulement, pour les 30 dernières réponses.
+- Tokens sous les réponses avec Claude Code : le cache est désormais compté (il manquait, d'où des chiffres très bas) ; le détail lu ou mis en cache s'affiche au survol.
 - Enregistrement : « Répondre quand on s'adresse à Mia » se coche dans l'enregistreur, au moment de lancer la réunion, et non plus dans les réglages.
 - Firefox (bêta) : Mia s'installe aussi dans Firefox, par un fichier `.xpi` signé par Mozilla joint à chaque version, et s'y met à jour toute seule. Elle s'ouvre dans la barre latérale de Firefox (⌥M sur Mac, Alt+M ailleurs) ; les différences avec Chrome sont dans le README. La recherche web y trouve les liens des résultats de Google, et les pages de Mia ont son icône dans les onglets.
 - Réglages et accueil : un bouton œil dans chaque champ de jeton ou de clé d'API (dont le jeton GitHub de synchronisation) affiche la valeur saisie pour la vérifier, puis la masque.
