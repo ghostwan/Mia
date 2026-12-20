@@ -208,10 +208,14 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
   Vérifié sur macOS : Mia dans Firefox joint l'hôte (`selfDir`).
 - Vérifié dans Firefox 158 (pilotage par le protocole de débogage) : installation sans erreur, panneau, réglages,
   accueil, nouvel onglet, Mes pages, tableau de bord, to-do ; page générée affichée.
-- Différences connues : **pages générées sans leurs scripts** (Firefox n'a pas de page « sandbox » et applique la
-  règle de sécurité de l'extension à tous ses cadres : rendu statique, cases non mémorisées ; vraie solution à
-  choisir : servir les pages par l'hôte natif sur localhost, ou une page d'accueil isolée hébergée en https) ;
-  pas d'icônes de sites dans les suggestions (pas de `/_favicon/`) ; copie d'adresse sans document offscreen.
+- Pages générées : Firefox n'a pas de page « sandbox » et applique la règle de sécurité de l'extension à tous ses
+  cadres. `showIsolated()` demande à l'hôte (`pages` / `sandbox`) de servir `viewer/sandbox.html` sur
+  `http://127.0.0.1:4790/` (serveur détaché `--serve-sandbox`, page relue à chaque requête, en-têtes `x-mia: sandbox`
+  et `frame-ancestors moz-extension:`), cadre avec l'attribut `sandbox` : même échange de messages que Chrome,
+  scripts compris (vérifié : page, vignettes). Sans hôte : rendu statique, sans scripts. Décision : servir par
+  l'hôte plutôt qu'une page hébergée en ligne (rien ne dépend d'un site).
+- Autres différences : pas d'icônes de sites dans les suggestions (pas de `/_favicon/`) ; copie d'adresse sans
+  document offscreen.
 - Pas encore vérifié : ouverture de la barre latérale par le bouton et le raccourci (geste de l'utilisateur ;
   ⌘E est déjà un raccourci de Firefox), installateurs Linux et Windows pour Firefox, agent local et transcription
   depuis Firefox, audio des réunions, plusieurs fenêtres, `identity`. Pas de tests automatiques Firefox. Publication : signature AMO.

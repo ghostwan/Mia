@@ -27,6 +27,8 @@ const relPath = (from, to) => relative(from, to).split(sep).join('/');
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
 // Mode « serveur statique » d'une application locale générée par Mia (lancé détaché par appsOp) : pas d'extension.
 const STATIC_DIR = arg('--serve-static');
+const SANDBOX_FILE = arg('--serve-sandbox');
+const SERVE_ONLY = !!(STATIC_DIR || SANDBOX_FILE); // serveur détaché : pas de liaison avec l'extension
 const copilotPath = arg('--copilot') || process.env.MIA_COPILOT_PATH || 'copilot';
 const claudeAcpPath = arg('--claude-acp') || process.env.MIA_CLAUDE_ACP_PATH || '';
 const claudePath = arg('--claude') || process.env.MIA_CLAUDE_PATH || ''; // Claude Code installé par les outils de Mia
@@ -63,7 +65,7 @@ function send(message) {
 }
 
 let inbox = Buffer.alloc(0);
-if (!STATIC_DIR) process.stdin.on('data', (chunk) => {
+if (!SERVE_ONLY) process.stdin.on('data', (chunk) => {
   inbox = Buffer.concat([inbox, chunk]);
   while (inbox.length >= 4) {
     const size = inbox.readUInt32LE(0);
@@ -73,10 +75,10 @@ if (!STATIC_DIR) process.stdin.on('data', (chunk) => {
     try { onExtensionMessage(JSON.parse(raw.toString())); } catch { /* trame illisible : ignorée */ }
   }
 });
-if (!STATIC_DIR) process.stdin.on('end', shutdown); // l'extension a fermé le port
+if (!SERVE_ONLY) process.stdin.on('end', shutdown); // l'extension a fermé le port
 // Connexion coupée pendant une écriture (panneau fermé, Mia rechargée, relais arrêté) : EPIPE. Sans
 // écouteur, Node plante sans arrêter l'agent ; on s'arrête proprement à la place.
-if (!STATIC_DIR) for (const stream of [process.stdin, process.stdout]) stream.on('error', shutdown);
+if (!SERVE_ONLY) for (const stream of [process.stdin, process.stdout]) stream.on('error', shutdown);
 
 // ---------- Serveur MCP local : les outils de Mia vus par Copilot ----------
 
@@ -1107,6 +1109,42 @@ function appDataWrite(base, port, req, res, path) {
   });
 }
 
+// ---------- Cadre des pages générées (Firefox) ----------
+// Firefox n'a pas de page « sandbox » d'extension : la page qui affiche le HTML généré (viewer/sandbox.html, envoyée
+// par l'extension) est servie ici, sur 127.0.0.1, par un petit serveur détaché qui survit à l'hôte. Seuls les
+// cadres d'une extension Firefox peuvent l'afficher (frame-ancestors) ; l'extension l'isole en plus (attribut sandbox).
+const SANDBOX_PORT = 4790;
+const SANDBOX_STATE = join(homedir(), '.mia', 'page-sandbox.html');
+const sandboxUrl = `http://127.0.0.1:${SANDBOX_PORT}/`;
+const isSandbox = (timeout = 800) => new Promise((done) => {
+  const req = httpGet(sandboxUrl, { timeout }, (res) => { res.resume(); done(res.headers['x-mia'] === 'sandbox'); });
+  req.on('timeout', () => { req.destroy(); done(false); });
+  req.on('error', () => done(false));
+});
+async function pagesOp(req) {
+  if (req.op !== 'sandbox') throw new Error(`Opération inconnue : ${req.op}`);
+  const html = String(req.html || '');
+  if (!html || html.length > 200000) throw new Error('Page du cadre absente ou trop grande.');
+  mkdirSync(dirname(SANDBOX_STATE), { recursive: true });
+  writeFileSync(SANDBOX_STATE, html); // relue à chaque requête : une nouvelle version de Mia la remplace
+  if (await isSandbox()) return { url: sandboxUrl, started: false };
+  if (await answers(sandboxUrl)) throw new Error(`Le port ${SANDBOX_PORT} est déjà pris par un autre programme.`);
+  const child = spawn(process.execPath, [HOST_FILE, '--serve-sandbox', SANDBOX_STATE], { detached: true, windowsHide: true, stdio: 'ignore' });
+  child.unref();
+  for (let i = 0; i < 40; i++) { await sleep(150); if (await isSandbox(400)) return { url: sandboxUrl, started: true }; }
+  throw new Error(`Le cadre des pages ne répond pas sur ${sandboxUrl}.`);
+}
+function serveSandbox(file, port = SANDBOX_PORT) {
+  createServer((req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
+    let body;
+    try { body = readFileSync(file); } catch { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-mia': 'sandbox',
+      'content-security-policy': 'frame-ancestors moz-extension:' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  }).listen(port, '127.0.0.1');
+}
+
 function serveStatic(root, port) {
   const base = resolve(root);
   createServer((req, res) => {
@@ -1166,6 +1204,9 @@ function onExtensionMessage(msg) {
   else if (msg.apps) {
     appsOp(msg.apps).then((r) => send({ appsResult: { ok: true, ...r } }), (e) => send({ appsResult: { ok: false, error: e.message } }));
   }
+  else if (msg.pages) {
+    pagesOp(msg.pages).then((r) => send({ pagesResult: { ok: true, ...r } }), (e) => send({ pagesResult: { ok: false, error: e.message } }));
+  }
   else if (msg.selfDir) {
     try { send({ selfDirResult: { ok: true, ...selfDirOp(msg.selfDir) } }); } catch (e) { send({ selfDirResult: { ok: false, error: e.message } }); }
   }
@@ -1180,3 +1221,4 @@ function onExtensionMessage(msg) {
 }
 
 if (STATIC_DIR) serveStatic(STATIC_DIR, Number(arg('--port')) || 4800);
+if (SANDBOX_FILE) serveSandbox(SANDBOX_FILE, Number(arg('--port')) || SANDBOX_PORT);
