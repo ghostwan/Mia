@@ -2,6 +2,7 @@
 // jour avec son changelog, résoudre une modification faite des deux côtés (garder, prendre, fusionner avec Mia,
 // proposer ma version). Utilisées par « Mes pages », le catalogue et les réglages. Styles : viewer/share.css.
 import { icon } from '../sidepanel/icons.js';
+import { showIsolated } from '../lib/firefox.js';
 import { TYPES, TYPE_WORDS, catalogsOf, cachedCatalogs, shareItem, forkedFrom, installItem, updateSource,
   changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, getItemShots, publishesDirect, fits, miaVersion, localData } from '../lib/catalog.js';
 import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel, tagList, isExtraFile, itemWebUrl } from '../lib/catalogdata.js';
@@ -297,7 +298,7 @@ function pagePreview(html, external) {
     e.source.postMessage({ type: 'mia-render', html, state: [], external: !!external }, '*');
   };
   window.addEventListener('message', onMsg);
-  frame.src = chrome.runtime.getURL('viewer/sandbox.html');
+  showIsolated(frame, chrome.runtime.getURL('viewer/sandbox.html'), html, external);
   return h('div', { className: 'dlg-thumb' }, frame);
 }
 

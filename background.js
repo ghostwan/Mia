@@ -1,5 +1,6 @@
 // Service worker : ouverture du panneau, barre d'adresse, menus contextuels,
 // et réponses « en ligne » pour la bulle de sélection des pages.
+import { IS_FIREFOX } from './lib/firefox.js'; // en premier : adapte les API de Chrome absentes de Firefox
 import { datadogApi } from './lib/analytics.js';
 import { chatStream } from './lib/providers.js';
 import { getSettings, saveSettings, feature } from './lib/storage.js';
@@ -168,6 +169,8 @@ async function copyTabUrl(tab) {
     return ok;
   } }).catch(() => []);
   if (res?.result) return true;
+  // Firefox : la page d'arrière-plan a un DOM, elle copie elle-même (pas de document offscreen).
+  if (IS_FIREFOX) return navigator.clipboard.writeText(url).then(() => true, () => false);
   const doc = chrome.runtime.getURL('offscreen/clipboard.html');
   const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [doc] });
   if (!open.length) await chrome.offscreen.createDocument({ url: doc, reasons: ['CLIPBOARD'], justification: "Copier l'adresse de l'onglet" }).catch(() => {});
@@ -240,7 +243,7 @@ async function installOriginRule() {
       id: 1,
       priority: 1,
       action: { type: 'modifyHeaders', requestHeaders: [{ header: 'Origin', operation: 'remove' }] },
-      condition: { initiatorDomains: [chrome.runtime.id], requestDomains: domains, resourceTypes: ['xmlhttprequest'] },
+      condition: { initiatorDomains: [IS_FIREFOX ? location.hostname : chrome.runtime.id], /* Firefox : UUID interne */ requestDomains: domains, resourceTypes: ['xmlhttprequest'] },
     }],
   });
 }

@@ -1,5 +1,6 @@
 // « Mes pages » : toutes les pages web générées par Mia, en vignettes, au même endroit.
 import { getPages, deletePage } from '../lib/storage.js';
+import { showIsolated } from '../lib/firefox.js';
 import { fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
 import { downloadPage, askMia, askMiaApp, askRecipe } from './common.js';
@@ -32,8 +33,9 @@ const lazy = new IntersectionObserver((entries) => {
     frame.title = 'Aperçu';
     frame.tabIndex = -1;
     target.append(frame);
-    frames.set(frame.contentWindow, pages.find((p) => p.id === target.dataset.id));
-    frame.src = 'sandbox.html';
+    const page = pages.find((p) => p.id === target.dataset.id);
+    frames.set(frame.contentWindow, page);
+    showIsolated(frame, 'sandbox.html', page?.html, page?.external);
   }
 }, { rootMargin: '300px' });
 

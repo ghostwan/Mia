@@ -194,6 +194,23 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
 À vérifier d'abord en réel (macOS) : un serveur lancé détaché par l'hôte (lui-même lancé par launchd via
 `mia-relay.mjs`) survit à la fin de l'hôte.
 
+## Bêta Firefox (branche `beta/firefox`, non fusionnée)
+
+- `sh release/build-firefox.sh` → `dist/Mia-firefox` (manifeste transformé : page d'arrière-plan, `sidebar_action`,
+  `gecko.id`, sans `sandbox`/`offscreen`/`favicon`/`native/`). Charger par `about:debugging` → « Ce Firefox » →
+  « Charger un module complémentaire temporaire… », ou `npx web-ext run -s dist/Mia-firefox`.
+- `lib/firefox.js` : `IS_FIREFOX`, `chrome.sidePanel` simulé sur `browser.sidebarAction` (barre latérale par fenêtre,
+  pas par onglet), `showIsolated()` pour les pages générées.
+- Vérifié dans Firefox 158 (pilotage par le protocole de débogage) : installation sans erreur, panneau, réglages,
+  accueil, nouvel onglet, Mes pages, tableau de bord, to-do ; page générée affichée.
+- Différences connues : **pages générées sans leurs scripts** (Firefox n'a pas de page « sandbox » et applique la
+  règle de sécurité de l'extension à tous ses cadres : rendu statique, cases non mémorisées ; vraie solution à
+  choisir : servir les pages par l'hôte natif sur localhost, ou une page d'accueil isolée hébergée en https) ;
+  pas d'icônes de sites dans les suggestions (pas de `/_favicon/`) ; copie d'adresse sans document offscreen.
+- Pas encore vérifié : ouverture de la barre latérale par le bouton et le raccourci (geste de l'utilisateur),
+  hôte natif (manifeste Firefox avec `allowed_extensions`, emplacement propre à Firefox, installateurs), audio des
+  réunions, plusieurs fenêtres, `identity`. Pas de tests automatiques Firefox. Publication : signature AMO.
+
 ## Décisions prises (à ne pas défaire sans l'utilisateur)
 
 - **Partage par catalogues** (19/12/2026) : activé par défaut, désactivable ; partager = une pull request
