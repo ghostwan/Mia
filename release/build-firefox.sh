@@ -40,6 +40,9 @@ const FIREFOX_KEYS = { _execute_sidebar_action: 'Alt+M', 'open-full': 'Alt+Shift
 for (const [name, key] of Object.entries(FIREFOX_KEYS)) if (m.commands[name]) m.commands[name].suggested_key = { default: key };
 // Pages isolées : non prises en charge par Firefox (à remplacer, cf. PASSATION « Bêta Firefox »).
 delete m.sandbox;
+// Nouvel onglet : pas de remplacement par le manifeste (une extension ne peut pas renvoyer vers about:newtab, le
+// réglage ne pourrait pas être décoché) ; background.js remplace la page de Firefox par Mia si le réglage est coché.
+delete m.chrome_url_overrides;
 if (m.content_security_policy) delete m.content_security_policy.sandbox;
 const chromeOnly = new Set(['sidePanel', 'offscreen', 'favicon']);
 m.permissions = m.permissions.filter((p) => !chromeOnly.has(p));

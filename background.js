@@ -74,6 +74,20 @@ tabsLoaded.then(async (stored) => {
   for (const tab of await chrome.tabs.query({})) if (!openTabs.has(tab.id)) setTabPanel(tab.id, false);
 });
 chrome.tabs.onCreated.addListener((tab) => { if (!noPanel) setTabPanel(tab.id, false); });
+
+// Firefox : le nouvel onglet n'est pas remplacé par le manifeste (une extension ne peut pas renvoyer vers
+// about:newtab, le réglage ne pourrait pas être décoché). Réglage coché : la page Nouvel onglet de Firefox est
+// aussitôt remplacée par Mia ; décoché : elle reste.
+if (IS_FIREFOX) {
+  const NEW_TAB = /^about:(newtab|home)$/;
+  const toMia = async (tabId) => {
+    const { settings } = await chrome.storage.local.get('settings');
+    if (settings?.newTab === false) return;
+    chrome.tabs.update(tabId, { url: chrome.runtime.getURL('newtab/newtab.html') }).catch(() => {});
+  };
+  chrome.tabs.onCreated.addListener((tab) => { if (NEW_TAB.test(tab.url || '')) toMia(tab.id); });
+  chrome.tabs.onUpdated.addListener((tabId, change) => { if (NEW_TAB.test(change.url || '')) toMia(tabId); });
+}
 chrome.tabs.onActivated.addListener(({ tabId }) => { if (!noPanel) setTabPanel(tabId, openTabs.has(tabId)); });
 chrome.tabs.onRemoved.addListener((tabId) => { if (openTabs.delete(tabId)) saveOpen(); });
 // Fermé par sa croix (Chrome 142+) : le prochain raccourci le rouvre du premier coup.

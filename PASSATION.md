@@ -222,7 +222,9 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
   l'hôte plutôt qu'une page hébergée en ligne (rien ne dépend d'un site).
 - Pages internes : Firefox refuse d'ouvrir `chrome://` comme `about:addons` depuis une extension. « Modifier les
   raccourcis » appelle `browser.commands.openShortcutSettings()` (vérifié), « recharger Mia » `runtime.reload()`.
-  Reste : nouvel onglet de Mia décoché → `chrome://new-tab-page` introuvable dans Firefox.
+  Nouvel onglet : Firefox refuse aussi `about:newtab` / `about:home` ; la version Firefox ne remplace donc pas le
+  nouvel onglet (`chrome_url_overrides` retiré au build) : background.js remplace `about:newtab` par Mia quand le
+  réglage « Mia dans chaque nouvel onglet » est coché ; décoché, la page de Firefox reste.
 - Autres différences : pas d'icônes de sites dans les suggestions (pas de `/_favicon/`) ; copie d'adresse sans
   document offscreen.
 - Installation durable : signature « non listée » de Mozilla (`release/sign-firefox.sh`, `web-ext sign --channel
