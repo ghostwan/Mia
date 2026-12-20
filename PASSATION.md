@@ -225,6 +225,13 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
   Reste : nouvel onglet de Mia décoché → `chrome://new-tab-page` introuvable dans Firefox.
 - Autres différences : pas d'icônes de sites dans les suggestions (pas de `/_favicon/`) ; copie d'adresse sans
   document offscreen.
+- Installation durable : signature « non listée » de Mozilla (`release/sign-firefox.sh`, `web-ext sign --channel
+  unlisted`) → `.xpi` signé, gardé par Firefox, et `updates.json` (le manifeste pointe `update_url` vers la dernière
+  release : mises à jour automatiques). Action « Release officielle » : job `firefox`, sauté sans les secrets
+  `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` (clé d'API d'un compte développeur addons.mozilla.org, au nom du mainteneur).
+  Essai hors release : `.github/workflows/firefox-sign.yml` (étiquette `firefox-essai-*`, version x.y.z.<n° d'exécution>,
+  artefact `.xpi`). Pas encore envoyé à Mozilla : la validation automatique peut encore signaler quelque chose.
+  Le module temporaire (about:debugging) disparaît au redémarrage : réservé au développement.
 - Pas encore vérifié : ouverture de la barre latérale par le bouton et le raccourci (geste de l'utilisateur ;
   ⌘E est déjà un raccourci de Firefox), installateurs Linux et Windows pour Firefox, agent local et transcription
   depuis Firefox, audio des réunions, plusieurs fenêtres, `identity`. Pas de tests automatiques Firefox. Publication : signature AMO.

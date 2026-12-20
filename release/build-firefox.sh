@@ -43,7 +43,16 @@ delete m.sandbox;
 if (m.content_security_policy) delete m.content_security_policy.sandbox;
 const chromeOnly = new Set(['sidePanel', 'offscreen', 'favicon']);
 m.permissions = m.permissions.filter((p) => !chromeOnly.has(p));
-m.browser_specific_settings = { gecko: { id: 'mia@ghostwan.github.io', strict_min_version: '140.0' } };
+// Signature « non listée » (release/sign-firefox.sh) : Mozilla exige la déclaration des données collectées ; Mia
+// n'en collecte aucune pour elle-même. Mises à jour : Firefox lit updates.json dans la dernière release du dépôt.
+const repo = (process.env.MIA_RELEASE_REPO || (fs.readFileSync('lib/config.js', 'utf8').match(/RELEASE_REPO = '([^']+)'/) || [])[1] || 'ghostwan/Mia').trim();
+if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('MIA_RELEASE_REPO invalide');
+m.browser_specific_settings = { gecko: { id: 'mia@ghostwan.github.io', strict_min_version: '140.0',
+  update_url: `https://github.com/${repo}/releases/latest/download/updates.json`,
+  data_collection_permissions: { required: ['none'] } } };
+// Version imposée (essai de signature : chaque envoi à Mozilla demande une version nouvelle, ex. 2.1.0.12).
+if (process.env.MIA_FIREFOX_VERSION) m.version = process.env.MIA_FIREFOX_VERSION;
+if (!/^\d+(\.\d+){0,3}$/.test(m.version)) throw new Error(`Version invalide pour Firefox : ${m.version}`);
 fs.writeFileSync(path, `${JSON.stringify(m, null, 2)}\n`);
 JS
 echo "$STAGE"

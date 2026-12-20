@@ -1,0 +1,30 @@
+# Bêta Firefox : essai de signature « non listée » par Mozilla, hors release. Lancée par une étiquette
+# firefox-essai-* (une action à la demande n'est proposée que depuis la branche par défaut) ou à la demande.
+# Version envoyée : x.y.z du manifeste suivie du numéro d'exécution (Mozilla refuse une version déjà envoyée).
+# Secrets : AMO_JWT_ISSUER et AMO_JWT_SECRET (clé d'API addons.mozilla.org). Résultat : artefact « firefox-essai »
+# (.xpi signé, à installer par about:addons → roue dentée → « Installer un module depuis un fichier »).
+name: Signature Firefox (essai)
+on:
+  push:
+    tags: ['firefox-essai-*']
+  workflow_dispatch:
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Signature
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          MIA_RELEASE_REPO: ${{ github.repository }}
+        run: |
+          base="$(node -p "require('./manifest.json').version.split('.').slice(0, 3).join('.')")"
+          MIA_FIREFOX_VERSION="$base.$GITHUB_RUN_NUMBER" sh release/sign-firefox.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firefox-essai
+          path: dist/mia-*.xpi

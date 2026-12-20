@@ -14,7 +14,7 @@ const stage = join(mkdtempSync(join(tmpdir(), 'mia-firefox-')), 'Mia-firefox');
 execFileSync('sh', [join(root, 'release/build-firefox.sh')], { cwd: root, env: { ...process.env, MIA_FIREFOX_STAGE: stage }, stdio: 'ignore' });
 let out;
 try {
-  out = execFileSync(join(here, '../node_modules/.bin/web-ext'), ['lint', '-s', stage, '-o', 'json', '--no-config-discovery'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  out = execFileSync(join(here, '../node_modules/.bin/web-ext'), ['lint', '-s', stage, '-o', 'json', '--no-config-discovery', '--self-hosted'] /* distribution hors catalogue (signature non listée) */, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 } catch (e) { out = e.stdout; } // code de sortie non nul en cas d'erreur : le rapport est quand même sur stdout
 const report = JSON.parse(out);
 const show = (list) => list.map((e) => `${e.code} ${e.message} (${e.file || ''})`).join('\n');
