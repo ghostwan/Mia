@@ -14,6 +14,9 @@ const id = 'abcdefghijklmnopabcdefghijklmnop';
 assert.equal(devInstallCommand(id, {}, 'win'), `powershell -ExecutionPolicy Bypass -File native\\install.ps1 ${id}`);
 assert.equal(devInstallCommand(id, { transcription: true }, 'win'), `powershell -ExecutionPolicy Bypass -File native\\install.ps1 ${id} -Transcription`);
 assert.equal(devInstallCommand(id, { transcription: true }, 'mac'), `sh native/install.sh ${id} --transcription`);
+// Firefox : son identifiant (mia@…) n'est pas passé, l'installateur écrit son manifeste de toute façon.
+assert.equal(devInstallCommand('mia@ghostwan.github.io', {}, 'mac'), 'sh native/install.sh');
+assert.equal(devInstallCommand('mia@ghostwan.github.io', { transcription: true }, 'win'), 'powershell -ExecutionPolicy Bypass -File native\\install.ps1 -Transcription');
 
 // Lien de l'installateur : version distribuée seulement.
 Object.defineProperty(globalThis, 'navigator', { value: nav('Windows'), configurable: true });

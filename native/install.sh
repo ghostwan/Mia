@@ -9,6 +9,7 @@ EXT_ID="miaaejifbjokdhceagmhfddbdpnogpop"
 case "${1:-}" in
   [a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p][a-p]) EXT_ID="$1"; shift ;;
   ""|--transcription) ;;
+  *@*) shift ;; # identifiant Firefox (mia@…) : le manifeste Firefox est toujours écrit, Chrome garde celui de Mia
   *) echo "Usage : $0 [identifiant-de-l-extension] [--transcription] (identifiant de 32 lettres ; par défaut celui de Mia)" >&2; exit 1 ;;
 esac
 WITH_ASR=0

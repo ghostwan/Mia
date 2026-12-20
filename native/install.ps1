@@ -21,6 +21,8 @@ $ErrorActionPreference = 'Continue'
 $PSDefaultParameterValues = @{ '*:ErrorAction' = 'Stop' }
 Set-StrictMode -Version 2
 
+# Identifiant Firefox (mia@…) : le manifeste Firefox est toujours écrit ; Chrome garde celui de Mia.
+if ($ExtId -like '*@*') { $ExtId = 'miaaejifbjokdhceagmhfddbdpnogpop' }
 if ($ExtId -notmatch '^[a-p]{32}$') {
   Write-Host -ForegroundColor Red "Usage : install.ps1 [identifiant-de-l-extension] [-Transcription] (identifiant de 32 lettres ; par défaut celui de Mia)"
   exit 1
