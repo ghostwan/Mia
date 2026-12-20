@@ -29,6 +29,7 @@ import { publishedUrl, meetingAttachment } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
 import { captureFullPage } from '../lib/fullshot.js';
+import { saveRequestLog, getRequestLog, apiMessages, toolList, clipLog, contentText } from '../lib/requestlog.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -296,13 +297,60 @@ function assistantNode(msg, { streaming = false } = {}) {
     if (state.settings?.replyTime && msg.took) {
       actions.append(el('span', { className: 'took', title: 'Temps de génération de la réponse', textContent: formatTook(msg.took) }));
     }
-    if (state.settings?.replyTokens && msg.tokens) {
-      const { input, output } = msg.tokens; const nb = new Intl.NumberFormat('fr-FR');
-      actions.append(el('span', { className: 'took', title: `Tokens de l'échange — entrée : ${nb.format(input)} · sortie : ${nb.format(output)}`, textContent: formatTokens(input + output) }));
+    // Requête gardée (expérimental) : les tokens deviennent un bouton qui montre ce qui a été envoyé au modèle.
+    const sentView = state.settings?.experimental?.requestView && msg.reqId;
+    if ((state.settings?.replyTokens || sentView) && (msg.tokens || sentView)) {
+      const nb = new Intl.NumberFormat('fr-FR');
+      const label = msg.tokens ? formatTokens(msg.tokens.input + msg.tokens.output) : 'Envoyé au modèle';
+      const tip = msg.tokens ? `Tokens de l'échange — entrée : ${nb.format(msg.tokens.input)} · sortie : ${nb.format(msg.tokens.output)}` : '';
+      if (sentView) {
+        const b = el('button', { className: 'took sent-view', title: `${tip ? `${tip}. ` : ''}Voir ce que Mia a envoyé au modèle`, textContent: label });
+        b.addEventListener('click', () => showSentRequest(msg.reqId));
+        actions.append(b);
+      } else actions.append(el('span', { className: 'took', title: tip, textContent: label }));
     }
     node.append(actions);
   }
   return node;
+}
+
+// ---------- Ce qui a été envoyé au modèle (expérimental, requestView) ----------
+const ROLE_LABEL = { system: 'Consignes (système)', user: 'Message', assistant: 'Réponse précédente', tool: "Résultat d'outil" };
+async function showSentRequest(id) {
+  const log = await getRequestLog(id);
+  document.getElementById('sent-view')?.remove();
+  const close = el('button', { className: 'icon', title: 'Fermer', ariaLabel: 'Fermer' }, icon('x'));
+  const box = el('section', { id: 'sent-view', className: 'overlay' },
+    el('div', { className: 'overlay-head' }, el('strong', { textContent: 'Envoyé au modèle' }), close));
+  close.addEventListener('click', () => box.remove());
+  if (!log) {
+    box.append(el('p', { className: 'sent-empty', textContent: "Requête plus gardée sur cet ordinateur (seules les 30 dernières le sont, et jamais synchronisées)." }));
+    return document.body.append(box);
+  }
+  const size = (s) => formatTokens(estimateTokens(String(s || '').length)).replace('tokens', 'tokens env.');
+  const section = (title, body, { open = false, meta = '' } = {}) => {
+    const d = el('details', { className: 'sent-part', open }, el('summary', {}, el('span', { textContent: title }), meta && el('small', { textContent: meta })));
+    d.append(...[].concat(body).filter(Boolean));
+    return d;
+  };
+  const pre = (text) => el('pre', { textContent: text || '(vide)' });
+  const when = new Date(log.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  box.append(el('p', { className: 'sent-meta', textContent: [log.kind === 'cli' ? `Agent : ${log.cli || 'CLI'}` : `Fournisseur : ${log.provider}`, log.model && `Modèle : ${log.model}`, when].filter(Boolean).join(' · ') }));
+  if (log.kind === 'cli') box.append(el('p', { className: 'sent-note', textContent: log.newSession
+    ? "Nouvelle session : les consignes et l'historique partent en préambule, avant le message."
+    : "Session en cours : la CLI a déjà les consignes et l'historique (envoyés à son ouverture) ; seul le message part. Ses propres outils et connecteurs ne passent pas par Mia." }));
+  const messages = log.messages || [];
+  const total = messages.reduce((n, m) => n + m.text.length, 0) + JSON.stringify(log.tools || []).length;
+  box.append(el('p', { className: 'sent-meta', textContent: `Taille totale : ${formatTokens(estimateTokens(total))} env.` }));
+  const question = messages.findLastIndex((x) => x.role === 'user');
+  messages.forEach((m, i) => box.append(section(`${m.calls?.length ? "Appel d'outils du modèle" : ROLE_LABEL[m.role] || m.role}${i === question ? ' (question)' : ''}`,
+    [m.text && pre(m.text), m.calls?.length && pre(m.calls.join('\n'))].filter(Boolean), { open: i === question, meta: size(m.text + (m.calls || []).join('')) })));
+  if (log.tools?.length) box.append(section(`Outils proposés (${log.tools.length})`, el('ul', { className: 'sent-tools' }, ...log.tools.map((t) => el('li', {}, el('b', { textContent: t.name }), ` — ${t.description}`))), { meta: size(JSON.stringify(log.tools)) }));
+  if (log.steps?.length) box.append(section(`Étapes et résultats (${log.steps.length})`, log.steps.map((s) => pre(`${s.text}${s.detail ? `\n${s.detail}` : ''}`))));
+  const copy = el('button', { className: 'sent-copy' }, icon('copy'), 'Copier en JSON');
+  copy.addEventListener('click', () => navigator.clipboard.writeText(JSON.stringify(log, null, 2)).then(() => { copy.replaceChildren(icon('check'), 'Copié'); }));
+  box.append(el('div', { className: 'sent-foot' }, copy));
+  document.body.append(box);
 }
 
 /** Additionne les tokens de chaque tour d'un échange (appels d'outils compris). */
@@ -1133,6 +1181,7 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
     renderLive(conv);
   };
   let memories = [];
+  let sentLog = null; // ce qui a été envoyé au modèle (expérimental requestView)
   try {
     // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
@@ -1151,6 +1200,8 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
       ...modelMessages(conv).map((m) => ({ role: m.role, content: m.api ?? m.text })),
     ];
     const viaCli = settings.provider === 'copilot-cli';
+    // Copie de la requête (réglage expérimental) : les tableaux sont lus à la fin, outils et résultats compris.
+    if (settings.experimental?.requestView && !viaCli) sentLog = () => ({ kind: 'api', provider: settings.provider, model: model || '', messages: apiMessages(messages), tools: toolList(tools) });
     if (viaCli) {
       // CLI Copilot : c'est elle qui enchaîne les appels d'outils, Mia les exécute à sa demande.
       latest = await completeWithCopilotCli({
@@ -1265,6 +1316,13 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
     return;
   }
   msg.api = msg.text;
+  // Requête envoyée (expérimental) : gardée sur cet ordinateur, la réponse en porte l'identifiant.
+  const sent = msg.cliSent || sentLog?.();
+  delete msg.cliSent;
+  if (sent && state.settings.experimental?.requestView) {
+    msg.reqId = crypto.randomUUID();
+    await saveRequestLog(msg.reqId, { ...sent, steps: (msg.steps || []).filter((st) => typeof st === 'object' && !st.tech).map((st) => ({ text: st.text, detail: clipLog(st.detail || '') })) }).catch(() => { delete msg.reqId; });
+  }
   conv.messages.push(msg);
   if (!state.deletedConvs.has(conv.id)) await saveConversation(conv);
   if (state.conv === conv) renderConversation();
@@ -1460,6 +1518,13 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     status(`${cli} rédige la suite…`);
     msg.statusSeen = msg.status; msg.statusAt = quietSince;
   }, 2000);
+  if (state.settings.experimental?.requestView) {
+    // Ce que reçoit la CLI : préambule (consignes et historique, en début de session) et message ; outils de Mia
+    // proposés par MCP. Ses propres outils et connecteurs ne passent pas par Mia.
+    msg.cliSent = { kind: 'cli', provider: 'copilot-cli', cli, model: model || conv.cliModel || '', newSession: !!prefix,
+      messages: [...(prefix ? [{ role: 'system', text: clipLog(prefix) }] : []), { role: 'user', text: clipLog(contentText(last.content)) }],
+      tools: toolList(toolkit.defs) };
+  }
   const { text, stopReason, usage } = await client.prompt(sessionId, toAcpBlocks(last.content, prefix), {
     signal: ctl.signal,
     // Après l'annulation pour relance, la CLI répond « Info: Operation cancelled by user » : rien à montrer.

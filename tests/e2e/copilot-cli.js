@@ -52,7 +52,12 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
     const before = await panel.$$eval('#model option', (e) => e.map((x) => x.textContent));
     console.log('   modèles avant la première question:', before.includes('GPT X') && before.includes('Claude Y'), JSON.stringify(before));
     console.log('   modèles mémorisés sur l’ordinateur:', JSON.stringify(await ctx.serviceWorkers()[0].evaluate(async () => (await chrome.storage.local.get('cliModels')).cliModels?.copilot?.map((m) => m.id))) === '["gpt-x","claude-y"]');
+    // Requête gardée (expérimental requestView) : ce que Mia envoie à la CLI (préambule de session, message, outils).
+    await ctx.serviceWorkers()[0].evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { ...settings.experimental, requestView: true } } }); });
+    await panel.waitForTimeout(300);
     await panel.fill('#input', 'Combien ai-je d’onglets ?'); await panel.press('#input', 'Enter'); await done(1);
+    { const logs = Object.values((await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.local.get('requestLogs'))).requestLogs || {}); const l = logs[0] || {};
+      console.log('   requête CLI gardée:', logs.length === 1 && l.kind === 'cli' && l.newSession === true && l.messages?.[0]?.role === 'system' && l.messages.at(-1).text.includes('Combien ai-je') && l.tools?.length > 0, '| bouton:', !!(await panel.$('.msg.assistant .sent-view'))); }
     console.log('1.', await panel.$eval('.msg.assistant .body', (e) => e.textContent), '| étapes:', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)));
     { const c = (await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.local.get('conversations'))).conversations; const r = c.flatMap((x) => x.messages).filter((m) => m.role === 'assistant').pop(); console.log('   tokens CLI enregistrés:', r?.tokens?.input === 2000 && r?.tokens?.output === 150, '| cache et réflexion', r?.tokens?.cached === 1500 && r?.tokens?.thought === 40, '| requête premium', r?.premium === 1); }
     // Jauge : contexte exact de la CLI, découpé, tokens et requêtes premium de la conversation.

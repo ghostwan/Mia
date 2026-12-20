@@ -194,6 +194,12 @@ le Markdown qui est collé. Deux options, décochées par défaut, se trouvent d
   discrètement sous chaque réponse. Le temps passé à valider une écriture n'est pas compté.
 - **Afficher les tokens consommés** : à côté, le nombre de tokens de l'échange (entrée + sortie, détail au
   survol), cumulé sur les appels d'outils. N'apparaît que si le fournisseur communique sa consommation.
+- **Voir ce que Mia a envoyé au modèle** (expérimental) : un clic sur les tokens d'une réponse ouvre ce qui est
+  parti, catégorie par catégorie, chacune dépliable pour le texte exact : consignes, messages (dont la page ou la
+  transcription jointe), réponses précédentes, appels d'outils du modèle et leurs résultats, outils proposés, étapes ;
+  « Copier en JSON » pour tout récupérer. Les 30 dernières réponses seulement, gardées sur cet ordinateur et jamais
+  synchronisées. Avec la CLI Copilot : le préambule de session (consignes et historique, à l'ouverture) et le
+  message ; les outils propres à la CLI ne passent pas par Mia.
 
 **Modèle par fonction** (Réglages → Modèle) : un modèle moins cher pour les tâches répétitives, sans toucher à celui
 du chat. **Comptes rendus** (une réunion ou une série) : la conversation garde ce modèle, et le sélecteur du chat le
