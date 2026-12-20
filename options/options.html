@@ -80,7 +80,7 @@
         <label><input type="radio" name="provider" value="copilot-cli"> Copilot CLI / Claude Code</label>
         <label><input type="radio" name="provider" value="anthropic"> Claude</label>
         <label><input type="radio" name="provider" value="models"> GitHub Models</label>
-        <label><input type="radio" name="provider" value="custom"> Compatible OpenAI</label>
+        <label><input type="radio" name="provider" value="custom"> Gratuit ou compatible OpenAI</label>
       </div>
 
       <div class="pane" data-provider="copilot-cli">
@@ -154,7 +154,9 @@
       </div>
 
       <div class="pane" data-provider="custom">
-        <p class="hint">Tout service exposant <code>/chat/completions</code> et <code>/models</code> (passerelle interne, Ollama, LM Studio…).</p>
+        <p class="hint">Tout service exposant <code>/chat/completions</code> et <code>/models</code>. Sans abonnement payant : Gemini, OpenRouter, Groq et Mistral ont une offre gratuite, Ollama tourne sur l'ordinateur.</p>
+        <label>Service <select id="custom-preset"></select></label>
+        <p class="hint" id="custom-preset-note" hidden></p>
         <label>URL de base <input id="custom-url" placeholder="http://localhost:11434/v1" spellcheck="false"></label>
         <label>Clé d'API (facultatif) <input id="custom-key" type="password" autocomplete="off"></label>
       </div>

@@ -15,6 +15,7 @@ import {
 // Modules à case propre ; les services de travail ont chacun leur interrupteur (SERVICES).
 const MODULES = ['todo'];
 import { listModels, chatStream } from '../lib/providers.js';
+import { mountPresets } from '../lib/endpoints.js';
 import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill, skillsFromFiles } from '../lib/skills.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
@@ -1202,11 +1203,14 @@ $('asr-test').addEventListener('click', async () => {
 
 // ---------- Démarrage ----------
 
+let paintPreset = () => {}; // liste « Service » du fournisseur compatible OpenAI
+
 // Réaffiche les valeurs après une synchronisation qui a pu modifier les réglages.
 async function reloadFromStorage() {
   settings = await getSettings();
   showProvider(settings.provider);
   for (const [id, read] of FIELDS) $(id).value = read(settings);
+  paintPreset();
   for (const [id, key] of CHECKS) $(id).checked = settings[key];
   for (const f of MODULES) $(`feat-${f}`).checked = feature(settings, f);
   paintServices();
@@ -1240,6 +1244,12 @@ async function reloadFromStorage() {
     $(id).value = read(settings);
     $(id).addEventListener('change', async (e) => { settings = await saveSettings(patch(e.target.value)); });
   }
+  // Fournisseur « Compatible OpenAI » : services à offre gratuite préréglés (lib/endpoints.js).
+  paintPreset = mountPresets({
+    select: $('custom-preset'), note: $('custom-preset-note'), url: $('custom-url'), key: $('custom-key'),
+    get: () => settings, save: async (patch) => { settings = await saveSettings(patch); $('test-result').textContent = ''; },
+  });
+  paintPreset();
   for (const [id, key] of CHECKS) {
     $(id).checked = settings[key];
     $(id).addEventListener('change', async (e) => { settings = await saveSettings({ [key]: e.target.checked }); });

@@ -4,7 +4,8 @@ Mia est une extension pour Chrome (et les navigateurs basés sur Chromium : Edge
 ajoute un assistant IA à côté de chaque page. Elle lit ce que vous consultez, répond, résume, compare,
 rédige, transcrit vos réunions sur votre ordinateur et se branche sur vos outils de travail (Jira,
 Confluence, Notion, Microsoft 365…). Elle fonctionne avec **votre abonnement GitHub Copilot**, **Claude
-Code**, une clé d'API Claude ou tout modèle compatible OpenAI.
+Code**, une clé d'API Claude, tout modèle compatible OpenAI, ou **gratuitement** avec Gemini, OpenRouter, Groq,
+Mistral ou Ollama.
 
 **[Télécharger la dernière version](https://github.com/ghostwan/Mia/releases/latest)** · macOS, Windows et Linux · [Guide complet](docs/GUIDE.md)
 
@@ -182,7 +183,7 @@ puis cliquez sur ↻.
 | **Claude Code** | Un abonnement Claude Pro/Max (ou une clé) et les outils de Mia, qui installent Claude Code si besoin |
 | **API Claude** | Une clé de la Console Claude (facturée à l'usage) |
 | **GitHub Models** | Un jeton GitHub avec la permission « Models : lecture » |
-| **Compatible OpenAI** | Une passerelle d'entreprise, Ollama, LM Studio… |
+| **Gratuit ou compatible OpenAI** | Une clé gratuite Gemini, OpenRouter, Groq ou Mistral (préréglés), Ollama en local, une passerelle d'entreprise… |
 
 ## Confidentialité
 

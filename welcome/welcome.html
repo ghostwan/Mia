@@ -53,7 +53,7 @@
         <label class="card"><input type="radio" name="provider" value="models">
           <b>GitHub Models</b><span>Un jeton GitHub avec la permission « Models : lecture ».</span></label>
         <label class="card"><input type="radio" name="provider" value="custom">
-          <b>Compatible OpenAI</b><span>Passerelle interne, Ollama, LM Studio…</span></label>
+          <b>Modèles gratuits ou compatibles OpenAI</b><span>Gemini, OpenRouter, Groq, Mistral (offres gratuites), Ollama, passerelle interne…</span></label>
       </div>
 
       <div class="detail" data-for="copilot-cli claude-code">
@@ -82,6 +82,8 @@
         <p class="lead"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton ↗</a> à grain fin, permission « Models : lecture ».</p>
       </div>
       <div class="detail" data-for="custom">
+        <label>Service <select id="custom-preset"></select></label>
+        <p class="lead" id="custom-preset-note" hidden></p>
         <label>URL de base <input id="custom-url" spellcheck="false" placeholder="http://localhost:11434/v1"></label>
         <label>Clé d'API (facultatif) <input id="custom-key" type="password" autocomplete="off"></label>
       </div>

@@ -4,6 +4,7 @@
 // Ouvert à l'installation (background.js) et depuis Réglages → Modèle. N'écrit qu'aux actions de l'utilisateur.
 import { getSettings, saveSettings } from '../lib/storage.js';
 import { listModels } from '../lib/providers.js';
+import { mountPresets } from '../lib/endpoints.js';
 import { acpOneShot, cliOptions, agentLabel } from '../lib/acp.js';
 import { DEV_COPY, TOOLS_INSTALLERS, toolsOs, devInstallCommand } from '../lib/config.js';
 import { requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
@@ -56,6 +57,11 @@ for (const [id, [, patch]] of Object.entries(FIELDS)) {
   $(id).addEventListener('change', async (e) => { settings = await saveSettings(patch(e.target.value.trim())); });
 }
 
+const paintPreset = mountPresets({
+  select: $('custom-preset'), note: $('custom-preset-note'), url: $('custom-url'), key: $('custom-key'),
+  get: () => settings, save: async (patch) => { settings = await saveSettings(patch); },
+});
+
 // Choix de l'assistant : « claude-code » = fournisseur copilot-cli avec l'agent local Claude Code.
 const choiceOf = (s) => (s.provider === 'copilot-cli' && s.copilotCli?.engine === 'claude' ? 'claude-code'
   : s.provider === 'copilot' ? 'copilot-cli' : s.provider);
@@ -72,6 +78,7 @@ function showProvider(choice) {
 // Les champs suivent les réglages : au départ, puis après une synchronisation qui les a remplacés.
 function paintSettings() {
   for (const [id, [read]] of Object.entries(FIELDS)) $(id).value = read(settings);
+  paintPreset();
   showProvider(choiceOf(settings));
   for (const f of ['todo']) $(`feat-${f}`).checked = !!settings.features?.[f];
   $('model-recovered').hidden = !recovered;

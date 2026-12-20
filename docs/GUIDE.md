@@ -1279,7 +1279,7 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
 | **Copilot CLI** (par défaut) | Celle de la CLI (`copilot login`) | Voie officielle : Mia pilote la CLI GitHub Copilot installée sur l'ordinateur, en mode ACP. Demande un hôte natif (voir ci-dessous) |
 | **Claude** | Clé d'API de la [Console Claude](https://platform.claude.com/settings/keys) | API Claude native, facturée à l'usage sur le compte Console. Un abonnement claude.ai (Pro, Max, Team) ne donne pas accès à l'API |
 | **GitHub Models** | Jeton personnel, permission `Models : lecture` | API publique et documentée (`models.github.ai`), quotas distincts de Copilot |
-| **Compatible OpenAI** | URL + clé facultative | Passerelle interne, Ollama, LM Studio… |
+| **Gratuit ou compatible OpenAI** | URL + clé facultative | Liste « Service » : Gemini, OpenRouter, Groq, Mistral (offres gratuites) et Ollama (local) préréglés, avec le lien vers la clé gratuite ; « Personnalisé » pour une passerelle interne, LM Studio… |
 
 ### Copilot CLI (ACP)
 
@@ -1462,6 +1462,7 @@ lib/analytics.js       BigQuery par l'onglet de la console, Datadog (clés ou on
 lib/watch.js           surveiller une page : relevés, comparaison, résumé du changement
 lib/routines.js        routines planifiées : échéances, exécution en lecture seule, conversation et modèles
 lib/providers.js       Claude (Messages API), GitHub Models, compatible OpenAI ; CLI Copilot / Claude Code par lib/acp.js
+lib/endpoints.js       préréglages du fournisseur compatible OpenAI (services gratuits, tri des modèles)
 lib/context.js         extraction des onglets, transcription YouTube, historique
 lib/tools.js           outils de recherche appelés par le modèle (onglets, Jira, Confluence, Outlook, Teams…)
 lib/m365.js            connexion Microsoft 365 (OAuth PKCE) et appels Graph
