@@ -98,6 +98,13 @@ function closeTabPanel(tabId, windowId) {
  * de l'utilisateur, avant tout await). `toggle` : un second clic referme le panneau.
  */
 async function showPanel(windowId, { open = true, toggle = false, tabId } = {}) {
+  // Firefox : une barre latérale par fenêtre, ouverte ou basculée dans le geste de l'utilisateur ; hors geste
+  // (refusée), la fenêtre compagne prend le relais.
+  if (IS_FIREFOX) {
+    if (!open) return;
+    const bar = globalThis.browser.sidebarAction;
+    try { return await (toggle ? bar.toggle() : bar.open()); } catch { return openCompanion(windowId); }
+  }
   if (windowId == null) return openCompanion(null);
   const onTab = tabId != null && !noPanel;
   const known = onTab && openTabs.has(tabId);
