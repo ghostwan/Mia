@@ -10,6 +10,9 @@ cd "$(dirname "$0")/.."
 if [ -z "${AMO_JWT_ISSUER:-}" ] || [ -z "${AMO_JWT_SECRET:-}" ]; then
   echo "Clé d'API Mozilla absente (AMO_JWT_ISSUER, AMO_JWT_SECRET) : cf. PASSATION, section Bêta Firefox." >&2; exit 1
 fi
+# Espaces ou retour à la ligne collés avec la clé (copier-coller) : retirés, sinon Mozilla refuse la signature JWT.
+AMO_JWT_ISSUER=$(printf %s "$AMO_JWT_ISSUER" | tr -d '[:space:]')
+AMO_JWT_SECRET=$(printf %s "$AMO_JWT_SECRET" | tr -d '[:space:]')
 STAGE=dist/Mia-firefox
 MIA_FIREFOX_STAGE=$STAGE sh release/build-firefox.sh >/dev/null
 VERSION=$(node -p "require('./$STAGE/manifest.json').version")
