@@ -84,7 +84,23 @@ let tools = [];
 const pendingCalls = new Map();
 const token = randomBytes(24).toString('hex'); // le chemin secret tient lieu d'authentification locale
 
-async function mcp(rpc) {
+// Appels d'outils en attente côté MCP : identifiant JSON-RPC de l'agent → identifiant transmis à l'extension.
+const mcpPending = new Map();
+/** Appel abandonné par l'agent (délai dépassé, annulation) : l'extension retire sa carte de validation. */
+function cancelCall(id, reason) {
+  const resolve = pendingCalls.get(id);
+  if (!resolve) return;
+  pendingCalls.delete(id);
+  send({ mcpCancel: { id, reason } });
+  resolve({ text: reason, isError: true });
+}
+
+async function mcp(rpc, conn = {}) {
+  if (rpc.method === 'notifications/cancelled') {
+    const id = mcpPending.get(String(rpc.params?.requestId));
+    if (id) cancelCall(id, "Appel annulé par l'agent.");
+    return null;
+  }
   const reply = (result) => ({ jsonrpc: '2.0', id: rpc.id, result });
   if (rpc.id === undefined) return null; // notification
   switch (rpc.method) {
@@ -96,10 +112,14 @@ async function mcp(rpc) {
       return reply({ tools });
     case 'tools/call': {
       const id = randomBytes(8).toString('hex');
+      const key = String(rpc.id);
+      mcpPending.set(key, id);
       const result = await new Promise((resolve) => {
         pendingCalls.set(id, resolve);
         send({ mcpCall: { id, name: rpc.params?.name, arguments: rpc.params?.arguments || {} } });
-      });
+        // Connexion fermée par l'agent avant la réponse (délai dépassé) : il n'attend plus ce résultat.
+        conn.onClose?.(() => cancelCall(id, "L'agent n'attend plus ce résultat (délai dépassé)."));
+      }).finally(() => mcpPending.delete(key));
       return reply({ content: [{ type: 'text', text: String(result.text ?? '') }], isError: !!result.isError });
     }
     default:
@@ -115,7 +135,8 @@ const server = createServer((req, res) => {
   req.on('end', async () => {
     try {
       const parsed = JSON.parse(body);
-      const answers = (await Promise.all([].concat(parsed).map(mcp))).filter(Boolean);
+      const conn = { onClose: (fn) => res.on('close', () => { if (!res.writableEnded) fn(); }) };
+      const answers = (await Promise.all([].concat(parsed).map((rpc) => mcp(rpc, conn)))).filter(Boolean);
       if (!answers.length) { res.writeHead(202).end(); return; }
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(Array.isArray(parsed) ? answers : answers[0]));
     } catch (e) {
@@ -169,6 +190,9 @@ function startAgent(options = {}) {
   // Chrome lance l'hôte avec un PATH minimal : on y ajoute les emplacements d'installation usuels.
   const { env, dirs } = withPath(process.env);
   pathDirs = dirs;
+  // Un outil de Mia qui attend la validation de l'utilisateur peut durer : Claude Code abandonne sinon un appel MCP
+  // au bout de 60 s, alors que la carte reste ouverte (l'agent croit à un échec et recommence).
+  if (!env.MCP_TOOL_TIMEOUT) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000);
   // Connecteurs MCP : tous ceux de la CLI (Work IQ, Atlassian, Notion, Google…) sont actifs, sauf ceux désactivés
   // pour Mia dans les réglages, coupés au lancement, avant toute connexion OAuth. Leurs outils ne sont pas autorisés
   // d'office : la CLI en demande l'accord, que Mia donne seule pour les lectures (lib/acp.js, mcpReadOnly).

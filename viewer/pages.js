@@ -117,7 +117,7 @@ async function refreshShared({ sync = false } = {}) {
 }
 
 // Applications locales (expérimental) : « Ouvrir » lance le serveur au besoin (hôte natif), puis ouvre le site.
-const appsSettingsUrl = chrome.runtime.getURL('options/options.html#perso');
+const appsSettingsUrl = chrome.runtime.getURL('options/options.html#services/apps');
 async function renderApps() {
   const settings = await getSettings();
   $('apps-sec').hidden = !appsEnabled(settings);
@@ -150,9 +150,13 @@ function appCard(settings, a) {
     return b;
   };
   if (a.problem || !a.approved) {
-    label(a.problem ? `app.json à corriger : ${a.problem}` : a.changed ? 'Modifiée depuis votre autorisation' : 'À autoriser dans les réglages');
+    // État court (la carte est étroite), le détail au survol ; l'autorisation se donne dans les réglages, qui montrent la commande.
+    label(a.problem ? `app.json à corriger : ${a.problem}` : a.changed ? 'À réautoriser' : 'À autoriser');
+    state.title = a.problem ? a.problem : a.changed
+      ? "L'app a changé depuis votre autorisation : relisez sa commande et autorisez-la de nouveau dans les réglages pour la lancer."
+      : "Une app qui a son propre serveur exécute du code sur votre ordinateur : autorisez-la dans les réglages pour la lancer.";
     dot.classList.add('warn');
-    const go = Object.assign(document.createElement('a'), { href: appsSettingsUrl, target: '_blank', textContent: 'Réglages' });
+    const go = Object.assign(document.createElement('a'), { href: appsSettingsUrl, target: '_blank', className: 'button primary', textContent: a.problem ? 'Réglages' : 'Autoriser…' });
     acts.append(go);
   } else {
     label(a.running ? `En marche · ${a.url.replace(/^http:\/\//, '')}` : 'Arrêtée · démarre à l’ouverture');

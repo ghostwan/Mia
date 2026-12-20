@@ -43,6 +43,8 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .app .dot.warn { background: #d9822b; }
 .app .acts { display: flex; gap: 6px; flex: none; margin-left: auto; } /* étroit : passent sous le nom */
 .app .acts button { padding: 5px 10px; }
+.app .acts a.button { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 8px; text-decoration: none; font-size: 13px; white-space: nowrap; }
+.app .acts a.button.primary { background: var(--accent); color: #fff; }
 .app.err .state { color: var(--danger); }
 .app .acts a { color: var(--accent); font-size: 13px; }
 /* Lien vers le catalogue partagé, avec le nombre de mises à jour en attente. */

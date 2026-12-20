@@ -1042,7 +1042,10 @@ app y a son sous-dossier avec un `app.json` :
   bouton **Retoucher avec Mia** (crayon) de la carte de l'app, dans « Mes pages », pré-remplit cette demande.
 - **Autorisation** (apps déposées à la main) : sous la case des réglages, Mia liste les apps trouvées avec leur commande ; « Autoriser »
   retient l'app telle quelle. Si son `app.json` change (commande, adresse), l'autorisation tombe et Mia vous la
-  redemande. Les pages générées ne peuvent rien lancer : seuls les boutons de Mia le font.
+  redemande : dans « Mes pages », l'app indique « À réautoriser » et son bouton « Autoriser… » ouvre cette liste.
+  Les pages générées ne peuvent rien lancer : seuls les boutons de Mia le font.
+- **Validation et agent local** : une carte de validation (création, retouche d'une app…) attend votre réponse
+  sans limite de temps raisonnable ; si l'agent n'attend plus la réponse, la carte se retire et rien n'est écrit.
 - **« Mes pages » → Applications** : « Ouvrir » démarre le serveur s'il ne répond pas (dans le dossier de l'app,
   par l'hôte natif), attend qu'il soit prêt, puis ouvre le site ; « Arrêter » arrête un serveur lancé par Mia.
   Le serveur continue de tourner après la fermeture de l'onglet ; son journal est dans `~/.mia/apps/<app>.log`.

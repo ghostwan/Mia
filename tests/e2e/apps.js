@@ -73,7 +73,8 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   fs.writeFileSync(path.join(apps, 'demo/app.json'), JSON.stringify({ ...appJson, start: ['node', 'autre.mjs'] }));
   await pages.reload();
   await pages.waitForSelector('#apps-grid .app');
-  console.log('app.json modifié: à réautoriser', /Modifiée depuis votre autorisation/.test(await pages.textContent('#apps-grid .app .state')), '| pas de bouton Ouvrir', !(await pages.$('#apps-grid .app button:has-text("Ouvrir")')));
+  await pages.screenshot({ path: shot('apps-pages-reauth.png') });
+  console.log('app.json modifié: à réautoriser', /^À réautoriser$/.test(await pages.textContent('#apps-grid .app .state')), '| bouton Autoriser vers les apps', /options\.html#services\/apps$/.test(await pages.getAttribute('#apps-grid .app a.button', 'href') || ''), '| pas de bouton Ouvrir', !(await pages.$('#apps-grid .app button:has-text("Ouvrir")')));
   await opt.click('#apps-refresh');
   await opt.waitForFunction(() => /à autoriser de nouveau/.test(document.querySelector('#apps li.app')?.textContent || ''));
   console.log('   réglages: signalé', true, '| nouvelle commande montrée', await opt.textContent('#apps .app-cmd') === 'node autre.mjs');

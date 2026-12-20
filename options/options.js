@@ -1438,9 +1438,12 @@ async function reloadFromStorage() {
     try { localStorage.setItem('mia-settings-tab', name); } catch { /* localStorage indisponible */ }
   };
   tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); });
-  let saved = location.hash.slice(1) || null; // lien depuis une autre page (#transcription)
+  // Lien depuis une autre page : #onglet (#transcription), ou #onglet/élément pour y descendre (#services/apps).
+  const [fromLink, target] = location.hash.slice(1).split('/');
+  let saved = fromLink || null;
   if (!saved) try { saved = localStorage.getItem('mia-settings-tab'); } catch { /* ignore */ }
   show(panes.some((p) => p.dataset.tab === saved) ? saved : 'model');
+  if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: 'center' }));
 })();
 
 // ---------- Explications repliées derrière une icône ⓘ ----------

@@ -1,6 +1,8 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Agent local : une carte de validation peut attendre votre réponse sans que l'agent abandonne au bout d'une minute. Si l'agent n'attend plus la réponse, la carte se retire et rien n'est écrit : valider une vieille carte ne peut plus remettre une ancienne version d'une app.
+- « Mes pages » : une app à (ré)autoriser l'indique en clair (« À réautoriser ») avec un bouton « Autoriser… » qui ouvre directement la liste des apps dans les réglages.
 - Retouche d'une application locale bien plus rapide : l'agent ne modifie que les passages concernés au lieu de réécrire les fichiers, et la carte de validation montre chaque passage retiré et ajouté.
 - Agent local (Claude Code, Copilot) : quand il rédige longtemps sans rien afficher, la ligne d'état le dit (« rédige la suite… » avec le temps écoulé) au lieu de laisser croire que Mia est bloquée. Il ne lance plus ses essais avec un dossier personnel temporaire, ce qui faisait proposer par macOS de réinitialiser le trousseau.
 - Applications locales : une app créée par Mia garde ses données (saisies, réglages de l'app) dans son dossier `data/`, synchronisé avec votre dépôt : vous les retrouvez sur vos autres ordinateurs. Seule l'app peut y écrire.

@@ -1340,7 +1340,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   // Jauge : part estimée des consignes et des outils de Mia ; coût de la requête (multiplicateur du modèle).
   conv.ctxParts = { system: estimateTokens(String(system || '').length), tools: estimateTokens(JSON.stringify(toolkit.defs).length) };
   // Exécution d'un outil de Mia demandé par la CLI, avec validation pour les créations.
-  client.onToolCall = async (name, args) => {
+  client.onToolCall = async (name, args, { signal: callSignal } = {}) => {
     const refused = await toolkit.check(name, args || {});
     if (refused) {
       finishStep(addStep(msg, await toolkit.label(name, args || {}), { detail: `${name} ${asJson(args)}`, state: 'run' }), { ok: false, result: refused });
@@ -1351,7 +1351,15 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     let finalArgs = args;
     if (confirm) {
       status('En attente de votre validation…');
-      finalArgs = await askConfirmation(conv, msg, confirm, args, signal);
+      // L'agent peut abandonner l'appel (délai dépassé) : la carte se retire, rien ne pourra plus être écrit.
+      const both = callSignal ? AbortSignal.any([signal, callSignal]) : signal;
+      finalArgs = await askConfirmation(conv, msg, confirm, args, both);
+      if (callSignal?.aborted) {
+        finishStep(addStep(msg, `${await toolkit.label(name, args || {})} : validation expirée`, { detail: `${name} ${asJson(args)}`, state: 'run' }),
+          { ok: false, result: "Validation expirée : l'agent n'attendait plus la réponse, rien n'a été écrit." });
+        status(`${cli} continue…`);
+        return "Expiré : rien n'a été écrit.";
+      }
       if (!finalArgs) return "Annulé par l'utilisateur : rien n'a été créé. Ne réessaie pas ; demande-lui ce qu'il souhaite modifier.";
     }
     const step = addStep(msg, `${await toolkit.label(name, finalArgs)}${msg.trustedRun ? ` (autorisé : ${msg.trustedRun})` : ''}`, { detail: `${name} ${asJson(finalArgs)}`, state: 'run' });

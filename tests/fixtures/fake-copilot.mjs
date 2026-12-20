@@ -94,6 +94,13 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     // Agent qui rédige longtemps sans rien envoyer (un gros appel d'outil n'arrive qu'une fois écrit).
     if (/SILENCE/.test(text)) { say('J’envoie la retouche. '); await new Promise((r) => setTimeout(r, 13000)); say('Fini. '); }
+    // Appel d'un outil à valider abandonné au bout de 1,5 s (comme le délai MCP de Claude Code) : la carte doit se retirer.
+    if (/EXPIRE/.test(text)) {
+      const r = await fetch(mcpUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(1500),
+        body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Expiré', description: 'x' } } }) }).then(() => 'répondu', (e) => e.name);
+      say(`EXPIRE: ${r}. `);
+      await new Promise((r2) => setTimeout(r2, 1500));
+    }
     if (/CREER_TICKET/.test(text)) { const r = await mcp('tools/call', { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Depuis Copilot CLI', description: 'h2. Test' } }); say(`Jira: ${r.content[0].text} `); }
     // Connecteur MCP : la CLI annonce l'appel (kind « read » pour une lecture, « other » pour une écriture),
     // puis demande l'accord avec kind « other », sans fichier visé.
