@@ -1,7 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
-- Réglages : l'aide du « Dossier de travail des projets » précise qu'il vaut pour Claude Code comme pour la CLI Copilot.
+- Réglages : les aides de l'agent local (outils de Mia, connecteurs MCP, terminal et fichiers, dossier de travail) valent pour Claude Code comme pour la CLI Copilot.
 - Agent local : une carte de validation peut attendre votre réponse sans que l'agent abandonne au bout d'une minute. Si l'agent n'attend plus la réponse, la carte se retire et rien n'est écrit : valider une vieille carte ne peut plus remettre une ancienne version d'une app.
 - « Mes pages » : une app à (ré)autoriser l'indique en clair (« À réautoriser ») avec un bouton « Autoriser… » qui ouvre directement la liste des apps dans les réglages.
 - Retouche d'une application locale bien plus rapide : l'agent ne modifie que les passages concernés au lieu de réécrire les fichiers, et la carte de validation montre chaque passage retiré et ajouté.
