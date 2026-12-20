@@ -127,6 +127,8 @@ vocales n'y vont que si vous le cochez.
 
 ## Installation
 
+### Chrome et navigateurs Chromium (Edge, Brave, Arc, Dia)
+
 <img src="docs/welcome.png" alt="Assistant de configuration au premier lancement" width="360" align="right">
 
 1. Téléchargez `mia-x.y.z.zip` depuis la [dernière version](https://github.com/ghostwan/Mia/releases/latest)
@@ -157,12 +159,30 @@ décompressé en mode développeur est la seule voie hors Store.
 
 <br clear="right">
 
+#### Depuis le code source (sans passer par le zip)
+
+Pour suivre la dernière version du code, ou y contribuer :
+
+1. Clonez le dépôt : `git clone https://github.com/ghostwan/Mia.git` (dans un dossier qui ne bougera plus).
+2. Dans `chrome://extensions`, mode développeur, **Charger l'extension non empaquetée** et choisissez le dossier
+   du dépôt (celui qui contient `manifest.json`).
+3. Outils pour GitHub Copilot ou Claude Code, depuis le dossier du dépôt : `sh native/install.sh` (ajoutez
+   `--transcription` pour la transcription locale ; Windows :
+   `powershell -ExecutionPolicy Bypass -File native\install.ps1 [-Transcription]`). Il faut **Node.js 18+**, la **CLI Copilot** ou **Claude Code** déjà installés et connectés,
+   et [uv](https://docs.astral.sh/uv/) pour la transcription.
+4. **Mise à jour** : `git pull`. L'icône de Mia affiche alors « MAJ » : clic droit sur l'icône → **Recharger Mia**.
+
+L'extension a le même identifiant (`miaaejifbjokdhceagmhfddbdpnogpop`) qu'elle vienne du zip ou du dépôt : vos
+données la suivent. Chargez l'une **ou** l'autre, pas les deux. Ne retirez pas l'ancienne copie de
+`chrome://extensions` pour en changer, cela effacerait vos données : remplacez plutôt le contenu de son dossier,
+puis cliquez sur ↻.
+
 ### Firefox (bêta)
 
 1. Téléchargez `mia-x.y.z.xpi` depuis la [dernière version](https://github.com/ghostwan/Mia/releases/latest).
 2. Dans Firefox, ouvrez `about:addons`, cliquez sur la roue dentée → **Installer un module depuis un fichier**,
    puis choisissez le fichier `.xpi`.
-3. Pour GitHub Copilot ou Claude Code, installez les **outils de Mia** comme pour Chrome (étape 5 ci-dessus) :
+3. Pour GitHub Copilot ou Claude Code, installez les **outils de Mia** comme pour Chrome (étape 5 de la section Chrome) :
    ils se déclarent aussi auprès de Firefox s'il est installé.
 
 L'extension est signée par Mozilla (distribution hors catalogue) : Firefox la garde et **se met à jour tout
@@ -182,24 +202,6 @@ Ce qui diffère de Chrome :
 Le reste est identique : vos réglages et votre historique se retrouvent d'un navigateur à l'autre par la
 synchronisation GitHub. Encore jamais essayés dans Firefox : transcription des réunions, connexions aux comptes
 (Google…) et plusieurs fenêtres ; signalez ce qui coince.
-
-### Depuis le code source (sans passer par le zip)
-
-Pour suivre la dernière version du code, ou y contribuer :
-
-1. Clonez le dépôt : `git clone https://github.com/ghostwan/Mia.git` (dans un dossier qui ne bougera plus).
-2. Dans `chrome://extensions`, mode développeur, **Charger l'extension non empaquetée** et choisissez le dossier
-   du dépôt (celui qui contient `manifest.json`).
-3. Outils pour GitHub Copilot ou Claude Code, depuis le dossier du dépôt : `sh native/install.sh` (ajoutez
-   `--transcription` pour la transcription locale ; Windows :
-   `powershell -ExecutionPolicy Bypass -File native\install.ps1 [-Transcription]`). Il faut **Node.js 18+**, la **CLI Copilot** ou **Claude Code** déjà installés et connectés,
-   et [uv](https://docs.astral.sh/uv/) pour la transcription.
-4. **Mise à jour** : `git pull`. L'icône de Mia affiche alors « MAJ » : clic droit sur l'icône → **Recharger Mia**.
-
-L'extension a le même identifiant (`miaaejifbjokdhceagmhfddbdpnogpop`) qu'elle vienne du zip ou du dépôt : vos
-données la suivent. Chargez l'une **ou** l'autre, pas les deux. Ne retirez pas l'ancienne copie de
-`chrome://extensions` pour en changer, cela effacerait vos données : remplacez plutôt le contenu de son dossier,
-puis cliquez sur ↻.
 
 ### Modèles d'IA
 
