@@ -196,6 +196,9 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
 
 ## Bêta Firefox (branche `beta/firefox`, non fusionnée)
 
+Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas à marcher dans Firefox ; le contrôle
+`unit/firefox-lint.mjs` ne bloque pas, et une signature refusée par Mozilla ne bloque pas la release Chrome.
+
 - `sh release/build-firefox.sh` → `dist/Mia-firefox` (manifeste transformé : page d'arrière-plan, `sidebar_action`,
   `gecko.id`, sans `sandbox`/`offscreen`/`favicon`/`native/`). Charger par `about:debugging` → « Ce Firefox » →
   « Charger un module complémentaire temporaire… », ou `npx web-ext run -s dist/Mia-firefox`.

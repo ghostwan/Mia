@@ -62,6 +62,7 @@ jobs:
       # Version Firefox signée par Mozilla (non listée) et updates.json (mises à jour automatiques). Sans les
       # secrets AMO_JWT_ISSUER / AMO_JWT_SECRET : étape sautée, release sans version Firefox.
       - name: Version Firefox signée
+        continue-on-error: true # Chrome d'abord : une signature Firefox refusée ne bloque pas la release
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
