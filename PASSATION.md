@@ -194,6 +194,53 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
 À vérifier d'abord en réel (macOS) : un serveur lancé détaché par l'hôte (lui-même lancé par launchd via
 `mia-relay.mjs`) survit à la fin de l'hôte.
 
+## Bêta Firefox (branche `beta/firefox`, non fusionnée)
+
+Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas à marcher dans Firefox ; le contrôle
+`unit/firefox-lint.mjs` ne bloque pas, et une signature refusée par Mozilla ne bloque pas la release Chrome.
+
+- `sh release/build-firefox.sh` → `dist/Mia-firefox` (manifeste transformé : page d'arrière-plan, `sidebar_action`,
+  `gecko.id`, sans `sandbox`/`offscreen`/`favicon`/`native/`). Charger par `about:debugging` → « Ce Firefox » →
+  « Charger un module complémentaire temporaire… », ou `npx web-ext run -s dist/Mia-firefox`.
+- `lib/firefox.js` : `IS_FIREFOX`, `chrome.sidePanel` simulé sur `browser.sidebarAction` (barre latérale par fenêtre,
+  pas par onglet), `showIsolated()` pour les pages générées. `showPanel` (background.js) : sous Firefox, bascule ou
+  ouvre la barre latérale dans le geste de l'utilisateur ; hors geste (refus), fenêtre compagne.
+- Raccourci d'ouverture : `_execute_sidebar_action` dans le manifeste Firefox (commande native qui bascule la
+  barre latérale) ; `isMainCommand` (lib/shortcuts.js) reconnaît les deux noms. Raccourcis Firefox en Alt (⌥M ouvre
+  Mia) : Firefox ne laisse pas une extension prendre les siens (⌘E rechercher la sélection, ⌘⇧C inspecteur). La barre latérale s'ouvre à gauche
+  par défaut : réglage de Firefox (« Déplacer la barre latérale à droite », ou `sidebar.position_start` à false),
+  hors de portée d'une extension. Piège : un module temporaire de même version garde son ancien manifeste
+  (cache de démarrage) ; relancer Firefox avec un profil neuf ou après avoir vidé `startupCache`.
+- Hôte natif : `native/install.sh` / `install.ps1` déclarent aussi `com.mia.host` pour Firefox (manifeste à
+  `allowed_extensions` : `~/Library/Application Support/Mozilla/NativeMessagingHosts`, `~/.mozilla/native-messaging-hosts`,
+  registre `HKCU\Software\Mozilla\NativeMessagingHosts`), même lanceur que Chrome (relais launchd sur macOS).
+  Vérifié sur macOS : Mia dans Firefox joint l'hôte (`selfDir`).
+- Vérifié dans Firefox 158 (pilotage par le protocole de débogage) : installation sans erreur, panneau, réglages,
+  accueil, nouvel onglet, Mes pages, tableau de bord, to-do ; page générée affichée.
+- Pages générées : Firefox n'a pas de page « sandbox » et applique la règle de sécurité de l'extension à tous ses
+  cadres. `showIsolated()` demande à l'hôte (`pages` / `sandbox`) de servir `viewer/sandbox.html` sur
+  `http://127.0.0.1:4790/` (serveur détaché `--serve-sandbox`, page relue à chaque requête, en-têtes `x-mia: sandbox`
+  et `frame-ancestors moz-extension:`), cadre avec l'attribut `sandbox` : même échange de messages que Chrome,
+  scripts compris (vérifié : page, vignettes). Sans hôte : rendu statique, sans scripts. Décision : servir par
+  l'hôte plutôt qu'une page hébergée en ligne (rien ne dépend d'un site).
+- Pages internes : Firefox refuse d'ouvrir `chrome://` comme `about:addons` depuis une extension. « Modifier les
+  raccourcis » appelle `browser.commands.openShortcutSettings()` (vérifié), « recharger Mia » `runtime.reload()`.
+  Nouvel onglet : Firefox refuse aussi `about:newtab` / `about:home` ; la version Firefox ne remplace donc pas le
+  nouvel onglet (`chrome_url_overrides` retiré au build) : background.js remplace `about:newtab` par Mia quand le
+  réglage « Mia dans chaque nouvel onglet » est coché ; décoché, la page de Firefox reste.
+- Autres différences : pas d'icônes de sites dans les suggestions (pas de `/_favicon/`) ; copie d'adresse sans
+  document offscreen.
+- Installation durable : signature « non listée » de Mozilla (`release/sign-firefox.sh`, `web-ext sign --channel
+  unlisted`) → `.xpi` signé, gardé par Firefox, et `updates.json` (le manifeste pointe `update_url` vers la dernière
+  release : mises à jour automatiques). Action « Release officielle » : job `firefox`, sauté sans les secrets
+  `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` (clé d'API d'un compte développeur addons.mozilla.org, au nom du mainteneur).
+  Essai hors release : `.github/workflows/firefox-sign.yml` (étiquette `firefox-essai-*`, version x.y.z.<n° d'exécution>,
+  artefact `.xpi`). Pas encore envoyé à Mozilla : la validation automatique peut encore signaler quelque chose.
+  Le module temporaire (about:debugging) disparaît au redémarrage : réservé au développement.
+- Pas encore vérifié : ouverture de la barre latérale par le bouton et le raccourci (geste de l'utilisateur ;
+  ⌘E est déjà un raccourci de Firefox), installateurs Linux et Windows pour Firefox, agent local et transcription
+  depuis Firefox, audio des réunions, plusieurs fenêtres, `identity`. Pas de tests automatiques Firefox. Publication : signature AMO.
+
 ## Décisions prises (à ne pas défaire sans l'utilisateur)
 
 - **Partage par catalogues** (19/12/2026) : activé par défaut, désactivable ; partager = une pull request

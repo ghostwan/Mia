@@ -117,6 +117,23 @@ foreach ($b in $browsers.Keys) {
   Write-Host "Installé pour : $b"
 }
 
+# Firefox (bêta) : manifeste à part, qui désigne l'extension par son identifiant (allowed_extensions).
+if (Test-Path "$env:APPDATA\Mozilla") {
+  $FirefoxManifest = Join-Path $Dir 'com.mia.host.firefox.json'
+  $ffJson = [ordered]@{
+    name = 'com.mia.host'
+    description = 'Pont entre Mia et les programmes locaux (CLI GitHub Copilot, transcription)'
+    path = $Launcher
+    type = 'stdio'
+    allowed_extensions = @('mia@ghostwan.github.io')
+  } | ConvertTo-Json
+  [IO.File]::WriteAllText($FirefoxManifest, $ffJson, (New-Object Text.UTF8Encoding $false))
+  $key = 'HKCU:\Software\Mozilla\NativeMessagingHosts\com.mia.host'
+  New-Item -Path $key -Force | Out-Null
+  Set-Item -Path $key -Value $FirefoxManifest
+  Write-Host 'Installé pour : Firefox'
+}
+
 if ($Copilot) { Write-Host "CLI Copilot : $Copilot (pensez à « copilot login »)" } else { Write-Host 'CLI Copilot : absente (le fournisseur « Copilot CLI » ne sera pas disponible)' }
 $claude = if ($Claude) { $Claude } else { Find-Command 'claude' }
 if ($claude) { Write-Host "Claude Code : $claude (agent local au choix dans les réglages ; pensez à « /login » dans claude)" }

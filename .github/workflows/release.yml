@@ -51,8 +51,35 @@ jobs:
         with:
           name: windows
           path: dist/Mia-Outils-Windows.exe
+  firefox:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Version Firefox signée par Mozilla (non listée) et updates.json (mises à jour automatiques). Sans les
+      # secrets AMO_JWT_ISSUER / AMO_JWT_SECRET : étape sautée, release sans version Firefox.
+      - name: Version Firefox signée
+        continue-on-error: true # Chrome d'abord : une signature Firefox refusée ne bloque pas la release
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          MIA_RELEASE_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p dist
+          if [ -z "$AMO_JWT_ISSUER" ]; then echo "Secrets Mozilla absents : pas de version Firefox."; exit 0; fi
+          sh release/sign-firefox.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firefox
+          path: |
+            dist/mia-*.xpi
+            dist/updates.json
+          if-no-files-found: ignore
   release:
-    needs: [macos, windows]
+    needs: [macos, windows, firefox]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -91,6 +118,11 @@ jobs:
         with:
           name: windows
           path: dist
+      - uses: actions/download-artifact@v4
+        continue-on-error: true # pas de version Firefox sans les secrets Mozilla
+        with:
+          name: firefox
+          path: dist
       - name: Version GitHub
         env:
           GH_TOKEN: ${{ github.token }}
@@ -123,7 +155,8 @@ jobs:
           # L'étiquette pointe sur le commit publié.
           gh release create "v$VERSION" --repo "$REPO" --target "$GITHUB_SHA" --title "Mia $VERSION" --latest \
             --notes "${notes:-Mia $VERSION}" \
-            "dist/mia-$VERSION.zip" dist/Mia-Outils-macOS.pkg dist/Mia-Outils-Windows.exe dist/mia-outils-linux.run
+            "dist/mia-$VERSION.zip" dist/Mia-Outils-macOS.pkg dist/Mia-Outils-Windows.exe dist/mia-outils-linux.run \
+            $(ls "dist/mia-$VERSION.xpi" dist/updates.json 2>/dev/null)
   readme:
     needs: release
     uses: ./.github/workflows/readme-public.yml

@@ -79,6 +79,18 @@ Mia fonctionne dans **Google Chrome** et les navigateurs construits sur Chromium
 Dia. L'installateur des outils et `native/install.sh` les enregistrent tous (macOS et Linux). Seul Chrome est
 vérifié par les tests automatiques ; les autres partagent le même moteur et les mêmes API.
 
+**Firefox (bêta)** : installation par le fichier `mia-x.y.z.xpi` de la release (`about:addons` → roue dentée →
+*Installer un module depuis un fichier*). Le fichier est signé par Mozilla (distribution hors catalogue) : Firefox
+garde Mia au redémarrage et la met à jour tout seul. Les outils de Mia se déclarent aussi auprès de Firefox.
+Différences avec Chrome :
+- Mia s'ouvre dans la barre latérale de Firefox, une par fenêtre (et non propre à chaque onglet), à gauche par
+  défaut : clic droit sur la barre → *Déplacer la barre latérale à droite* ;
+- raccourcis en `⌥` sur Mac (`⌥M` ouvre Mia, `⌥⇧M` en pleine page, `⌥⇧C` copie l'adresse, `⌥⇧Y` les to-do),
+  Firefox gardant ⌘E et ⌘⇧C ; *Modifier les raccourcis* ouvre la page des raccourcis de Firefox ;
+- les pages créées par Mia ne sont interactives qu'avec les outils de Mia installés (statiques sinon) ;
+- pas d'icône des sites dans les suggestions ;
+- nouvel onglet : Mia remplace la page de Firefox quand le réglage est coché (elle peut s'afficher un instant).
+
 **Safari n'est pas pris en charge**, et le rendre compatible serait un chantier à part entière, pour une
 version dégradée.
 

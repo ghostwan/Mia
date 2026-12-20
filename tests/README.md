@@ -3,7 +3,7 @@
 Deux familles, sans aucun compte réel :
 
 - **`unit/`** : les modules de `lib/` exécutés directement dans Node (capacité, to-do, synchronisation,
-  numéros de semaine…).
+  numéros de semaine…). `unit/firefox-lint.mjs` analyse la version Firefox (bêta) avec `web-ext lint` de Mozilla, sans jamais échouer (lignes « Firefox à revoir »).
 - **`e2e/`** : Chromium piloté par Playwright, l'extension chargée depuis ce dépôt, et des **services
   simulés** (faux modèle compatible OpenAI, faux Jira, Confluence, GitLab, Datadog, console BigQuery,
   pages Teams et Outlook, cache MSAL…). Chaque scénario lance son propre profil de navigateur temporaire.
@@ -12,7 +12,7 @@ Deux familles, sans aucun compte réel :
 
 ```sh
 cd tests
-npm install                     # Playwright, une fois
+npm install                     # Playwright et web-ext, une fois
 npx playwright install chromium # le navigateur de test, une fois
 npm test                        # tout (≈ 2 min 20 sur 8 cœurs, contre ≈ 14 min en série)
 npm run quick                   # mode rapide (≈ 1 min) : voir ci-dessous

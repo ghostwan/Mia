@@ -192,7 +192,7 @@ $('sync-connect').addEventListener('click', async () => {
 
 const commands = await chrome.commands.getAll();
 const windowId = (await chrome.windows.getCurrent().catch(() => null))?.id;
-$('shortcut').textContent = commands.find((c) => c.name === '_execute_action')?.shortcut || (os === 'mac' ? '⌘E' : 'Alt+M');
+$('shortcut').textContent = commands.find((c) => c.name === '_execute_action' || c.name === '_execute_sidebar_action')?.shortcut || (os === 'mac' ? '⌘E' : 'Alt+M');
 // Sans attente avant l'ouverture : le panneau ne s'ouvre que dans le geste de l'utilisateur.
 $('open-mia').addEventListener('click', () => openSidePanel(windowId));
 $('open-settings').addEventListener('click', () => chrome.runtime.openOptionsPage());

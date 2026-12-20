@@ -113,6 +113,10 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
   raccourcis de deux identifiants). Ne pas retirer ni changer cette `key` : les données de Mia y sont liées. Le
   mode développement se reconnaît à `DEV_COPY` (`lib/config.js`, mis à false par `release/build.sh`), pas à l'identifiant.
 - `native/` : hôte natif (pont ACP, outils MCP de Mia, moteur de transcription).
+- **Firefox (bêta, au cas où)** : Chrome d'abord, Firefox au mieux. Mia tourne aussi dans Firefox
+  (`release/build-firefox.sh`, adaptations dans `lib/firefox.js`, `IS_FIREFOX`). Une nouvelle fonction n'a pas à
+  marcher dans Firefox ; si c'est simple, passer par `lib/firefox.js`, sinon noter la limite dans `PASSATION.md`
+  (section Bêta Firefox). `unit/firefox-lint.mjs` ne bloque jamais : il signale « Firefox à revoir ».
 
 ## Reprendre le projet
 

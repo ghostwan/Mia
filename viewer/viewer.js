@@ -1,5 +1,6 @@
 // Affiche une page générée par le chat dans un cadre isolé, et conserve l'état de ses cases à cocher.
 import { getPages, updatePageState, deletePage } from '../lib/storage.js';
+import { showIsolated } from '../lib/firefox.js';
 import { downloadPage, askMia } from './common.js';
 import { EXTERNAL_RISK } from '../lib/pageimages.js';
 import { savePage } from '../lib/storage.js';
@@ -39,7 +40,7 @@ if (!id) {
     }
   });
   // Le cadre n'est chargé qu'une fois l'écouteur en place, pour ne pas manquer son signal.
-  frame.src = 'sandbox.html';
+  showIsolated(frame, 'sandbox.html', page.html, page.external);
 
   $('download').addEventListener('click', () => downloadPage(page));
   $('edit').addEventListener('click', () => askMia(page));

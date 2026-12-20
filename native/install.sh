@@ -169,6 +169,27 @@ install_for() {
 JSON
   echo "Installé pour : $1"
 }
+# Firefox (bêta) : manifeste à part, qui désigne l'extension par son identifiant (allowed_extensions).
+FIREFOX_ID="mia@ghostwan.github.io"
+install_firefox() {
+  [ -d "$1" ] || return 0
+  mkdir -p "$1/$2"
+  cat > "$1/$2/com.mia.host.json" <<JSON
+{
+  "name": "com.mia.host",
+  "description": "Pont entre Mia et les programmes locaux (CLI GitHub Copilot, transcription)",
+  "path": "$LAUNCHER",
+  "type": "stdio",
+  "allowed_extensions": ["$FIREFOX_ID"]
+}
+JSON
+  echo "Installé pour : Firefox"
+}
+if [ "$(uname -s)" = "Darwin" ]; then
+  install_firefox "$BASE/Mozilla" "NativeMessagingHosts"
+else
+  install_firefox "$HOME/.mozilla" "native-messaging-hosts"
+fi
 if [ "$(uname -s)" = "Darwin" ]; then
   install_for "Google/Chrome"; install_for "Google/Chrome Beta"; install_for "Chromium"; install_for "Microsoft Edge"; install_for "BraveSoftware/Brave-Browser"; install_for "Dia"; install_for "Dia/User Data"; install_for "Arc/User Data"
 else

@@ -1,3 +1,4 @@
+import { IS_FIREFOX } from '../lib/firefox.js';
 import { chatTurn, listModels } from '../lib/providers.js';
 import { getToolkit, splitSide } from '../lib/tools.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
@@ -596,7 +597,8 @@ function paintMcpSuggest() {
 // ---------- Favoris rapides ----------
 
 const webPage = (t) => /^https?:\/\//.test(t?.url || '');
-const faviconOf = (url) => chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(url)}&size=32`);
+// Firefox n'a pas l'API des icônes de sites de Chrome : l'icône générique s'affiche à la place.
+const faviconOf = (url) => (IS_FIREFOX ? undefined : chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(url)}&size=32`));
 
 async function paintFavStar() {
   const b = $('btn-fav');

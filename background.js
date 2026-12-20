@@ -1,5 +1,6 @@
 // Service worker : ouverture du panneau, barre d'adresse, menus contextuels,
 // et réponses « en ligne » pour la bulle de sélection des pages.
+import { IS_FIREFOX } from './lib/firefox.js'; // en premier : adapte les API de Chrome absentes de Firefox
 import { datadogApi } from './lib/analytics.js';
 import { chatStream } from './lib/providers.js';
 import { getSettings, saveSettings, feature } from './lib/storage.js';
@@ -73,6 +74,20 @@ tabsLoaded.then(async (stored) => {
   for (const tab of await chrome.tabs.query({})) if (!openTabs.has(tab.id)) setTabPanel(tab.id, false);
 });
 chrome.tabs.onCreated.addListener((tab) => { if (!noPanel) setTabPanel(tab.id, false); });
+
+// Firefox : le nouvel onglet n'est pas remplacé par le manifeste (une extension ne peut pas renvoyer vers
+// about:newtab, le réglage ne pourrait pas être décoché). Réglage coché : la page Nouvel onglet de Firefox est
+// aussitôt remplacée par Mia ; décoché : elle reste.
+if (IS_FIREFOX) {
+  const NEW_TAB = /^about:(newtab|home)$/;
+  const toMia = async (tabId) => {
+    const { settings } = await chrome.storage.local.get('settings');
+    if (settings?.newTab === false) return;
+    chrome.tabs.update(tabId, { url: chrome.runtime.getURL('newtab/newtab.html') }).catch(() => {});
+  };
+  chrome.tabs.onCreated.addListener((tab) => { if (NEW_TAB.test(tab.url || '')) toMia(tab.id); });
+  chrome.tabs.onUpdated.addListener((tabId, change) => { if (NEW_TAB.test(change.url || '')) toMia(tabId); });
+}
 chrome.tabs.onActivated.addListener(({ tabId }) => { if (!noPanel) setTabPanel(tabId, openTabs.has(tabId)); });
 chrome.tabs.onRemoved.addListener((tabId) => { if (openTabs.delete(tabId)) saveOpen(); });
 // Fermé par sa croix (Chrome 142+) : le prochain raccourci le rouvre du premier coup.
@@ -97,6 +112,13 @@ function closeTabPanel(tabId, windowId) {
  * de l'utilisateur, avant tout await). `toggle` : un second clic referme le panneau.
  */
 async function showPanel(windowId, { open = true, toggle = false, tabId } = {}) {
+  // Firefox : une barre latérale par fenêtre, ouverte ou basculée dans le geste de l'utilisateur ; hors geste
+  // (refusée), la fenêtre compagne prend le relais.
+  if (IS_FIREFOX) {
+    if (!open) return;
+    const bar = globalThis.browser.sidebarAction;
+    try { return await (toggle ? bar.toggle() : bar.open()); } catch { return openCompanion(windowId); }
+  }
   if (windowId == null) return openCompanion(null);
   const onTab = tabId != null && !noPanel;
   const known = onTab && openTabs.has(tabId);
@@ -168,6 +190,8 @@ async function copyTabUrl(tab) {
     return ok;
   } }).catch(() => []);
   if (res?.result) return true;
+  // Firefox : la page d'arrière-plan a un DOM, elle copie elle-même (pas de document offscreen).
+  if (IS_FIREFOX) return navigator.clipboard.writeText(url).then(() => true, () => false);
   const doc = chrome.runtime.getURL('offscreen/clipboard.html');
   const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [doc] });
   if (!open.length) await chrome.offscreen.createDocument({ url: doc, reasons: ['CLIPBOARD'], justification: "Copier l'adresse de l'onglet" }).catch(() => {});
@@ -240,7 +264,7 @@ async function installOriginRule() {
       id: 1,
       priority: 1,
       action: { type: 'modifyHeaders', requestHeaders: [{ header: 'Origin', operation: 'remove' }] },
-      condition: { initiatorDomains: [chrome.runtime.id], requestDomains: domains, resourceTypes: ['xmlhttprequest'] },
+      condition: { initiatorDomains: [IS_FIREFOX ? location.hostname : chrome.runtime.id], /* Firefox : UUID interne */ requestDomains: domains, resourceTypes: ['xmlhttprequest'] },
     }],
   });
 }
