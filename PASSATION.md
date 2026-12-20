@@ -220,6 +220,9 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
   et `frame-ancestors moz-extension:`), cadre avec l'attribut `sandbox` : même échange de messages que Chrome,
   scripts compris (vérifié : page, vignettes). Sans hôte : rendu statique, sans scripts. Décision : servir par
   l'hôte plutôt qu'une page hébergée en ligne (rien ne dépend d'un site).
+- Pages internes : Firefox refuse d'ouvrir `chrome://` comme `about:addons` depuis une extension. « Modifier les
+  raccourcis » appelle `browser.commands.openShortcutSettings()` (vérifié), « recharger Mia » `runtime.reload()`.
+  Reste : nouvel onglet de Mia décoché → `chrome://new-tab-page` introuvable dans Firefox.
 - Autres différences : pas d'icônes de sites dans les suggestions (pas de `/_favicon/`) ; copie d'adresse sans
   document offscreen.
 - Pas encore vérifié : ouverture de la barre latérale par le bouton et le raccourci (geste de l'utilisateur ;

@@ -1,4 +1,5 @@
 import { checkShortcuts, forgetLostShortcuts } from '../lib/shortcuts.js';
+import { IS_FIREFOX } from '../lib/firefox.js';
 import { gitlabUser } from '../lib/gitlab.js';
 import { ensureCombos, mountComboManager, withCombo } from '../lib/asrcombos.js';
 import { getVoices, forgetVoice, renameVoice } from '../lib/voices.js';
@@ -178,10 +179,14 @@ const LINKS = {
   'chrome-extensions': () => 'chrome://extensions',
   'chrome-shortcuts': () => 'chrome://extensions/shortcuts',
 };
+if (IS_FIREFOX) for (const b of document.querySelectorAll('[data-open="chrome-shortcuts"]')) b.textContent = b.textContent.replace('dans Chrome', 'dans Firefox');
 document.addEventListener('click', (e) => {
   const link = e.target.closest('[data-open]');
   if (link) {
     e.preventDefault();
+    // Firefox n'ouvre pas ses pages internes depuis une extension : fonctions dédiées à la place.
+    if (IS_FIREFOX && link.dataset.open === 'chrome-shortcuts') { globalThis.browser.commands.openShortcutSettings(); return; }
+    if (IS_FIREFOX && link.dataset.open === 'chrome-extensions') { chrome.runtime.reload(); return; }
     const target = LINKS[link.dataset.open]();
     // Adresse inconnue tant que le champ dont elle dépend est vide : on y place le curseur.
     if (Array.isArray(target)) $(target[0]).focus(); else chrome.tabs.create({ url: target });
