@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Firefox (bêta) : Mia s'installe aussi dans Firefox, par un fichier `.xpi` signé par Mozilla joint à chaque version, et s'y met à jour toute seule. Elle s'ouvre dans la barre latérale de Firefox (⌥M sur Mac, Alt+M ailleurs) ; les différences avec Chrome sont dans le README.
 - Réglages et accueil : un bouton œil dans chaque champ de jeton ou de clé d'API (dont le jeton GitHub de synchronisation) affiche la valeur saisie pour la vérifier, puis la masque.
 
 ## 2.1.0 — 20/12/2026

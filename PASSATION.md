@@ -194,7 +194,7 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
 À vérifier d'abord en réel (macOS) : un serveur lancé détaché par l'hôte (lui-même lancé par launchd via
 `mia-relay.mjs`) survit à la fin de l'hôte.
 
-## Bêta Firefox (branche `beta/firefox`, non fusionnée)
+## Bêta Firefox
 
 Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas à marcher dans Firefox ; le contrôle
 `unit/firefox-lint.mjs` ne bloque pas, et une signature refusée par Mozilla ne bloque pas la release Chrome.
@@ -235,7 +235,7 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
   release : mises à jour automatiques). Action « Release officielle » : job `firefox`, sauté sans les secrets
   `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` (clé d'API d'un compte développeur addons.mozilla.org, au nom du mainteneur).
   Essai hors release : `.github/workflows/firefox-sign.yml` (étiquette `firefox-essai-*`, version x.y.z.<n° d'exécution>,
-  artefact `.xpi`). Pas encore envoyé à Mozilla : la validation automatique peut encore signaler quelque chose.
+  artefact `.xpi`). Signature acceptée par Mozilla (essai 2.1.0.3, 20/12/2026) ; mises à jour automatiques actives à partir de la première release qui joint `updates.json`.
   Le module temporaire (about:debugging) disparaît au redémarrage : réservé au développement.
 - Pas encore vérifié : ouverture de la barre latérale par le bouton et le raccourci (geste de l'utilisateur ;
   ⌘E est déjà un raccourci de Firefox), installateurs Linux et Windows pour Firefox, agent local et transcription
