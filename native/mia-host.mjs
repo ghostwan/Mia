@@ -15,7 +15,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer, get as httpGet } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, mkdirSync, statSync, readdirSync, readFileSync, writeFileSync, existsSync, openSync, readSync, closeSync, cpSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, statSync, readdirSync, readFileSync, writeFileSync, renameSync, existsSync, openSync, readSync, closeSync, cpSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1049,9 +1049,49 @@ function putFiles(base, req) {
 const MIME = { html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json',
   svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon',
   txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', woff2: 'font/woff2' };
+// Données de l'app : PUT / DELETE de fichiers JSON sous data/ (synchronisés avec le dépôt comme le reste du dossier).
+// Acceptés seulement de l'app elle-même : adresse (Host) et origine (Origin) http://localhost:port ou 127.0.0.1:port,
+// corps en application/json (une autre origine passerait par une pré-requête OPTIONS, refusée).
+const DATA_MAX = 500_000; // sous la limite de synchronisation d'un fichier (SYNC_MAX)
+const DATA_PATH = /^\/data\/(?:[\w\- ][\w.\- ]*\/){0,3}[\w\- ][\w.\- ]*\.json$/;
+function appDataWrite(base, port, req, res, path) {
+  const done = (code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+  const own = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
+  if (!own.has(req.headers.host || '') || !own.has(String(req.headers.origin || '').replace(/^http:\/\//, ''))) return done(403, { error: "Écriture réservée à l'app elle-même." });
+  if (!DATA_PATH.test(path)) return done(400, { error: 'Chemin attendu : data/<nom>.json.' });
+  const full = resolve(base, `.${path}`);
+  if (!full.startsWith(join(base, 'data') + sep)) return done(403, { error: 'Chemin refusé.' });
+  if (req.method === 'DELETE') {
+    try { rmSync(full, { force: true }); } catch (e) { return done(500, { error: e.message }); }
+    return done(200, { ok: true });
+  }
+  if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return done(415, { error: 'Corps attendu en application/json.' });
+  const chunks = [];
+  let size = 0;
+  req.on('data', (c) => { size += c.length; if (size <= DATA_MAX) chunks.push(c); });
+  req.on('end', () => {
+    if (size > DATA_MAX) return done(413, { error: `Fichier trop gros (plus de ${DATA_MAX / 1000} Ko).` });
+    const text = Buffer.concat(chunks).toString('utf8');
+    try { JSON.parse(text); } catch { return done(400, { error: 'JSON invalide.' }); }
+    try {
+      mkdirSync(dirname(full), { recursive: true });
+      const tmp = join(dirname(full), `.${Date.now()}-${process.pid}.tmp`); // fichier caché : jamais synchronisé
+      writeFileSync(tmp, text);
+      renameSync(tmp, full);
+    } catch (e) { return done(500, { error: e.message }); }
+    done(200, { ok: true });
+  });
+}
+
 function serveStatic(root, port) {
   const base = resolve(root);
   createServer((req, res) => {
+    if (req.method === 'PUT' || req.method === 'DELETE') {
+      let path;
+      try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); res.end(); return; }
+      appDataWrite(base, port, req, res, path);
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
     let path;
     try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); res.end(); return; }

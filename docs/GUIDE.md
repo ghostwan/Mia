@@ -1044,6 +1044,12 @@ app y a son sous-dossier avec un `app.json` :
 - **« Mes pages » → Applications** : « Ouvrir » démarre le serveur s'il ne répond pas (dans le dossier de l'app,
   par l'hôte natif), attend qu'il soit prêt, puis ouvre le site ; « Arrêter » arrête un serveur lancé par Mia.
   Le serveur continue de tourner après la fermeture de l'onglet ; son journal est dans `~/.mia/apps/<app>.log`.
+- **Données de l'app** : une app servie par Mia garde ce que vous y saisissez (listes, réglages de l'app) dans des
+  fichiers JSON de son dossier `data/`, synchronisés avec `apps/<app>/data/` du dépôt : vous les retrouvez sur vos
+  autres ordinateurs. Seule l'app elle-même peut y écrire (pas un autre site), 500 Ko au plus par fichier. La
+  synchronisation part quand vous quittez l'onglet de l'app, sinon dans le quart d'heure. Si la même donnée est
+  modifiée sur deux ordinateurs entre deux synchronisations, la dernière synchronisée l'emporte (l'autre version
+  reste dans l'historique du dépôt). Avec un hôte natif installé avant cette version, réinstallez les outils de Mia.
 - L'adresse doit être locale (`http://localhost:port`). Nécessite l'hôte natif (outils de Mia).
 
 ### Ouvrir une adresse

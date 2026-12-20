@@ -561,6 +561,20 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (await anySyncConfigured()) syncNow().catch((e) => console.warn('Synchronisation', e.message));
 });
 
+// Applications locales : leurs données (data/*.json, écrites par l'app sur le disque) ne passent pas par chrome.storage.
+// Quitter ou fermer l'onglet d'une app demande une synchronisation ; sinon la synchronisation périodique les emporte.
+const APP_TAB = /^http:\/\/(localhost|127\.0\.0\.1):4[89]\d\d\//;
+async function leftAppTab(tabId, url) {
+  const { appTabs = [] } = await chrome.storage.session.get('appTabs');
+  const was = appTabs.includes(tabId);
+  const is = url != null && APP_TAB.test(url);
+  if (is === was) return;
+  await chrome.storage.session.set({ appTabs: is ? [...appTabs, tabId] : appTabs.filter((t) => t !== tabId) });
+  if (was) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.1 });
+}
+chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url) leftAppTab(tabId, info.url); });
+chrome.tabs.onRemoved.addListener((tabId) => { leftAppTab(tabId, null); });
+
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local') return;
   // Une écriture accompagnée de syncStamps vient de la synchronisation elle-même : rien à renvoyer.

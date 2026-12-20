@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Applications locales : une app créée par Mia garde ses données (saisies, réglages de l'app) dans son dossier `data/`, synchronisé avec votre dépôt : vous les retrouvez sur vos autres ordinateurs. Seule l'app peut y écrire.
 - Sans abonnement payant : le fournisseur « Gratuit ou compatible OpenAI » propose Gemini, OpenRouter, Groq et Mistral (offres gratuites) et Ollama (local). L'adresse se remplit seule, un lien mène à la clé gratuite et les modèles gratuits sont proposés en premier.
 - Catalogues : un skill, une page ou une app partagé que vous avez modifié porte le repère « Modifié » et un bouton « Republier » ; après une retouche dans le chat, Mia propose de republier la nouvelle version.
 - Applications locales : pour retoucher une app, l'agent (Claude Code, Copilot) va droit à son dossier et passe par les outils de Mia, avec l'aperçu à valider ; il ne fouille plus le disque et ne modifie plus une ancienne copie dans le dépôt mia-data.
