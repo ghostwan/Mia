@@ -203,7 +203,8 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
   pas par onglet), `showIsolated()` pour les pages générées. `showPanel` (background.js) : sous Firefox, bascule ou
   ouvre la barre latérale dans le geste de l'utilisateur ; hors geste (refus), fenêtre compagne.
 - Raccourci d'ouverture : `_execute_sidebar_action` dans le manifeste Firefox (commande native qui bascule la
-  barre latérale) ; `isMainCommand` (lib/shortcuts.js) reconnaît les deux noms. La barre latérale s'ouvre à gauche
+  barre latérale) ; `isMainCommand` (lib/shortcuts.js) reconnaît les deux noms. Raccourcis Firefox en Alt (⌥M ouvre
+  Mia) : Firefox ne laisse pas une extension prendre les siens (⌘E rechercher la sélection, ⌘⇧C inspecteur). La barre latérale s'ouvre à gauche
   par défaut : réglage de Firefox (« Déplacer la barre latérale à droite », ou `sidebar.position_start` à false),
   hors de portée d'une extension. Piège : un module temporaire de même version garde son ancien manifeste
   (cache de démarrage) ; relancer Firefox avec un profil neuf ou après avoir vidé `startupCache`.

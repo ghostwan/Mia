@@ -34,6 +34,10 @@ delete m.side_panel;
 // Raccourci d'ouverture : commande native de Firefox qui bascule la barre latérale (sans passer par le script).
 m.commands._execute_sidebar_action = m.commands._execute_action;
 delete m.commands._execute_action;
+// Raccourcis : Firefox garde les siens (⌘E rechercher la sélection, ⌘⇧C inspecteur…) et ceux d'une extension
+// ne les remplacent pas. La version Firefox prend partout des raccourcis en Alt (Option sur Mac), libres.
+const FIREFOX_KEYS = { _execute_sidebar_action: 'Alt+M', 'open-full': 'Alt+Shift+M', 'copy-url': 'Alt+Shift+C', 'open-todo': 'Alt+Shift+Y' };
+for (const [name, key] of Object.entries(FIREFOX_KEYS)) if (m.commands[name]) m.commands[name].suggested_key = { default: key };
 // Pages isolées : non prises en charge par Firefox (à remplacer, cf. PASSATION « Bêta Firefox »).
 delete m.sandbox;
 if (m.content_security_policy) delete m.content_security_policy.sandbox;
