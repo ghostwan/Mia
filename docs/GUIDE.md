@@ -923,6 +923,13 @@ détail d'une case décochée, un fournisseur non choisi) n'apparaît qu'une foi
 
 Un clic sur le numéro de version (en haut des réglages, de l'enregistreur, ou de l'onglet Mia en pleine page quand il y a la place) ouvre la liste des nouveautés de
 chaque version, tirée de `CHANGELOG.md`, la version installée mise en avant.
+
+**Quoi de neuf** : après le passage à une nouvelle version (pas à un simple build), Mia ouvre une fois une page qui
+présente en grand ses points forts, avec une illustration chacun. Une fonction qui se règle (expérimentale
+comprise) s'y active directement par son interrupteur « Activer », sans passer par les réglages ; « Voir dans les
+réglages » mène au bon réglage. La page se revoit par le lien « Quoi de neuf » de la page des nouveautés ; la case
+en bas de page, ou Réglages → Personnalisation → « Présenter les nouveautés après chaque nouvelle version », ne
+l'ouvre plus.
 Dans l'onglet Mia en pleine page, la date de la dernière synchronisation (dépôt GitHub)
 s'affiche à côté de la version quand il y a la place : « synchro 18:42 », « synchro hier », « synchro 02/12 », ou
 « synchro en échec » en rouge (le détail au survol ; un clic relance la synchronisation).

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mia — quoi de neuf</title>
+  <link rel="icon" href="../icons/icon48.png">
+  <link rel="stylesheet" href="whatsnew.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"><div class="glow"></div></div>
+  <header class="hero">
+    <span class="logo">✦</span>
+    <p class="eyebrow" id="eyebrow">Quoi de neuf</p>
+    <h1 id="title">Mia</h1>
+    <p class="tagline" id="tagline"></p>
+  </header>
+  <main id="cards"><p class="muted">Chargement…</p></main>
+  <footer class="foot">
+    <button id="done" class="primary" type="button">C’est parti</button>
+    <a id="all" href="../changelog/changelog.html">Toutes les nouveautés</a>
+    <label class="optout"><input id="whats-new" type="checkbox"> Ouvrir cette page après chaque nouvelle version</label>
+  </footer>
+  <script type="module" src="whatsnew.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

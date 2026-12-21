@@ -98,7 +98,10 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
 - **Release officielle** (action « Release officielle », sur `master`) : uniquement à la demande explicite de
   l'utilisateur. C'est seulement là que la vraie version monte : `manifest.json` passe à trois nombres (mineure
   s'il y a une fonctionnalité, correctif sinon, sans build ; l'action refuse une version à quatre nombres) et
-  `## Prochaine version` devient `## x.y.z — JJ/MM/AAAA`, dans un commit poussé avant de lancer l'action.
+  `## Prochaine version` devient `## x.y.z — JJ/MM/AAAA`, dans un commit poussé avant de lancer l'action ; le groupe
+  `version: 'next'` de `whatsnew/highlights.js` (page « Quoi de neuf ») prend ce numéro.
+- **Points forts « Quoi de neuf »** : une fonctionnalité marquante s'ajoute aussi au groupe `'next'` de
+  `whatsnew/highlights.js` (3 à 5 par version, avec `setting` si elle s'active dans les réglages).
 - Tâches : issues GitHub étiquetées `copilot` (modèle « Tâche pour Copilot »). « Traite les issues » = les
   coder une par une sur `master` (un commit par issue, `Closes #n` dans le message).
 - Agent cloud (pas de dialogue en direct) : en cas de doute, prendre l'option la plus prudente (désactivée par

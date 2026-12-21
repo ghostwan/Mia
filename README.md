@@ -252,6 +252,7 @@ Mia le font d'eux-mêmes (règle de `CLAUDE.md`), sans vous bloquer : votre copi
 ---
 
 Les nouveautés de chaque version sont dans les [notes de version](https://github.com/ghostwan/Mia/releases)
-et dans Mia (clic sur le numéro de version dans les réglages).
+et dans Mia (clic sur le numéro de version dans les réglages). Après chaque nouvelle version, une page « Quoi de
+neuf » en présente les points forts et permet d'activer sur place une fonction présentée.
 
 Mia est distribuée sous la [licence Apache 2.0](LICENSE).

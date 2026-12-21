@@ -1,0 +1,41 @@
+// « Quoi de neuf » : quels points forts présenter selon la version précédente et la version installée.
+import assert from 'node:assert';
+import fs from 'node:fs';
+import { highlightsFor, cmpVersion, baseVersion, HIGHLIGHTS } from '../../whatsnew/highlights.js';
+
+const L = [
+  { version: 'next', items: [{ title: 'n' }] },
+  { version: '2.1.0', items: [{ title: 'a' }] },
+  { version: '2.0.0', items: [{ title: 'z' }] },
+];
+const titles = (g) => g.flatMap((x) => x.items.map((i) => i.title));
+assert.equal(cmpVersion('2.1.0.14', '2.1.0'), 0);
+assert.ok(cmpVersion('2.10.0', '2.9.3') > 0);
+assert.equal(baseVersion('2.1.0.3'), '2.1.0');
+// Release 2.2.0 pas encore reportée ici : 'next' vaut pour elle.
+assert.deepEqual(titles(highlightsFor('2.2.0', '2.1.0.14', L)), ['n']);
+// Saut de deux versions : les deux, la plus récente d'abord.
+assert.deepEqual(titles(highlightsFor('2.2.0', '2.0.0', L)), ['n', 'a']);
+// Release reportée (2.1.0) : 'next' n'est plus pour elle.
+assert.deepEqual(titles(highlightsFor('2.1.0', '2.0.0', L)), ['a']);
+// Build : 'next' (à venir), même si sa version de base est déjà connue.
+const b = highlightsFor('2.1.0.14', '', L);
+assert.deepEqual(titles(b), ['n']); assert.equal(b[0].upcoming, true);
+// Sans 'from' : seulement la version installée.
+assert.deepEqual(titles(highlightsFor('2.1.0', '', L)), ['a']);
+// Rien de plus récent que la version précédente.
+assert.deepEqual(highlightsFor('2.1.0', '2.1.0', L), []);
+
+// Données réelles : champs attendus, et 'next' seulement tant que CHANGELOG.md a une « Prochaine version ».
+const icons = fs.readFileSync(new URL('../../sidepanel/icons.js', import.meta.url), 'utf8');
+for (const g of HIGHLIGHTS) {
+  assert.ok(g.version === 'next' || /^\d+\.\d+\.\d+$/.test(g.version), g.version);
+  assert.ok(g.items.length >= 1 && g.items.length <= 6, 'de 1 à 6 points forts par version');
+  for (const it of g.items) {
+    assert.ok(it.title && it.text && it.icon, it.title);
+    assert.ok(new RegExp(`\\n  '?${it.icon}'?:`).test(icons), `icône ${it.icon} absente de sidepanel/icons.js`);
+  }
+}
+const md = fs.readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
+if (!/^## Prochaine version/m.test(md)) assert.ok(!HIGHLIGHTS.some((g) => g.version === 'next'), "release faite : donner son numéro au groupe 'next' de whatsnew/highlights.js");
+console.log('whatsnew: ok');

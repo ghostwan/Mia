@@ -4,6 +4,7 @@ import { IS_FIREFOX } from './lib/firefox.js'; // en premier : adapte les API de
 import { datadogApi } from './lib/analytics.js';
 import { chatStream } from './lib/providers.js';
 import { getSettings, saveSettings, feature } from './lib/storage.js';
+import { highlightsFor, baseVersion } from './whatsnew/highlights.js';
 import { ensureCombos } from './lib/asrcombos.js';
 import { buildSystemPrompt, splitMemories } from './lib/prompt.js';
 import { syncNow, anySyncConfigured, SYNCED_SECTIONS } from './lib/sync.js';
@@ -284,7 +285,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.settings) { syncTranslateMenu(); installOriginRule().catch(() => {}); scheduleDashboard().catch(() => {}); scheduleWatch().catch(() => {}); scheduleRoutines().catch(() => {}); }
 });
 
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+/** Ouvre « Quoi de neuf » après le passage de `from` à la version installée, si elle a des points forts. */
+async function openWhatsNew(from) {
+  const current = chrome.runtime.getManifest().version;
+  if (baseVersion(from) === baseVersion(current) || !highlightsFor(current, from).length) return;
+  if ((await getSettings()).whatsNew === false) return;
+  chrome.tabs.create({ url: chrome.runtime.getURL(`whatsnew/whatsnew.html?from=${encodeURIComponent(from)}`) });
+}
+globalThis.openWhatsNew = openWhatsNew; // pour les tests (Chromium de Playwright : pas d'onInstalled « update »)
+
+chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'ask', title: 'Demander à Mia : « %s »', contexts: ['selection'] });
     chrome.contextMenus.create({ id: 'expliquer', title: 'Expliquer avec Mia', contexts: ['selection'] });
@@ -294,6 +304,9 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   });
   // Installation neuve : l'assistant de configuration (les réglages complets restent à un clic).
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
+  // Passage à une nouvelle version (pas un simple build) : « Quoi de neuf » une fois, s'il y a des points forts
+  // à présenter et que l'utilisateur ne l'a pas désactivé. Lecture seule des réglages (rien n'est écrit ici).
+  if (reason === 'update' && previousVersion) openWhatsNew(previousVersion).catch((e) => console.warn('Quoi de neuf', e));
   // Les onglets déjà ouverts reçoivent la barre d'onglets et le sélecteur d'onglets sans avoir à être rechargés
   // (Chrome n'injecte les scripts du manifeste que dans les pages chargées ensuite).
   chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] }).then((tabs) => {

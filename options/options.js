@@ -139,6 +139,7 @@ const CHECKS = [
   ['show-details', 'showDetails'],
   ['copy-choice', 'copyChoice'],
   ['newtab', 'newTab'],
+  ['whats-new', 'whatsNew'],
 ];
 
 $('open-welcome').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') }));
