@@ -487,7 +487,8 @@ async function renderSkills() {
 
 // Modification d'un skill dans le formulaire : { kind: 'custom' | 'builtin', id, skill }, sinon création.
 // Un skill intégré modifié devient un skill perso du même identifiant (« Rétablir l'original » le retire) ; un skill
-// du dépôt est réécrit dans le dépôt. L'identifiant (/nom) ne change pas, seul le nom affiché suit le champ Nom.
+// du dépôt est réécrit dans le dépôt. L'identifiant (/nom) d'un skill perso se renomme (champ Identifiant), sauf s'il
+// remplace un skill intégré ou vient d'un catalogue (le suivi des versions tient à l'identifiant : renommer au catalogue).
 let editing = null;
 function editSkill(kind, s) {
   if (!s) return;
@@ -499,6 +500,15 @@ function editSkill(kind, s) {
   const note = { builtin: 'votre version remplacera le skill intégré ; « Rétablir l’original » la retire', custom: '' }[kind];
   $('skill-editing').replaceChildren(`Modifier /${s.id}`, ...(note ? [el('small', { textContent: note })] : []));
   $('skill-editing').hidden = false;
+  // Identifiant : modifiable pour un skill perso ; figé (avec la raison) s'il remplace un intégré ou vient d'un catalogue.
+  const lock = kind !== 'custom' || BUILTIN_SKILLS.some((b) => b.id === s.id) ? 'Remplace un skill intégré : son identifiant ne change pas.'
+    : s.source ? 'Installé depuis un catalogue : renommez-le dans le catalogue, son suivi des versions tient à cet identifiant.' : '';
+  $('skill-id').value = s.id;
+  $('skill-id').readOnly = !!lock;
+  $('skill-id').setCustomValidity('');
+  $('skill-id-lock').textContent = lock;
+  $('skill-id-lock').hidden = !lock;
+  $('skill-id-row').hidden = false;
   $('skill-add').textContent = 'Enregistrer les modifications';
   $('skill-cancel').hidden = false;
   $('skill-prompt').rows = 10;
@@ -510,6 +520,7 @@ function endSkillEdit() {
   for (const f of ['skill-name', 'skill-desc', 'skill-prompt']) $(f).value = '';
   $('skill-context').value = '';
   $('skill-editing').hidden = true;
+  $('skill-id-row').hidden = true;
   $('skill-add').textContent = 'Enregistrer le skill';
   $('skill-cancel').hidden = true;
   $('skill-prompt').rows = 3;
@@ -520,13 +531,33 @@ $('skill-add').addEventListener('click', async () => {
   const prompt = $('skill-prompt').value.trim();
   const description = $('skill-desc').value.trim();
   const context = $('skill-context').value;
-  const id = editing ? editing.id : slugify(name);
-  if (!id || !prompt) return;
-  const { list } = upsertCustomSkill(await getCustomSkills(), { id, name, description, prompt, context });
+  if (!prompt) return;
+  let current = await getCustomSkills();
+  let id = editing ? editing.id : slugify(name);
+  if (editing?.kind === 'custom' && !$('skill-id').readOnly) {
+    const field = $('skill-id');
+    const wanted = slugify(field.value.replace(/^\s*\//, ''));
+    const taken = wanted !== editing.id && (current.some((x) => x.id === wanted) || BUILTIN_SKILLS.some((b) => b.id === wanted));
+    field.setCustomValidity(!wanted ? 'Identifiant vide.' : taken ? `/${wanted} existe déjà.` : '');
+    if (!field.reportValidity()) return;
+    if (wanted !== editing.id) {
+      // Renommage : même place dans la liste ; l'ancien disparaît (y compris dans mia-data, la liste étant synchronisée
+      // en entier) ; le skill de publication des comptes rendus suit.
+      current = current.map((x) => (x.id === editing.id ? { ...x, id: wanted } : x));
+      const publish = Object.fromEntries(['confluence', 'notion'].filter((t) => settings.publish?.[t]?.skill === editing.id).map((t) => [t, { skill: wanted }]));
+      if (Object.keys(publish).length) settings = await saveSettings({ publish });
+      id = wanted;
+    }
+  }
+  if (!id) return;
+  const at = current.findIndex((x) => x.id === id);
+  const { list, skill } = upsertCustomSkill(current, { id, name, description, prompt, context });
+  if (at >= 0) { list.pop(); list.splice(at, 0, skill); } // une modification garde sa place
   await saveCustomSkills(list);
   endSkillEdit();
   renderSkills();
 });
+$('skill-id').addEventListener('input', () => $('skill-id').setCustomValidity(''));
 
 // Import depuis le disque : un SKILL.md (ou un .md), ou un dossier (un sous-dossier par skill). Aperçu avant d'enregistrer.
 $('skill-import').addEventListener('click', () => $('skill-import-file').click());

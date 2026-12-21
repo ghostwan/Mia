@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Skills : la commande d'un skill perso (`/nom`) se renomme dans Réglages → Mémoire & skills → Modifier (champ « / ») ; l'ancienne disparaît aussi sur vos autres ordinateurs, et le skill de publication des comptes rendus suit. Un skill venu d'un catalogue se renomme dans le catalogue. La fiche d'un élément du catalogue affiche la commande du skill.
 - Couleur d'une conversation (menu ⋯ → pastilles) : l'icône de son onglet et l'accent de la page prennent la couleur choisie, pour distinguer d'un coup d'œil plusieurs onglets Mia. La couleur suit la conversation, sur tous vos ordinateurs.
 - Expérimental, « Voir ce que Mia a envoyé au modèle » (Réglages → Personnalisation) : un clic sur les tokens d'une réponse montre tout ce qui est parti au modèle (consignes, page jointe, historique, outils proposés, appels d'outils et résultats), catégorie par catégorie, avec en tête ce que Mia a envoyé et ce que le modèle rapporte (entrée hors cache, lue en cache, mise en cache, sortie). Gardé sur cet ordinateur seulement, pour les 30 dernières réponses.
 - Tokens sous les réponses avec Claude Code : le cache est désormais compté (il manquait, d'où des chiffres très bas) ; le détail lu ou mis en cache s'affiche au survol.

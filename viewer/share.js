@@ -316,6 +316,8 @@ export async function openDetailDialog(settings, entry, { onDone, actions = null
   d.foot.append(cancel, ...(go ? [go] : actions ? [actions(entry, d.close)] : []));
   // Lien vers l'artefact sur la forge (dossier de l'élément, branche principale), pour lire ses fichiers sur place.
   const web = itemWebUrl(catalogsOf(settings).find((c) => c.id === entry.catalog), entry.catalogBranch, entry.path);
+  // Skill : sa commande (/id), celle qu'on tapera dans le chat une fois installé.
+  if (entry.type === 'skill') d.body.append(h('p', { className: 'dlg-cmd' }, h('code', { textContent: `/${entry.id}`, title: 'Commande à taper dans le chat' })));
   d.body.append(h('p', { className: 'dlg-note dlg-meta' }, [entry.catalogName, versionLabel(entry), entry.author, fmtDate(entry.date), entry.forkedFrom ? `dérivé de ${entry.forkedFrom}` : ''].filter(Boolean).join(' · '),
     web ? h('a', { href: web, target: '_blank', rel: 'noopener', className: 'dlg-web', title: web }, icon('external'), 'Voir dans le dépôt') : null));
   if (entry.roles?.length || entry.tags?.length) {

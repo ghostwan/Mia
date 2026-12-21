@@ -81,3 +81,6 @@ dialog.mia-dlg::backdrop { background: rgba(20, 16, 36, .35); }
 .mia-dlg .dlg-skill summary small { flex-basis: 100%; color: var(--muted, #6f6b7d); padding-left: 22px; font-size: 12px; }
 .mia-dlg .dlg-skill summary .dlg-find { padding: 1px 8px; font-size: 11.5px; }
 .mia-dlg .dlg-skill > pre, .mia-dlg .dlg-skill > .dlg-note { margin-top: 6px; }
+
+.dlg-cmd { margin: 0 0 6px; }
+.dlg-cmd code { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, currentColor 8%, transparent); overflow-wrap: anywhere; }

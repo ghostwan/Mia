@@ -296,8 +296,10 @@ réglages. Modifier un **skill intégré** crée un skill perso du même nom qui
 un skill perso (après validation).
 
 Sans passer par le chat : *Réglages → Mémoire & skills*, bouton **Modifier** sur un skill perso ou un skill
-intégré. Le formulaire du bas se remplit (nom, description, consignes, contexte) ; l'identifiant
-(`/nom`) ne change pas. **Enregistrer les modifications** le met à jour, **Annuler** n'enregistre rien. Un skill
+intégré. Le formulaire du bas se remplit (nom, description, consignes, contexte, et la commande `/nom` d'un
+skill perso, qu'on peut renommer : l'ancienne disparaît partout, le skill de publication des comptes rendus suit ;
+elle reste figée pour un skill qui remplace un intégré ou vient d'un catalogue, à renommer dans le catalogue).
+**Enregistrer les modifications** le met à jour, **Annuler** n'enregistre rien. Un skill
 intégré modifié devient une version perso qui le remplace (« Rétablir l'original » la retire).
 
 **Importer un fichier** ou **Importer un dossier** (même formulaire) reprend des skills de votre disque : un

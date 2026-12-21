@@ -110,6 +110,7 @@ const server = http.createServer((req, res) => {
   // Clic sur la carte : la fiche (descriptif rendu, capture, consignes), d'où l'on installe.
   await page.click('.item:has-text("/standup") .desc');
   await page.waitForSelector('dialog.mia-dlg button.primary:not([disabled])');
+  check('fiche : commande /standup affichée', (await page.textContent('dialog.mia-dlg .dlg-cmd code')) === '/standup');
   check('fiche : descriptif rendu en Markdown', (await page.textContent('dialog.mia-dlg .dlg-readme strong')) === 'point du matin');
   await page.waitForSelector('dialog.mia-dlg .dlg-shots img');
   check('fiche : capture affichée', (await page.$$('dialog.mia-dlg .dlg-shots img')).length === 1);

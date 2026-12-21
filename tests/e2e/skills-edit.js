@@ -1,5 +1,6 @@
 // Modifier un skill dans les réglages : skill perso (même identifiant, nom et consignes changés), skill intégré
-// (devient une version perso qui le remplace, « Rétablir l'original » la retire), annulation, largeurs étroites.
+// (devient une version perso qui le remplace, « Rétablir l'original » la retire), annulation, largeurs étroites ;
+// renommer l'identifiant (/nom) d'un skill perso, refusé pour un skill de catalogue ou qui remplace un intégré.
 const { chromium } = require('playwright');
 const { EXT, ID, tmp, shot } = require('../lib');
 
@@ -9,7 +10,10 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   const ctx = await chromium.launchPersistentContext(tmp('skills-edit'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   try {
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-    await sw.evaluate(() => chrome.storage.local.set({ customSkills: [{ id: 'standup', name: 'Standup', description: 'Point du matin', prompt: 'Prépare mon point du matin.', context: 'history' }] }));
+    await sw.evaluate(() => chrome.storage.local.set({ customSkills: [{ id: 'standup', name: 'Standup', description: 'Point du matin', prompt: 'Prépare mon point du matin.', context: 'history' },
+      { id: 'cr-equipe', name: 'CR équipe', prompt: 'Compte rendu.' },
+      { id: 'partage', name: 'Partagé', prompt: 'Venu d’un catalogue.', source: { catalog: 'c1', id: 'partage', version: '1.0.0' } }],
+    settings: { publish: { confluence: { skill: 'cr-equipe' } } } }));
     const errors = [];
     const opt = await ctx.newPage(); opt.on('pageerror', (e) => errors.push(e.message));
     opt.on('dialog', (d) => d.accept());
@@ -35,6 +39,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     await opt.click('#skill-add');
     await opt.waitForSelector('#skills li:has-text("Point du matin")');
     let list = await stored();
+    list = list.filter((x) => x.id === 'standup');
     check('même identifiant, nom et consignes mis à jour, contexte gardé :', list.length === 1 && list[0].id === 'standup' && list[0].name === 'Point du matin' && list[0].prompt.endsWith('trois puces.') && list[0].context === 'history');
     check('formulaire revenu à la création :', await opt.evaluate(() => document.getElementById('skill-editing').hidden && document.getElementById('skill-add').textContent === 'Enregistrer le skill' && !document.getElementById('skill-name').value));
 
@@ -58,6 +63,36 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     // Une deuxième modification repart de la version perso.
     await opt.click('#builtin li:has-text("/traduire") button:has-text("Modifier")');
     check('modifier à nouveau : la version perso est chargée :', (await opt.inputValue('#skill-prompt')).includes('britannique'));
+    await opt.click('#skill-cancel');
+    check('   identifiant figé (remplace un intégré) :', await opt.evaluate(() => document.getElementById('skill-id-row').hidden) === true);
+    await opt.click('#builtin li:has-text("/traduire") button:has-text("Modifier")');
+    check('   champ identifiant en lecture seule, raison donnée :', await opt.evaluate(() => document.getElementById('skill-id').readOnly && document.getElementById('skill-id-lock').textContent.includes('intégré')));
+    await opt.click('#skill-cancel');
+
+    // Renommer l'identifiant d'un skill perso : même place, l'ancien disparaît, le skill de publication suit.
+    const order = async () => (await stored()).map((x) => x.id).join();
+    await opt.click('#skills li:has-text("/cr-equipe") button:has-text("Modifier")');
+    check('identifiant modifiable :', !(await opt.evaluate(() => document.getElementById('skill-id').readOnly)) && (await opt.inputValue('#skill-id')) === 'cr-equipe');
+    await opt.fill('#skill-id', 'standup');
+    await opt.click('#skill-add');
+    check('   identifiant déjà pris : refusé', !(await opt.evaluate(() => document.getElementById('skill-id').validity.valid)) && (await order()).includes('cr-equipe'));
+    for (const w of [380, 470]) {
+      await opt.setViewportSize({ width: w, height: 800 });
+      check(`   ${w} px : sans débordement :`, await opt.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await opt.locator('.skill-form').screenshot({ path: shot(`skills-rename-${w}.png`) });
+    }
+    await opt.setViewportSize({ width: 1000, height: 800 });
+    const before = await order();
+    await opt.fill('#skill-id', '/CR Valkyrie');
+    await opt.click('#skill-add');
+    await opt.waitForSelector('#skills li:has-text("/cr-valkyrie")');
+    check('   renommé /cr-valkyrie, même place :', (await order()) === before.replace('cr-equipe', 'cr-valkyrie'));
+    check('   skill de publication Confluence suivi :', (await sw.evaluate(() => chrome.storage.local.get('settings'))).settings.publish.confluence.skill === 'cr-valkyrie');
+
+    // Skill installé depuis un catalogue : identifiant figé.
+    await opt.click('#skills li:has-text("/partage") button:has-text("Modifier")');
+    check('catalogue : identifiant figé, raison donnée :', await opt.evaluate(() => document.getElementById('skill-id').readOnly && document.getElementById('skill-id-lock').textContent.includes('catalogue')));
+    await opt.locator('.skill-form').screenshot({ path: shot('skills-rename-catalog.png') });
     await opt.click('#skill-cancel');
     check('aucune erreur :', !errors.length);
     if (errors.length) console.log(errors);

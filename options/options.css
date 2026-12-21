@@ -42,6 +42,11 @@ details { margin-top: 14px; } summary { cursor: pointer; color: var(--muted); }
 .list li.editing > span { flex-basis: 100%; }
 .list li svg.i { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; color: var(--muted); }
 .skill-editing { margin: 6px 0 4px; font-weight: 600; }
+.skill-id { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
+.skill-id > span { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding: 0 4px 0 2px; }
+.skill-id > input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.skill-id > input[readonly] { color: var(--muted); cursor: not-allowed; }
+.skill-id > small { flex-basis: 100%; font-size: 12px; color: var(--muted); margin: 2px 0 4px; }
 .skill-editing small { display: block; font-weight: 400; color: var(--muted); }
 h3 { font-size: 14px; margin: 18px 0 4px; }
 label .row { margin-top: 5px; }
