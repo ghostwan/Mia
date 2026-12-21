@@ -3,7 +3,8 @@
 // précédente, une section par version. Moins d'éléments, mieux choisis (3 à 6 par version) ; le détail complet
 // reste dans CHANGELOG.md.
 //
-// version : 'next' tant que la version n'est pas publiée ; la release officielle lui donne son numéro (x.y.z).
+// version : 'next' tant que la version n'est pas publiée. La release officielle revoit ce groupe (choix des points
+// forts, textes, vignettes : voir CLAUDE.md, « Release officielle ») et lui donne son numéro (x.y.z).
 // tagline : la phrase qui résume la version.
 // Élément :
 //   icon     : nom d'icône de sidepanel/icons.js
