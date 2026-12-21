@@ -10,7 +10,7 @@ import { getDirectory, saveDirectory, knownFullNames, autoLink, importPeople, ex
 import { datadogMonitors } from '../lib/analytics.js';
 import {
   getSettings, saveSettings, getMemories, addMemories, updateMemory, deleteMemory, clearMemories,
-  getCustomSkills, saveCustomSkills, feature, SERVICES, serviceOn, saveMcpSeen, mcpSeenAt, TASK_MODELS, taskModel,
+  getCustomSkills, saveCustomSkills, saveSkillEnv, feature, SERVICES, serviceOn, saveMcpSeen, mcpSeenAt, TASK_MODELS, taskModel,
 } from '../lib/storage.js';
 
 // Modules à case propre ; les services de travail ont chacun leur interrupteur (SERVICES).
@@ -412,6 +412,40 @@ const skillRow = (s, onDelete, onEdit) => {
   return row;
 };
 
+// Variables d'environnement des skills : déclarées par un skill (mia-env) ou saisies dans Mia. Une valeur se change en
+// quittant le champ ; vidée ou « Oublier » : retirée (Mia la redemandera si l'ordinateur ne la définit pas).
+async function renderSkillEnv() {
+  const stored = settings.skillEnv || {};
+  const users = new Map();
+  for (const s of await getAllSkills()) for (const n of s.env || []) users.set(n, [...(users.get(n) || []), `/${s.id}`]);
+  const names = [...new Set([...users.keys(), ...Object.keys(stored)])].sort();
+  $('skill-env-box').hidden = !names.length;
+  // Définies sur l'ordinateur (hôte natif, shell de connexion compris) : elles l'emportent sur Mia.
+  let present = [];
+  if (names.length) {
+    try { present = (await (await import('../lib/host.js')).hostRequest('envCheck', { names }, 10000)).present || []; } catch { /* hôte absent ou ancien */ }
+  }
+  const save = async (name, value) => {
+    const next = { ...(settings.skillEnv || {}) };
+    if (value) next[name] = value; else delete next[name];
+    settings = await saveSkillEnv(next);
+    renderSkillEnv();
+  };
+  $('skill-env-list').replaceChildren(...names.map((name) => {
+    const field = el('input', { type: 'password', value: stored[name] || '', autocomplete: 'off', spellcheck: false, placeholder: present.includes(name) ? 'Sur l’ordinateur' : 'Non saisie', ariaLabel: `Valeur de ${name}` });
+    field.addEventListener('change', () => save(name, field.value.trim()));
+    const by = users.get(name);
+    const row = el('li', {}, el('span', {}, el('code', { textContent: name }), el('small', { textContent: by ? `Pour ${by.join(', ')}` : 'Plus demandée par aucun skill' })), field);
+    if (stored[name]) {
+      const forget = el('button', { className: 'small', textContent: 'Oublier', title: `Retirer la valeur de ${name} enregistrée dans Mia` });
+      forget.addEventListener('click', () => save(name, ''));
+      row.append(forget);
+    }
+    return row;
+  }));
+  addRevealButtons($('skill-env-list'));
+}
+
 // Skill appliqué à la publication d'une transcription, par destination.
 async function renderPublishSkills() {
   const skills = await getAllSkills();
@@ -437,6 +471,7 @@ $('publish-after').addEventListener('change', async (e) => { settings = await sa
 const sharedSkills = new Map();
 async function renderSkills() {
   renderPublishSkills();
+  renderSkillEnv();
   renderCatalogs();
   sharedSkills.clear();
   if (shareOn(settings) && catalogsOf(settings).length) {
@@ -497,12 +532,13 @@ function editSkill(kind, s) {
   $('skill-desc').value = s.description || '';
   $('skill-prompt').value = s.prompt || '';
   $('skill-context').value = ['tabs', 'history'].includes(s.context) ? s.context : '';
+  $('skill-env').value = (s.env || []).join(', ');
   const note = { builtin: 'votre version remplacera le skill intégré ; « Rétablir l’original » la retire', custom: '' }[kind];
   $('skill-editing').replaceChildren(`Modifier /${s.id}`, ...(note ? [el('small', { textContent: note })] : []));
   $('skill-editing').hidden = false;
   // Identifiant : modifiable pour un skill perso ; figé (avec la raison) s'il remplace un intégré ou vient d'un catalogue.
   const lock = kind !== 'custom' || BUILTIN_SKILLS.some((b) => b.id === s.id) ? 'Remplace un skill intégré : son identifiant ne change pas.'
-    : s.source ? 'Installé depuis un catalogue : renommez-le dans le catalogue, son suivi des versions tient à cet identifiant.' : '';
+    : s.source ? 'Installé depuis un catalogue : sa commande est le nom de son dossier dans le dépôt du catalogue et ne se change pas ici. Le nom affiché, oui : modifiez-le ci-dessus, puis « Proposer ma version » dans le catalogue.' : '';
   $('skill-id').value = s.id;
   $('skill-id').readOnly = !!lock;
   $('skill-id').setCustomValidity('');
@@ -517,7 +553,7 @@ function editSkill(kind, s) {
 }
 function endSkillEdit() {
   editing = null;
-  for (const f of ['skill-name', 'skill-desc', 'skill-prompt']) $(f).value = '';
+  for (const f of ['skill-name', 'skill-desc', 'skill-prompt', 'skill-env']) $(f).value = '';
   $('skill-context').value = '';
   $('skill-editing').hidden = true;
   $('skill-id-row').hidden = true;
@@ -551,7 +587,7 @@ $('skill-add').addEventListener('click', async () => {
   }
   if (!id) return;
   const at = current.findIndex((x) => x.id === id);
-  const { list, skill } = upsertCustomSkill(current, { id, name, description, prompt, context });
+  const { list, skill } = upsertCustomSkill(current, { id, name, description, prompt, context, env: $('skill-env').value });
   if (at >= 0) { list.pop(); list.splice(at, 0, skill); } // une modification garde sa place
   await saveCustomSkills(list);
   endSkillEdit();
@@ -573,7 +609,7 @@ for (const input of [$('skill-import-file'), $('skill-import-folder')]) {
       custom: await getCustomSkills(), builtin: BUILTIN_SKILLS,
       onImport: async (chosen) => {
         let list = await getCustomSkills();
-        for (const s of chosen) list = upsertCustomSkill(list, { id: s.id, name: s.name, description: s.description, prompt: s.prompt, context: s.context || '' }).list;
+        for (const s of chosen) list = upsertCustomSkill(list, { id: s.id, name: s.name, description: s.description, prompt: s.prompt, context: s.context || '', env: s.env || [] }).list;
         await saveCustomSkills(list);
         renderSkills();
       },

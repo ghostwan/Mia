@@ -84,3 +84,39 @@ export function launchSpec(command, args, { platform = process.platform, dirs = 
   return { command: full, args, shell: false };
 }
 
+
+// ---------- Variables d'environnement des skills ----------
+// Chrome lance l'hôte avec un environnement minimal (launchd sous macOS) : une variable exportée dans ~/.zshrc ou
+// ~/.zprofile n'y est pas. On lit celui d'un shell de connexion interactif, comme un terminal.
+const ENV_MARK = '__MIA_ENV__';
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+
+/** Commande qui affiche, après un repère (les fichiers de démarrage peuvent écrire avant), l'environnement en JSON. */
+export function shellEnvCommand(shell, node) {
+  const q = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
+  return { command: shell, args: ['-ilc', `printf '%s' ${ENV_MARK}; ${q(node)} -e 'process.stdout.write(JSON.stringify(process.env))'`] };
+}
+
+/** Sortie de shellEnvCommand → { NOM: valeur } (vide si illisible). */
+export function parseShellEnv(out = '') {
+  const at = String(out).lastIndexOf(ENV_MARK);
+  if (at < 0) return {};
+  try { const env = JSON.parse(String(out).slice(at + ENV_MARK.length).trim()); return env && typeof env === 'object' ? env : {}; } catch { return {}; }
+}
+
+/**
+ * Environnement de l'agent : `base` (hôte), complété pour chaque nom demandé par la valeur du shell de connexion,
+ * puis par celle saisie dans Mia. Une variable déjà définie sur l'ordinateur l'emporte toujours.
+ * @returns {{ env: object, fromShell: string[], fromMia: string[] }}
+ */
+export function agentEnv(base, { names = [], shell = {}, mia = {} } = {}) {
+  const env = { ...base };
+  const fromShell = []; const fromMia = [];
+  const wanted = [...new Set([...names, ...Object.keys(mia || {})])].filter((n) => ENV_NAME.test(n));
+  for (const name of wanted) {
+    if (env[name]) continue;
+    if (shell[name]) { env[name] = shell[name]; fromShell.push(name); }
+    else if (typeof mia[name] === 'string' && mia[name]) { env[name] = mia[name]; fromMia.push(name); }
+  }
+  return { env, fromShell, fromMia };
+}

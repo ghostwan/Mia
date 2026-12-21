@@ -15,6 +15,8 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   if (m.method === 'session/cancel') { cancelled.add(m.params.sessionId); return; }
   // FAKE_ACP_LOAD=1 : sait reprendre une session ; FAKE_ACP_LIST=1 : sait aussi les lister (sinon, l'hôte lit le disque).
   const load = process.env.FAKE_ACP_LOAD === '1'; const list = process.env.FAKE_ACP_LIST === '1';
+  // FAKE_ACP_ENV_OUT : fichier où noter les variables des skills reçues (test des variables d'environnement).
+  if (m.method === 'initialize' && process.env.FAKE_ACP_ENV_OUT) writeFileSync(process.env.FAKE_ACP_ENV_OUT, JSON.stringify(Object.fromEntries(['CROWDIN_TOKEN', 'SHELL_VAR', 'HOST_VAR', 'OTHER_VAR'].map((k) => [k, process.env[k] || null]))));
   if (m.method === 'initialize') return out({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true }, promptCapabilities: { image: true }, ...(load ? { loadSession: true } : {}), ...(list ? { sessionCapabilities: { list: {} } } : {}) }, agentInfo: { name: 'Copilot', title: 'Copilot', version: 'fake-1' } } });
   if (m.method === 'session/list') return out({ jsonrpc: '2.0', id: m.id, result: { sessions: [{ sessionId: 'proto-1', cwd: '/tmp', title: 'Session du protocole', updatedAt: '2026-11-20T10:00:00Z' }] } });
   if (m.method === 'session/load') {

@@ -10,6 +10,7 @@ import {
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
 import { getAllSkills, skillPrompt, todoSources, builtinSkill } from '../lib/skills.js';
 import { icon, skillIcon } from './icons.js';
+import { addRevealButtons } from '../lib/secretfield.js';
 import { mountDictation } from './dictate.js';
 import { migrateSkillsRepo } from '../lib/catalog.js';
 import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
@@ -419,6 +420,49 @@ function toggleCopyMenu(btn, copied) {
 document.addEventListener('click', (e) => { if (!e.target.closest('.copy-menu')) closeCopyMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCopyMenu(); });
 
+// ---------- Variables d'environnement des skills ----------
+let envCard = null; // carte affichée, retirée si la conversation est réaffichée
+/** Variables du skill absentes de l'ordinateur et de Mia : carte de saisie. Rend true pour lancer le skill. */
+async function askSkillEnv(skill) {
+  const known = state.settings.skillEnv || {};
+  let missing = skill.env.filter((n) => !known[n]);
+  if (!missing.length) return true;
+  try {
+    const { hostRequest } = await import('../lib/host.js');
+    const { present = [] } = await hostRequest('envCheck', { names: missing }, 10000);
+    missing = missing.filter((n) => !present.includes(n));
+  } catch { /* hôte ancien ou absent : on demande tout ce qui manque à Mia */ }
+  if (!missing.length) return true;
+  envCard?.finish(false);
+  return new Promise((resolve) => {
+    const fields = missing.map((name) => [name, el('input', { type: 'password', autocomplete: 'off', spellcheck: false, ariaLabel: name })]);
+    const ok = el('button', { className: 'primary', textContent: 'Enregistrer et lancer', disabled: true });
+    const cancel = el('button', { textContent: 'Annuler' });
+    const card = el('div', { className: 'confirm env-ask' },
+      el('strong', { textContent: `/${skill.id} a besoin de ${missing.length > 1 ? 'variables' : 'la variable'} d'environnement` }),
+      el('p', { className: 'note', textContent: 'Introuvable sur cet ordinateur. Gardée ici comme un jeton, pour l’agent local (Réglages → Mémoire & skills).' }),
+      ...fields.map(([name, input]) => el('label', {}, el('code', { textContent: name }), input)),
+      el('div', { className: 'confirm-bar' }, cancel, ok));
+    const update = () => { ok.disabled = fields.some(([, i]) => !i.value.trim()); };
+    for (const [, input] of fields) {
+      input.addEventListener('input', update);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) { e.preventDefault(); ok.click(); } });
+    }
+    const finish = (go) => { if (envCard?.card !== card) return; envCard = null; card.remove(); resolve(go); };
+    ok.addEventListener('click', async () => {
+      const values = Object.fromEntries(fields.map(([n, i]) => [n, i.value.trim()]));
+      state.settings = await saveSettings({ skillEnv: { ...(state.settings.skillEnv || {}), ...values } });
+      finish(true);
+    });
+    cancel.addEventListener('click', () => { finish(false); input.focus(); });
+    envCard = { card, finish };
+    messagesEl.append(card);
+    addRevealButtons(card);
+    card.scrollIntoView({ block: 'end' });
+    fields[0][1].focus();
+  });
+}
+
 /** Titre de l'onglet (pleine page, nouvel onglet) : le sujet de la conversation ouverte. */
 function updateTabTitle() {
   const t = state.conv?.messages.length && state.conv.title?.replace(/\s+/g, ' ').trim();
@@ -520,6 +564,7 @@ function renderConversation() {
   updateTabTitle();
   setSending(!!conv.abort);
   closeConvMenu();
+  envCard?.finish(false);
   $('btn-conv').hidden = !conv.messages.length;
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
   const cut = conv.messages.findLastIndex((m) => m.compact);
@@ -1001,6 +1046,10 @@ async function send(raw, { onQueued, meta } = {}) {
   // « /compact » : la conversation est remplacée, pour le modèle, par son résumé.
   if (skill?.local === 'compact' && !state.attachments.length) return compactConversation(conv, skill, rest);
 
+  // Skill qui demande des variables d'environnement (agent local) : celles que l'ordinateur ne définit pas, et que
+  // Mia n'a pas encore, sont demandées avant l'envoi ; la saisie reste en place si l'on annule.
+  if (skill?.env?.length && state.settings?.provider === 'copilot-cli' && !(await askSkillEnv(skill))) return;
+
   let ctx;
   try {
     ctx = await gatherContext(skill);
@@ -1445,7 +1494,13 @@ const acpSessions = new Map();   // id de conversation -> { client, id } : sessi
 const ACP_KINDS = { read: 'Lecture', edit: 'Modification', delete: 'Suppression', move: 'Déplacement', search: 'Recherche', execute: 'Commande', fetch: 'Accès web', think: 'Réflexion' };
 const acpText = (content) => (content || []).map((c) => c?.content?.text || c?.text || (c?.type === 'diff' ? `diff ${c.path || ''}` : '')).filter(Boolean).join('\n');
 
-const acpOptions = async (model) => ({ ...cliOptions(state.settings, model), ...selfImproveOptions(state.settings, await devMode) });
+// Variables des skills : noms déclarés (mia-env) à reprendre du shell de l'ordinateur, valeurs saisies dans Mia en repli.
+async function skillEnvOptions() {
+  const env = Object.fromEntries(Object.entries(state.settings?.skillEnv || {}).filter(([, v]) => typeof v === 'string' && v));
+  const envNames = [...new Set((await getAllSkills().catch(() => [])).flatMap((s) => s.env || []))];
+  return { ...(envNames.length ? { envNames } : {}), ...(Object.keys(env).length ? { env } : {}) };
+}
+const acpOptions = async (model) => ({ ...cliOptions(state.settings, model), ...selfImproveOptions(state.settings, await devMode), ...await skillEnvOptions() });
 
 function closeAcp(client) {
   client.close();

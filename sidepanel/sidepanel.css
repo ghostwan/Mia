@@ -235,6 +235,11 @@ body.full .mode button[data-mode="page"], body.full #btn-full { display: none; }
 .confirm p { margin: 0; }
 .confirm label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
 .confirm input, .confirm textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; padding: 6px 8px; max-height: none; resize: vertical; }
+.env-ask label code { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+.env-ask .secret-field { position: relative; display: block; }
+.env-ask .secret-field input { padding-right: 34px; }
+.env-ask button.secret-eye { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.env-ask button.secret-eye svg.i { width: 15px; height: 15px; }
 .confirm textarea { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .confirm-bar { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
 .confirm-bar button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; }

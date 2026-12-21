@@ -681,6 +681,7 @@
         <input id="skill-name" placeholder="Nom (ex. : standup)">
         <label id="skill-id-row" class="skill-id" hidden><span>/</span><input id="skill-id" spellcheck="false" autocomplete="off" aria-label="Identifiant du skill (commande /nom)"><small id="skill-id-lock" hidden></small></label>
         <input id="skill-desc" placeholder="Description courte">
+        <input id="skill-env" spellcheck="false" autocomplete="off" placeholder="Variables d'environnement demandées, facultatif (ex. : CROWDIN_TOKEN)" title="Agent local : au lancement du skill, Mia demande celles que l'ordinateur ne définit pas">
         <textarea id="skill-prompt" rows="3" placeholder="Prompt. Ex. : À partir de mon historique, prépare mon point du matin : hier, aujourd'hui, blocages."></textarea>
         <div class="row">
           <select id="skill-context">
@@ -701,6 +702,12 @@
         <summary>Skills intégrés</summary>
         <ul id="builtin" class="list"></ul>
       </details>
+
+      <div id="skill-env-box" hidden>
+        <h3>Variables d'environnement des skills</h3>
+        <p class="hint">Agent local (CLI Copilot, Claude Code) : quand un skill demande une variable (en-tête <code>mia-env</code> de son SKILL.md) que l'ordinateur ne définit pas, Mia la demande au lancement et la passe à l'agent. Une variable définie sur l'ordinateur (y compris dans ~/.zshrc) l'emporte. Les valeurs restent sur cet appareil, comme les jetons : le dépôt de synchronisation ne les reçoit qu'avec l'option « jetons et clés ».</p>
+        <ul id="skill-env-list" class="list env-list"></ul>
+      </div>
     </section>
 
     <section class="tabpane" data-tab="memory">

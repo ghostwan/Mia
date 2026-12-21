@@ -339,6 +339,7 @@ export async function openDetailDialog(settings, entry, { onDone, actions = null
   if (entry.type === 'skill') {
     d.body.append(h('details', { open: true }, h('summary', { textContent: 'Consignes du skill' }), preview([{ path: 'SKILL.md', content: data.prompt }])));
     if (data.context) d.body.append(h('p', { className: 'dlg-note', textContent: `Contexte joint : ${data.context}` }));
+    if (data.env?.length) d.body.append(h('p', { className: 'dlg-note', textContent: `Variables d'environnement demandées au lancement (agent local) : ${data.env.join(', ')}` }));
   }
   if (entry.type === 'page') {
     if (meta.recipe) d.body.append(field('Recette (pour la refaire avec ses données)', h('pre', { textContent: meta.recipe })));

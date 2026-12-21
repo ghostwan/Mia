@@ -19,7 +19,7 @@ import { mkdtempSync, rmSync, mkdirSync, statSync, readdirSync, readFileSync, wr
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { withPath, findExe, launchSpec } from './platform.mjs';
+import { withPath, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv } from './platform.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
 const relPath = (from, to) => relative(from, to).split(sep).join('/');
@@ -172,6 +172,31 @@ function shutdown() {
   setTimeout(() => process.exit(0), 200);
 }
 
+/**
+ * Environnement d'un shell de connexion interactif (variables de ~/.zshrc…), lu une fois par hôte et seulement si
+ * une variable demandée manque. Sous Windows, les variables utilisateur sont déjà héritées : rien à lire.
+ */
+let shellEnvCache = null;
+function loginShellEnv() {
+  if (shellEnvCache) return shellEnvCache;
+  shellEnvCache = {};
+  if (process.platform === 'win32') return shellEnvCache;
+  const shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
+  try {
+    const { command, args } = shellEnvCommand(shell, process.execPath);
+    const out = spawnSync(command, args, { encoding: 'utf8', timeout: 6000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    shellEnvCache = parseShellEnv(out.stdout || '');
+  } catch { /* shell illisible : on s'en tient aux variables de Mia */ }
+  return shellEnvCache;
+}
+/** Noms définis sur l'ordinateur (hôte ou shell de connexion), parmi ceux demandés. */
+function envPresent(names = []) {
+  const list = (Array.isArray(names) ? names : []).map(String);
+  const missing = list.filter((n) => !process.env[n]);
+  const shell = missing.length ? loginShellEnv() : {};
+  return list.filter((n) => process.env[n] || shell[n]);
+}
+
 function startAgent(options = {}) {
   // Dossier de travail : celui choisi par l'utilisateur (projets persistants, scopé à ce dossier), sinon
   // un dossier temporaire vide — Copilot n'a alors aucun fichier de l'utilisateur sous la main.
@@ -190,8 +215,13 @@ function startAgent(options = {}) {
     cwd = mkdtempSync(join(tmpdir(), 'mia-acp-')); ephemeralCwd = true;
   }
   // Chrome lance l'hôte avec un PATH minimal : on y ajoute les emplacements d'installation usuels.
-  const { env, dirs } = withPath(process.env);
+  const { env: hostEnv, dirs } = withPath(process.env);
   pathDirs = dirs;
+  // Variables des skills : celles de l'ordinateur (y compris le shell de connexion), sinon celles saisies dans Mia.
+  const names = Array.isArray(options.envNames) ? options.envNames.map(String) : [];
+  const mia = options.env && typeof options.env === 'object' ? options.env : {};
+  const asked = [...names, ...Object.keys(mia)];
+  const { env } = agentEnv(hostEnv, { names, mia, shell: asked.some((n) => !hostEnv[n]) ? loginShellEnv() : {} });
   // Un outil de Mia qui attend la validation de l'utilisateur peut durer : Claude Code abandonne sinon un appel MCP
   // au bout de 60 s, alors que la carte reste ouverte (l'agent croit à un échec et recommence).
   if (!env.MCP_TOOL_TIMEOUT) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000);
@@ -543,7 +573,7 @@ async function catalogList(dir, branch) {
       let source = null;
       try { source = meta['mia-source'] ? JSON.parse(meta['mia-source']) : null; } catch { source = null; }
       items.push({ type: 'skill', id: e.name, path: `${skillBase}/${e.name}`, name: meta.name || e.name, description: meta.description || '',
-        prompt: body, ...(meta['mia-context'] ? { context: meta['mia-context'] } : {}), version: meta['mia-version'] || '',
+        prompt: body, ...(meta['mia-context'] ? { context: meta['mia-context'] } : {}), ...(meta['mia-env'] ? { env: String(meta['mia-env']).split(/[\s,;]+/).filter(Boolean) } : {}), version: meta['mia-version'] || '',
         roles: list(meta['mia-roles']), tags: list(meta['mia-tags']), requires: meta['mia-requires'] || '', forkedFrom: meta['mia-forked-from'] || source?.forkedFrom || '',
         ...itemExtras(dir, `${skillBase}/${e.name}`) });
     }
@@ -1209,6 +1239,9 @@ function onExtensionMessage(msg) {
   }
   else if (msg.selfDir) {
     try { send({ selfDirResult: { ok: true, ...selfDirOp(msg.selfDir) } }); } catch (e) { send({ selfDirResult: { ok: false, error: e.message } }); }
+  }
+  else if (msg.envCheck) {
+    try { send({ envCheckResult: { ok: true, present: envPresent(msg.envCheck.names) } }); } catch (e) { send({ envCheckResult: { ok: false, error: e.message } }); }
   }
   else if (msg.claudeMcp) {
     claudeMcpList(msg.claudeMcp).then((r) => send({ claudeMcpResult: { ok: true, ...r } }), (e) => send({ claudeMcpResult: { ok: false, error: e.message } }));

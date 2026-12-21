@@ -298,9 +298,20 @@ un skill perso (après validation).
 Sans passer par le chat : *Réglages → Mémoire & skills*, bouton **Modifier** sur un skill perso ou un skill
 intégré. Le formulaire du bas se remplit (nom, description, consignes, contexte, et la commande `/nom` d'un
 skill perso, qu'on peut renommer : l'ancienne disparaît partout, le skill de publication des comptes rendus suit ;
-elle reste figée pour un skill qui remplace un intégré ou vient d'un catalogue, à renommer dans le catalogue).
+elle reste figée pour un skill qui remplace un intégré ou vient d'un catalogue : la commande d'un skill de catalogue
+est le nom de son dossier dans le dépôt du catalogue ; son nom affiché se change ici, puis « Proposer ma version »).
 **Enregistrer les modifications** le met à jour, **Annuler** n'enregistre rien. Un skill
 intégré modifié devient une version perso qui le remplace (« Rétablir l'original » la retire).
+
+**Variables d'environnement** (agent local : CLI Copilot ou Claude Code). Un skill dont les commandes ont besoin d'un
+jeton ou d'un identifiant (ex. `CROWDIN_TOKEN`) les déclare : champ « Variables d'environnement » du formulaire, ou
+ligne `mia-env: CROWDIN_TOKEN, CROWDIN_PROJECT` en tête de son `SKILL.md`. Au lancement du skill, Mia vérifie
+l'ordinateur (variables de la session et de votre shell, `~/.zshrc` compris) ; pour celles qui manquent, une carte
+les demande (champs masqués) avant l'envoi, puis Mia les passe à l'agent. Une variable définie sur l'ordinateur
+l'emporte toujours. Les valeurs sont gardées sur l'appareil comme des jetons (le dépôt de synchronisation ne les
+reçoit qu'avec l'option « jetons et clés ») ; la liste *Variables d'environnement des skills*, sous les skills,
+permet de les changer ou de les oublier. L'agent peut lire ces valeurs (comme celles de votre `~/.zshrc`) : les
+commandes restent soumises à votre validation.
 
 **Importer un fichier** ou **Importer un dossier** (même formulaire) reprend des skills de votre disque : un
 `SKILL.md` (ou n'importe quel `.md`), ou un dossier avec un sous-dossier par skill (`<id>/SKILL.md`, les autres
@@ -376,7 +387,7 @@ Format d'un catalogue (à créer vide sur la forge, ou à compléter à la main)
 
 ```
 mia-catalog.json             facultatif : { "name": "Équipe", "roles": [...], "tags": [...], "publish": "direct" }
-skills/<id>/SKILL.md         en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-requires
+skills/<id>/SKILL.md         en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-env, mia-requires
                              (un skill encore dans .github/skills/<id>/ est lu, et déplacé dans skills/ quand on le repartage)
 pages/<id>/page.json         { title, summary, version, roles, tags, recipe } + page.html
 apps/<id>/app.json           { name, description, static ou start, version, roles, tags } + fichiers
