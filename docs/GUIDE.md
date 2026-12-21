@@ -303,7 +303,7 @@ partage ou supprime ; **Utiliser** (depuis le chat) prépare `/commande` dans la
 
 Sans passer par le chat : *Réglages → Mémoire & skills*, bouton **Modifier** sur un skill perso ou un skill
 intégré (ou Modifier dans sa fiche). L'éditeur s'ouvre en fenêtre : champs en tête, consignes numérotées ligne par
-ligne (une ligne repliée garde un seul numéro), bascule `</>` / œil pour voir le rendu, Échap pour annuler. Il
+ligne (une ligne repliée garde un seul numéro) et colorées pendant la saisie comme la source de la fiche, bascule `</>` / œil pour voir le rendu, Échap pour annuler. Il
 contient le nom, la description, les consignes, le contexte, et la commande `/nom` d'un
 skill perso, qu'on peut renommer : l'ancienne disparaît partout, le skill de publication des comptes rendus suit ;
 elle reste figée pour un skill qui remplace un intégré). Pour un skill **installé depuis un catalogue**, changer la

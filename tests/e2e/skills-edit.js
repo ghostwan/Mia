@@ -36,6 +36,14 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
       check(`${w} px : formulaire sans débordement :`, await opt.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await opt.setViewportSize({ width: 1000, height: 800 });
+    // Consignes longues : colorées pendant la saisie (couche sous le texte, même défilement), sans blanc sous le formulaire.
+    await opt.fill('#skill-prompt', ['## Étapes', '1. **Lire** la page', '- appeler `outil`', ...Array.from({ length: 70 }, (_, i) => `ligne ${i}`)].join('\n'));
+    await opt.evaluate(() => { const t = document.getElementById('skill-prompt'); t.scrollTop = 200; t.dispatchEvent(new Event('scroll')); });
+    const hl = await opt.evaluate(() => { const l = document.querySelector('.sk-hl'), t = document.getElementById('skill-prompt'), m = document.querySelector('.sk-main');
+      return { head: !!l?.querySelector('.sk-h'), code: !!l?.querySelector('.sk-c'), same: l?.textContent.startsWith(t.value), scroll: l?.scrollTop === t.scrollTop,
+        transparent: getComputedStyle(t).color === 'rgba(0, 0, 0, 0)', blank: m.scrollHeight - m.clientHeight }; });
+    check('consignes colorées pendant la saisie (titre, `code`), couche alignée :', hl.head && hl.code && hl.same && hl.scroll && hl.transparent);
+    check('pas de blanc sous le formulaire d’édition :', hl.blank <= 40);
     await opt.fill('#skill-name', 'Point du matin');
     await opt.fill('#skill-prompt', 'Prépare mon point du matin, en trois puces.');
     await opt.click('#skill-add');
