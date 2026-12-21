@@ -1,6 +1,6 @@
 # Nouveautés de Mia
 
-## Prochaine version
+## 2.2.0 — 21/12/2026
 - « Quoi de neuf » : après le passage à une nouvelle version, une page présente en grand tout ce qui est arrivé depuis la vôtre (une section par version, chiffres clés, illustrations) et permet d'activer sur place une fonction présentée, même expérimentale. Elle se revoit à tout moment, avec tout ce qui est arrivé depuis la 2.0, par le lien « Quoi de neuf » de l'onglet Mia (à côté de la version) ou de la page des nouveautés ; une case la désactive (aussi dans Réglages → Personnalisation).
 - Fiche d'un skill, plus lisible : un clic sur son nom (Réglages → Mémoire & skills), l'œil à côté de lui dans le menu `/` du chat ou la fiche du catalogue montre ses consignes mises en forme, ou son SKILL.md en source, numéroté et coloré, avec copier, Modifier et Utiliser. Modifier ouvre un éditeur en fenêtre : champs en tête, consignes numérotées ligne par ligne et colorées pendant la saisie (titres, listes, `code`, blocs de code), et un aperçu.
 - Skills qui ont besoin d'un jeton ou d'un identifiant (agent local) : plus besoin de toucher au terminal. Un skill déclare ses variables d'environnement (`mia-env` dans son SKILL.md, ou champ du formulaire) ; au lancement, Mia demande seulement celles que l'ordinateur ne définit pas, les garde comme un jeton et les passe à l'agent. Celles de votre `~/.zshrc` sont désormais vues aussi. Liste modifiable dans Réglages → Mémoire & skills.

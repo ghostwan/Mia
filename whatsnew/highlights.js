@@ -16,8 +16,8 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
-    version: 'next',
-    tagline: 'Des skills qu’on lit et qu’on écrit d’un coup d’œil, une couleur par conversation, et la transparence sur ce que Mia envoie au modèle.',
+    version: '2.2.0',
+    tagline: 'Des skills qu’on lit et qu’on écrit d’un coup d’œil, une couleur par conversation, la transparence sur ce que Mia envoie au modèle, et Mia dans Firefox.',
     items: [
       {
         icon: 'eye', art: 'request', tint: '#6d3df5', size: 'hero',
