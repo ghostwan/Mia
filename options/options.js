@@ -37,7 +37,7 @@ import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.js';
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
-import { shareOn, catalogsOf, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect, migrateSkillsRepo } from '../lib/catalog.js';
+import { shareOn, catalogsOf, catalogById, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect, migrateSkillsRepo, renameInCatalog } from '../lib/catalog.js';
 import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip, openSkillImportDialog, republishes, republishTitle } from '../viewer/share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -523,7 +523,7 @@ async function renderSkills() {
 // Modification d'un skill dans le formulaire : { kind: 'custom' | 'builtin', id, skill }, sinon création.
 // Un skill intégré modifié devient un skill perso du même identifiant (« Rétablir l'original » le retire) ; un skill
 // du dépôt est réécrit dans le dépôt. L'identifiant (/nom) d'un skill perso se renomme (champ Identifiant), sauf s'il
-// remplace un skill intégré ou vient d'un catalogue (le suivi des versions tient à l'identifiant : renommer au catalogue).
+// remplace un skill intégré ; celui d'un skill de catalogue se renomme dans le catalogue (renameInCatalog), pour tous.
 let editing = null;
 function editSkill(kind, s) {
   if (!s) return;
@@ -537,13 +537,18 @@ function editSkill(kind, s) {
   $('skill-editing').replaceChildren(`Modifier /${s.id}`, ...(note ? [el('small', { textContent: note })] : []));
   $('skill-editing').hidden = false;
   // Identifiant : modifiable pour un skill perso ; figé (avec la raison) s'il remplace un intégré ou vient d'un catalogue.
+  const cat = kind === 'custom' && s.source?.catalog && shareOn(settings) ? catalogById(settings, s.source.catalog) : null;
+  editing.catalog = cat && !s.source.pending ? cat : null;
   const lock = kind !== 'custom' || BUILTIN_SKILLS.some((b) => b.id === s.id) ? 'Remplace un skill intégré : son identifiant ne change pas.'
-    : s.source ? 'Installé depuis un catalogue : sa commande est le nom de son dossier dans le dépôt du catalogue et ne se change pas ici. Le nom affiché, oui : modifiez-le ci-dessus, puis « Proposer ma version » dans le catalogue.' : '';
+    : s.source && !cat ? 'Installé depuis un catalogue qui n’est plus configuré : sa commande ne change pas ici.'
+      : s.source?.pending ? 'Proposé au catalogue, en attente de fusion : sa commande se renommera une fois la pull request fusionnée.' : '';
+  // Skill de catalogue : la changer renomme le skill dans le catalogue, pour tous (confirmé à l'enregistrement).
+  const idNote = lock || (editing.catalog ? `Vient du catalogue « ${editing.catalog.name} » : changer la commande la renomme dans le catalogue, pour tous.` : '');
   $('skill-id').value = s.id;
   $('skill-id').readOnly = !!lock;
   $('skill-id').setCustomValidity('');
-  $('skill-id-lock').textContent = lock;
-  $('skill-id-lock').hidden = !lock;
+  $('skill-id-lock').textContent = idNote;
+  $('skill-id-lock').hidden = !idNote;
   $('skill-id-row').hidden = false;
   $('skill-add').textContent = 'Enregistrer les modifications';
   $('skill-cancel').hidden = false;
@@ -576,7 +581,27 @@ $('skill-add').addEventListener('click', async () => {
     const taken = wanted !== editing.id && (current.some((x) => x.id === wanted) || BUILTIN_SKILLS.some((b) => b.id === wanted));
     field.setCustomValidity(!wanted ? 'Identifiant vide.' : taken ? `/${wanted} existe déjà.` : '');
     if (!field.reportValidity()) return;
-    if (wanted !== editing.id) {
+    if (wanted !== editing.id && editing.catalog) {
+      // Skill de catalogue : renommé dans le dépôt du catalogue (après confirmation), puis ici.
+      const cat = editing.catalog;
+      const direct = publishesDirect((await cachedCatalogs())[cat.id]);
+      const from = editing.skill.source.item;
+      if (!confirm(`Renommer /${from} en /${wanted} dans le catalogue « ${cat.name} » ?\n\nLe dossier skills/${from} devient skills/${wanted}, ${direct ? 'envoyé directement sur la branche principale' : 'par une pull request à faire valider'}. Votre copie prend la nouvelle commande ; ceux qui l'ont installé la prendront à leur prochaine mise à jour.`)) return;
+      const btn = $('skill-add');
+      btn.disabled = true; btn.textContent = 'Renommage dans le catalogue…';
+      try {
+        const r = await renameInCatalog(settings, { type: 'skill', id: editing.id, name: editing.skill.name, data: editing.skill, source: editing.skill.source }, wanted);
+        if (r.url) chrome.tabs.create({ url: r.url });
+      } catch (e) {
+        field.setCustomValidity(e.message); field.reportValidity();
+        btn.disabled = false; btn.textContent = 'Enregistrer les modifications';
+        return;
+      }
+      btn.disabled = false;
+      settings = await getSettings();
+      current = await getCustomSkills();
+      id = wanted;
+    } else if (wanted !== editing.id) {
       // Renommage : même place dans la liste ; l'ancien disparaît (y compris dans mia-data, la liste étant synchronisée
       // en entier) ; le skill de publication des comptes rendus suit.
       current = current.map((x) => (x.id === editing.id ? { ...x, id: wanted } : x));

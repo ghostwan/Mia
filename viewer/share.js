@@ -372,6 +372,7 @@ export const openInstallDialog = openDetailDialog;
 export async function openUpdateDialog(settings, inst, { onDone } = {}) {
   const { local, entry } = inst;
   const d = dialog(`${TYPES[entry.type]} « ${local.name} » : ${versionLabel(local.source)} → ${versionLabel(entry)}`, 'refresh');
+  if (local.source?.renamedFrom) d.body.append(h('p', { className: 'dlg-find', textContent: `Renommé dans le catalogue : la commande /${local.id} devient /${entry.id}.` }));
   d.body.append(h('p', { className: 'dlg-note', textContent: `${entry.catalogName} · nouveautés depuis votre version` }),
     await changelogList(settings, entry.catalog, entry, local.source.commit, local.source.version), diffDetails(entry.catalog, entry, local.source.commit));
   if (entry.type === 'app') d.body.append(h('p', { className: 'dlg-note', textContent: `${appLine(entry)}. Mettre à jour autorise la nouvelle version à se lancer.` }));

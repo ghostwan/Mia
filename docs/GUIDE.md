@@ -298,8 +298,11 @@ un skill perso (après validation).
 Sans passer par le chat : *Réglages → Mémoire & skills*, bouton **Modifier** sur un skill perso ou un skill
 intégré. Le formulaire du bas se remplit (nom, description, consignes, contexte, et la commande `/nom` d'un
 skill perso, qu'on peut renommer : l'ancienne disparaît partout, le skill de publication des comptes rendus suit ;
-elle reste figée pour un skill qui remplace un intégré ou vient d'un catalogue : la commande d'un skill de catalogue
-est le nom de son dossier dans le dépôt du catalogue ; son nom affiché se change ici, puis « Proposer ma version »).
+elle reste figée pour un skill qui remplace un intégré). Pour un skill **installé depuis un catalogue**, changer la
+commande la renomme **dans le catalogue**, pour tous : après confirmation, Mia déplace son dossier dans le dépôt
+(historique, descriptif et captures gardés ; ancien nom noté `mia-renamed-from`), directement ou par une pull request
+selon le catalogue, et votre copie prend la nouvelle commande. Ceux qui l'ont installé voient une mise à jour qui leur
+donne la nouvelle commande. Figée tant qu'une pull request du skill attend sa fusion.
 **Enregistrer les modifications** le met à jour, **Annuler** n'enregistre rien. Un skill
 intégré modifié devient une version perso qui le remplace (« Rétablir l'original » la retire).
 
@@ -387,7 +390,8 @@ Format d'un catalogue (à créer vide sur la forge, ou à compléter à la main)
 
 ```
 mia-catalog.json             facultatif : { "name": "Équipe", "roles": [...], "tags": [...], "publish": "direct" }
-skills/<id>/SKILL.md         en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-env, mia-requires
+skills/<id>/SKILL.md         en-tête name, description, mia-version, mia-roles, mia-tags, mia-context, mia-env, mia-requires,
+                             mia-renamed-from (anciens identifiants d'un skill renommé)
                              (un skill encore dans .github/skills/<id>/ est lu, et déplacé dans skills/ quand on le repartage)
 pages/<id>/page.json         { title, summary, version, roles, tags, recipe } + page.html
 apps/<id>/app.json           { name, description, static ou start, version, roles, tags } + fichiers

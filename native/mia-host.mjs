@@ -575,6 +575,7 @@ async function catalogList(dir, branch) {
       items.push({ type: 'skill', id: e.name, path: `${skillBase}/${e.name}`, name: meta.name || e.name, description: meta.description || '',
         prompt: body, ...(meta['mia-context'] ? { context: meta['mia-context'] } : {}), ...(meta['mia-env'] ? { env: String(meta['mia-env']).split(/[\s,;]+/).filter(Boolean) } : {}), version: meta['mia-version'] || '',
         roles: list(meta['mia-roles']), tags: list(meta['mia-tags']), requires: meta['mia-requires'] || '', forkedFrom: meta['mia-forked-from'] || source?.forkedFrom || '',
+        ...(list(meta['mia-renamed-from']).length ? { renamedFrom: list(meta['mia-renamed-from']) } : {}),
         ...itemExtras(dir, `${skillBase}/${e.name}`) });
     }
   }
@@ -671,7 +672,6 @@ async function catalogPublish(req) {
   const files = Array.isArray(req.files) ? req.files : [];
   if (!files.length || files.length > 200) throw new Error('Rien à partager (ou plus de 200 fichiers).');
   const direct = !base || readJson(join(dir, 'mia-catalog.json'))?.publish === 'direct';
-  let refused = '';
   let r = base
     ? await git(dir, ['checkout', '-q', '-f', '-B', branch, `origin/${base}`])
     : await git(dir, ['checkout', '-q', '-f', '--orphan', 'main']);
@@ -699,26 +699,78 @@ async function catalogPublish(req) {
     if (r.code === 0 && moved.length) r = await git(dir, ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...moved]);
     if (r.code !== 0) throw new Error(`git add a échoué : ${r.out}`);
     if (base && (await git(dir, ['diff', '--cached', '--quiet', `origin/${base}`, '--', path, ...moved])).code === 0) return { unchanged: true, path };
-    const message = String(req.message || `Partage de ${path} depuis Mia`).slice(0, 2000);
-    r = await git(dir, ['commit', '-q', '-m', message]);
-    // Pas d'identité git sur cet ordinateur : commit signé « Utilisateur de Mia » plutôt qu'un échec.
-    if (r.code !== 0 && /user\.(name|email)|identity/i.test(r.out)) r = await git(dir, ['-c', 'user.name=Utilisateur de Mia', '-c', 'user.email=mia@localhost', 'commit', '-q', '-m', message]);
-    if (r.code !== 0) throw new Error(`git commit a échoué : ${r.out}`);
-    const remote = (await git(dir, ['remote', 'get-url', 'origin'])).out;
-    if (direct) {
-      const main = base || 'main';
-      const push = await git(dir, ['push', '-q', 'origin', `HEAD:refs/heads/${main}`]);
-      if (push.code === 0) return { path, branch: main, base: main, direct: true, remote };
-      if (!base) throw new Error(`Envoi impossible (git push) : ${push.out}. Vérifiez votre droit d'écriture sur le dépôt.`);
-      // Branche principale protégée, ou pas le droit d'y écrire : la branche part en pull request.
-      refused = push.out;
-    }
-    const push = await git(dir, ['push', '-q', '-u', 'origin', branch]);
-    if (push.code !== 0) throw new Error(`Envoi impossible (git push) : ${push.out}. Vérifiez votre droit d'écriture sur le dépôt.`);
-    return { path, branch, base, direct: false, remote, ...(refused ? { directRefused: refused.slice(0, 300) } : {}) };
+    return await commitAndPush(dir, { base, branch, direct, path, message: String(req.message || `Partage de ${path} depuis Mia`).slice(0, 2000) });
   } finally {
     await back();
     if (base) await git(dir, ['branch', '-q', '-D', branch]);
+  }
+}
+
+/** Commit de ce qui est indexé, puis envoi : sur la branche principale si `direct` (repli en pull request), sinon sur `branch`. */
+async function commitAndPush(dir, { base, branch, direct, path, message }) {
+  let refused = '';
+  let r = await git(dir, ['commit', '-q', '-m', message]);
+  // Pas d'identité git sur cet ordinateur : commit signé « Utilisateur de Mia » plutôt qu'un échec.
+  if (r.code !== 0 && /user\.(name|email)|identity/i.test(r.out)) r = await git(dir, ['-c', 'user.name=Utilisateur de Mia', '-c', 'user.email=mia@localhost', 'commit', '-q', '-m', message]);
+  if (r.code !== 0) throw new Error(`git commit a échoué : ${r.out}`);
+  const remote = (await git(dir, ['remote', 'get-url', 'origin'])).out;
+  if (direct) {
+    const main = base || 'main';
+    const push = await git(dir, ['push', '-q', 'origin', `HEAD:refs/heads/${main}`]);
+    if (push.code === 0) return { path, branch: main, base: main, direct: true, remote };
+    if (!base) throw new Error(`Envoi impossible (git push) : ${push.out}. Vérifiez votre droit d'écriture sur le dépôt.`);
+    // Branche principale protégée, ou pas le droit d'y écrire : la branche part en pull request.
+    refused = push.out;
+  }
+  const push = await git(dir, ['push', '-q', '-u', 'origin', branch]);
+  if (push.code !== 0) throw new Error(`Envoi impossible (git push) : ${push.out}. Vérifiez votre droit d'écriture sur le dépôt.`);
+  return { path, branch, base, direct: false, remote, ...(refused ? { directRefused: refused.slice(0, 300) } : {}) };
+}
+
+/** En-tête « mia-renamed-from » d'un SKILL.md complété par l'ancien identifiant (les anciens noms restent). */
+function withRenamedFrom(text, from) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (!m) return `---\nmia-renamed-from: ${JSON.stringify(from)}\n---\n\n${text}`;
+  const lines = m[1].split(/\r?\n/);
+  const i = lines.findIndex((l) => /^mia-renamed-from:/.test(l));
+  const prev = i < 0 ? [] : lines[i].replace(/^mia-renamed-from:\s*/, '').replace(/^["']|["']$/g, '').split(/[\s,;]+/).filter(Boolean);
+  const line = `mia-renamed-from: ${JSON.stringify([...new Set([...prev, from])].join(', '))}`;
+  if (i < 0) lines.push(line); else lines[i] = line;
+  return `---\n${lines.join('\n')}\n---${text.slice(m[0].length)}`;
+}
+
+/**
+ * Renomme un skill du catalogue : dossier déplacé (git mv, historique gardé) vers skills/<to>, SKILL.md marqué
+ * « mia-renamed-from » pour que les copies installées le retrouvent. Envoi direct ou en pull request, comme un partage.
+ */
+async function catalogRename(req) {
+  if (req.type !== 'skill') throw new Error('Seuls les skills se renomment pour l’instant.');
+  const from = String(req.from || ''); const to = String(req.to || '');
+  if (!ITEM_ID.test(from) || !ITEM_ID.test(to) || from === to) throw new Error(`Identifiant refusé : « ${to} » (lettres, chiffres, tirets).`);
+  const { branch: base } = await catalogSync(req);
+  if (!base) throw new Error('Catalogue vide : rien à renommer.');
+  const dir = catalogDir(req);
+  const branch = String(req.branch || '');
+  if (!/^mia\/[\w./-]{1,100}$/.test(branch) || branch.includes('..')) throw new Error(`Nom de branche refusé : ${branch}`);
+  const direct = readJson(join(dir, 'mia-catalog.json'))?.publish === 'direct';
+  let r = await git(dir, ['checkout', '-q', '-f', '-B', branch, `origin/${base}`]);
+  if (r.code !== 0) throw new Error(`Création de la branche impossible : ${r.out}`);
+  try {
+    const fromPath = ['skills', '.github/skills'].map((b) => `${b}/${from}`).find((p) => existsSync(join(dir, p, 'SKILL.md')));
+    if (!fromPath) throw new Error(`/${from} n'est plus dans le catalogue.`);
+    const path = `skills/${to}`;
+    if (existsSync(join(dir, path)) || existsSync(join(dir, '.github/skills', to))) throw new Error(`/${to} existe déjà dans le catalogue.`);
+    mkdirSync(join(dir, 'skills'), { recursive: true });
+    r = await git(dir, ['mv', fromPath, path]);
+    if (r.code !== 0) throw new Error(`git mv a échoué : ${r.out}`);
+    const md = join(dir, path, 'SKILL.md');
+    writeFileSync(md, withRenamedFrom(readFileSync(md, 'utf8'), from));
+    r = await git(dir, ['add', '-A', '--', path]); // l'ancien chemin est déjà retiré de l'index par git mv
+    if (r.code !== 0) throw new Error(`git add a échoué : ${r.out}`);
+    return await commitAndPush(dir, { base, branch, direct, path, message: String(req.message || `Renomme /${from} en /${to}`).slice(0, 2000) });
+  } finally {
+    await git(dir, ['checkout', '-q', '-f', base]);
+    await git(dir, ['branch', '-q', '-D', branch]);
   }
 }
 
@@ -754,6 +806,7 @@ async function catalogOp(req) {
   if (req.op === 'sync') return catalogSync(req);
   if (req.op === 'configure') return catalogConfigure(req);
   if (req.op === 'publish') return catalogPublish(req);
+  if (req.op === 'rename') return catalogRename(req);
   const dir = catalogDir(req);
   if (req.op === 'forget') { rmSync(dir, { recursive: true, force: true }); return { removed: true }; }
   if (!existsSync(join(dir, '.git'))) throw new Error('Catalogue pas encore récupéré : mettez-le à jour.');

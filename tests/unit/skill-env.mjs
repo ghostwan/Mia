@@ -67,4 +67,12 @@ assert.ok(!('bad-name' in r.env));
 assert.deepEqual(parseShellEnv('Bienvenue !\n__MIA_ENV__{"A":"1"}'), { A: '1' });
 assert.deepEqual(parseShellEnv('rien'), {});
 assert.deepEqual(shellEnvCommand('/bin/zsh', "/opt/node's/node").args[0], '-ilc');
+// Empreinte du contenu (catalogue) : les variables comptent, un skill sans variables garde son ancienne empreinte.
+const { canonical } = await import('../../lib/catalogdata.js');
+assert.equal(canonical('skill', old), JSON.stringify(['skill', 'Standup', '', 'Point du matin.', '']));
+assert.notEqual(canonical('skill', s), canonical('skill', { ...s, env: [] }));
+// Skill renommé : les anciens identifiants voyagent dans le SKILL.md du catalogue.
+const renamed = toFiles('skill', s, { renamedFrom: ['crowdin-old'] });
+assert.ok(renamed[0].content.includes('mia-renamed-from: "crowdin-old"'));
+assert.deepEqual(fromFiles('skill', 'crowdin', renamed).meta.renamedFrom, ['crowdin-old']);
 console.log('skill-env : ok');
