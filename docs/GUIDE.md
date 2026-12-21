@@ -310,7 +310,10 @@ elle reste figée pour un skill qui remplace un intégré). Pour un skill **inst
 commande la renomme **dans le catalogue**, pour tous : après confirmation, Mia déplace son dossier dans le dépôt
 (historique, descriptif et captures gardés ; ancien nom noté `mia-renamed-from`), directement ou par une pull request
 selon le catalogue, et votre copie prend la nouvelle commande. Ceux qui l'ont installé voient une mise à jour qui leur
-donne la nouvelle commande. Figée tant qu'une pull request du skill attend sa fusion.
+donne la nouvelle commande. Figée tant qu'une pull request du skill attend sa fusion. **Suffixe du catalogue** : à
+l'installation, si la commande existe déjà (un skill perso du même nom), Mia ajoute l'identifiant du catalogue
+(`/revue-equipe`). Pour reprendre `/revue` : renommez ou supprimez l'autre skill, puis tapez `revue` dans le champ
+« / ». Ce retour à la commande du catalogue reste sur vos ordinateurs (rien n'est écrit dans le catalogue).
 **Enregistrer les modifications** le met à jour, **Annuler** n'enregistre rien. Un skill
 intégré modifié devient une version perso qui le remplace (« Rétablir l'original » la retire).
 

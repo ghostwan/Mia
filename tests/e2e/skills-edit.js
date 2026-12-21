@@ -12,7 +12,9 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
     await sw.evaluate(() => chrome.storage.local.set({ customSkills: [{ id: 'standup', name: 'Standup', description: 'Point du matin', prompt: 'Prépare mon point du matin.', context: 'history' },
       { id: 'cr-equipe', name: 'CR équipe', prompt: 'Compte rendu.' },
-      { id: 'partage', name: 'Partagé', prompt: 'Venu d’un catalogue.', source: { catalog: 'c1', id: 'partage', version: '1.0.0' } }],
+      { id: 'partage', name: 'Partagé', prompt: 'Venu d’un catalogue.', source: { catalog: 'c1', id: 'partage', version: '1.0.0' } },
+      { id: 'revue-c1', name: 'Revue', prompt: 'Relis la PR.', source: { catalog: 'c1', item: 'revue', version: '1.0.0' } },
+      { id: 'revue', name: 'Ma revue', prompt: 'Ma version locale.' }],
     settings: { publish: { confluence: { skill: 'cr-equipe' } } } }));
     const errors = [];
     const opt = await ctx.newPage(); opt.on('pageerror', (e) => errors.push(e.message));
@@ -94,6 +96,27 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     check('catalogue : identifiant figé, raison donnée :', await opt.evaluate(() => document.getElementById('skill-id').readOnly && document.getElementById('skill-id-lock').textContent.includes('catalogue')));
     await opt.locator('.skill-form').screenshot({ path: shot('skills-rename-catalog.png') });
     await opt.click('#skill-cancel');
+
+    // Copie suffixée à l'installation (/revue-c1) : reprendre /revue reste local ; une autre commande est refusée.
+    const msg = () => opt.evaluate(() => document.getElementById('skill-id').validationMessage);
+    await opt.click('#skills li:has-text("/revue-c1") button:has-text("Modifier")');
+    check('suffixe : commande modifiable, retour possible annoncé :', await opt.evaluate(() => !document.getElementById('skill-id').readOnly && document.getElementById('skill-id-lock').textContent.includes('/revue')));
+    await opt.locator('.skill-form').screenshot({ path: shot('skills-rename-suffix.png') });
+    await opt.fill('#skill-id', 'autre-nom');
+    await opt.click('#skill-add');
+    check('   autre commande : refusée (le catalogue n’est pas configuré) :', /Seule \/revue/.test(await msg()));
+    await opt.fill('#skill-id', 'revue');
+    await opt.click('#skill-add');
+    check('   /revue encore prise : refusée, avec quoi faire :', /existe déjà : renommez ou supprimez/.test(await msg()));
+    await opt.click('#skill-cancel');
+    await opt.click('#skills li:has-text("/revue —") button:has-text("Supprimer")');
+    await opt.waitForFunction(() => !document.querySelector('#skills li .skill-open')?.parentElement || ![...document.querySelectorAll('#skills li')].some((l) => l.textContent.startsWith('/revue —')));
+    await opt.click('#skills li:has-text("/revue-c1") button:has-text("Modifier")');
+    await opt.fill('#skill-id', 'revue');
+    await opt.click('#skill-add');
+    await opt.waitForSelector('#skills li:has-text("/revue —")');
+    const back = (await stored()).find((x) => x.id === 'revue');
+    check('   libérée : /revue reprise, provenance gardée, plus de /revue-c1 :', back?.source?.item === 'revue' && back.prompt === 'Relis la PR.' && !(await stored()).some((x) => x.id === 'revue-c1'));
     check('aucune erreur :', !errors.length);
     if (errors.length) console.log(errors);
   } finally {

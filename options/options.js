@@ -570,11 +570,17 @@ function editSkill(kind, s) {
   // Identifiant : modifiable pour un skill perso ; figé (avec la raison) s'il remplace un intégré ou vient d'un catalogue.
   const cat = kind === 'custom' && s.source?.catalog && shareOn(settings) ? catalogById(settings, s.source.catalog) : null;
   editing.catalog = cat && !s.source.pending ? cat : null;
+  // Copie suffixée à l'installation (/x-catalogue, /x existait déjà) : reprendre la commande du catalogue reste local.
+  const item = s.source?.item;
+  editing.catalogId = kind === 'custom' && s.source && item && item !== s.id && !s.source.pending ? item : null;
   const lock = kind !== 'custom' || BUILTIN_SKILLS.some((b) => b.id === s.id) ? 'Remplace un skill intégré : son identifiant ne change pas.'
-    : s.source && !cat ? 'Installé depuis un catalogue qui n’est plus configuré : sa commande ne change pas ici.'
-      : s.source?.pending ? 'Proposé au catalogue, en attente de fusion : sa commande se renommera une fois la pull request fusionnée.' : '';
+    : editing.catalogId && !editing.catalog ? '' // seule /<item> est acceptée (vérifié à l'enregistrement)
+      : s.source && !cat ? 'Installé depuis un catalogue qui n’est plus configuré : sa commande ne change pas ici.'
+        : s.source?.pending ? 'Proposé au catalogue, en attente de fusion : sa commande se renommera une fois la pull request fusionnée.' : '';
   // Skill de catalogue : la changer renomme le skill dans le catalogue, pour tous (confirmé à l'enregistrement).
-  const idNote = lock || (editing.catalog ? `Vient du catalogue « ${editing.catalog.name} » : changer la commande la renomme dans le catalogue, pour tous.` : '');
+  const back = editing.catalogId ? ` Pour reprendre sa commande du catalogue, /${editing.catalogId}, sans rien changer au catalogue : libérez-la, puis tapez-la ici.` : '';
+  const idNote = lock || (editing.catalog ? `Vient du catalogue « ${editing.catalog.name} » : changer la commande la renomme dans le catalogue, pour tous.${back}`
+    : editing.catalogId ? `Vient d'un catalogue : sa commande ne peut redevenir que /${editing.catalogId}, celle du catalogue (libérez-la d'abord).` : '');
   $('skill-id').value = s.id;
   $('skill-id').readOnly = !!lock;
   $('skill-id').setCustomValidity('');
@@ -621,9 +627,14 @@ $('skill-add').addEventListener('click', async () => {
     const field = $('skill-id');
     const wanted = slugify(field.value.replace(/^\s*\//, ''));
     const taken = wanted !== editing.id && (current.some((x) => x.id === wanted) || BUILTIN_SKILLS.some((b) => b.id === wanted));
-    field.setCustomValidity(!wanted ? 'Identifiant vide.' : taken ? `/${wanted} existe déjà.` : '');
+    // Commande du catalogue reprise : simple renommage local (retire le suffixe ajouté à l'installation).
+    const local = wanted === editing.catalogId;
+    const other = editing.skill.source && !editing.catalog && !local && wanted !== editing.id;
+    field.setCustomValidity(!wanted ? 'Identifiant vide.'
+      : taken ? `/${wanted} existe déjà${local ? ' : renommez ou supprimez ce skill pour reprendre la commande du catalogue' : ''}.`
+        : other ? `Seule /${editing.catalogId}, la commande du catalogue, est possible ici.` : '');
     if (!field.reportValidity()) return;
-    if (wanted !== editing.id && editing.catalog) {
+    if (wanted !== editing.id && editing.catalog && !local) {
       // Skill de catalogue : renommé dans le dépôt du catalogue (après confirmation), puis ici.
       const cat = editing.catalog;
       const direct = publishesDirect((await cachedCatalogs())[cat.id]);
