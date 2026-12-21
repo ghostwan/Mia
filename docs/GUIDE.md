@@ -295,8 +295,16 @@ réglages. Modifier un **skill intégré** crée un skill perso du même nom qui
 « modifié » dans *Mémoire & skills → Skills intégrés*, avec « Rétablir l'original ». Mia peut aussi supprimer
 un skill perso (après validation).
 
+**Fiche d'un skill** : un clic sur son nom dans *Réglages → Mémoire & skills*, l'œil à côté d'un skill dans le
+menu `/` du chat, ou la fiche d'un élément du catalogue. Elle montre sa commande, son origine (intégré, perso,
+catalogue), sa description et ses consignes : mises en forme (œil) ou en source, le SKILL.md numéroté et coloré
+(`</>`), avec un bouton copier. ⓘ donne le contexte joint et les variables d'environnement ; ⋯ copie le SKILL.md,
+partage ou supprime ; **Utiliser** (depuis le chat) prépare `/commande` dans la saisie ; **Modifier** ouvre l'éditeur.
+
 Sans passer par le chat : *Réglages → Mémoire & skills*, bouton **Modifier** sur un skill perso ou un skill
-intégré. Le formulaire du bas se remplit (nom, description, consignes, contexte, et la commande `/nom` d'un
+intégré (ou Modifier dans sa fiche). L'éditeur s'ouvre en fenêtre : champs en tête, consignes numérotées ligne par
+ligne (une ligne repliée garde un seul numéro), bascule `</>` / œil pour voir le rendu, Échap pour annuler. Il
+contient le nom, la description, les consignes, le contexte, et la commande `/nom` d'un
 skill perso, qu'on peut renommer : l'ancienne disparaît partout, le skill de publication des comptes rendus suit ;
 elle reste figée pour un skill qui remplace un intégré). Pour un skill **installé depuis un catalogue**, changer la
 commande la renomme **dans le catalogue**, pour tous : après confirmation, Mia déplace son dossier dans le dépôt

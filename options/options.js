@@ -38,6 +38,7 @@ import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.j
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
 import { shareOn, catalogsOf, catalogById, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect, migrateSkillsRepo, renameInCatalog } from '../lib/catalog.js';
+import { openSkillSheet, skillOrigin, lineEditor, sheetDialog } from '../viewer/skillsheet.js';
 import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip, openSkillImportDialog, republishes, republishTitle } from '../viewer/share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -397,8 +398,18 @@ $('memory-clear').addEventListener('click', async () => {
 
 // ---------- Skills ----------
 
-const skillRow = (s, onDelete, onEdit) => {
-  const row = el('li', {}, el('span', {}, `/${s.id} — ${s.name}`, el('small', { textContent: s.description || s.prompt.slice(0, 120) })));
+// Ligne d'un skill : un clic sur son nom ouvre sa fiche (onView) ; « Modifier » ouvre directement l'éditeur.
+const skillRow = (s, onDelete, onEdit, onView) => {
+  const label = el('span', {}, `/${s.id} — ${s.name}`, el('small', { textContent: s.description || s.prompt.slice(0, 120) }));
+  const row = el('li', {}, label);
+  if (onView) {
+    label.className = 'skill-open';
+    label.title = `Voir le skill « /${s.id} »`;
+    label.tabIndex = 0;
+    label.setAttribute('role', 'button');
+    label.addEventListener('click', onView);
+    label.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onView(); } });
+  }
   if (onEdit) {
     const edit = el('button', { className: 'small', textContent: 'Modifier', title: `Modifier le skill « /${s.id} »` });
     edit.addEventListener('click', onEdit);
@@ -482,8 +493,9 @@ async function renderSkills() {
   const overridden = new Set(list.map((s) => s.id));
   // Skills intégrés : un skill perso du même identifiant les remplace ; le supprimer rétablit l'original.
   $('builtin').replaceChildren(...BUILTIN_SKILLS.map((s) => {
-    if (!overridden.has(s.id)) return skillRow(s, null, () => editSkill('builtin', s));
-    const row = skillRow({ ...s, name: `${s.name} · modifié` }, null, () => editSkill('custom', list.find((x) => x.id === s.id)));
+    if (!overridden.has(s.id)) return skillRow(s, null, () => editSkill('builtin', s), () => viewSkill('builtin', s));
+    const mine = list.find((x) => x.id === s.id);
+    const row = skillRow({ ...s, name: `${s.name} · modifié` }, null, () => editSkill('custom', mine), () => viewSkill('custom', mine));
     const restore = el('button', { className: 'small', textContent: 'Rétablir l’original', title: `Supprimer le skill perso « /${s.id} » qui remplace ce skill intégré` });
     restore.addEventListener('click', async () => {
       if (!confirm(`Rétablir le skill intégré « /${s.id} » ? Votre version modifiée sera supprimée.`)) return;
@@ -498,7 +510,7 @@ async function renderSkills() {
       await saveCustomSkills(list.filter((x) => x.id !== s.id));
       if (editing?.id === s.id && editing.kind === 'custom') endSkillEdit();
       renderSkills();
-    }, () => editSkill('custom', s));
+    }, () => editSkill('custom', s), () => viewSkill('custom', s));
     // Partage (catalogues) : repère de version / MAJ pour un skill installé, bouton « Partager ».
     const inst = sharedSkills.get(s.id);
     if (inst) {
@@ -525,6 +537,25 @@ async function renderSkills() {
 // du dépôt est réécrit dans le dépôt. L'identifiant (/nom) d'un skill perso se renomme (champ Identifiant), sauf s'il
 // remplace un skill intégré ; celui d'un skill de catalogue se renomme dans le catalogue (renameInCatalog), pour tous.
 let editing = null;
+const promptEditor = lineEditor($('skill-prompt'));
+const formHome = document.createComment('formulaire des skills');
+$('skill-editing').parentElement.before(formHome);
+let editSheet = null;
+
+/** Fiche d'un skill (lecture) : consignes en aperçu ou en source, Modifier, Partager, Supprimer. */
+function viewSkill(kind, s) {
+  const menu = [];
+  if (kind === 'custom' && shareOn(settings)) menu.push({ label: 'Partager…', icon: 'share', run: () => openShareDialog(settings, { type: 'skill', id: s.id, name: s.name || s.id, data: s, source: s.source || null }, { onDone: renderSkills }) });
+  if (kind === 'custom' && !BUILTIN_SKILLS.some((b) => b.id === s.id)) {
+    menu.push({ label: 'Supprimer', icon: 'trash', danger: true, run: async () => {
+      if (!confirm(`Supprimer le skill « /${s.id} » ?`)) return;
+      await saveCustomSkills((await getCustomSkills()).filter((x) => x.id !== s.id));
+      renderSkills();
+    } });
+  }
+  openSkillSheet(s, { origin: BUILTIN_SKILLS.some((b) => b.id === s.id) && kind === 'custom' ? 'Skill perso · remplace l’intégré' : skillOrigin(s, settings, kind), onEdit: () => editSkill(kind, s), menu });
+}
+
 function editSkill(kind, s) {
   if (!s) return;
   editing = { kind, id: s.id, skill: s };
@@ -534,7 +565,7 @@ function editSkill(kind, s) {
   $('skill-context').value = ['tabs', 'history'].includes(s.context) ? s.context : '';
   $('skill-env').value = (s.env || []).join(', ');
   const note = { builtin: 'votre version remplacera le skill intégré ; « Rétablir l’original » la retire', custom: '' }[kind];
-  $('skill-editing').replaceChildren(`Modifier /${s.id}`, ...(note ? [el('small', { textContent: note })] : []));
+  $('skill-editing').replaceChildren(el('span', { textContent: `Modifier /${s.id}` }), ...(note ? [el('small', { textContent: note })] : []));
   $('skill-editing').hidden = false;
   // Identifiant : modifiable pour un skill perso ; figé (avec la raison) s'il remplace un intégré ou vient d'un catalogue.
   const cat = kind === 'custom' && s.source?.catalog && shareOn(settings) ? catalogById(settings, s.source.catalog) : null;
@@ -552,9 +583,18 @@ function editSkill(kind, s) {
   $('skill-id-row').hidden = false;
   $('skill-add').textContent = 'Enregistrer les modifications';
   $('skill-cancel').hidden = false;
-  $('skill-prompt').rows = 10;
-  $('skill-editing').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  // Éditeur dans une fenêtre, comme la fiche : le formulaire y est déplacé, et revient sous la liste à la fin.
+  if (!editSheet) {
+    editSheet = sheetDialog(`Modifier /${s.id}`, { className: 'sk-editing' });
+    const form = $('skill-editing').parentElement;
+    editSheet.body.append(form);
+    editSheet.dlg.addEventListener('close', () => { editSheet = null; formHome.after(form); if (editing) endSkillEdit(); });
+  } else editSheet.head.querySelector('h2').textContent = `Modifier /${s.id}`;
+  $('skill-prompt').rows = 14;
+  promptEditor.sync();
   $('skill-prompt').focus();
+  $('skill-prompt').setSelectionRange(0, 0);
+  $('skill-prompt').scrollTop = 0;
 }
 function endSkillEdit() {
   editing = null;
@@ -565,6 +605,8 @@ function endSkillEdit() {
   $('skill-add').textContent = 'Enregistrer le skill';
   $('skill-cancel').hidden = true;
   $('skill-prompt').rows = 3;
+  if (editSheet) editSheet.close();
+  promptEditor.sync();
 }
 $('skill-cancel').addEventListener('click', endSkillEdit);
 $('skill-add').addEventListener('click', async () => {
@@ -1513,6 +1555,13 @@ async function reloadFromStorage() {
   $('m365-redirect').textContent = m365RedirectUri();
   paintLabs();
   await Promise.all([refreshM365(), refreshSync(), refreshGithubSync(), renderMemories(), renderSkills()]);
+  // Lien « Modifier » de la fiche d'un skill (panneau) : #memory/skill=<id> ouvre son éditeur.
+  const asked = /(?:^|\/)skill=([\w-]+)$/.exec(decodeURIComponent(location.hash.slice(1)))?.[1];
+  if (asked) {
+    const mine = (await getCustomSkills()).find((x) => x.id === asked);
+    const builtin = BUILTIN_SKILLS.find((b) => b.id === asked);
+    if (mine || builtin) editSkill(mine ? 'custom' : 'builtin', mine || builtin);
+  }
   // Ancien dépôt de skills : devient un catalogue, ses skills des skills perso.
   migrateSkillsRepo(settings).then(async (r) => {
     if (!r) return;
@@ -1540,7 +1589,7 @@ async function reloadFromStorage() {
   let saved = fromLink || null;
   if (!saved) try { saved = localStorage.getItem('mia-settings-tab'); } catch { /* ignore */ }
   show(panes.some((p) => p.dataset.tab === saved) ? saved : 'model');
-  if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: 'center' }));
+  if (target && !target.startsWith('skill=')) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: 'center' }));
 })();
 
 addRevealButtons(); // avant les ⓘ : ils se placent avant le champ (.secret-field)

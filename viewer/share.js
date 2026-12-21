@@ -7,6 +7,7 @@ import { TYPES, TYPE_WORDS, catalogsOf, cachedCatalogs, shareItem, forkedFrom, i
   changelog, summarizeChanges, itemDiff, mergeWithMia, getItemFiles, getItemShots, publishesDirect, fits, miaVersion, localData } from '../lib/catalog.js';
 import { toFiles, fromFiles, privacyFindings, nextVersion, changeKind, exportFile, versionLabel, tagList, isExtraFile, itemWebUrl } from '../lib/catalogdata.js';
 import { renderMarkdown } from '../lib/markdown.js';
+import { skillCard } from './skillsheet.js';
 const foldTag = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const h = (tag, props = {}, ...kids) => {
@@ -337,7 +338,8 @@ export async function openDetailDialog(settings, entry, { onDone, actions = null
   if (meta.readme) readme.innerHTML = renderMarkdown(meta.readme);
   const content = files.filter((f) => !isExtraFile(f.path));
   if (entry.type === 'skill') {
-    d.body.append(h('details', { open: true }, h('summary', { textContent: 'Consignes du skill' }), preview([{ path: 'SKILL.md', content: data.prompt }])));
+    // Consignes : aperçu Markdown ou SKILL.md du catalogue (numéroté), comme la fiche d'un skill installé.
+    d.body.append(skillCard(data.prompt, files.find((f) => /(^|\/)SKILL\.md$/.test(f.path))?.content || data.prompt));
     if (data.context) d.body.append(h('p', { className: 'dlg-note', textContent: `Contexte joint : ${data.context}` }));
     if (data.env?.length) d.body.append(h('p', { className: 'dlg-note', textContent: `Variables d'environnement demandées au lancement (agent local) : ${data.env.join(', ')}` }));
   }

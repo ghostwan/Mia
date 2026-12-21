@@ -370,6 +370,7 @@ footer { position: relative; }
 .popup .item .del { display: none; flex: none; border: 0; background: none; color: var(--muted); padding: 2px; border-radius: 6px; cursor: pointer; }
 .popup .item:hover .del, .popup .item.sel .del { display: inline-grid; place-items: center; }
 .popup .item .del:hover { color: var(--danger); background: var(--bg); }
+.popup .item .del.view:hover { color: var(--accent); }
 .popup .item .del svg.i { width: 14px; height: 14px; }
 .popup .item.del-confirm { cursor: default; background: var(--accent-soft); }
 .popup .item.del-confirm .t { white-space: normal; flex: 1; font-size: 13px; }

@@ -1,0 +1,80 @@
+/* Fiche d'un skill et éditeur des consignes (viewer/skillsheet.js) : réglages, panneau, catalogue. Variables des pages hôtes. */
+dialog.sk-sheet { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 32px); border: 1px solid var(--line, #e6e2f0); border-radius: 16px; padding: 0; background: var(--panel, #fff); color: var(--text, #1c1b22); box-shadow: 0 18px 60px rgba(0, 0, 0, .25); flex-direction: column; overflow: hidden; }
+dialog.sk-sheet[open] { display: flex; }
+dialog.sk-sheet:focus { outline: none; }
+dialog.sk-sheet::backdrop { background: rgba(20, 16, 36, .35); }
+.sk-sheet .sk-head { display: flex; align-items: center; gap: 6px; padding: 16px 16px 6px 22px; }
+.sk-sheet .sk-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-sheet .sk-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.sk-sheet .sk-main { padding: 4px 22px 22px; overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.sk-sheet .sk-origin { margin: 0; font-size: 12.5px; color: var(--muted, #6f6b7d); }
+.sk-sheet .sk-desc { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.sk-sheet .sk-info { margin: 0; padding: 8px 12px; list-style: none; border-radius: 10px; background: var(--soft, var(--accent-soft, #f1ecfe)); font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.sk-btn { font: inherit; font-size: 13px; color: inherit; background: var(--soft, var(--accent-soft, #f1ecfe)); border: 1px solid transparent; border-radius: 9px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.sk-btn:hover { border-color: var(--accent, #6d3df5); }
+.sk-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #6f6b7d); cursor: pointer; flex: none; }
+.sk-icon-btn:hover, .sk-icon-btn.on { background: var(--soft, var(--accent-soft, #f1ecfe)); color: var(--text, #1c1b22); }
+.sk-icon-btn svg, .sk-seg-btn svg, .sk-menu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sk-more { position: relative; }
+.sk-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 200px; padding: 4px; background: var(--panel, #fff); border: 1px solid var(--line, #e6e2f0); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, .16); display: flex; flex-direction: column; }
+.sk-menu[hidden] { display: none; }
+.sk-menu button { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; text-align: left; color: inherit; background: none; border: 0; border-radius: 7px; padding: 7px 10px; cursor: pointer; white-space: nowrap; }
+.sk-menu button:hover { background: var(--soft, var(--accent-soft, #f1ecfe)); }
+.sk-menu button.danger { color: var(--danger, #b3261e); }
+.sk-menu svg { width: 15px; height: 15px; }
+
+/* Carte des consignes : barre (Aperçu / Source, copier), puis le contenu. */
+.sk-card { position: relative; border: 1px solid var(--line, #e6e2f0); border-radius: 12px; background: var(--panel, #fff); min-width: 0; }
+.sk-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 8px 0; }
+.sk-tools .sk-label { flex: 1; font-size: 12.5px; font-weight: 600; color: var(--muted, #6f6b7d); padding-left: 4px; }
+.sk-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 9px; background: var(--soft, var(--accent-soft, #f1ecfe)); }
+.sk-seg-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted, #6f6b7d); cursor: pointer; }
+.sk-seg-btn.on { background: var(--panel, #fff); color: var(--text, #1c1b22); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.sk-body { padding: 4px 22px 18px; min-width: 0; }
+
+/* Source numérotée : une ligne logique = un numéro, même quand elle passe à la ligne. */
+.sk-src { margin: 0; padding: 0 0 0 3.2em; font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; counter-reset: ln; list-style: none; }
+.sk-src li { position: relative; counter-increment: ln; min-height: 1.65em; }
+.sk-src li::before { content: counter(ln); position: absolute; left: -3.2em; width: 2.3em; text-align: right; color: var(--muted, #6f6b7d); opacity: .7; user-select: none; }
+.sk-k { color: #c2185b; } .sk-s { color: #2e7d32; } .sk-h { color: #7b1fa2; font-weight: 600; } .sk-p { color: var(--muted, #6f6b7d); }
+.sk-c { color: #00695c; } .sk-b { font-weight: 700; } .sk-f { color: var(--muted, #6f6b7d); } .sk-code { color: #37474f; }
+@media (prefers-color-scheme: dark) { .sk-k { color: #f48fb1; } .sk-s { color: #a5d6a7; } .sk-h { color: #ce93d8; } .sk-c { color: #80cbc4; } .sk-code { color: #b0bec5; } }
+
+/* Aperçu Markdown. */
+.sk-md { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.sk-md > :first-child { margin-top: 6px; }
+.sk-md h1 { font-size: 21px; margin: 14px 0 6px; color: inherit; } .sk-md h2 { font-size: 17px; margin: 18px 0 6px; } .sk-md h3, .sk-md h4 { font-size: 15px; margin: 14px 0 4px; }
+.sk-md p { margin: 6px 0; } .sk-md ul, .sk-md ol { margin: 6px 0; padding-left: 22px; } .sk-md li { margin: 3px 0; }
+.sk-md code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft, var(--code, #f5f3fa)); border-radius: 5px; padding: 1px 5px; }
+.sk-md pre { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line, #e6e2f0); border-radius: 10px; overflow: auto; background: var(--bg, #fbfaff); }
+.sk-md pre code { background: none; padding: 0; white-space: pre; }
+.sk-md .code { margin: 8px 0; border: 1px solid var(--line, #e6e2f0); border-radius: 10px; overflow: hidden; background: var(--bg, #fbfaff); }
+.sk-md .code pre { margin: 0; border: 0; border-radius: 0; }
+.sk-md .code-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--line, #e6e2f0); font-size: 11.5px; color: var(--muted, #6f6b7d); }
+.sk-md .copy-code { font: inherit; font-size: 11.5px; color: var(--muted, #6f6b7d); background: none; border: 0; border-radius: 6px; padding: 2px 6px; cursor: pointer; margin: 0; }
+.sk-md .copy-code:hover { color: var(--text, #1c1b22); background: var(--soft, var(--accent-soft, #f1ecfe)); }
+.sk-md blockquote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--line, #e6e2f0); color: var(--muted, #6f6b7d); }
+.sk-md table { border-collapse: collapse; margin: 8px 0; font-size: 13px; } .sk-md th, .sk-md td { border: 1px solid var(--line, #e6e2f0); padding: 4px 8px; }
+
+/* Éditeur des consignes : numéros + zone de saisie, aperçu. */
+.sk-edit-box { border: 1px solid var(--line, #e6e2f0); border-radius: 12px; background: var(--panel, #fff); min-width: 0; }
+.sk-edit-box:focus-within { border-color: var(--accent, #6d3df5); }
+.sk-edit { position: relative; }
+.sk-edit[hidden] { display: none; }
+.sk-gutter { position: absolute; top: 0; bottom: 0; left: 0; width: 3.4em; overflow: hidden; padding: 0 8px 0 0; font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted, #6f6b7d); opacity: .7; text-align: right; user-select: none; box-sizing: border-box; }
+.sk-edit textarea, .sk-edit textarea:focus { display: block; width: 100%; min-width: 0; min-height: 90px; box-sizing: border-box; margin: 0; border: 0 !important; border-radius: 0 0 12px 12px; outline: none; box-shadow: none; background: transparent; color: inherit; resize: vertical; padding: 8px 12px 10px calc(3.4em + 4px); font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.sk-mirror { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.sk-edit-preview { padding: 2px 16px 12px; max-height: 60vh; overflow: auto; }
+.sk-edit-preview[hidden] { display: none; }
+
+/* Fiche dans un panneau étroit. */
+@media (max-width: 520px) {
+  .sk-sheet .sk-head { flex-wrap: wrap; row-gap: 2px; }
+  .sk-sheet .sk-head h2 { flex: 1 1 calc(100% - 44px); }
+  .sk-sheet .sk-head .sk-close { order: 1; }
+  .sk-sheet .sk-actions { order: 2; flex-basis: 100%; justify-content: flex-end; }
+  dialog.sk-sheet { width: calc(100vw - 12px); max-height: calc(100vh - 12px); border-radius: 12px; }
+  .sk-sheet .sk-head { padding: 12px 8px 4px 14px; } .sk-sheet .sk-head h2 { font-size: 17px; }
+  .sk-sheet .sk-main { padding: 4px 14px 14px; } .sk-body { padding: 4px 12px 12px; }
+  .sk-src { padding-left: 2.6em; } .sk-src li::before { left: -2.6em; width: 1.9em; }
+}

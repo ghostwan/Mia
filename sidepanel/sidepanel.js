@@ -13,6 +13,7 @@ import { icon, skillIcon } from './icons.js';
 import { addRevealButtons } from '../lib/secretfield.js';
 import { mountDictation } from './dictate.js';
 import { migrateSkillsRepo } from '../lib/catalog.js';
+import { openSkillSheet, skillOrigin } from '../viewer/skillsheet.js';
 import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
 import { favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
 import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
@@ -2033,6 +2034,12 @@ function renderPopup() {
       row.append(img);
     } else row.append(glyph());
     row.append(el('span', { className: 't', textContent: item.label }), el('small', { textContent: item.sub || '' }));
+    if (item.skill) {
+      // Fiche du skill : consignes en aperçu ou en source, Utiliser, Modifier (réglages).
+      const view = el('button', { className: 'del view', title: `Voir le skill « /${item.skill.id} »`, ariaLabel: 'Voir le skill' }, icon('eye', 'i'));
+      view.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); showSkillSheet(item.skill); });
+      row.append(view);
+    }
     if (removable && item.fav) {
       const del = el('button', { className: 'del', title: `Supprimer de ${suggestionHome(item.fav)}`, ariaLabel: 'Supprimer' }, icon('x', 'i'));
       del.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); askRemove(i); });
@@ -2110,6 +2117,15 @@ function openSkillPopup(query) {
     .map((s) => ({ label: `/${s.id}`, sub: s.description || s.name, svg: skillIcon(s), skill: s }));
   state.popup = { kind: 'skill', items, index: 0 };
   renderPopup();
+}
+
+function showSkillSheet(s) {
+  closePopup();
+  openSkillSheet(s, {
+    origin: skillOrigin(s, state.settings),
+    onUse: () => { input.value = `/${s.id} `; input.focus(); autosize(); },
+    onEdit: s.repo ? null : () => chrome.tabs.create({ url: chrome.runtime.getURL(`options/options.html#memory/skill=${encodeURIComponent(s.id)}`) }),
+  });
 }
 
 function pick(i) {

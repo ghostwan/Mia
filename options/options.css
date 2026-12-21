@@ -211,3 +211,14 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 button.secret-eye { position: absolute; right: 4px; bottom: 4px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); }
 button.secret-eye:hover { color: var(--accent); }
 button.secret-eye svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Liste des skills : le nom ouvre la fiche. Formulaire déplacé dans la fenêtre d'édition (viewer/skillsheet.js). */
+.skill-open { cursor: pointer; border-radius: 6px; }
+.skill-open:hover { color: var(--accent); }
+.skill-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sk-editing .skill-form { gap: 6px; }
+.sk-editing .skill-editing { margin: 0; }
+.sk-editing .skill-editing > span { display: none; }
+.sk-editing #skill-import, .sk-editing #skill-import-dir { display: none; }
+.sk-editing .skill-form .row { justify-content: flex-end; }
+.sk-editing #skill-context { margin-right: auto; }
+.skill-form .sk-edit-box { margin: 4px 0; }

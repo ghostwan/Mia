@@ -111,6 +111,10 @@ const server = http.createServer((req, res) => {
   await page.click('.item:has-text("/standup") .desc');
   await page.waitForSelector('dialog.mia-dlg button.primary:not([disabled])');
   check('fiche : commande /standup affichée', (await page.textContent('dialog.mia-dlg .dlg-cmd code')) === '/standup');
+  await page.waitForSelector('dialog.mia-dlg .sk-card .sk-md');
+  await page.click('dialog.mia-dlg .sk-card button[aria-label="Source"]');
+  check('fiche : consignes en aperçu, source = SKILL.md du catalogue numéroté', await page.evaluate(() => { const l = [...document.querySelectorAll('dialog.mia-dlg .sk-src li')].map((x) => x.textContent); return l[0] === '---' && l.some((x) => x.includes('mia-version: "1.2.0"')) && l.some((x) => x.includes('Résume en 3 puces.')); }));
+  await page.click('dialog.mia-dlg .sk-card button[aria-label="Aperçu"]');
   check('fiche : descriptif rendu en Markdown', (await page.textContent('dialog.mia-dlg .dlg-readme strong')) === 'point du matin');
   await page.waitForSelector('dialog.mia-dlg .dlg-shots img');
   check('fiche : capture affichée', (await page.$$('dialog.mia-dlg .dlg-shots img')).length === 1);

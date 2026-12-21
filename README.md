@@ -37,7 +37,7 @@ votre forfait Copilot.
 
 Tapez `/` : résumer, expliquer, analyser, comparer vos onglets, récapituler votre navigation, reformuler,
 corriger, répondre, traduire, extraire un tableau, relire du code, rédiger une description de PR… Créez les
-vôtres en le demandant simplement à Mia, ou partagez-les avec votre équipe dans un dépôt Git (format lisible
+vôtres en le demandant simplement à Mia (ou dans un éditeur qui montre consignes rendues et SKILL.md), ou partagez-les avec votre équipe dans un dépôt Git (format lisible
 aussi par GitHub Copilot). Tapez `@` pour citer un autre onglet, une ancienne conversation ou une réunion transcrite.
 
 Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je travaille sur l'appli Android »).
