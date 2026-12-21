@@ -1,48 +1,97 @@
-// Points forts d'une version, présentés par la page « Quoi de neuf » (whatsnew.html) qui s'ouvre une fois
-// après le passage à une nouvelle version (pas à un simple build). Moins d'éléments, mieux choisis : 3 à 5 par
-// version ; le détail complet reste dans CHANGELOG.md.
+// Points forts de chaque version, présentés par la page « Quoi de neuf » (whatsnew.html) qui s'ouvre une fois
+// après le passage à une nouvelle version (pas à un simple build) : tout ce qui est arrivé depuis la version
+// précédente, une section par version. Moins d'éléments, mieux choisis (3 à 6 par version) ; le détail complet
+// reste dans CHANGELOG.md.
 //
 // version : 'next' tant que la version n'est pas publiée ; la release officielle lui donne son numéro (x.y.z).
+// tagline : la phrase qui résume la version.
 // Élément :
 //   icon     : nom d'icône de sidepanel/icons.js
 //   art      : vignette dessinée par whatsnew.js (ART), sinon grande icône
-//   tint     : couleur d'accent de la vignette
+//   tint     : couleur d'accent de la carte
+//   size     : 'hero' (toute la largeur, en tête), 'half' (moitié) ; sinon un tiers
 //   setting  : { path: 'experimental.requestView', experimental?: true } → interrupteur « Activer » sur la carte
 //   settings : 'onglet' ou 'onglet/id' des réglages → bouton « Voir dans les réglages »
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
     version: 'next',
-    tagline: 'Des skills plus lisibles, des conversations qu’on distingue d’un coup d’œil, et un regard sur ce que Mia envoie au modèle.',
+    tagline: 'Des skills qu’on lit et qu’on écrit d’un coup d’œil, une couleur par conversation, et la transparence sur ce que Mia envoie au modèle.',
     items: [
       {
-        icon: 'eye', art: 'request', tint: '#6d3df5',
+        icon: 'eye', art: 'request', tint: '#6d3df5', size: 'hero',
         title: 'Voir ce que Mia a envoyé au modèle',
-        text: 'Un clic sur les tokens d’une réponse montre tout ce qui est parti : consignes, page jointe, historique, outils et leurs résultats, catégorie par catégorie. Gardé sur cet ordinateur, pour les 30 dernières réponses.',
+        text: 'Un clic sur les tokens d’une réponse montre tout ce qui est parti : consignes, page jointe, historique, outils et leurs résultats, catégorie par catégorie, avec ce que le modèle a lu en cache. Gardé sur cet ordinateur, pour les 30 dernières réponses.',
         setting: { path: 'experimental.requestView', experimental: true },
         settings: 'perso/exp-request-view',
       },
       {
-        icon: 'book', art: 'skill', tint: '#0f9d76',
-        title: 'Fiche d’un skill',
-        text: 'Ses consignes mises en forme, ou son SKILL.md numéroté et coloré. Modifier ouvre un éditeur en fenêtre, avec aperçu.',
+        icon: 'book', art: 'skill', tint: '#0f9d76', size: 'half',
+        title: 'Fiche et éditeur de skill',
+        text: 'Les consignes mises en forme, ou le SKILL.md numéroté et coloré. Modifier ouvre un éditeur en fenêtre, coloré pendant la saisie, avec aperçu. La commande /nom se renomme, jusque dans son catalogue.',
         settings: 'memory',
       },
       {
-        icon: 'palette', art: 'colors', tint: '#e8710a',
+        icon: 'palette', art: 'colors', tint: '#e8710a', size: 'half',
         title: 'Une couleur par conversation',
-        text: 'Menu ⋯ → pastilles : l’onglet et l’accent de la page prennent la couleur, sur tous vos ordinateurs.',
+        text: 'Menu ⋯ → pastilles : l’icône de l’onglet et l’accent de la page prennent la couleur choisie, sur tous vos ordinateurs. Plusieurs onglets Mia se distinguent enfin d’un coup d’œil.',
       },
       {
-        icon: 'plug', art: 'env', tint: '#1a73e8',
+        icon: 'plug', art: 'env', tint: '#1a73e8', size: 'half',
         title: 'Jetons des skills sans terminal',
-        text: 'Un skill déclare ses variables d’environnement ; au lancement, Mia demande seulement celles qui manquent et les garde comme un jeton.',
+        text: 'Un skill déclare ses variables d’environnement ; au lancement, Mia demande seulement celles qui manquent, les garde comme un jeton et les passe à l’agent.',
         settings: 'memory',
       },
       {
-        icon: 'globe', tint: '#d6336c',
+        icon: 'globe', art: 'sidebar', tint: '#d6336c', size: 'half',
         title: 'Mia dans Firefox (bêta)',
         text: 'Un fichier .xpi signé par Mozilla accompagne chaque version et se met à jour tout seul. Mia s’ouvre dans la barre latérale (⌥M sur Mac, Alt+M ailleurs).',
+      },
+    ],
+  },
+  {
+    version: '2.1.0',
+    tagline: 'Partager ses skills, ses pages et ses apps, des modèles gratuits, et des réunions où Mia sait qui parle.',
+    items: [
+      {
+        icon: 'catalog', art: 'catalog', tint: '#0f9d76', size: 'hero',
+        title: 'Catalogues partagés',
+        text: 'Un bouton « Partager » publie un skill, une page ou une app dans un dépôt GitHub ou GitLab d’équipe, de métier ou entre amis, après un aperçu. Le catalogue s’installe en un clic, signale les nouvelles versions avec leurs nouveautés, et fusionne avec Mia quand chacun a modifié de son côté.',
+        settings: 'memory/share-enabled',
+      },
+      {
+        icon: 'server', art: 'models', tint: '#1a73e8', size: 'half',
+        title: 'Des modèles gratuits',
+        text: 'Gemini, OpenRouter, Groq, Mistral ou Ollama en local : l’adresse se remplit seule, un lien mène à la clé gratuite, et les modèles gratuits passent en premier.',
+        settings: 'model',
+      },
+      {
+        icon: 'pages', art: 'app', tint: '#6d3df5', size: 'half',
+        title: 'Applications locales',
+        text: 'Retouchées bien plus vite (seuls les passages concernés changent, montrés avant validation), avec leurs données synchronisées sur tous vos ordinateurs.',
+        setting: { path: 'experimental.apps', experimental: true },
+        settings: 'services/exp-apps',
+      },
+      {
+        icon: 'mic', art: 'speakers', tint: '#e8710a',
+        title: 'Qui parle, dans Teams',
+        text: 'En réunion Teams web, Mia lit qui a la parole et apprend sa voix au passage.',
+        setting: { path: 'experimental.teamsSpeaker', experimental: true },
+        settings: 'transcription/exp-teams-speaker',
+      },
+      {
+        icon: 'translate', art: 'translate', tint: '#d6336c',
+        title: 'Traduire la page',
+        text: 'En place, selon le sens et le vocabulaire du domaine plutôt que mot à mot. Un clic revient à l’original.',
+        setting: { path: 'experimental.pageTranslate', experimental: true },
+        settings: 'perso/exp-page-translate',
+      },
+      {
+        icon: 'download', art: 'fullshot', tint: '#0b8a9e',
+        title: 'Capture de la page entière',
+        text: 'Le bouton Capture fait défiler la page, ou la zone principale de Jira et Confluence, et joint tout au message.',
+        setting: { path: 'experimental.fullShot', experimental: true },
+        settings: 'perso/exp-full-shot',
       },
     ],
   },
@@ -61,8 +110,8 @@ export const baseVersion = (v) => String(v).split('.').slice(0, 3).join('.');
 /**
  * Groupes de points forts à présenter quand on passe de `from` à `current` (versions du manifeste), du plus
  * récent au plus ancien. 'next' vaut pour la version installée : un build (ce qui n'est pas encore publié,
- * `upcoming`), ou une release dont le numéro n'a pas encore été reporté ici. Sans `from` : ceux de la version
- * installée.
+ * `upcoming`), ou une release dont le numéro n'a pas encore été reporté ici. Sans `from` : toutes les versions
+ * (page ouverte à la main : la vitrine complète).
  */
 export function highlightsFor(current, from = '', list = HIGHLIGHTS) {
   const base = baseVersion(current);
@@ -72,6 +121,6 @@ export function highlightsFor(current, from = '', list = HIGHLIGHTS) {
   const next = list.find((g) => g.version === 'next');
   const groups = next && (build || !known.some((g) => cmpVersion(g.version, base) === 0))
     ? [{ ...next, version: base, upcoming: build }, ...known] : known;
-  if (!from) return groups.filter((g) => cmpVersion(g.version, base) === 0).slice(0, 1);
+  if (!from) return groups;
   return groups.filter((g) => cmpVersion(g.version, from) > 0);
 }

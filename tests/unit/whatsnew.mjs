@@ -20,9 +20,10 @@ assert.deepEqual(titles(highlightsFor('2.2.0', '2.0.0', L)), ['n', 'a']);
 assert.deepEqual(titles(highlightsFor('2.1.0', '2.0.0', L)), ['a']);
 // Build : 'next' (à venir), même si sa version de base est déjà connue.
 const b = highlightsFor('2.1.0.14', '', L);
-assert.deepEqual(titles(b), ['n']); assert.equal(b[0].upcoming, true);
-// Sans 'from' : seulement la version installée.
-assert.deepEqual(titles(highlightsFor('2.1.0', '', L)), ['a']);
+assert.deepEqual(titles(b), ['n', 'a', 'z']); assert.equal(b[0].upcoming, true);
+// Sans 'from' (page ouverte à la main) : toutes les versions jusqu'à l'installée, la plus récente d'abord.
+assert.deepEqual(titles(highlightsFor('2.1.0', '', L)), ['a', 'z']);
+assert.deepEqual(titles(highlightsFor('2.1.0.14', '', L)), ['n', 'a', 'z']);
 // Rien de plus récent que la version précédente.
 assert.deepEqual(highlightsFor('2.1.0', '2.1.0', L), []);
 
@@ -31,8 +32,11 @@ const icons = fs.readFileSync(new URL('../../sidepanel/icons.js', import.meta.ur
 for (const g of HIGHLIGHTS) {
   assert.ok(g.version === 'next' || /^\d+\.\d+\.\d+$/.test(g.version), g.version);
   assert.ok(g.items.length >= 1 && g.items.length <= 6, 'de 1 à 6 points forts par version');
+  assert.ok(g.tagline, `phrase de la version ${g.version}`);
+  assert.ok(g.items.filter((it) => it.size === 'hero').length <= 1, 'une seule carte en tête par version');
   for (const it of g.items) {
     assert.ok(it.title && it.text && it.icon, it.title);
+    assert.ok(!it.size || ['hero', 'half'].includes(it.size), it.size);
     assert.ok(new RegExp(`\\n  '?${it.icon}'?:`).test(icons), `icône ${it.icon} absente de sidepanel/icons.js`);
   }
 }

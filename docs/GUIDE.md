@@ -925,9 +925,10 @@ Un clic sur le numéro de version (en haut des réglages, de l'enregistreur, ou 
 chaque version, tirée de `CHANGELOG.md`, la version installée mise en avant.
 
 **Quoi de neuf** : après le passage à une nouvelle version (pas à un simple build), Mia ouvre une fois une page qui
-présente en grand ses points forts, avec une illustration chacun. Une fonction qui se règle (expérimentale
+présente en grand les points forts de tout ce qui est arrivé depuis votre version : une section par version (navigation
+en haut), le nombre de nouveautés, et une illustration par point fort. Une fonction qui se règle (expérimentale
 comprise) s'y active directement par son interrupteur « Activer », sans passer par les réglages ; « Voir dans les
-réglages » mène au bon réglage. La page se revoit par le lien « Quoi de neuf » de la page des nouveautés ; la case
+réglages » mène au bon réglage. La page se revoit, avec toutes les versions, par le lien « Quoi de neuf » de la page des nouveautés ; la case
 en bas de page, ou Réglages → Personnalisation → « Présenter les nouveautés après chaque nouvelle version », ne
 l'ouvre plus.
 Dans l'onglet Mia en pleine page, la date de la dernière synchronisation (dépôt GitHub)

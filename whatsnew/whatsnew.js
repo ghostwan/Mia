@@ -1,74 +1,152 @@
-// « Quoi de neuf » : les points forts d'une nouvelle version (whatsnew/highlights.js), présentés en grand, avec de
-// quoi activer sur place la fonction qu'ils présentent. Ouverte une fois par le service worker après le passage à
-// une nouvelle version (?from=version précédente), ou à la main depuis la page des nouveautés.
-import { highlightsFor, baseVersion } from './highlights.js';
+// « Quoi de neuf » : les points forts de chaque version (whatsnew/highlights.js), présentés en grand, une section
+// par version, avec de quoi activer sur place la fonction qu'ils présentent. Ouverte une fois par le service worker
+// après le passage à une nouvelle version (?from=version précédente : ce qui est arrivé depuis), ou à la main
+// depuis la page des nouveautés (toutes les versions).
+import { highlightsFor, baseVersion, cmpVersion } from './highlights.js';
 import { icon } from '../sidepanel/icons.js';
 import { getSettings, saveSettings } from '../lib/storage.js';
 
+const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c != null)); return n; };
 const div = (className, ...children) => el('div', { className }, ...children);
 const span = (className, textContent = '') => el('span', { className, textContent });
+const styled = (node, style) => { node.style.cssText = style; return node; };
 
 /** Vignettes : maquettes simplifiées de l'interface, sans image à maintenir. */
 const ART = {
-  request: () => div('mock', div('line', ''), Object.assign(div('line'), { style: 'width:72%' }), span('pill', '2,4 k tokens'),
-    div('bars', ...[['Consignes', 38], ['Page jointe', 92], ['Historique', 55], ['Outils', 70]]
-      .flatMap(([label, w], i) => [span('', label), Object.assign(span(''), { style: `width:${w}%;animation-delay:${0.3 + i * 0.12}s` })]))),
+  request: () => div('mock', div('line'), styled(div('line'), 'width:72%'), span('pill', '2,4 k tokens'),
+    div('bars', ...[['Consignes', 38], ['Page jointe', 92], ['Historique', 55], ['Outils', 70], ['Lu en cache', 46]]
+      .flatMap(([label, w], i) => [span('', label), styled(span('bar'), `width:${w}%;animation-delay:${0.3 + i * 0.12}s`)]))),
   skill: () => div('mock', div('code', ...[['---', ''], ['name: ', 'revue-pr'], ['description: ', 'relire une PR'], ['---', ''], ['# ', 'Consignes'], ['1. ', 'Lire le diff…']]
     .flatMap(([k, v], i) => [span('n', String(i + 1)), el('span', {}, span('k', k), v)]))),
-  colors: () => div('tabs', ...[['#e8710a', 'Sprint 42'], ['#0f9d76', 'Revue d’archi'], ['#6d3df5', 'Perso']]
-    .map(([c, label], i) => Object.assign(div('tabchip', span('dot'), label), { style: `--c:${c};animation-delay:${0.1 + i * 0.1}s` }))),
+  colors: () => div('tabs', ...[['#e8710a', 'Sprint 42'], ['#0f9d76', 'Revue d’archi'], ['#6d3df5', 'Vacances']]
+    .map(([c, label], i) => styled(div('tabchip', span('dot'), label), `--c:${c};animation-delay:${0.1 + i * 0.12}s`))),
   env: () => div('mock', el('strong', { textContent: 'Ce skill a besoin de :' }), div('field', el('b', { textContent: 'JIRA_TOKEN' }), span('', '••••••••')),
     div('field', el('b', { textContent: 'JIRA_URL' }), span('', '••••••')), span('btn', 'Lancer')),
+  sidebar: () => div('mock browser', div('page', styled(div('line'), 'width:60%'), div('line'), styled(div('line'), 'width:85%'), div('line'), styled(div('line'), 'width:40%')),
+    div('side', div('bub me'), div('bub'), styled(div('bub'), 'width:80%'), div('bub me'))),
+  catalog: () => div('cat', ...[['#0f9d76', 'zap', 'Revue de PR', 'Skill', ''], ['#6d3df5', 'pages', 'Suivi d’équipe', 'App', 'MAJ'], ['#1a73e8', 'table', 'Comparatif', 'Page', '']]
+    .map(([c, ic, name, kind, up], i) => styled(div('item', styled(div('sq', icon(ic)), `--c:${c}`), el('b', { textContent: name }), span('', kind),
+      up ? span('tag up', 'MAJ') : span('tag', 'Installer')), `animation-delay:${0.1 + i * 0.12}s`))),
+  models: () => div('chips', ...['Gemini', 'OpenRouter', 'Groq', 'Mistral', 'Ollama']
+    .map((n, i) => styled(el('span', { className: 'chip' }, n, el('em', { textContent: i === 4 ? 'local' : 'gratuit' })), `animation-delay:${0.08 * i}s`))),
+  app: () => div('mock win', div('bar3', el('i'), el('i'), el('i')),
+    div('diff', el('div', { textContent: '  <h1>Suivi d’équipe</h1>' }), el('div', { className: 'del', textContent: '- <button>Ajouter</button>' }),
+      el('div', { className: 'add', textContent: '+ <button>Ajouter une tâche</button>' }), el('div', { textContent: '  <ul id="taches"></ul>' }))),
+  speakers: () => div('people', ...[['#0f9d76', 'AL', 'Alice', false], ['#e8710a', 'BM', 'Bruno', true], ['#6d3df5', 'CS', 'Chloé', false]]
+    .map(([c, ini, name, talk]) => div(`who${talk ? ' talk' : ''}`, styled(div('av', ini), `--c:${c}`), talk ? div('waves', el('i'), el('i'), el('i'), el('i')) : span('', name)))),
+  translate: () => div('mock tr', span('src', 'The rollout is gated behind a feature flag.'), span('arrow', ''), span('dst', 'Le déploiement est conditionné à un feature flag.')),
+  fullshot: () => div('long', styled(div('line'), 'width:55%'), div('block'), div('line'), styled(div('line'), 'width:80%'), div('block'), div('line'), styled(div('line'), 'width:65%'), div('block'), span('scan')),
 };
 
 /** Réglage à un chemin (« experimental.requestView ») : lecture, et patch pour saveSettings. */
 const read = (s, path) => path.split('.').reduce((o, k) => o?.[k], s);
 const patchFor = (path, value) => path.split('.').reduceRight((v, k) => ({ [k]: v }), value);
-
 const openSettings = (where) => chrome.tabs.create({ url: chrome.runtime.getURL(`options/options.html#${where}`) });
 
-function card(item, settings, i, wide) {
-  const art = div('art', ART[item.art]?.() || icon(item.icon, 'i big'));
+function card(item, settings) {
+  const art = div('art', ART[item.art]?.() || icon(item.icon, 'i big'), item.setting?.experimental ? span('badge', 'Expérimental') : null);
+  art.querySelector('.tr .arrow')?.append(icon('next'));
   const row = div('row');
   if (item.setting) {
     const box = el('input', { type: 'checkbox', checked: !!read(settings, item.setting.path) });
     const label = span('', '');
-    const sync = () => { label.textContent = box.checked ? 'Activé' : 'Activer'; };
+    const show = () => { label.textContent = box.checked ? 'Activé' : 'Activer'; };
     box.addEventListener('change', async () => {
-      sync();
-      try { await saveSettings(patchFor(item.setting.path, box.checked)); } catch (e) { box.checked = !box.checked; sync(); label.textContent = `Échec : ${e.message}`; }
+      show();
+      try { await saveSettings(patchFor(item.setting.path, box.checked)); } catch (e) { box.checked = !box.checked; label.textContent = `Échec : ${e.message}`; }
     });
-    sync();
+    show();
     row.append(el('label', { className: 'toggle' }, box, label));
   }
   if (item.settings) row.append(el('button', { type: 'button', className: 'link', textContent: 'Voir dans les réglages', onclick: () => openSettings(item.settings) }, icon('next')));
-  const c = el('article', { className: `card${wide ? ' wide' : ''}` }, art,
-    div('body', el('h2', {}, icon(item.icon), item.title, item.setting?.experimental ? span('badge', 'Expérimental') : null),
+  const c = el('article', { className: `card ${item.size || ''}`.trim() }, art,
+    div('body', el('h3', {}, icon(item.icon), el('span', { textContent: item.title })),
       el('p', { textContent: item.text }), row.childNodes.length ? row : null));
   c.style.setProperty('--tint', item.tint || 'var(--accent)');
-  c.style.animationDelay = `${0.08 * i}s`;
   return c;
 }
 
+/** CHANGELOG.md découpé en versions : [{ title, version, date, bullets }]. */
+async function changelog() {
+  try {
+    const md = await (await fetch(chrome.runtime.getURL('CHANGELOG.md'))).text();
+    return md.split(/^## /m).slice(1).map((block) => {
+      const [title, ...rest] = block.split('\n');
+      const [name, date = ''] = title.trim().split(' — ');
+      return { title: name, version: (name.match(/\d+\.\d+\.\d+/g) || []).at(-1) || '', date, bullets: rest.filter((l) => /^- /.test(l)).length };
+    });
+  } catch { return []; }
+}
+
+const short = (v) => { const [a, b, c] = baseVersion(v).split('.'); return c === '0' ? `${a}.${b}` : `${a}.${b}.${c}`; };
+/** Nombre qui défile jusqu'à sa valeur. */
+function countUp(node, to) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { node.textContent = to; return; }
+  const t0 = performance.now();
+  const step = (t) => { const k = Math.min(1, (t - t0) / 1100); node.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
 const params = new URLSearchParams(location.search);
+const from = params.get('from') || '';
 const current = chrome.runtime.getManifest().version;
-const groups = highlightsFor(current, params.get('from') || '');
-const [major, minor] = baseVersion(current).split('.');
-document.getElementById('title').textContent = groups[0]?.upcoming ? 'Bientôt dans Mia' : `Mia ${major}.${minor}`;
-if (params.get('from')) document.getElementById('eyebrow').textContent = 'Mise à jour installée';
-document.getElementById('tagline').textContent = groups[0]?.tagline || 'Pas de point fort à présenter pour cette version : le détail est dans toutes les nouveautés.';
+const groups = highlightsFor(current, from);
+const [settings, log] = await Promise.all([getSettings(), changelog()]);
 
-const settings = await getSettings();
-const items = groups.flatMap((g) => g.items);
-// Une fonction à activer ouvre la page en grand ; les autres suivent en grille.
-const first = items.findIndex((it) => it.setting);
-document.getElementById('cards').replaceChildren(...items.map((it, i) => card(it, settings, i, i === first)).sort((a, b) => b.classList.contains('wide') - a.classList.contains('wide')));
+// Entrée du changelog de chaque groupe : « Prochaine version » pour ce qui n'est pas publié.
+const entryOf = (g) => (g.upcoming ? log.find((r) => /^Prochaine version/.test(r.title))
+  : log.find((r) => r.version && cmpVersion(r.version, g.version) === 0) || log.find((r) => /^Prochaine version/.test(r.title)));
+// Depuis quelle version : la précédente (mise à jour), sinon la version publiée juste avant le plus ancien groupe.
+const oldest = groups.at(-1);
+const since = from || (oldest && log.find((r) => r.version && cmpVersion(r.version, oldest.version) < 0)?.version) || '';
 
-const optOut = document.getElementById('whats-new');
+$('title').textContent = groups[0]?.upcoming ? 'Quoi de neuf dans Mia' : `Mia ${short(current)}`;
+$('eyebrow').textContent = from ? `Mise à jour installée · depuis la ${short(from)}` : since ? `Tout ce qui est arrivé depuis la ${short(since)}` : 'Quoi de neuf';
+$('tagline').textContent = groups[0]?.tagline || 'Pas de point fort à présenter pour cette version : le détail est dans toutes les nouveautés.';
+
+const total = groups.reduce((n, g) => n + (entryOf(g)?.bullets || 0), 0);
+const toTry = groups.flatMap((g) => g.items).filter((it) => it.setting).length;
+const stats = [[total, total > 1 ? 'nouveautés' : 'nouveauté'], [groups.length, groups.length > 1 ? 'versions' : 'version'], [toTry, 'à activer ici']].filter(([n]) => n > 0);
+$('stats').replaceChildren(...stats.map(([n, label], i) => { const b = el('b', { textContent: '0' }); countUp(b, n); return styled(div('stat', b, span('', label)), `animation-delay:${0.15 + i * 0.1}s`); }));
+
+const label = (g) => (g.upcoming ? 'Prochaine version' : `Mia ${short(g.version)}`);
+const sections = groups.map((g, i) => {
+  const entry = entryOf(g);
+  const items = [...g.items].sort((a, b) => (b.size === 'hero') - (a.size === 'hero'));
+  return el('section', { className: 'release', id: `v${i}` },
+    div('rhead', el('h2', { textContent: label(g) }), entry?.date ? span('when', entry.date) : null,
+      entry?.bullets ? el('a', { className: 'count', href: '../changelog/changelog.html', textContent: `${entry.bullets} nouveautés en détail` }) : null,
+      groups.length > 1 && i > 0 && g.tagline ? el('p', { textContent: g.tagline }) : null),
+    div('grid', ...items.map((it) => card(it, settings))));
+});
+$('sections').replaceChildren(...sections);
+
+// Chaque carte entre une fois, quand elle arrive à l'écran (en cascade dans une même rangée).
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.body.classList.add('reveal');
+  const seen = new IntersectionObserver((entries) => {
+    entries.filter((e) => e.isIntersecting).forEach((e, i) => { e.target.style.transitionDelay = `${i * 0.08}s`; e.target.classList.add('in'); seen.unobserve(e.target); });
+  }, { rootMargin: '0px 0px -8% 0px' });
+  document.querySelectorAll('.card, .rhead').forEach((n) => seen.observe(n));
+}
+
+// Plusieurs versions : navigation collée en haut, la version visible mise en avant.
+if (groups.length > 1) {
+  const nav = $('versions');
+  const links = groups.map((g, i) => el('a', { href: `#v${i}`, textContent: label(g) }));
+  nav.replaceChildren(...links); nav.hidden = false;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.hash === `#${e.target.id}`));
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  sections.forEach((s) => io.observe(s));
+  links[0].classList.add('on');
+}
+
+const optOut = $('whats-new');
 optOut.checked = settings.whatsNew !== false;
 optOut.addEventListener('change', () => saveSettings({ whatsNew: optOut.checked }));
-document.getElementById('done').addEventListener('click', async () => {
+$('done').addEventListener('click', async () => {
   const tab = await chrome.tabs.getCurrent().catch(() => null);
   if (tab?.id != null) chrome.tabs.remove(tab.id); else window.close();
 });
