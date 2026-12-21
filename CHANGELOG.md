@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Couleur d'une conversation (menu ⋯ → pastilles) : l'icône de son onglet et l'accent de la page prennent la couleur choisie, pour distinguer d'un coup d'œil plusieurs onglets Mia. La couleur suit la conversation, sur tous vos ordinateurs.
 - Expérimental, « Voir ce que Mia a envoyé au modèle » (Réglages → Personnalisation) : un clic sur les tokens d'une réponse montre tout ce qui est parti au modèle (consignes, page jointe, historique, outils proposés, appels d'outils et résultats), catégorie par catégorie, avec en tête ce que Mia a envoyé et ce que le modèle rapporte (entrée hors cache, lue en cache, mise en cache, sortie). Gardé sur cet ordinateur seulement, pour les 30 dernières réponses.
 - Tokens sous les réponses avec Claude Code : le cache est désormais compté (il manquait, d'où des chiffres très bas) ; le détail lu ou mis en cache s'affiche au survol.
 - Enregistrement : « Répondre quand on s'adresse à Mia » se coche dans l'enregistreur, au moment de lancer la réunion, et non plus dans les réglages.

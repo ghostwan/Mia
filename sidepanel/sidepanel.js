@@ -4,7 +4,7 @@ import { getToolkit, splitSide } from '../lib/tools.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
-  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, feature,
+  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, colorConversation, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
@@ -423,6 +423,80 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCopyM
 function updateTabTitle() {
   const t = state.conv?.messages.length && state.conv.title?.replace(/\s+/g, ' ').trim();
   document.title = t ? `${t} — Mia` : 'Mia';
+  applyConvColor();
+}
+
+// ---------- Couleur de la conversation : accent de la page et icône de l'onglet, pour distinguer les onglets Mia ----------
+// [clair, sombre] ; une conversation sans couleur (anciennes comprises) garde le violet de Mia.
+const CONV_COLORS = {
+  bleu: ['#1a73e8', '#8ab4f8'], cyan: ['#0b8a99', '#6fd6e2'], vert: ['#1e8e3e', '#81c995'], orange: ['#d56e0c', '#fcad70'],
+  rouge: ['#d93025', '#f28b82'], rose: ['#c2187a', '#ff8bcb'], gris: ['#5f6368', '#bdc1c6'],
+};
+const COLOR_LABELS = { bleu: 'Bleu', cyan: 'Cyan', vert: 'Vert', orange: 'Orange', rouge: 'Rouge', rose: 'Rose', gris: 'Gris' };
+const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+const iconCache = new Map();
+let shownColor;
+/** Icône de Mia recolorée (mode « color » : la teinte change, l'étoile blanche reste blanche). */
+async function tintedIcon(hex) {
+  if (!iconCache.has(hex)) {
+    iconCache.set(hex, (async () => {
+      const img = new Image();
+      img.src = chrome.runtime.getURL('icons/icon48.png');
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = c.height = 48;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = 'color';
+      g.fillStyle = hex;
+      g.fillRect(0, 0, 48, 48);
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(img, 0, 0);
+      return c.toDataURL('image/png');
+    })());
+  }
+  return iconCache.get(hex);
+}
+function applyConvColor() {
+  const pair = CONV_COLORS[state.conv?.color];
+  const key = pair ? `${state.conv.color}:${darkScheme.matches}` : '';
+  if (key === shownColor) return;
+  shownColor = key;
+  const root = document.documentElement.style;
+  if (pair) {
+    const hex = pair[darkScheme.matches ? 1 : 0];
+    root.setProperty('--accent', hex);
+    root.setProperty('--accent-soft', `color-mix(in srgb, ${hex} ${darkScheme.matches ? 22 : 11}%, var(--panel))`);
+    root.setProperty('--user', `color-mix(in srgb, ${hex} ${darkScheme.matches ? 22 : 13}%, var(--panel))`);
+  } else for (const v of ['--accent', '--accent-soft', '--user']) root.removeProperty(v);
+  const link = document.querySelector('link[rel="icon"]');
+  if (!link) return;
+  if (!pair) { link.href = '../icons/icon48.png'; return; }
+  tintedIcon(pair[0]).then((url) => { if (shownColor === key) link.href = url; }).catch(() => {});
+}
+darkScheme.addEventListener('change', () => { shownColor = undefined; applyConvColor(); });
+
+/** Change la couleur partout : stockage et objets vivants (sinon un enregistrement ultérieur remettrait l'ancienne). */
+async function colorConv(id, color) {
+  await colorConversation(id, color);
+  const live = [state.conv, state.globalConv, state.liveConvs.get(id), ...state.tabConvs.values()];
+  for (const conv of live) if (conv?.id === id) conv.color = color || null;
+  if (state.conv?.id === id) applyConvColor();
+}
+
+/** Rangée de pastilles du menu ⋯ : violet de Mia (aucune couleur) puis la palette. */
+function colorSwatches(conv, after) {
+  const row = el('div', { className: 'swatches', role: 'group', ariaLabel: 'Couleur de l\'onglet' });
+  row.title = 'Couleur de l\'onglet et de la conversation';
+  row.append(icon('palette'));
+  for (const name of [null, ...Object.keys(CONV_COLORS)]) {
+    const b = el('button', { type: 'button', className: 'swatch', role: 'menuitemradio', title: name ? COLOR_LABELS[name] : 'Violet (par défaut)' });
+    b.style.setProperty('--sw', name ? CONV_COLORS[name][darkScheme.matches ? 1 : 0] : 'var(--accent-base)');
+    b.setAttribute('aria-checked', String((conv.color || null) === name));
+    b.addEventListener('click', async (e) => { e.stopPropagation(); after(); await colorConv(conv.id, name); });
+    row.append(b);
+  }
+  return row;
 }
 
 /** Messages envoyés au modèle : depuis le dernier compactage (son résumé compris). */
@@ -2423,7 +2497,7 @@ function filterHistory(rows, none, query) {
 }
 $('btn-history').addEventListener('click', () => { $('history-filter').value = ''; openHistory(); setTimeout(() => $('history-filter').focus()); });
 
-// Menu « ⋯ » de l'en-tête : archiver ou supprimer la conversation affichée (suppression confirmée).
+// Menu « ⋯ » de l'en-tête : renommer, colorer, archiver ou supprimer la conversation affichée (suppression confirmée).
 function closeConvMenu() { document.getElementById('conv-menu')?.remove(); }
 function openConvMenu() {
   const conv = state.conv;
@@ -2439,6 +2513,7 @@ function openConvMenu() {
         if (value != null && value.trim() !== (conv.title || '')) await renameConv(conv.id, value);
       }));
     }),
+    colorSwatches(conv, closeConvMenu),
     conv.archived
       ? item('unarchive', 'Désarchiver la conversation', async () => { closeConvMenu(); await archiveConv(conv.id, false); })
       : item('archive', 'Archiver la conversation', async () => { closeConvMenu(); await archiveConv(conv.id, true); }),

@@ -1,12 +1,12 @@
 :root {
   color-scheme: light dark;
   --bg: #fbfaff; --panel: #fff; --text: #1c1b22; --muted: #6f6b7d; --line: #e6e2f0;
-  --accent: #6d3df5; --accent-soft: #f1ecfe; --user: #efeaff; --code: #f5f3fa; --danger: #b3261e;
+  --accent: #6d3df5; --accent-base: #6d3df5; --accent-soft: #f1ecfe; --user: #efeaff; --code: #f5f3fa; --danger: #b3261e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #17161c; --panel: #201f27; --text: #ece9f5; --muted: #9c97ad; --line: #34313f;
-    --accent: #a585ff; --accent-soft: #2d2842; --user: #2d2842; --code: #1b1a21; --danger: #ff8a80;
+    --accent: #a585ff; --accent-base: #a585ff; --accent-soft: #2d2842; --user: #2d2842; --code: #1b1a21; --danger: #ff8a80;
   }
 }
 * { box-sizing: border-box; }
@@ -288,6 +288,12 @@ input.rename { flex: 1; min-width: 0; width: 100%; box-sizing: border-box; heigh
 .conv-menu .item:hover, .conv-menu .item:focus-visible { background: var(--accent-soft); outline: none; }
 .conv-menu .item svg.i { width: 15px; height: 15px; color: var(--muted); }
 .conv-menu .item.warn:hover, .conv-menu .item.warn:hover svg.i { color: var(--danger); }
+.conv-menu .swatches { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; }
+.conv-menu .swatches svg.i { width: 15px; height: 15px; color: var(--muted); margin-right: 4px; }
+.conv-menu .swatch { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 0; background: var(--sw); cursor: pointer; box-shadow: 0 0 0 1px color-mix(in srgb, var(--sw) 60%, var(--line)); }
+.conv-menu .swatch:hover { transform: scale(1.15); }
+.conv-menu .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--sw); }
+.conv-menu .swatch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .conv-menu p { margin: 4px 6px 8px; font-size: 13px; line-height: 1.35; }
 .conv-menu .row { display: flex; justify-content: flex-end; gap: 6px; padding: 0 4px 4px; }
 #history-filter { display: block; width: 100%; box-sizing: border-box; margin: 0 0 6px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; }
