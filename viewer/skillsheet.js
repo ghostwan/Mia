@@ -164,21 +164,31 @@ export function openSkillSheet(s, { origin = '', onEdit = null, onUse = null, me
 
 /**
  * Éditeur des consignes autour d'un <textarea> : numéros de ligne (alignés même quand une ligne passe à la ligne),
+ * coloration Markdown (couche colorée sous un texte transparent, même rendu que la source du catalogue),
  * bascule Éditer / Aperçu. Rend { sync } à appeler quand la valeur change par programme.
  */
 export function lineEditor(ta) {
   const wrap = h('div', { className: 'sk-edit' });
   const gutter = h('div', { className: 'sk-gutter', ariaHidden: 'true' });
   const mirror = h('div', { className: 'sk-mirror', ariaHidden: 'true' });
+  const hl = h('div', { className: 'sk-hl', ariaHidden: 'true' });
   const preview = h('div', { className: 'sk-md sk-edit-preview', hidden: true });
   const edit = h('button', { type: 'button', className: 'sk-seg-btn on', title: 'Éditer', ariaLabel: 'Éditer' }, icon('code'));
   const eye = h('button', { type: 'button', className: 'sk-seg-btn', title: 'Aperçu', ariaLabel: 'Aperçu' }, icon('eye'));
   const box = h('div', { className: 'sk-edit-box' });
   ta.replaceWith(box);
-  wrap.append(gutter, ta, mirror);
+  wrap.append(gutter, hl, ta, mirror);
+  ta.classList.add('sk-hl-ta');
   box.append(h('div', { className: 'sk-tools' }, h('span', { className: 'sk-label', textContent: 'Consignes' }), h('span', { className: 'sk-seg', role: 'group' }, edit, eye)), wrap, preview);
+  // Couche colorée : mêmes dimensions que la zone de texte (barre de défilement exclue), même défilement.
+  const paint = () => {
+    hl.innerHTML = `${highlight(`${ta.value}\n`).join('\n')}\n `;
+    hl.style.width = `${ta.clientWidth}px`; hl.style.height = `${ta.clientHeight}px`;
+    hl.scrollTop = ta.scrollTop;
+  };
   const sync = () => {
     if (wrap.hidden || !ta.clientWidth) return;
+    paint();
     const cs = getComputedStyle(ta);
     mirror.style.width = `${ta.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)}px`;
     mirror.replaceChildren(...ta.value.split('\n').map((l) => h('div', { textContent: l || ' ' })));
@@ -197,7 +207,7 @@ export function lineEditor(ta) {
   edit.addEventListener('click', () => mode('edit'));
   eye.addEventListener('click', () => mode('preview'));
   ta.addEventListener('input', sync);
-  ta.addEventListener('scroll', () => { gutter.scrollTop = ta.scrollTop; });
+  ta.addEventListener('scroll', () => { gutter.scrollTop = ta.scrollTop; hl.scrollTop = ta.scrollTop; });
   new ResizeObserver(sync).observe(ta);
   return { sync: () => mode('edit', false), box };
 }
