@@ -77,6 +77,19 @@ const changelogPage = (ctx) => new Promise((resolve) => {
   }
   console.log('   s’efface avant la version', syncFirst);
   console.log('pleine page: version', (shown === `v${version}` || shown.startsWith(`v${version} · build `)), '| ouvre les nouveautés', log2.url().endsWith('changelog/changelog.html'), '| s’efface avant tout bouton', squeezedFirst && !together);
+  // Lien « Quoi de neuf » à côté de la version : ouvre la vitrine des points forts ; s'efface avant la version.
+  await full.setViewportSize({ width: 900, height: 700 });
+  await full.waitForSelector('#app-whatsnew:not(.squeezed)');
+  const wn = new Promise((resolve) => ctx.once('page', resolve)); await full.click('#app-whatsnew');
+  const wpage = await wn; await wpage.waitForURL(/whatsnew\/whatsnew\.html/); await wpage.waitForSelector('.card');
+  let wnFirst = true;
+  for (let w = 900; w >= 160; w -= 10) {
+    await full.setViewportSize({ width: w, height: 700 }); await full.waitForTimeout(30);
+    if (!(await full.isVisible('#app-version'))) break;
+    if (await full.isVisible('#app-whatsnew') && await full.isVisible('#btn-more')) wnFirst = false;
+  }
+  console.log('pleine page: « Quoi de neuf » ouvre la vitrine', wpage.url().endsWith('whatsnew/whatsnew.html'), '| s’efface avant la version', wnFirst && !(await full.isVisible('#app-whatsnew')));
+  await wpage.close();
   await log2.close(); await full.close();
   // Version couverte par une plage (« 1.27.0 → 1.27.2 ») : le module découpe et repère bien.
   const p = await ctx.newPage(); await p.goto(`chrome-extension://${ID}/changelog/changelog.html`);

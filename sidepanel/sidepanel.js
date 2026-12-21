@@ -2646,11 +2646,15 @@ function fitTopbar() {
   const more = $('btn-more');
   for (const id of FOLD) $(id).classList.remove('overflowed');
   more.hidden = true;
-  // La date de synchronisation puis la version (pleine page) s'effacent les premières : jamais au détriment d'un bouton.
+  // La date de synchronisation, « Quoi de neuf » puis la version (pleine page) s'effacent les premières : jamais au
+  // détriment d'un bouton.
   $('sync-age').classList.remove('squeezed');
+  $('app-whatsnew').classList.remove('squeezed');
   $('app-version').classList.remove('squeezed');
   if (topbar.scrollWidth <= topbar.clientWidth) return;
   $('sync-age').classList.add('squeezed');
+  if (topbar.scrollWidth <= topbar.clientWidth) return;
+  $('app-whatsnew').classList.add('squeezed');
   if (topbar.scrollWidth <= topbar.clientWidth) return;
   $('app-version').classList.add('squeezed');
   if (topbar.scrollWidth <= topbar.clientWidth) return;
@@ -2933,6 +2937,11 @@ chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
     v.textContent = `v${versionLabel()}`;
     v.hidden = false;
     v.addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('changelog/changelog.html') }));
+    // « Quoi de neuf » : les points forts de toutes les versions (whatsnew/).
+    const w = $('app-whatsnew');
+    w.prepend(icon('sparkles'));
+    w.hidden = false;
+    w.addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('whatsnew/whatsnew.html') }));
     paintSyncAge();
     setInterval(paintSyncAge, 60000);
     chrome.storage.onChanged.addListener((c, area) => {
