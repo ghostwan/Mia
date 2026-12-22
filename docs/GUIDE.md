@@ -1188,8 +1188,8 @@ app y a son sous-dossier avec un `app.json` :
 ### Tout en conversation
 
 Activez **Tout en conversation** (*Expérimental*, décochée ; Réglages → Personnalisation → Chat et barre de saisie) : cliquer sur
-un élément ouvre une conversation nourrie de son contenu, au lieu de l'élément. Mia le lit, fait le point (ce qui est nouveau, ce
-qu'on attend de vous), puis vous continuez avec elle. Toute écriture (page, ticket, message) reste soumise à votre validation.
+un élément ouvre une conversation nourrie de son contenu, au lieu de l'élément. Mia s'en imprègne selon ce
+qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrases ce qu'elle a compris, puis vous menez la conversation. Toute écriture (page, ticket, message) reste soumise à votre validation.
 
 | Élément | Ce qui ouvre la conversation | Ce que Mia lit |
 | --- | --- | --- |

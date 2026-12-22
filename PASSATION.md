@@ -75,7 +75,8 @@ se lit dans le code (`grep` du nom cité).
 
 - **Tout en conversation** (22/12/2026, branche d'essai) : lecture d'un vrai lien Confluence, Notion ou SharePoint en onglet
   d'arrière-plan (page de connexion d'entreprise reconnue par `wantsLogin` ?) ; Google Docs (texte dessiné, sans doute illisible sans
-  connecteur) ; notification de fin de transcription ; clic droit. À décider après essai : liens des réponses cochés ou non, ouvrir la
+  connecteur) ; notification de fin de transcription ; clic droit. Ouverture voulue par
+  l'utilisateur : Mia s'imprègne du contenu selon sa nature et laisse la main, pas de grille « nouveautés / attentes ». À décider après essai : liens des réponses cochés ou non, ouvrir la
   tâche la passe-t-elle « En cours », autres contextes (réunion de l'agenda, mail, message Teams, sujet suivi, merge request).
 
 1. **CLI Copilot réelle** : connecteurs MCP (Work IQ, Atlassian, Notion, Google) et « tout autoriser » ; lectures

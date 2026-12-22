@@ -65,11 +65,11 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
 
   // Lien collé : lu, résumé, sans ouvrir la page.
   await send(p, `${base}/spec?utm_source=mail`); await answered(p, 1);
-  check('lien : contenu lu et envoyé :', last().includes('MARQUEUR_SPEC') && last().includes("ce qu'on attend de moi"));
+  check('lien : contenu lu et envoyé :', last().includes('MARQUEUR_SPEC') && last().includes('Imprègne-toi') && !last().includes("ce qu'on attend de moi"));
   check('lien : la page reste fermée :', !(await sw.evaluate(async () => (await chrome.tabs.query({})).some((t) => t.url.includes('/spec')))));
   await p.waitForSelector('#context .pin-text');
-  check('lien : titre de la page partout :', (await p.textContent('#context .t')) === 'Spec hors ligne' && (await p.title()).startsWith('Spec hors ligne') && (await p.textContent('.msg.user .bubble')) === 'Fais-moi le point sur cette page.');
-  check('suites proposées :', (await p.$$('.ctx-next button')).length === 3);
+  check('lien : titre de la page partout :', (await p.textContent('#context .t')) === 'Spec hors ligne' && (await p.title()).startsWith('Spec hors ligne') && (await p.textContent('.msg.user .bubble')) === 'Parlons de cette page.');
+  check('lien : pas de suites toutes faites :', !(await p.$('.ctx-next')));
   for (const w of [380, 470]) {
     await p.setViewportSize({ width: w, height: 860 });
     check(`${w} px : pas de débordement :`, !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.querySelector('#context .pin-row').getBoundingClientRect().height > 34)));
@@ -80,7 +80,6 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   version = 2;
   await p.click('#context .pin-text'); await answered(p, 2);
   check('quoi de neuf : lignes changées envoyées :', last().includes('<retire>\nStatut : brouillon') && last().includes('<ajoute>\nStatut : validée'));
-  check('suites retirées ensuite :', !(await p.$('.ctx-next')));
 
   // Un autre lien dans la question : lu et ajouté à la conversation.
   await send(p, `Et par rapport à ${base}/autre ?`); await answered(p, 3);
@@ -108,6 +107,7 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   const [t] = await Promise.all([ctx.waitForEvent('page'), todo.click('.title.talk:has-text("Relire")')]); watch(t, 'tâche');
   await answered(t, 1);
   check('tâche : fiche et source lues :', last().includes('identifiant t1') && last().includes('MARQUEUR_SPEC /tache'));
+  check('tâche : suites proposées :', (await t.$$('.ctx-next button')).length === 2);
   check('tâche : passée en cours :', !!(await sw.evaluate(async () => (await chrome.storage.local.get('todos')).todos.find((x) => x.id === 't1').doing)));
   const pages = ctx.pages().length;
   await todo.bringToFront(); await todo.waitForSelector('.treat:has-text("Reprendre")'); await todo.click('.title.talk:has-text("Relire")');

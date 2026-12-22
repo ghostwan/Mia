@@ -793,7 +793,7 @@ onBeforeReload(async () => {
 });
 
 // ---------- Tout en conversation (expérimental, lib/convcontext.js) ----------
-// Un élément (lien, tâche, réunion) ouvre sa conversation : Mia le lit, puis fait le point. `conv.contexts` garde ce dont
+// Un élément (lien, tâche, réunion) ouvre sa conversation : Mia s'en imprègne, puis laisse la main. `conv.contexts` garde ce dont
 // la conversation parle ; une ligne en haut du fil le rappelle et permet d'y retourner.
 
 /** Conversation de l'élément, dans cette page : celle déjà menée sur lui, sinon une nouvelle, que Mia commence. */
@@ -915,17 +915,12 @@ async function renderContext() {
   box.replaceChildren(el('div', { className: 'pin-row' }, head), ...(contextOpen ? [el('div', { className: 'pin-list' }, ...rows)] : []));
 }
 
-/** Suites proposées sous le premier point de Mia, selon l'élément ; elles disparaissent dès que l'échange continue. */
+/** Suites proposées sous la première réponse, pour une tâche ou une réunion (une page peut être n'importe quoi : aucune) ; elles disparaissent dès que l'échange continue. */
 function contextNext(conv) {
   const ctx = conv.contexts?.[0];
   if (!ctx || conv.live || conv.abort || conv.messages.length !== 2 || conv.messages[1].role !== 'assistant') return null;
   const todo = feature(state.settings, 'todo');
   const list = {
-    link: [
-      todo && ['Créer mes tâches', 'Ajoute à ma to-do ce que cette page attend de moi, avec les échéances.'],
-      ['Préparer une réponse', "Prépare une réponse courte à l'auteur de cette page. Je la relirai avant tout envoi."],
-      ['Points à clarifier', 'Quels points de cette page sont flous, risqués ou à faire préciser ?'],
-    ],
     todo: [
       ['Vas-y, prépare', 'Vas-y : prépare ce qui peut l’être et montre-le-moi avant d’écrire où que ce soit.'],
       ['Découper en étapes', 'Découpe cette tâche en étapes courtes, en cases à cocher.'],

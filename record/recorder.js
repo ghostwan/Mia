@@ -606,7 +606,7 @@ const talkContext = (meeting) => meetingContext({ ...meeting, title: meeting.tit
 function notifyTalk(meeting) {
   chrome.notifications?.create(`talk:${meeting.id}`, {
     type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), requireInteraction: true,
-    title: 'Faire le point sur la réunion ?', message: `${meeting.title || label(meeting)} : transcription terminée. Cliquez pour en parler avec Mia.`,
+    title: 'Parler de la réunion ?', message: `${meeting.title || label(meeting)} : transcription terminée. Cliquez pour en parler avec Mia.`,
   }, () => void chrome.runtime.lastError);
 }
 
