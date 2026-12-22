@@ -4,7 +4,7 @@ import { getToolkit, splitSide } from '../lib/tools.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
-  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, markConversation, feature,
+  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
@@ -21,7 +21,7 @@ import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
 import { favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
 import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
 import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from '../lib/selfimprove.js';
-import { renderMarkdown, enableImagePreviews } from '../lib/markdown.js';
+import { renderMarkdown, setTask, enableImagePreviews } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
 import { copyText } from '../lib/clipboard.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
@@ -276,9 +276,41 @@ setInterval(() => {
   if (line) paintLiveStatus(line, live);
 }, 1000);
 
+// ---------- Cases à cocher des réponses ----------
+// Cocher une case change le texte de la réponse (gardé, synchronisé, copié tel quel). Rien n'est envoyé au clic : les
+// cases changées attendent dans conv.ticks, et Mia les apprend avec le message suivant (ticksNote).
+function enableTasks(body, conv, msg) {
+  for (const box of body.querySelectorAll('li.task > input[data-line]')) {
+    box.setAttribute('aria-label', box.nextElementSibling.textContent);
+    box.addEventListener('change', () => {
+      const index = conv.messages.indexOf(msg);
+      const line = +box.dataset.line;
+      const before = msg.text;
+      const next = index >= 0 && setTask(before, line, box.checked);
+      if (!next) { box.checked = !box.checked; return; }
+      msg.text = next.text;
+      // Cochée puis décochée avant l'envoi : plus rien à signaler.
+      const ticks = conv.ticks || [];
+      const others = ticks.filter((t) => t.index !== index || t.line !== line);
+      conv.ticks = others.length < ticks.length ? others : [...ticks, { index, line, label: next.label, done: box.checked }];
+      tickConversation(conv.id, { index, before, after: msg.text, ticks: conv.ticks }).catch((e) => showBanner(`Case non enregistrée : ${e.message || e}`));
+    });
+  }
+}
+/** Cases changées depuis le dernier message, à joindre au suivant ('' si aucune) ; elles ne sont signalées qu'une fois. */
+function ticksNote(conv) {
+  const ticks = conv.ticks || [];
+  delete conv.ticks;
+  if (!ticks.length) return '';
+  return `[Cases que l'utilisateur a changées dans tes réponses depuis son dernier message ; pour information, n'agis dessus que s'il le demande]\n${ticks.map((t) => `- [${t.done ? 'x' : ' '}] ${t.label}`).join('\n')}`;
+}
+
 function assistantNode(msg, { streaming = false } = {}) {
   const body = el('div', { className: `body${streaming ? ' cursor' : ''}` });
-  body.innerHTML = renderMarkdown(msg.text || '');
+  // Cases actives une fois la réponse terminée et gardée (ni en cours d'écriture, ni message d'erreur).
+  const tasks = !streaming && state.conv.messages.includes(msg);
+  body.innerHTML = renderMarkdown(msg.text || '', { tasks });
+  if (tasks) enableTasks(body, state.conv, msg);
   const node = el('div', { className: `msg assistant${msg.error ? ' error' : ''}${streaming ? ' live' : ''}` });
   const steps = stepNodes(msg);
   if (steps.length === 1) node.append(el('div', { className: 'steps' }, ...steps));
@@ -1286,7 +1318,7 @@ async function send(raw, { onQueued, meta } = {}) {
     console.warn('Contexte indisponible', e);
   }
   const request = skill ? [skillPrompt(skill, state.settings), rest].filter(Boolean).join('\n\n') : rest;
-  const full = [ctx.blocks, request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
+  const full = [ctx.blocks, ticksNote(conv), request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
   const images = state.attachments.filter((a) => a.kind === 'image').map((a) => a.dataUrl);
   // Tableau blanc Confluence : les auteurs des post-it ne se lisent que sur l'image.
   if (!images.length && tab?.active && boardCapture(state.settings, tab.url)) {
@@ -1761,7 +1793,9 @@ async function followUpPrecisions(conv, { stopped = false } = {}) {
     if (state.conv === conv) { input.value = [texts.join('\n'), input.value.trim()].filter(Boolean).join('\n'); autosize(); renderConversation(); }
     return;
   }
-  conv.messages.push({ role: 'user', text: texts.join('\n') });
+  const text = texts.join('\n');
+  const ticks = ticksNote(conv);
+  conv.messages.push({ role: 'user', text, ...(ticks ? { api: `${ticks}\n\n${text}` } : {}) });
   await complete(conv);
 }
 
@@ -2294,6 +2328,8 @@ async function regenerate() {
   if (!last) return;
   // Après une erreur, le dernier message est celui de l'utilisateur : on relance simplement.
   if (last.role === 'assistant') conv.messages.pop();
+  // Les cases de la réponse remplacée n'ont plus rien à signaler.
+  if (conv.ticks) conv.ticks = conv.ticks.filter((t) => t.index < conv.messages.length);
   await complete(conv);
 }
 

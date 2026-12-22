@@ -196,6 +196,11 @@ la saisie, rien n'est encore envoyé : citez-en d'autres, écrivez vos correctio
 quand il y a plusieurs passages), puis envoyez. Mia reçoit votre texte suivi des passages numérotés et de ce
 qu'il faut en faire. Désactivable dans Réglages → Personnalisation.
 
+**Cocher les cases d'une réponse** : une liste de contrôle ou des étapes données par Mia se cochent dans la
+conversation. L'état est gardé avec elle (et synchronisé), repris par **Copier**, et rien n'est envoyé au clic : Mia
+apprend ce que vous avez coché ou décoché avec votre message suivant (« que me reste-t-il ? »). Demandez « fais-m'en une
+liste à cocher » pour en obtenir une. Ces cases sont propres à la réponse : cocher une tâche ne la termine pas dans la to-do.
+
 **Dicter** : le micro de la barre de saisie transcrit ce que vous dites avec le moteur de transcription de Mia
 (local par défaut : le son ne quitte pas l'ordinateur, voir *Transcription locale*). Le texte s'insère au fil
 de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez.
