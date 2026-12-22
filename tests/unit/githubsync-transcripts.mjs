@@ -159,4 +159,16 @@ const D = device({ settings: github(), recSettings: { nicknames: 'Alice Lebois =
 globalThis.chrome = D;
 await githubSync();
 ok('   premier ordinateur déjà rempli : dépôt prioritaire en cas de désaccord, personnes réunies:', dir(D) === 'Alice Lebois = Ali\nNouveau Venu = Nouveau\nZoé Martin = Zoé');
+// Consommation en tokens (lib/tokenlog.js) : un fichier par mois et par ordinateur, chacun gardant les siens.
+const { recordUsage } = await import('../../lib/tokenlog.js');
+const spend = (input) => recordUsage({ use: 'chat', engine: 'custom', model: 'm', usage: { input, output: 0 } });
+const usageFiles = () => Object.keys(trees[commits[refs.main].tree]).filter((p) => p.startsWith('usage/'));
+const received = (d) => (d.store.tokenUsageOthers || []).flatMap((x) => Object.values(x.rows)).reduce((n, c) => n + c.in, 0);
+globalThis.chrome = A; await spend(100); await githubSync();
+globalThis.chrome = B; await spend(30); await githubSync();
+globalThis.chrome = A; await spend(5); await githubSync();
+globalThis.chrome = B; await githubSync();
+ok('consommation : un fichier par ordinateur, chacun voit celle de l\'autre:', usageFiles().length === 2 && received(A) === 30 && received(B) === 105 && !('usage' in A.store));
+calls = []; await githubSync();
+ok('   rien de neuf : aucun commit:', !calls.some((c) => c.startsWith('POST /git/commits')));
 console.log(process.exitCode ? 'ECHEC' : 'OK');

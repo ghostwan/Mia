@@ -16,6 +16,18 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
+    version: 'next',
+    tagline: 'Où partent vos tokens, et comment en dépenser moins.',
+    items: [
+      {
+        icon: 'scale', art: 'tokens', tint: '#257de0', size: 'hero',
+        title: 'Votre consommation, jour après jour',
+        text: 'Par jour, mois ou trimestre : quelle fonction, quel modèle et quelle conversation consomment, ce que le modèle relit à chaque appel, et des pistes concrètes pour réduire. Des nombres seulement, jamais le contenu de vos échanges.',
+        settings: 'perso/usage-history',
+      },
+    ],
+  },
+  {
     version: '2.2.0',
     tagline: 'Des skills qu’on lit et qu’on écrit d’un coup d’œil, une couleur par conversation, la transparence sur ce que Mia envoie au modèle, et Mia dans Firefox.',
     items: [

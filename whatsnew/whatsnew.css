@@ -183,3 +183,10 @@ main { position: relative; max-width: 1040px; margin: 0 auto; padding: 8px 24px 
 .foot a:hover { text-decoration: underline; }
 .optout { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+/* Consommation : colonnes empilées. */
+.columns { display: flex; align-items: flex-end; justify-content: space-between; height: 104px; margin: 10px 0; border-bottom: 1px solid var(--line); }
+.column { display: flex; flex-direction: column-reverse; gap: 2px; width: 20px; transform-origin: bottom; animation: column .5s both cubic-bezier(.2, .8, .3, 1); }
+.column i { display: block; background: #257de0; } .column i:nth-child(2) { background: #f47230; } .column i:nth-child(3) { background: #00b894; }
+.column i:last-child { border-radius: 4px 4px 0 0; }
+@keyframes column { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .column { animation: none; } }

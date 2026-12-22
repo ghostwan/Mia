@@ -125,7 +125,7 @@ $('check').addEventListener('click', async () => {
   try {
     settings = await getSettings();
     if (settings.provider === 'copilot-cli') {
-      const { info, engineVersion } = await acpOneShot({ ...cliOptions(settings), messages: [{ role: 'user', content: 'Réponds uniquement : OK' }] });
+      const { info, engineVersion } = await acpOneShot({ ...cliOptions(settings), messages: [{ role: 'user', content: 'Réponds uniquement : OK' }], meter: { use: 'test' } });
       out.textContent = `✓ ${agentLabel(info, engineVersion, settings.copilotCli?.engine)} répond`;
     } else {
       const models = await listModels({ refresh: true });

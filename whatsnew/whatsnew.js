@@ -14,6 +14,8 @@ const styled = (node, style) => { node.style.cssText = style; return node; };
 
 /** Vignettes : maquettes simplifiées de l'interface, sans image à maintenir. */
 const ART = {
+  tokens: () => div('mock', el('strong', { textContent: 'Tokens par jour' }), div('columns', ...[[30, 14, 10], [44, 20, 0], [26, 10, 16], [58, 24, 12], [36, 12, 8], [22, 16, 0], [48, 18, 14]]
+    .map((c, i) => styled(div('column', ...c.map((h) => styled(el('i'), `height:${h}px`))), `animation-delay:${0.1 + i * 0.07}s`))), span('pill', 'Pour réduire : compacter')),
   request: () => div('mock', div('line'), styled(div('line'), 'width:72%'), span('pill', '2,4 k tokens'),
     div('bars', ...[['Consignes', 38], ['Page jointe', 92], ['Historique', 55], ['Outils', 70], ['Lu en cache', 46]]
       .flatMap(([label, w], i) => [span('', label), styled(span('bar'), `width:${w}%;animation-delay:${0.3 + i * 0.12}s`)]))),

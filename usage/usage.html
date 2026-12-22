@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mia — consommation</title>
+  <link rel="icon" href="../icons/icon48.png">
+  <link rel="stylesheet" href="../dashboard/dashboard.css">
+  <link rel="stylesheet" href="usage.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand"><span class="logo">✦</span>Mia <small>consommation</small></span>
+    <span class="spacer"></span>
+    <button id="open-settings" class="ghost small icon-only" title="Réglages de l’historique" aria-label="Réglages de l’historique"></button>
+  </header>
+
+  <main>
+    <p id="off" class="note" hidden>L’historique est arrêté : les nouveaux échanges ne sont pas comptés. Il se réactive dans Réglages → Personnalisation.</p>
+
+    <div class="filters">
+      <div id="units" class="seg-ctl" role="group" aria-label="Affichage"></div>
+      <select id="scope" aria-label="Postes comptés" hidden>
+        <option value="all">Tous les postes</option>
+        <option value="own">Ce poste</option>
+      </select>
+    </div>
+
+    <p id="empty" class="card muted" hidden>Rien de compté pour l’instant. Chaque échange avec Mia s’ajoutera ici : posez une question dans le chat, puis revenez.</p>
+
+    <div id="content">
+      <section class="card">
+        <div class="chart-head">
+          <h2 id="chart-title">Tokens</h2>
+          <button id="whole" class="ghost small" hidden>Toute la période</button>
+        </div>
+        <div id="legend" class="legend"></div>
+        <div id="chart" class="chart"></div>
+        <details class="as-table"><summary>Voir en tableau</summary><div id="table"></div></details>
+      </section>
+
+      <h1 id="period"></h1>
+      <section id="tiles" class="tiles"></section>
+      <p id="estimated" class="muted small" hidden></p>
+
+      <section id="tips-card" class="card"><h2>Pour réduire</h2><ul id="tips" class="tips"></ul></section>
+
+      <div class="cols">
+        <section class="card"><h2>Ce qui consomme</h2><ul id="by-use" class="bars"></ul></section>
+        <section class="card"><h2>Ce que le modèle lit</h2><ul id="by-part" class="bars"></ul><p class="muted small">Répartition estimée d’après la taille des textes.</p></section>
+        <section class="card"><h2>Modèles</h2><ul id="by-model" class="bars"></ul></section>
+        <section class="card"><h2>Conversations les plus gourmandes</h2><ul id="by-conv" class="bars"></ul></section>
+      </div>
+    </div>
+  </main>
+  <div id="tip" class="tooltip" role="status" hidden></div>
+  <script type="module" src="usage.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>

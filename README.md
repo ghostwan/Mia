@@ -58,6 +58,10 @@ dans Réglages → Personnalisation.
 Demandez « fais-moi une page avec… » : Mia crée une page web autonome (liste à cocher, tableau comparatif,
 tableau de bord), rangée dans « Mes pages », que vous pouvez faire retoucher, télécharger ou partager.
 
+### Suivre sa consommation
+La page « Consommation » montre vos tokens par jour, mois ou trimestre : quelle fonction, quel modèle et quelle
+conversation consomment, ce que le modèle relit à chaque appel, et des pistes pour réduire.
+
 ### Partager avec son équipe ou ses amis
 Skills, pages et apps se partagent dans des **catalogues** : des dépôts GitHub ou GitLab, d'entreprise ou
 perso. « Partager » (avec descriptif et captures) ouvre une pull request ; chaque élément a sa fiche ; le catalogue filtre par métier et par tag, installe en un clic et propose

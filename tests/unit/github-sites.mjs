@@ -7,7 +7,7 @@ const pages = [{ id: 'p1', title: 'Émissions', html: '<h1>x</h1>', createdAt: 1
 const files = toFiles({ pages, conversations: [], todos: [], sprints: [], meetings: [] });
 assert.ok(files['pages/p1.json']);
 assert.ok(!Object.keys(files).some((p) => p.startsWith('sites/')));
-assert.ok(/conversations\|pages\|sprints\|meetings\|crs\|topics\|people\|sites\)/.test(src), 'sites/ reste géré : ses fichiers sont supprimés');
+assert.ok(/conversations\|pages\|sprints\|meetings\|crs\|topics\|people\|usage\|sites\)/.test(src), 'sites/ reste géré : ses fichiers sont supprimés');
 console.log('sites/ plus écrit, retiré du dépôt:', true);
 assert.equal(fromFiles({ ...files, 'sites/a.html': '<p>x</p>' }).pages.length, 1);
 console.log('sites/ jamais relu:', true);

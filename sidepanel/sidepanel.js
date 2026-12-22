@@ -31,6 +31,7 @@ import { publishedUrl, meetingAttachment } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
 import { captureFullPage } from '../lib/fullshot.js';
+import { messageParts, contextTokens } from '../lib/tokenlog.js';
 import { saveRequestLog, getRequestLog, apiMessages, toolList, clipLog, contentText } from '../lib/requestlog.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1197,7 +1198,7 @@ async function compactConversation(conv, skill, focus) {
   try {
     await state.providerReady?.catch(() => {});
     const turn = await chatTurn({
-      model: turnModel(conv) || undefined, signal, tools: [],
+      model: turnModel(conv) || undefined, signal, tools: [], meter: { use: 'compact', conv: conv.id },
       messages: [{ role: 'user', content: request }],
       onDelta: (_, text) => { msg.text = text; renderLive(conv); },
     });
@@ -1279,6 +1280,14 @@ const convModel = (conv) => (conv?.modelProvider && conv.modelProvider === state
 /** Modèle d'un échange : celui de la fonction (`task`), sinon celui de la conversation, sinon le sélecteur du chat. */
 const turnModel = (conv, task) => (task && taskModel(state.settings, task)) || (convModel(conv) ?? ($('model').value || ''));
 
+/** Fonction à laquelle imputer un échange dans l'historique de consommation : comptes rendus, skill de la question, chat. */
+function usageOf(conv) {
+  const asked = conv.messages.findLast((m) => m.role === 'user' && !m.precision);
+  if (asked?.crMeeting) return 'cr';
+  const { skill } = parseSkill(asked?.text || '');
+  return skill ? (skill.id === 'todo' ? 'todo' : `skill:${skill.id}`) : 'chat';
+}
+
 /** Sélecteur du chat : le modèle de la conversation affichée si elle a le sien, sinon celui du chat. */
 function syncModelPicker() {
   const select = $('model');
@@ -1338,12 +1347,13 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
       ...modelMessages(conv).map((m) => ({ role: m.role, content: m.api ?? m.text })),
     ];
     const viaCli = settings.provider === 'copilot-cli';
+    const meter = { use: usageOf(conv), conv: conv.id, ctx: contextTokens(modelMessages(conv)) };
     // Copie de la requête (réglage expérimental) : les tableaux sont lus à la fin, outils et résultats compris.
     if (settings.experimental?.requestView && !viaCli) sentLog = () => ({ kind: 'api', provider: settings.provider, model: model || '', messages: apiMessages(messages), tools: toolList(tools) });
     if (viaCli) {
       // CLI Copilot : c'est elle qui enchaîne les appels d'outils, Mia les exécute à sa demande.
       latest = await completeWithCopilotCli({
-        conv, msg, system, toolkit, signal, paint, model,
+        conv, msg, system, toolkit, signal, paint, model, meter,
         onText: (text) => { latest = text; if (!scheduled) { scheduled = true; requestAnimationFrame(paint); } },
       });
     }
@@ -1356,6 +1366,7 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
         signal,
         messages,
         tools,
+        meter,
         // Au dernier tour, on impose une réponse plutôt qu'une recherche de plus.
         toolChoice: step === MAX_STEPS - 1 ? 'none' : undefined,
         initiator: step ? 'agent' : 'user',
@@ -1529,17 +1540,17 @@ async function getAcp(model) {
   return opening;
 }
 
-async function completeWithCopilotCli({ conv, msg, system, toolkit, signal, onText, paint, model = '', retried = false }) {
+async function completeWithCopilotCli({ conv, msg, system, toolkit, signal, onText, paint, model = '', retried = false, meter }) {
   const cli = cliName(state.settings);
   const status = (text) => { msg.status = text; paint(); };
   status(`Démarrage de ${cli}…`);
   const client = await getAcp(model);
   if (client.fresh) { client.fresh = false; addStep(msg, `Lancement de ${cli}`, { tech: true, detail: asJson(await acpOptions(model)) }); }
   client.busy++;
-  try { return await cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status }); } finally { client.busy--; }
+  try { return await cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status, meter }); } finally { client.busy--; }
 }
 
-async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status }) {
+async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status, meter }) {
   client.setTools(toolkit.defs);
   // Jauge : part estimée des consignes et des outils de Mia ; coût de la requête (multiplicateur du modèle).
   conv.ctxParts = { system: estimateTokens(String(system || '').length), tools: estimateTokens(JSON.stringify(toolkit.defs).length) };
@@ -1671,6 +1682,8 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   }
   const { text, stopReason, usage } = await client.prompt(sessionId, toAcpBlocks(last.content, prefix), {
     signal: ctl.signal,
+    // Toute la conversation est dans le contexte de la session, même si seul le dernier message part.
+    meter: { ...meter, model: model || conv.cliModel || '', parts: messageParts([{ role: 'system', content: system }, ...history], toolkit.defs, meter?.ctx) },
     // Après l'annulation pour relance, la CLI répond « Info: Operation cancelled by user » : rien à montrer.
     onText: (t) => { if (late) return; quietSince = Date.now(); if (msg.status) msg.status = ''; onText(t); },
     // Ce que fait la CLI elle-même (connecteurs MCP, lecture, web, commandes), traduit en étapes.
@@ -1739,7 +1752,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     addStep(msg, `Connecteurs GitHub pas encore chargés : relance de ${cli}`, { tech: true });
     onText('');
     closeAcp(client);
-    return completeWithCopilotCli({ conv, msg, system, toolkit, signal, onText, paint, model, retried: true });
+    return completeWithCopilotCli({ conv, msg, system, toolkit, signal, onText, paint, model, retried: true, meter });
   }
   if (signal.aborted) throw new DOMException('Interrompu', 'AbortError');
   if (stopReason === 'refusal') throw new Error('Copilot a décliné cette demande.');
@@ -1810,6 +1823,8 @@ async function fillMeterPop({ refresh = false } = {}) {
   const compact = el('button', { className: 'primary', textContent: 'Compacter la conversation', title: 'Résume la conversation : les échanges restent lisibles, le modèle repart du résumé.' });
   compact.addEventListener('click', () => { pop.hidden = true; compactConversation(conv, compactSkill, ''); });
   const canCompact = !conv.abort && !conv.live && modelMessages(conv).some((m) => !m.compact && !m.error);
+  const history = el('button', { textContent: 'Historique', title: 'Consommation en tokens par jour, mois ou trimestre : ce qui consomme, et comment réduire' });
+  history.addEventListener('click', () => { pop.hidden = true; openPage(chrome.runtime.getURL('usage/usage.html')); });
   // CLI : contexte exact, découpé (consignes et outils de Mia estimés, le reste est la conversation et ce qu'ajoute la CLI).
   const parts = u.exact && conv.ctxParts ? [
     ['Consignes de Mia', Math.min(conv.ctxParts.system, u.used), 'sys'],
@@ -1825,7 +1840,7 @@ async function fillMeterPop({ refresh = false } = {}) {
     el('h4', { textContent: `Contexte de la conversation : ${pct(u.ratio)}` }), parts.length ? seg(parts) : bar(u.ratio),
     el('div', { className: 'sub', textContent: u.exact ? `${fmtNb(u.used)} tokens sur ${fmtNb(u.window)}, annoncés par ${cliName(state.settings)}.` : `${u.estimated ? 'Environ ' : ''}${fmtNb(u.used)} tokens sur ${fmtNb(u.window)}${u.estimated ? ' (estimation : le fournisseur ne donne pas le compte exact)' : ''}. Fenêtre supposée du modèle.` }),
     ...(parts.length ? [legend(parts)] : []),
-    ...(canCompact ? [el('div', { className: 'row' }, compact)] : []));
+    el('div', { className: 'row' }, ...(canCompact ? [compact] : []), history));
   // Tokens et requêtes premium de la conversation (rapportés par le fournisseur).
   const done = [...conv.messages, ...(conv.live ? [conv.live] : [])].filter((m) => m.role === 'assistant');
   const sum = (k) => done.reduce((n, m) => n + (m.tokens?.[k] || 0), 0);

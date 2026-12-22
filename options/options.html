@@ -575,6 +575,9 @@
         <label>Requêtes premium incluses par mois <input id="usage-allowance" type="number" min="1" step="1">
           <span class="hint">Selon votre forfait Copilot : 300 pour Pro et Business, 1 000 pour Enterprise, 1 500 pour Pro+ (à vérifier dans vos réglages Copilot).</span></label>
       </div>
+      <label class="check"><input id="usage-history" type="checkbox"> Garder l’historique de la consommation en tokens
+        <span class="hint">Chaque appel au modèle est compté par jour, fonction, modèle et conversation : la page « Consommation » montre ce qui consomme et comment réduire. Des nombres seulement, jamais le contenu des échanges. Synchronisé avec votre dépôt si la synchronisation est active. Décoché : plus rien n’est compté, l’historique déjà là est gardé.</span></label>
+      <div class="sub-opts"><a href="#" data-open="usage-page">Voir ma consommation ↗</a></div>
       <label class="check"><input id="reply-tokens" type="checkbox"> Afficher les tokens consommés sous chaque réponse
         <span class="hint">Total des tokens d’entrée et de sortie de l’échange, appels d’outils compris ; le détail s’affiche au survol. Rien ne s’affiche si le modèle ne les communique pas (la CLI Copilot ne le fait pas toujours).</span></label>
       <label class="check"><input type="checkbox" id="exp-request-view"> Voir ce que Mia a envoyé au modèle <span class="badge">Expérimental</span>

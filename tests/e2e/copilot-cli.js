@@ -60,6 +60,9 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
       console.log('   requête CLI gardée:', logs.length === 1 && l.kind === 'cli' && l.newSession === true && l.messages?.[0]?.role === 'system' && l.messages.at(-1).text.includes('Combien ai-je') && l.tools?.length > 0, '| bouton:', !!(await panel.$('.msg.assistant .sent-view'))); }
     console.log('1.', await panel.$eval('.msg.assistant .body', (e) => e.textContent), '| étapes:', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)));
     { const c = (await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.local.get('conversations'))).conversations; const r = c.flatMap((x) => x.messages).filter((m) => m.role === 'assistant').pop(); console.log('   tokens CLI enregistrés:', r?.tokens?.input === 2000 && r?.tokens?.output === 150, '| cache et réflexion', r?.tokens?.cached === 1500 && r?.tokens?.thought === 40, '| requête premium', r?.premium === 1); }
+    { const all = await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.local.get(null)); const rows = Object.entries(all).filter(([k]) => k.startsWith('tokenUsage-')).flatMap(([, m]) => Object.entries(m.rows)); const c = rows[0]?.[1] || {};
+      const ok = rows.length === 1 && /\|chat\|copilot\|/.test(rows[0][0]) && c.in === 2000 && c.out === 150 && c.hit === 1500 && c.prem === 1 && c.agent > 0 && c.tools > 0 && c.sys > 0;
+      console.log('   historique de consommation CLI:', ok, ok ? '' : JSON.stringify(rows)); if (!ok) process.exitCode = 1; }
     // Jauge : contexte exact de la CLI, découpé, tokens et requêtes premium de la conversation.
     await ctx.serviceWorkers()[0].evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, usage: { meter: true } } }); });
     await panel.waitForSelector('#ctx-meter', { state: 'visible' });

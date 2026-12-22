@@ -149,14 +149,14 @@ $('test').addEventListener('click', async () => {
   out.textContent = 'Test en cours…';
   try {
     if (settings.provider === 'copilot-cli') {
-      const { text, info, engineVersion } = await acpOneShot({ ...cliOptions(settings), messages: [{ role: 'user', content: 'Réponds uniquement : OK' }] });
+      const { text, info, engineVersion } = await acpOneShot({ ...cliOptions(settings), messages: [{ role: 'user', content: 'Réponds uniquement : OK' }], meter: { use: 'test' } });
       out.textContent = `✓ ${agentLabel(info, engineVersion, settings.copilotCli?.engine)} répond « ${text.trim().slice(0, 40)} »`;
       return;
     }
     const models = await listModels({ refresh: true });
     const wanted = settings.model[settings.provider];
     const model = models.some((m) => m.id === wanted) ? wanted : models[0]?.id || wanted;
-    const reply = await chatStream({ model, messages: [{ role: 'user', content: 'Réponds uniquement : OK' }] });
+    const reply = await chatStream({ model, messages: [{ role: 'user', content: 'Réponds uniquement : OK' }], meter: { use: 'test' } });
     out.textContent = `✓ ${models.length} modèle(s) disponibles — ${model} répond « ${reply.trim().slice(0, 40)} »`;
   } catch (e) {
     out.textContent = `✗ ${e.message}`;
@@ -168,6 +168,7 @@ $('test').addEventListener('click', async () => {
 const field = (id) => $(id).value.trim().replace(/\/+$/, '');
 const LINKS = {
   'gh-token-new': () => 'https://github.com/settings/personal-access-tokens/new',
+  'usage-page': () => chrome.runtime.getURL('usage/usage.html'),
   'topics-page': () => chrome.runtime.getURL('topics/topics.html'),
   'usage-token-new': () => 'https://github.com/settings/personal-access-tokens/new',
   'entra-apps': () => 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
@@ -312,7 +313,7 @@ async function refreshGithubSync(message) {
   sizeBox.hidden = !(st.size && st.repo === gh.repo);
   if (!sizeBox.hidden) {
     const mo = (n) => (n < 1e5 ? `${Math.max(1, Math.round(n / 1e3))} Ko` : `${(n / 1e6).toFixed(1).replace('.', ',')} Mo`);
-    const names = { conversations: 'chats', meetings: 'transcriptions', pages: 'pages', crs: 'comptes rendus', topics: 'sujets', apps: 'applications', skills: 'skills', autres: 'réglages' };
+    const names = { conversations: 'chats', meetings: 'transcriptions', pages: 'pages', crs: 'comptes rendus', topics: 'sujets', apps: 'applications', skills: 'skills', usage: 'consommation', autres: 'réglages' };
     const parts = Object.entries(st.size.groups).filter(([, n]) => n >= 1e3).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${names[g] || g} ${mo(n)}`);
     const repo = st.size.repoKb ? ` · dépôt GitHub avec historique : ${mo(st.size.repoKb * 1024)}` : '';
     sizeBox.textContent = `Taille des données de Mia dans le dépôt : ${mo(st.size.total)} (${parts.join(', ') || 'vide'})${repo}`;
@@ -764,8 +765,10 @@ $('catalog-add').addEventListener('click', async () => {
 function paintUsage() {
   $('usage-meter').checked = !!settings.usage?.meter;
   $('usage-detail').hidden = !settings.usage?.meter;
+  $('usage-history').checked = settings.usage?.history !== false;
 }
 $('usage-meter').addEventListener('change', async (e) => { settings = await saveSettings({ usage: { meter: e.target.checked } }); paintUsage(); });
+$('usage-history').addEventListener('change', async (e) => { settings = await saveSettings({ usage: { history: e.target.checked } }); });
 // Jeton changé : la consommation en cache est relue.
 $('usage-token').addEventListener('change', () => chrome.storage.local.remove('copilotQuota'));
 

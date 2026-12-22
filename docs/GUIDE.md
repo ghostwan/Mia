@@ -229,6 +229,23 @@ la commande `/usage` de Claude Code, dans une session à part (aucun appel au mo
 relue au plus toutes les 5 minutes (« Actualiser » pour forcer). Avec l'API Claude ou les autres fournisseurs, le détail
 indique qu'aucune API ne donne cette consommation.
 
+**Consommation en tokens** (active par défaut) : la page « Consommation » garde l'historique de tous les appels au
+modèle, tâches de fond comprises. Elle s'ouvre par **Voir ma consommation** (Réglages → Personnalisation) ou par le bouton
+**Historique** de la jauge de contexte.
+- **Affichage** : par **jour** (30 derniers), par **mois** (12) ou par **trimestre** (8). Un clic sur une colonne fait porter
+  tout ce qui suit sur cette période ; « Toute la période » revient à l'ensemble. Avec la synchronisation, tous vos postes
+  sont réunis, ou celui-ci seulement.
+- **Ce qui consomme** : chat, chaque skill, comptes rendus, to-do, tâches de fond (routines, pages surveillées, sujets,
+  agenda), traduction… ; puis les modèles et les conversations les plus gourmandes (un clic les ouvre).
+- **Ce que le modèle lit** : consignes et mémoire, outils de Mia, messages, pages et pièces jointes, résultats d'outils, et
+  avec un agent local ce qu'il ajoute lui-même (consignes, connecteurs). Répartition estimée d'après la taille des textes.
+- **Pour réduire** : au plus trois pistes, du plus gros enjeu au plus petit (services ou connecteurs à couper, conversation à
+  compacter, modèle plus léger pour une fonction, tâches de fond à espacer, modèle Copilot à fort multiplicateur).
+Le total est celui que rapporte le fournisseur ; s'il ne donne rien, il est estimé et la page le dit. Avec la CLI Copilot,
+les **requêtes premium** (ce que Copilot facture) sont comptées aussi, d'après le multiplicateur du modèle. Seuls des
+nombres sont gardés (36 mois), jamais le contenu des échanges. L'historique commence à l'installation de cette version ; la
+case **Garder l'historique de la consommation en tokens** arrête le comptage sans effacer l'existant.
+
 **Suivre ce que fait Mia.** Pendant une réponse, une ligne d'état dit ce qui se passe, avec le temps écoulé (« Démarrage de Copilot CLI… »,
 « Ouverture d'une session (chargement des connecteurs)… », « Demande envoyée, en attente de sa réponse… »,
 « Copilot CLI : Accès web : … »), et chaque action apparaît en étape : outils de Mia, mais aussi ce que la CLI
@@ -1533,6 +1550,8 @@ lib/gitlab.js          GitLab en lecture : recherche dans le code, fichiers, mer
 lib/analytics.js       BigQuery par l'onglet de la console, Datadog (clés ou onglet)
 lib/watch.js           surveiller une page : relevés, comparaison, résumé du changement
 lib/routines.js        routines planifiées : échéances, exécution en lecture seule, conversation et modèles
+lib/tokenlog.js        historique de consommation en tokens (compteurs, périodes, pistes d'économie)
+usage/                 page « Consommation »
 lib/providers.js       Claude (Messages API), GitHub Models, compatible OpenAI ; CLI Copilot / Claude Code par lib/acp.js
 lib/endpoints.js       préréglages du fournisseur compatible OpenAI (services gratuits, tri des modèles)
 lib/context.js         extraction des onglets, transcription YouTube, historique

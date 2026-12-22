@@ -351,7 +351,7 @@ async function translatePage(tabId) {
   if (!s.experimental?.pageTranslate) return { error: 'Traduction de la page désactivée dans les réglages' };
   const lang = (s.translate?.lang || '').trim() || DEFAULT_LANG;
   try {
-    return await translateTab(tabId, lang, ({ messages, signal }) => chatStream({ messages, signal, onDelta: () => {} }));
+    return await translateTab(tabId, lang, ({ messages, signal }) => chatStream({ messages, signal, onDelta: () => {}, meter: { use: 'translate' } }));
   } catch (e) {
     const error = /Cannot access|cannot be scripted|chrome:\/\/|extensions gallery/i.test(e.message) ? 'Chrome ne permet pas de modifier cette page' : e.message;
     chrome.notifications.create({ type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Traduction impossible', message: error });
@@ -422,7 +422,7 @@ chrome.runtime.onConnect.addListener((port) => {
       const settings = await getSettings();
       const system = await buildSystemPrompt({ ...settings, memoryEnabled: false });
       await chatStream({
-        signal: abort.signal,
+        signal: abort.signal, meter: { use: 'inline' },
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: `<selection>\n${text.slice(0, 20000)}\n</selection>\n\n${instruction}` },
