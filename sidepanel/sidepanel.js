@@ -1595,7 +1595,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
   try {
     // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
-    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv });
+    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv) });
     const selfDir = selfImproveDir(settings, await devMode);
     const system = await buildSystemPrompt(settings, {
       selfImprove: selfImprovePrompt(selfDir),
@@ -1674,7 +1674,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
         const approved = await askConfirmation(conv, msg, c.confirm, c.args, signal);
         if (signal.aborted) break;
         if (!approved) {
-          results[i] = "Annulé par l'utilisateur : rien n'a été créé. Ne réessaie pas ; demande-lui ce qu'il souhaite modifier.";
+          results[i] = c.confirm.refused || "Annulé par l'utilisateur : rien n'a été créé. Ne réessaie pas ; demande-lui ce qu'il souhaite modifier.";
           continue;
         }
         const step = addStep(msg, `${await toolkit.label(c.name, approved)}${msg.trustedRun ? ` (autorisé : ${msg.trustedRun})` : ''}`, { detail: `${c.name} ${asJson(approved)}`, state: 'run' });
@@ -1884,7 +1884,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
         status(`${cli} continue…`);
         return "Expiré : rien n'a été écrit.";
       }
-      if (!finalArgs) return "Annulé par l'utilisateur : rien n'a été créé. Ne réessaie pas ; demande-lui ce qu'il souhaite modifier.";
+      if (!finalArgs) return confirm.refused || "Annulé par l'utilisateur : rien n'a été créé. Ne réessaie pas ; demande-lui ce qu'il souhaite modifier.";
     }
     const step = addStep(msg, `${await toolkit.label(name, finalArgs)}${msg.trustedRun ? ` (autorisé : ${msg.trustedRun})` : ''}`, { detail: `${name} ${asJson(finalArgs)}`, state: 'run' });
     delete msg.trustedRun;
@@ -2225,10 +2225,19 @@ document.addEventListener('click', (e) => { if (!e.composedPath().some((n) => n.
 
 // ---------- Confiance pour la conversation (actions dans les pages, outils de l'agent local) ----------
 // Conversation → clés de confiance (domaine où les clics passent sans validation, ou « cli:<outil> » pour un outil de
-// la CLI autorisé) et leur pastille. En mémoire seulement : la confiance s'arrête avec la conversation, la fermeture
+// la CLI autorisé, ou « acces:<site> ») et leur pastille. En mémoire seulement : la confiance s'arrête avec la conversation, la fermeture
 // du panneau ou d'un clic sur la pastille.
 const trustedSites = new Map();
 const trusts = (conv, key) => !!key && !!trustedSites.get(conv?.id)?.has(key);
+/** Sites accordés par une carte « Laisser Mia accéder à… » (lib/access.js) : clé « acces:<site> », même pastille. */
+const siteAccess = (conv) => ({
+  has: (host) => trusts(conv, `acces:${host}`),
+  grant: (host) => {
+    if (!trustedSites.has(conv.id)) trustedSites.set(conv.id, new Map());
+    trustedSites.get(conv.id).set(`acces:${host}`, { chip: `Accès à ${host}`, title: `Mia peut utiliser ${host} avec votre session, pour cette conversation` });
+    renderTrust();
+  },
+});
 // Une autorisation : sa pastille. Plusieurs : une seule pastille « N autorisations » qui déplie leur liste
 // (une ligne chacune, avec sa croix, et « Tout retirer »), pour ne pas envahir la zone de saisie.
 let trustOpen = false;
@@ -2286,13 +2295,14 @@ function askConfirmation(conv, msg, confirm, args, signal) {
     // Icône de la conversation : l'atelier (dessin, aperçu, Adopter) tient lieu de champs et de boutons.
     const studio = confirm.icon && iconStudio(conv, { text: args.description, start: true, tab: confirm.tab, current: confirm.current, site: !!args.site, done: (r) => finish(r && { ...args, ...r }) });
     const ok = el('button', { className: 'primary', textContent: confirm.action });
-    const cancel = el('button', { textContent: 'Annuler' });
+    const cancel = el('button', { textContent: confirm.cancel || 'Annuler' });
     // « Faire confiance » : autorise les clics suivants sur ce site sans carte, pour cette conversation.
     const trust = confirm.trust && el('button', { className: 'trust',
       textContent: confirm.trustButton || `${confirm.action} et faire confiance à ${confirm.trust}`,
       title: confirm.trustHint || 'Les prochains clics sur ce site, dans cette conversation, se feront sans validation' });
     const card = studio ? el('div', { className: 'confirm' }, el('strong', { textContent: confirm.title }), studio.node) : el('div', { className: 'confirm' },
       el('strong', { textContent: confirm.title }),
+      ...(confirm.why ? [el('p', { textContent: confirm.why })] : []), // raison donnée par le modèle, en entier
       el('p', { className: 'note', textContent: confirm.note || 'Rien n’est créé tant que vous n’avez pas validé. Vous pouvez corriger le brouillon.' }),
       ...inputs.map(([f, field]) => el('label', {}, f.label, field)),
       el('div', { className: 'confirm-bar' }, cancel, ...(trust ? [trust] : []), ok));
@@ -2319,6 +2329,7 @@ function askConfirmation(conv, msg, confirm, args, signal) {
     signal.addEventListener('abort', onAbort);
     msg.confirmNode = card;
     renderLive(conv);
+    if (state.conv === conv) card.scrollIntoView({ block: 'end' }); // carte haute : scrollToEnd ne la suit pas
   });
 }
 

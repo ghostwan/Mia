@@ -28,13 +28,20 @@ export const HIGHLIGHTS = [
       {
         icon: 'rocket', art: 'tabicons', tint: '#e8710a', size: 'half',
         title: 'L’icône que vous décrivez',
-        text: '« Une fusée qui décolle » : Mia la dessine, la relit et la corrige au besoin. Pour une conversation (menu ⋯), ou pour n’importe quel onglet (clic droit), sur tous vos ordinateurs.',
+        text: '« Une fusée qui décolle » : Mia la dessine, la relit et la corrige au besoin. Pour une conversation (menu ⋯), ou pour n’importe quel onglet (clic droit), sur tous vos ordinateurs. Et « renomme cet onglet Budget » suffit.',
       },
       {
         icon: 'scale', art: 'defmodel', tint: '#6d3df5', size: 'half',
         title: 'Un modèle par défaut',
         text: 'Celui des nouvelles conversations et des tâches de fond. Un gros modèle choisi pour une question difficile ne s’impose plus aux routines ni aux comptes rendus.',
         settings: 'model/task-model-default',
+      },
+      {
+        icon: 'plug', art: 'access', tint: '#6d3df5',
+        title: 'L’accès qui manque, proposé',
+        text: 'Un site à consulter avec votre session, un outil à activer : elle vous le propose dans le chat, avec la raison. Vous autorisez ou refusez, et chaque clic reste à valider.',
+        setting: { path: 'experimental.proposeAccess', experimental: true },
+        settings: 'perso/exp-propose-access',
       },
       {
         icon: 'refresh', art: 'reload', tint: '#0f9d76',
@@ -47,11 +54,6 @@ export const HIGHLIGHTS = [
         text: 'Une application locale gagne son raccourci à côté de la to-do et du tableau de bord.',
         setting: { path: 'experimental.apps', experimental: true },
         settings: 'services/exp-apps',
-      },
-      {
-        icon: 'pen', art: 'rename', tint: '#0b8a9e',
-        title: 'Renommer depuis le chat',
-        text: '« Appelle cette conversation Projet Lune », « renomme cet onglet Budget » : c’est fait, sur tous vos ordinateurs.',
       },
     ],
   },

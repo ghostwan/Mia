@@ -796,6 +796,7 @@ $('usage-token').addEventListener('change', () => chrome.storage.local.remove('c
 
 function paintLabs() {
   paintUsage();
+  $('exp-propose-access').checked = !!settings.experimental?.proposeAccess;
   $('exp-page-actions').checked = !!settings.experimental?.pageActions;
   $('exp-full-shot').checked = !!settings.experimental?.fullShot;
   $('exp-request-view').checked = !!settings.experimental?.requestView;
@@ -874,7 +875,7 @@ $('dash-weekdays').addEventListener('change', async (e) => { settings = await sa
 for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], ['dash-week', 'week'], ['dash-calendar', 'openCalendar'], ['dash-teams', 'openTeams']]) {
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { [key]: e.target.checked } }); });
 }
-for (const [id, key] of [['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+for (const [id, key] of [['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
   $(id).addEventListener('change', async (e) => {
     settings = await saveSettings({ experimental: { [key]: e.target.checked } });
     paintLabs();

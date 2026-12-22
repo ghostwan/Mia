@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Expérimental, « Proposer un site ou un outil qui lui manque » (Réglages → Personnalisation) : quand Mia n'a pas ce qu'il faut pour finir votre demande, elle vous le propose dans le chat au lieu de s'arrêter. Un site à consulter avec votre session (commande, réservation, outil interne…), une fonction de Mia à activer, un service à régler ou un connecteur MCP à installer : une carte dit quoi et pourquoi, vous autorisez ou refusez. L'accès à un site vaut pour la conversation, se retire d'un clic, et chaque clic de Mia y reste soumis à votre validation.
 - Cases à cocher dans les réponses : quand Mia vous donne des étapes ou des points à vérifier, cochez-les directement dans la conversation. Elles restent cochées, sur tous vos ordinateurs, et Mia en tient compte à votre message suivant (« que me reste-t-il ? »).
 - Applications locales : une app peut avoir son bouton de raccourci sur l'accueil de l'onglet Mia, à côté de la to-do et du tableau de bord. Cochez « Raccourci sur le chat du nouvel onglet » sous l'app (Réglages → Fonctions & services → Applications locales) ; un clic la démarre au besoin et l'ouvre, ou revient à son onglet.
 - Modèle par défaut (Réglages → Modèle → Modèle par fonction) : choisissez le modèle des nouvelles conversations et de toutes les fonctions qui n'ont pas le leur (routines, fiches de réunion, agenda, pages surveillées, traduction…). Le sélecteur du chat ne change alors que la conversation affichée : prendre un gros modèle pour une question difficile ne l'impose plus aux tâches de fond.
@@ -14,6 +15,7 @@
 - Recharger Mia (clic droit sur l'icône, ou « recharge-toi ») ne fait plus perdre vos onglets : conversations, to-do, tableau de bord… se rouvrent au même endroit, et une réponse en cours est gardée là où elle s'est arrêtée. Un onglet de chat fermé puis rouvert (⌘⇧T) retrouve aussi sa conversation.
 - Synchronisation : une application locale que vous venez de retoucher ne revient plus à sa version précédente quand deux synchronisations se suivent de près.
 - Catalogue à publication directe : après avoir publié votre version d'un skill, d'une page ou d'une app, elle est « À jour » ; Mia ne vous demande plus de résoudre un conflit avec votre propre publication.
+- Une carte de validation un peu haute s'affiche en entier dès son arrivée, boutons compris, sans avoir à faire défiler le chat.
 
 ## 2.2.0 — 21/12/2026
 - « Quoi de neuf » : après le passage à une nouvelle version, une page présente en grand tout ce qui est arrivé depuis la vôtre (une section par version, chiffres clés, illustrations) et permet d'activer sur place une fonction présentée, même expérimentale. Elle se revoit à tout moment, avec tout ce qui est arrivé depuis la 2.0, par le lien « Quoi de neuf » de l'onglet Mia (à côté de la version) ou de la page des nouveautés ; une case la désactive (aussi dans Réglages → Personnalisation).
