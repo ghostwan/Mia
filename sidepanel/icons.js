@@ -39,6 +39,7 @@ const PATHS = {
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3Z"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   scale: '<path d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0Zm14 0-2.5 6a3 3 0 0 0 5 0Z"/>',
+  timeline: '<path d="M6.5 3.5v17"/><circle cx="6.5" cy="7.5" r="2"/><circle cx="6.5" cy="16.5" r="2"/><path d="M11.5 7.5h9M11.5 16.5h9"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   palette: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7h2.1c2.1 0 3.8-1.6 3.8-3.8 0-4-3.8-7.2-8.5-7.2Z"/><circle cx="7.8" cy="11" r="1.1"/><circle cx="10.5" cy="7.3" r="1.1"/><circle cx="15" cy="7.6" r="1.1"/>',
   pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5Z"/><path d="m13.5 7 3 3"/>',
@@ -84,7 +85,7 @@ const PATHS = {
  * icons/pages/<nom>.svg, écrits par `node tests/tools/page-icons.mjs` (vérifiés par unit/page-icons.mjs).
  */
 export const PAGE_ICONS = {
-  todo: 'todo', dashboard: 'calendar', topics: 'topics', recorder: 'mic', pages: 'pages', catalog: 'catalog', usage: 'chart', options: 'settings',
+  todo: 'todo', dashboard: 'calendar', meetings: 'timeline', topics: 'topics', recorder: 'mic', pages: 'pages', catalog: 'catalog', usage: 'chart', options: 'settings',
 };
 
 /** Icône de chaque skill intégré (par identifiant) ; skills personnels ⚡ et skills du dépôt 📚 à part. */

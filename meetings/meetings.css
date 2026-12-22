@@ -1,0 +1,28 @@
+/* Fil des réunions : passées en haut, « Maintenant », puis à venir. Base commune : dashboard/dashboard.css. */
+main.line { max-width: 760px; gap: 12px; }
+.line-tools { display: flex; gap: 8px; position: sticky; top: 0; z-index: 3; padding: 8px 0; background: var(--bg); }
+.line-tools input { flex: 1; min-width: 0; font: inherit; color: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); outline: none; }
+.line-tools input:focus { border-color: var(--accent); }
+.top button, .line-tools button { white-space: nowrap; flex: none; }
+.more { align-self: center; }
+.lday h2 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); }
+.lday h2::first-letter { text-transform: uppercase; }
+.lday.today h2 { color: var(--accent); }
+.lrow { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; margin-bottom: 6px; padding: 10px 14px; border-radius: 12px; text-align: left; }
+.lrow:hover { border-color: var(--accent); filter: none; }
+.lrow .t { font-variant-numeric: tabular-nums; color: var(--muted); }
+.lrow .what { min-width: 0; }
+.lrow .s, .lrow .who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow .s { font-weight: 600; }
+.lrow .marks { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.lrow .marks .ico { width: 16px; height: 16px; }
+.lrow .marks .on { color: var(--accent); display: inline-flex; }
+.lrow.next { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.lrow.off { opacity: .6; }
+.now { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 12.5px; font-weight: 600; color: var(--accent); scroll-margin: 40vh; }
+.now::before, .now::after { content: ''; height: 1px; background: var(--accent); opacity: .45; flex: 1; }
+.now::before { flex: 0 0 14px; }
+@media (max-width: 520px) {
+  .top { padding: 0 12px; gap: 6px; } .top button { padding: 6px 10px; font-size: 13px; } main.line { padding: 12px; }
+  .brand .name { display: none; } .lrow { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; padding: 9px 10px; } .badge { padding: 2px 7px; }
+}

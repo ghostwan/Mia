@@ -190,3 +190,22 @@ button.with-icon svg, #view-close svg { width: 15px; height: 15px; fill: none; s
 /* Option « Mia répond pendant l'enregistrement » (expérimentale). */
 .check .badge { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--soft, rgba(124, 58, 237, .1)); color: var(--accent); white-space: nowrap; }
 .check.off { opacity: .5; }
+
+/* Bloc d'enregistrement d'une conversation (tout en conversation) : l'essentiel sur une ligne, le reste derrière « Options ». */
+.dock-note, .dock-only { display: none; }
+body.dock { background: transparent; }
+body.dock main { max-width: none; padding: 0; }
+body.dock .card { margin: 0; border: 0; border-radius: 0; background: transparent; padding: 2px 0; }
+body.dock #rec-title { display: none; }
+body.dock .dock-only { display: inline-block; flex: none; }
+body.dock .dock-note { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.dock #rec-idle > .row:first-child { flex-wrap: nowrap; }
+body.dock #rec-start { flex: none; white-space: nowrap; }
+body.dock:not(.options) #rec-idle > :not(.row:first-child):not(#rec-error) { display: none; }
+body.dock #rec-live > .row:first-child { flex-wrap: nowrap; }
+body.dock #rec-live > .row:first-child > button { flex: none; white-space: nowrap; }
+body.dock #rec-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 460px) { body.dock .meter { display: none; } }
+body.dock #rec-transcript { max-height: 96px; }
+body.dock #rec-live > .row:last-child, body.dock #rec-float { display: none; }
+body.dock #view > :not(#view-status):not(.row:has(#view-transcribe)), body.dock #view .row:has(#view-transcribe) > :not(#view-transcribe) { display: none; }

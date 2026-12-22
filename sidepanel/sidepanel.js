@@ -30,8 +30,9 @@ enableImagePreviews(); // images des réponses : chargées au clic seulement
 import { docxToText } from '../lib/docx.js';
 import { pdfToText } from '../lib/pdf.js';
 import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo } from '../lib/todos.js';
-import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, linkContext, todoContext, meetingContext, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
+import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
 import { openBeside } from '../lib/splitview.js';
+import { quickToday } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
 import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation } from '../lib/publish.js';
@@ -144,7 +145,7 @@ function newTabShortcuts() {
   const want = state.settings?.newTabShortcuts || {};
   const list = [
     want.todo && feature(state.settings, 'todo') && ['todo', 'To-do', 'todo', todoPageUrl()],
-    want.dashboard && state.settings?.experimental?.dashboard && ['dashboard', 'Tableau de bord', 'calendar', chrome.runtime.getURL('dashboard/dashboard.html')],
+    want.dashboard && state.settings?.experimental?.dashboard && (convFirst(state.settings, 'meetings') ? ['dashboard', 'Mes réunions', 'timeline', meetingsUrl()] : ['dashboard', 'Tableau de bord', 'calendar', meetingsUrl()]),
     want.record && ['record', 'Enregistrer', 'mic', chrome.runtime.getURL('record/recorder.html')],
   ].filter(Boolean);
   const apps = appShortcuts(state.settings);
@@ -152,7 +153,7 @@ function newTabShortcuts() {
   return [el('nav', { className: 'nt-shortcuts', ariaLabel: 'Raccourcis' }, ...list.map(([id, label, ico, url]) => {
     const b = el('button', { className: 'nt-shortcut', title: label }, icon(ico), el('span', { textContent: label }));
     b.dataset.shortcut = id;
-    b.addEventListener('click', () => openPage(url));
+    b.addEventListener('click', () => (id === 'record' ? recordMeeting() : openPage(url)));
     return b;
   }), ...apps.map(appShortcut))];
 }
@@ -798,6 +799,7 @@ onBeforeReload(async () => {
 
 /** Conversation de l'élément, dans cette page : celle déjà menée sur lui, sinon une nouvelle, que Mia commence. */
 async function startContext(ctx, { refresh = false } = {}) {
+  if (ctx.free) return startFreeMeeting(ctx);
   const convs = await getConversations();
   const known = contextConv(ctx, convs);
   if (known) {
@@ -814,7 +816,7 @@ async function startContext(ctx, { refresh = false } = {}) {
 async function contextTurn(conv, ctx, { ask, load } = {}) {
   const kind = CONTEXT_KINDS[ctx.kind];
   const first = !conv.messages.length;
-  const message = { role: 'user', text: ask || kind.ask, api: (!first && kind.add) || kind.request, ctx: [ctx.title] };
+  const message = { role: 'user', text: ask || kind.ask, api: (!first && kind.add) || kind.request, ctx: [ctx.title], about: contextKey(ctx) };
   conv.messages.push(message);
   await complete(conv, Date.now(), { prepare: (msg, paint, { signal }) => readContexts(conv, message, [ctx], msg, paint, { load, signal }) });
 }
@@ -825,7 +827,7 @@ async function readContexts(conv, message, ctxs, msg, paint, { load = loadContex
   stopped.catch(() => {});
   const blocks = [];
   for (const [i, ctx] of ctxs.entries()) {
-    const what = { link: 'Lecture de la page', todo: 'Lecture de la tâche et de sa source', meeting: 'Lecture de la transcription' }[ctx.kind];
+    const what = { link: 'Lecture de la page', todo: 'Lecture de la tâche et de sa source', meeting: 'Lecture de la transcription', event: 'Lecture de l’invitation et de la séance précédente' }[ctx.kind];
     const step = addStep(msg, `${what}${ctxs.length > 1 ? ` (${i + 1} sur ${ctxs.length})` : ''} : ${ctx.title}`, { state: 'run' });
     msg.status = `${step.text}…`;
     paint();
@@ -834,6 +836,7 @@ async function readContexts(conv, message, ctxs, msg, paint, { load = loadContex
     if (got.error) step.text += ` — ${got.error}`;
     if (got.request) message.api = got.request;
     if (got.blocks) blocks.push(got.blocks);
+    if (got.people) ctx.people = got.people; // participants lus à l'instant : l'enregistreur les reprend
     if (got.private) conv.private = true; // tâche issue d'un 1 to 1 : la conversation reste sur cet ordinateur
     if (got.text && !got.request) await saveSnap(ctx, got.text).catch(() => {});
     // Titre provisoire (l'adresse) : remplacé par celui de la page.
@@ -873,13 +876,27 @@ async function talkAbout(url, conv) {
   return true;
 }
 
+/** « 14:00 · dans 12 min », « en cours », ou le jour et l'heure. */
+function eventWhen(ctx, now = Date.now()) {
+  const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(ctx.start);
+  const min = Math.round((ctx.start - now) / 60000);
+  if (now >= ctx.start && now < ctx.end) return `${time} · en cours`;
+  if (min > 0 && min <= 90) return `${time} · dans ${min} min`;
+  if (new Date(ctx.start).toDateString() === new Date(now).toDateString()) return time;
+  return `${new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(ctx.start)} · ${time}`;
+}
+// « dans 12 min » suit l'heure, et le bloc d'enregistrement apparaît à l'approche de la réunion.
+setInterval(() => { if (!document.hidden && state.conv?.contexts?.some((c) => c.kind === 'event')) { renderContext(); renderDock(); } }, 30000);
+
 let contextOpen = false; // liste dépliée (plusieurs éléments)
 let contextPaint = 0;
 /** Ligne « de quoi on parle », en haut du fil. */
 async function renderContext() {
   const box = $('context');
   const conv = state.conv;
-  const list = (conv.messages.length && conv.contexts) || [];
+  // Réunion enregistrée : sa transcription remplace l'invitation, une seule ligne par réunion.
+  const all = (conv.messages.length && conv.contexts) || [];
+  const list = all.some((c) => c.kind === 'meeting') ? all.filter((c) => c.kind !== 'event') : all;
   const turn = ++contextPaint;
   box.hidden = !list.length;
   if (!list.length) { box.replaceChildren(); return; }
@@ -889,15 +906,20 @@ async function renderContext() {
     const kind = CONTEXT_KINDS[ctx.kind];
     if (!kind) return null; // contexte d'une version plus récente de Mia
     const url = ctx.kind === 'meeting' ? chrome.runtime.getURL(`record/recorder.html?meeting=${encodeURIComponent(ctx.ref)}`) : ctx.url;
-    const open = () => (url ? openBeside(url) : openPage(todoPageUrl()));
-    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Ouvrir la réunion' }[ctx.kind]}` },
-      icon(kind.icon), el('span', { className: 't', textContent: ctx.title }), icon('external', 'i chev'));
+    const open = () => (ctx.kind === 'event' ? openPage(chrome.runtime.getURL('meetings/meetings.html')) : url ? openBeside(url) : openPage(todoPageUrl()));
+    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Voir la transcription', event: 'Voir mes réunions' }[ctx.kind]}` },
+      icon(kind.icon), el('span', { className: 't', textContent: ctx.title }), ...(ctx.kind === 'event' && !ctx.free ? [el('small', { className: 'pin-state', textContent: eventWhen(ctx) })] : []), icon('external', 'i chev'));
     go.addEventListener('click', open);
     const out = el('div', { className: 'pin-row' }, go);
     if (ctx.kind === 'link') {
       const news = el('button', { className: 'pin-text', textContent: 'Quoi de neuf ?', disabled: !!conv.abort, title: ctx.at ? `Relire la page et dire ce qui a changé depuis le ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(ctx.at)}` : 'Relire la page et dire ce qui a changé' });
       news.addEventListener('click', () => refreshContext(conv, ctx));
       out.append(news);
+    }
+    if (ctx.kind === 'event' && url && ctx.end > Date.now()) {
+      const join = el('button', { className: 'pin-text', textContent: 'Rejoindre' });
+      join.addEventListener('click', () => chrome.tabs.create({ url }));
+      out.append(join);
     }
     const todo = ctx.kind === 'todo' && todos.find((t) => t.id === ctx.ref && !t.deleted);
     if (todo) {
@@ -917,14 +939,20 @@ async function renderContext() {
 
 /** Suites proposées sous la première réponse, pour une tâche ou une réunion (une page peut être n'importe quoi : aucune) ; elles disparaissent dès que l'échange continue. */
 function contextNext(conv) {
-  const ctx = conv.contexts?.[0];
-  if (!ctx || conv.live || conv.abort || conv.messages.length !== 2 || conv.messages[1].role !== 'assistant') return null;
+  // Seulement juste après l'arrivée d'un élément (champ `about` de la question, absent des anciennes conversations).
+  const [asked, reply] = conv.messages.slice(-2);
+  const ctx = asked?.about && reply?.role === 'assistant' && conv.contexts?.find((c) => contextKey(c) === asked.about);
+  if (!ctx || conv.live || conv.abort) return null;
   const todo = feature(state.settings, 'todo');
   const list = {
     todo: [
       ['Vas-y, prépare', 'Vas-y : prépare ce qui peut l’être et montre-le-moi avant d’écrire où que ce soit.'],
       ['Découper en étapes', 'Découpe cette tâche en étapes courtes, en cases à cocher.'],
     ],
+    event: ctx.end > Date.now() ? [
+      ['Mes points à aborder', 'Quels points ai-je intérêt à aborder pendant cette réunion, d’après ce que tu as lu ?'],
+      ['Où en était-on ?', 'Où en étions-nous restés la dernière fois, et qu’est-ce qui a avancé depuis ?'],
+    ] : null,
     meeting: [
       ...publishTargets(state.settings || {}).map((t) => [`Compte rendu ${t.label}`, null, () => meetingReport(conv, ctx, t.id)]),
       todo && ['Créer mes tâches', 'Ajoute à ma to-do ce que je dois faire à la suite de cette réunion, avec les échéances.'],
@@ -948,12 +976,15 @@ async function meetingReport(conv, ctx, target) {
 function talkHome() {
   const box = el('section', { className: 'nt-todos nt-talk', hidden: true, ariaLabel: 'Reprendre ou commencer' });
   (async () => {
-    const [convs, todos, { recMeetings = [] }] = await Promise.all([getConversations(), getTodos(), chrome.storage.local.get('recMeetings')]);
+    const talkMeetings = convFirst(state.settings, 'meetings');
+    const [convs, todos, { recMeetings = [] }, events] = await Promise.all([getConversations(), getTodos(), chrome.storage.local.get('recMeetings'), talkMeetings ? quickToday(state.settings).catch(() => []) : []]);
     const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
     const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
     const when = (at) => (new Date(at).toDateString() === new Date().toDateString() ? time : day).format(at);
     const doneTodo = new Set(todos.filter((t) => t.done || t.deleted).map((t) => t.id));
-    const recent = convs.filter((c) => c.contexts?.length && CONTEXT_KINDS[c.contexts[0].kind] && c.messages?.length && !c.archived && !(c.contexts[0].kind === 'todo' && doneTodo.has(c.contexts[0].ref))).slice(0, 3);
+    // Réunions du jour en cours ou à venir : en tête, avec leur conversation si elle est commencée.
+    const coming = events.filter((e) => e.end > Date.now()).slice(0, 3).map(eventContext);
+    const recent = convs.filter((c) => c.contexts?.length && !coming.some((e) => contextConv(e, [c])) && CONTEXT_KINDS[c.contexts[0].kind] && c.messages?.length && !c.archived && !(c.contexts[0].kind === 'todo' && doneTodo.has(c.contexts[0].ref))).slice(0, 3);
     const shown = new Set(recent.map((c) => contextKey(c.contexts[0])));
     const fresh = (ctx) => !shown.has(contextKey(ctx));
     const row = (ico, title, why, level, go) => {
@@ -962,7 +993,8 @@ function talkHome() {
       return b;
     };
     const rows = [
-      ...(convFirst(state.settings, 'meetings') ? recMeetings.filter((m) => m.status === 'done' && m.segments?.length && Date.now() - m.startedAt < 2 * 86400000)
+      ...coming.map((ctx) => row('calendar', ctx.title, eventWhen(ctx), Date.now() > ctx.start - 15 * 60000 ? 'today' : '', () => startContext(ctx))),
+      ...(talkMeetings ? recMeetings.filter((m) => m.status === 'done' && m.segments?.length && Date.now() - m.startedAt < 2 * 86400000)
         .map((m) => [meetingContext(m), m]).filter(([ctx]) => fresh(ctx) && !contextConv(ctx, convs)).slice(0, 2)
         .map(([ctx, m]) => row('mic', ctx.title, `réunion · ${when(m.startedAt)}`, 'today', () => startContext(ctx))) : []),
       ...(convFirst(state.settings, 'todos') && feature(state.settings, 'todo') ? reminders(todos).filter(({ todo }) => fresh(todoContext(todo))).slice(0, 3)
@@ -986,6 +1018,76 @@ messagesEl.addEventListener('click', (e) => {
   e.preventDefault();
   openContext(linkContext(a.href, a.textContent.trim() === a.href ? '' : a.textContent.trim()));
 });
+
+// ---------- Enregistrement dans la conversation d'une réunion ----------
+// L'enregistreur (record/, ?dock=<conversation>) vit dans un cadre au-dessus du fil : hors du fil, que chaque réponse
+// redessine. Il reste en place si l'on change de conversation pendant qu'il enregistre. La réunion enregistrée porte
+// l'identifiant de la conversation : une fois transcrite, elle la rejoint (attachMeeting).
+let dock = null; // { conv, frame, people, heard }
+const dockLive = () => dock?.frame.contentDocument?.getElementById('rec-live')?.hidden === false;
+/** Réunion de cette conversation à enregistrer maintenant (d'une heure avant à trois heures après), sinon null. */
+function toRecord(conv) {
+  if (!state.fullPage || !conv.messages.length || !convFirst(state.settings, 'meetings') || conv.contexts?.some((c) => c.kind === 'meeting')) return null;
+  const now = Date.now();
+  return conv.contexts?.find((c) => c.kind === 'event' && now > c.start - 3600000 && now < Math.max(c.end, c.start) + 3 * 3600000) || null;
+}
+function renderDock() {
+  const box = $('dock');
+  const conv = state.conv;
+  if (dockLive()) {
+    // Enregistrement en cours pour une autre conversation : le bloc reste, et dit laquelle.
+    const away = dock.conv.id !== conv.id;
+    box.classList.toggle('away', away);
+    box.querySelector('.dock-where').textContent = away ? `Enregistrement : ${dock.conv.title}` : '';
+    return;
+  }
+  const event = toRecord(conv);
+  if (!event) { dock = null; box.hidden = true; box.replaceChildren(); return; }
+  const people = (event.people || []).join('\n');
+  if (dock?.conv.id === conv.id && dock.people === people) { dock.conv = conv; box.classList.remove('away'); return; }
+  const frame = el('iframe', { title: 'Enregistrement de la réunion', allow: 'microphone; display-capture',
+    src: chrome.runtime.getURL(`record/recorder.html?${new URLSearchParams({ embed: '1', dock: conv.id, title: event.title, people })}`) });
+  const where = el('button', { className: 'dock-where', title: 'Revenir à la conversation de cette réunion' });
+  where.addEventListener('click', () => { if (dock) setMode('global', { conv: dock.conv }); });
+  dock = { conv, frame, people, heard: 0 };
+  // Même origine : le cadre prend la hauteur de son contenu.
+  frame.addEventListener('load', () => {
+    const main = frame.contentDocument?.querySelector('main');
+    if (!main) return;
+    const fit = () => { frame.style.height = `${Math.min(Math.ceil(main.getBoundingClientRect().height), Math.round(innerHeight * 0.45))}px`; };
+    new ResizeObserver(fit).observe(main); fit();
+  });
+  box.classList.remove('away');
+  box.replaceChildren(where, frame);
+  box.hidden = false;
+}
+
+const attaching = new Set();
+/** Réunion de cette conversation qui vient d'être transcrite : elle y entre, et Mia s'en imprègne. */
+async function attachMeeting(conv, meetings) {
+  if (conv.abort || attaching.has(conv.id) || !conv.contexts?.some((c) => c.kind === 'event')) return;
+  attaching.add(conv.id);
+  try {
+    const list = meetings || (await chrome.storage.local.get('recMeetings')).recMeetings || [];
+    const m = list.find((x) => x.convId === conv.id && x.status === 'done' && x.segments?.length && !conv.contexts.some((c) => c.kind === 'meeting' && c.ref === x.id));
+    if (!m || conv.abort) return;
+    await contextTurn(conv, meetingContext(m), { ask: CONTEXT_KINDS.meeting.joined });
+  } finally { attaching.delete(conv.id); }
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.recMeetings) return;
+  const list = changes.recMeetings.newValue || [];
+  for (const conv of new Set([state.conv, dock?.conv].filter(Boolean))) attachMeeting(conv, list).catch((e) => console.warn('Transcription', e));
+});
+
+/** Réunion hors agenda : une conversation prête à l'enregistrer, sans interroger le modèle. */
+async function startFreeMeeting(ctx = freeMeetingContext()) {
+  const conv = { ...newConv('global'), ...contextConvFields(ctx), contexts: [{ ...ctx, at: Date.now() }] };
+  const reply = 'Lancez l’enregistrement quand vous êtes prêt. Vous pouvez m’interroger pendant la réunion ; à la fin, sa transcription nous rejoint ici et nous en parlons.';
+  conv.messages.push({ role: 'user', text: 'Enregistrons une réunion.' }, { role: 'assistant', text: reply, api: reply });
+  await saveConversation(conv);
+  await setMode('global', { conv });
+}
 
 // ---------- Couleur et symbole de l'icône d'une conversation, pour la retrouver ; couleur des conversations (réglage) ----------
 // Symbole de l'icône, à la place de l'étoile de Mia : [icône du jeu, libellé, silhouette pleine dans l'onglet (lisible à 16 px)].
@@ -1274,6 +1376,8 @@ function renderConversation({ stay = false } = {}) {
   if (pinBack && (pinBack.conv !== conv || pinBack.users !== userCount(conv))) pinBack = null;
   renderPins();
   renderContext();
+  renderDock();
+  attachMeeting(conv).catch((e) => console.warn('Transcription', e));
   const reading = pinBack || stay || editedConv ? messagesEl.scrollTop : null;
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
   const cut = conv.messages.findLastIndex((m) => m.compact);
@@ -1775,6 +1879,12 @@ async function send(raw, { onQueued, meta } = {}) {
   // Skill qui demande des variables d'environnement (agent local) : celles que l'ordinateur ne définit pas, et que
   // Mia n'a pas encore, sont demandées avant l'envoi ; la saisie reste en place si l'on annule.
   if (skill?.env?.length && state.settings?.provider === 'copilot-cli' && !(await askSkillEnv(skill))) return;
+
+  // Question posée pendant l'enregistrement : ce qui s'est dit depuis la précédente l'accompagne.
+  if (dockLive() && dock.conv.id === conv.id) {
+    const said = await liveTranscript(conv.id, dock.heard).catch(() => null);
+    if (said) { state.attachments.push(said.file); dock.heard = said.count; }
+  }
 
   let ctx;
   try {
@@ -3224,7 +3334,8 @@ async function resumeCopilotSession(s) {
 /** Rouvre une conversation enregistrée (historique, ou suggestion de la barre de saisie). */
 async function showConversation(c) {
   // Une conversation rouverte depuis l'historique s'affiche détachée des onglets.
-  await setMode('global', { conv: { ...c, sent: {} } });
+  // Réunion en cours d'enregistrement ici : la même conversation, pas une copie.
+  await setMode('global', { conv: dockLive() && dock.conv.id === c.id ? dock.conv : { ...c, sent: {} } });
 }
 
 /** Oublie une conversation supprimée ou archivée dans les objets vivants (onglets, pages, conversation affichée). */
@@ -3844,9 +3955,12 @@ const openPage = async (url) => {
   const [open] = await chrome.tabs.query({ url: `${url.split('?')[0]}*` });
   if (open) { await chrome.tabs.update(open.id, { active: true }); chrome.windows.update(open.windowId, { focused: true }); } else chrome.tabs.create({ url });
 };
-$('btn-dash').addEventListener('click', () => openPage(chrome.runtime.getURL('dashboard/dashboard.html')));
+// Tout en conversation : le fil des réunions remplace le tableau de bord, et enregistrer ouvre une conversation.
+const meetingsUrl = () => chrome.runtime.getURL(convFirst(state.settings, 'meetings') ? 'meetings/meetings.html' : 'dashboard/dashboard.html');
+const recordMeeting = () => (!convFirst(state.settings, 'meetings') ? openPage(chrome.runtime.getURL('record/recorder.html')) : state.fullPage ? startFreeMeeting() : openContext(freeMeetingContext()));
+$('btn-dash').addEventListener('click', () => openPage(meetingsUrl()));
 $('btn-topics').addEventListener('click', () => openPage(chrome.runtime.getURL('topics/topics.html')));
-$('btn-record').addEventListener('click', () => openPage(chrome.runtime.getURL('record/recorder.html')));
+$('btn-record').addEventListener('click', () => recordMeeting());
 // Pleine page : elle reprend la conversation affichée (une conversation vide ouvre un chat neuf).
 $('btn-full').addEventListener('click', () => {
   const conv = state.conv?.messages?.length ? `?conv=${encodeURIComponent(state.conv.id)}` : '';
@@ -3885,7 +3999,12 @@ chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' &
 
 function applyDiaMode() {
   const on = (f) => feature(state.settings, f);
-  $('btn-dash').hidden = !state.settings?.experimental?.dashboard;
+  const line = convFirst(state.settings, 'meetings');
+  $('btn-dash').hidden = !state.settings?.experimental?.dashboard && !line;
+  $('btn-dash').title = line ? 'Mes réunions : passées, en cours et à venir, chacune avec sa conversation' : 'Tableau de bord : réunions du jour et fiches de préparation';
+  $('btn-dash').ariaLabel = line ? 'Mes réunions' : 'Tableau de bord';
+  $('btn-dash').replaceChildren(icon(line ? 'timeline' : 'calendar'));
+  $('btn-record').title = line ? 'Enregistrer une réunion dans une nouvelle conversation' : 'Enregistrer une réunion (transcription à coller dans le chat)';
   $('btn-topics').hidden = !state.settings?.experimental?.topics;
   // Traduction de la page (expérimental) : un clic traduit l'onglet affiché, un autre revient à l'original.
   $('btn-translate').hidden = !state.settings?.experimental?.pageTranslate;

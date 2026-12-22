@@ -488,7 +488,7 @@ function showMeeting(id, scroll = false) {
   state.shownId = meeting ? id : null;
   // Réunion d'un autre jour (lien, réunion à traiter) : la liste passe à sa journée, sauf si elle y est déjà en tête.
   if (meeting && dayOf(meeting.startedAt) !== shownDay() && !waiting(meeting)) state.day = dayOf(meeting.startedAt) >= today() ? null : dayOf(meeting.startedAt);
-  $('view').hidden = !meeting;
+  $('view').hidden = !meeting || (!!DOCK && meeting.status === 'done' && !transcribing.has(meeting.id));
   renderMeetings();
   if (!meeting) return;
   $('view-title').textContent = label(meeting);
@@ -604,6 +604,7 @@ function notifyAsk(meeting, mia) {
 const talkContext = (meeting) => meetingContext({ ...meeting, title: meeting.title || label(meeting) });
 /** Tout en conversation : la réunion vient de finir, un clic en ouvre la conversation (traité par le service worker). */
 function notifyTalk(meeting) {
+  if (DOCK && document.visibilityState === 'visible') return; // la transcription arrive sous les yeux
   chrome.notifications?.create(`talk:${meeting.id}`, {
     type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), requireInteraction: true,
     title: 'Parler de la réunion ?', message: `${meeting.title || label(meeting)} : transcription terminée. Cliquez pour en parler avec Mia.`,
@@ -1169,6 +1170,9 @@ function onFrame(frame) {
   if (c.silence >= 15 || (length >= 12 && c.silence >= 4) || length >= 28) { rec.preRoll = null; flushChunk(); }
 }
 
+// Bloc intégré à la conversation d'une réunion (?dock=<id de la conversation>) : la réunion enregistrée porte cet identifiant.
+const DOCK = new URLSearchParams(location.search).get('dock') || '';
+const recLock = (id) => `mia-rec:${id}`;
 async function startRecording() {
   showError('');
   const streams = [];
@@ -1195,7 +1199,7 @@ async function startRecording() {
   for (const s of streams) ctx.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(node);
 
   const combo = defaultCombo();
-  const meeting = { id: crypto.randomUUID(), title: $('rec-title').value.trim(), startedAt: Date.now(), durationSec: 0, segments: [], status: 'recording', model: combo.model, language: combo.language };
+  const meeting = { id: crypto.randomUUID(), ...(DOCK ? { convId: DOCK } : {}), title: $('rec-title').value.trim(), startedAt: Date.now(), durationSec: 0, segments: [], status: 'recording', model: combo.model, language: combo.language };
   // Aucun participant indiqué (vous mis à part) : reconnaissance parmi toutes les voix pour toute la réunion (champ facultatif).
   if (state.settings.voicesAll !== false && !people().some((n) => !sameName(n, state.settings.userName))) meeting.openVoices = true;
   rec = {
@@ -1215,6 +1219,8 @@ async function startRecording() {
   // Si le partage d'onglet est arrêté depuis le navigateur, la réunion est terminée.
   streams[0].getTracks().forEach((t) => t.addEventListener('ended', () => { if (rec === session && !session.stopping) stopRecording(); }));
   state.meetings.unshift(meeting);
+  // Verrou tenu pendant l'enregistrement : un autre enregistreur qui s'ouvre sait que cette réunion n'est pas interrompue.
+  navigator.locks.request(recLock(meeting.id), () => new Promise((done) => { session.unlock = done; }));
   await persist();
   setupAsk(session);
   if (state.mia?.experimental?.teamsSpeaker) startTeamsWatch(session); else paintTeamsRow(session);
@@ -1249,6 +1255,7 @@ async function stopRecording() {
   const remaining = (await pendingKeys(meeting.id).catch(() => [])).length;
   meeting.status = remaining ? 'pending' : 'done';
   meeting.durationSec = Math.round(session.samples / RATE);
+  session.unlock?.();
   rec = null;
   closeFloating();
   badge('off');
@@ -1486,8 +1493,10 @@ $('test').addEventListener('click', async () => {
   await load();
   // Un enregistrement interrompu (onglet fermé, navigateur quitté) : son reste à transcrire, rien n'est perdu.
   // Une réunion « à transcrire » dont il ne reste plus de son en attente (transcription finie sans être notée) : transcrite.
+  const held = new Set((await navigator.locks.query()).held.map((l) => l.name));
   for (const m of [...state.meetings]) {
     if (m.status !== 'recording' && m.status !== 'pending') continue;
+    if (held.has(recLock(m.id))) continue; // en cours dans un autre onglet
     const left = await pendingKeys(m.id).then((k) => k.length, () => -1);
     if (left) { if (m.status === 'recording') m.status = 'pending'; } else if (m.segments.length) m.status = 'done';
     else if (m.status === 'recording') state.meetings = state.meetings.filter((x) => x !== m);
@@ -1504,6 +1513,12 @@ $('test').addEventListener('click', async () => {
   // réduit au module d'enregistrement, intégré dans l'onglet de la réunion.
   const params = new URLSearchParams(location.search);
   if (params.get('embed')) document.body.classList.add('embed');
+  if (DOCK) {
+    document.body.classList.add('dock');
+    $('dock-options').addEventListener('click', () => { const on = document.body.classList.toggle('options'); $('dock-options').setAttribute('aria-expanded', String(on)); });
+    // Conversation ouverte en arrière-plan avant la réunion : ses participants ne remplacent ceux du réglage qu'une fois affichée.
+    if (document.hidden) await new Promise((r) => { document.addEventListener('visibilitychange', r, { once: true }); });
+  }
   if (params.get('title')) $('rec-title').value = params.get('title').slice(0, 200);
   const asked = (params.get('people') || '').split('\n').map((n) => n.trim()).filter(Boolean);
   // Voix rangées sous le nom complet : comparées sous leur nom affiché.
@@ -1514,7 +1529,8 @@ $('test').addEventListener('click', async () => {
     if (/\S\s+\S/.test(full) && !full.includes('@') && full !== shortened[i]) await rememberPerson(full, shortened[i]).catch(() => {});
   }
   let invited = unique(shortened);
-  if (invited.length && !rec) {
+  const elsewhere = (await navigator.locks.query()).held.some((l) => l.name.startsWith(recLock('')));
+  if (invited.length && !rec && !elsewhere) {
     await saveSettings({ people: invited.join('\n'), groupId: '' });
     $('people').value = state.settings.people; peopleUi.render();
   }
@@ -1523,4 +1539,7 @@ $('test').addEventListener('click', async () => {
   renderMeetings();
   // Ouverture directe d'une réunion (lien depuis « Mes sujets »).
   if (params.get('meeting')) showMeeting(params.get('meeting'), true);
+  // Son de cette conversation resté à transcrire : proposé dans son bloc.
+  const left = DOCK && state.meetings.find((m) => m.convId === DOCK && m.status === 'pending');
+  if (left) showMeeting(left.id);
 })();

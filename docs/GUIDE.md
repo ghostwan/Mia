@@ -1195,11 +1195,22 @@ qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrase
 | --- | --- | --- |
 | **Lien** | Le coller dans Mia et valider ; clic droit → « Parler de ce lien avec Mia » ou « Parler de cette page avec Mia » ; notification d'une page surveillée | La page, avec votre session : onglet déjà ouvert, API de Jira ou GitLab, sinon onglet en arrière-plan refermé aussitôt ; PDF compris |
 | **Tâche** | Cliquer dessus dans la to-do ou sur l'accueil du nouvel onglet (elle passe « En cours ») | La tâche, et sa source : page, réunion ou conversation d'origine. Mails et messages : par ses outils |
-| **Réunion** | La notification de fin de transcription ; « Discuter de cette réunion » dans l'enregistreur ; l'accueil du nouvel onglet (deux jours) | La transcription |
+| **Réunion à venir** | « Mes réunions », le tableau de bord, l'accueil du nouvel onglet, ou d'elle-même quelques minutes avant (délai et ouverture automatique : réglages du tableau de bord) | L'invitation, les participants, la séance précédente du même nom si elle a été enregistrée |
+| **Réunion enregistrée** | « Mes réunions » ; la notification de fin de transcription ; « Discuter de cette réunion » dans l'enregistreur ; l'accueil (deux jours) | La transcription |
 | **Lien d'une réponse de Mia** | Cliquer dessus (option décochée au départ) | La page |
 
 - **Un élément, une conversation** : le même lien, la même tâche ou la même réunion reprend la conversation déjà menée, aussi sur
   vos autres ordinateurs. L'accueil du nouvel onglet propose les dernières à reprendre.
+- **Une réunion, du début à la fin** : sa conversation s'ouvre avant l'heure et Mia se renseigne sur le sujet. Un bloc
+  **Enregistrer** apparaît une heure avant, titre et participants remplis (le reste derrière « Options »). Pendant la réunion,
+  posez vos questions : ce qui s'est dit jusque-là est joint (transcription en direct). À la fin, la transcription rejoint la
+  conversation. Vous pouvez passer à une autre conversation du même onglet, l'enregistrement continue ; ne fermez pas l'onglet.
+  Pour une réunion hors agenda, le micro de l'en-tête ouvre une conversation prête à enregistrer. Si vous avez choisi la
+  publication automatique du compte rendu, elle garde sa propre conversation.
+- **Mes réunions** : l'icône à la place du tableau de bord ouvre le fil de vos réunions, passées en haut, « Maintenant », puis à
+  venir (cette semaine, et deux de plus à la demande). Un micro signale une transcription, une bulle une conversation commencée ;
+  un clic l'ouvre. La recherche porte sur les titres et les personnes, dans tout l'historique. Les réunions à venir demandent le
+  **Tableau de bord des réunions**, qui lit votre agenda ; sans lui, le fil montre ce que vous avez enregistré.
 - **De quoi on parle** : une ligne en haut du fil rappelle l'élément. Un clic l'ouvre ; « Quoi de neuf ? » relit la page et dit ce
   qui a changé depuis la dernière lecture ; « Marquer faite » coche la tâche.
 - **Ajouter un élément** : collez un autre lien dans la conversation, seul ou dans une question (« et par rapport à https://… ? »).

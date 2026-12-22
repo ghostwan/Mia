@@ -5,6 +5,7 @@ import { askPanel } from '../lib/panel.js';
 import { dayEvents, readOutlookAttendees, canReadAttendees, cachedDay, dayKey, parseDayKey, weekDays, workWeek, findEvent, isImportant, everyone, ensurePrep, cachedPrep, dashboardEnabled, meetingPageUrl, markSeen } from '../lib/dashboard.js';
 import { renderMarkdown, enableImagePreviews } from '../lib/markdown.js';
 import { icon } from '../sidepanel/icons.js';
+import { convFirst, openContext, eventContext } from '../lib/convcontext.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
 
 const $ = (id) => document.getElementById(id);
@@ -125,13 +126,16 @@ async function renderDay(agenda, settings) {
     const important = isImportant(e, settings);
     const [label, kind] = badge(e, important);
     const who = e.attendees.length ? `${e.attendees.length} participant(s)${e.organizer ? ` · ${e.organizer}` : ''}` : 'sans autre participant';
-    return el('a', { className: `event${e.end < now ? ' past' : ''}`, href: meetingPageUrl(e.id, isToday(e.start) ? '' : dayKey(e.start)) },
+    const link = el('a', { className: `event${e.end < now ? ' past' : ''}`, href: meetingPageUrl(e.id, isToday(e.start) ? '' : dayKey(e.start)) },
       el('span', { className: 't', textContent: `${hm(e.start)} – ${hm(e.end)}` }),
       el('span', { className: 'what' }, el('span', { className: 's', textContent: e.subject }),
         el('span', { className: 'meta muted small' },
           e.location ? el('span', { className: 'room', title: e.location }, icon('pin', 'ico'), el('span', { textContent: e.location })) : null,
           el('span', { className: 'who', textContent: who }))),
       el('span', { className: `badge${kind ? ` ${kind}` : ''}`, textContent: label }));
+    // Tout en conversation (expérimental) : la réunion ouvre sa conversation plutôt que sa fiche.
+    if (convFirst(settings, 'meetings')) link.addEventListener('click', (ev) => { if (!ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); openContext(eventContext(e)); } });
+    return link;
   }) : [el('p', { className: 'muted', textContent: isToday(shownDay) ? "Aucune réunion aujourd'hui." : 'Aucune réunion ce jour-là.' })]));
 }
 

@@ -8,7 +8,7 @@ import { highlightsFor, baseVersion } from './whatsnew/highlights.js';
 import { ensureCombos } from './lib/asrcombos.js';
 import { buildSystemPrompt, splitMemories } from './lib/prompt.js';
 import { syncNow, anySyncConfigured, SYNCED_SECTIONS } from './lib/sync.js';
-import { openDueMeetings, dashboardEnabled, meetingPageUrl } from './lib/dashboard.js';
+import { openDueMeetings, dashboardEnabled, meetingPageUrl, findEvent } from './lib/dashboard.js';
 import { checkShortcuts } from './lib/shortcuts.js';
 import { reloadMia, rememberTabs, reopenTabs } from './lib/reload.js';
 import { initSwitcher } from './lib/switcher.js';
@@ -20,7 +20,7 @@ import { refreshDue } from './lib/topics.js';
 import { watchTabMarks } from './lib/tabmarks.js';
 import { answerCrAsk, parseCrAskId } from './lib/publish.js';
 import { translateTab, DEFAULT_LANG } from './lib/pagetranslate.js';
-import { convFirst, openContext, linkContext, meetingContext } from './lib/convcontext.js';
+import { convFirst, openContext, linkContext, meetingContext, eventContext } from './lib/convcontext.js';
 
 initSwitcher(); // sélecteur d'onglets (expérimental) : ordre récent et miniatures
 
@@ -492,13 +492,15 @@ scheduleDashboard().catch(() => {});
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== DASHBOARD) return;
   try {
-    const notify = (await getSettings()).dashboard?.notify !== false;
+    const s = await getSettings();
+    const notify = s.dashboard?.notify !== false;
+    const talk = convFirst(s, 'meetings');
     for (const { event, opened } of await openDueMeetings()) {
       if (!notify) continue;
       const at = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(event.start);
       chrome.notifications.create(`tdb:${event.id}`.slice(0, 500), {
         type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-        title: `${event.subject}`.slice(0, 100), message: `Réunion à ${at} : ${opened ? 'votre onglet de préparation est prêt' : 'la fiche de préparation est prête (cliquez pour l’ouvrir)'}.`,
+        title: `${event.subject}`.slice(0, 100), message: talk ? `Réunion à ${at} : sa conversation est prête, cliquez pour l’ouvrir et l’enregistrer.` : `Réunion à ${at} : ${opened ? 'votre onglet de préparation est prêt' : 'la fiche de préparation est prête (cliquez pour l’ouvrir)'}.`,
       });
     }
   } catch (e) {
@@ -507,6 +509,11 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 });
 chrome.notifications.onClicked.addListener(async (id) => {
   if (!id.startsWith('tdb:')) return;
+  if (convFirst(await getSettings(), 'meetings')) {
+    chrome.notifications.clear(id);
+    const event = await findEvent(id.slice(4)).catch(() => null);
+    if (event) { openContext(eventContext(event)).catch(() => {}); return; }
+  }
   // L'onglet de la réunion s'il est déjà ouvert, sinon on l'ouvre (ouverture automatique décochée).
   const url = meetingPageUrl(id.slice(4));
   const [tab] = await chrome.tabs.query({ url: chrome.runtime.getURL('dashboard/dashboard.html*') }).then((tabs) => tabs.filter((t) => t.url === url));
