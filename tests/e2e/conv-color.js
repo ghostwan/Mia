@@ -1,5 +1,5 @@
-// Couleur et symbole d'une conversation (menu « ⋯ ») : accent de la page, icône de l'onglet, logo et historique, pour
-// distinguer les conversations. À l'ancien format (sans `color` ni `glyph`) : violet et étoile de Mia.
+// Couleur et symbole de l'icône d'une conversation (menu « ⋯ ») : onglet, logo et historique, sans toucher à la couleur
+// du chat, commune à toutes les conversations (Réglages → Personnalisation, `chatColor`). À l'ancien format (sans `color` ni `glyph`) : violet et étoile de Mia.
 const { chromium } = require('playwright');
 const http = require('http');
 const { EXT, ID, tmp, shot } = require('../lib');
@@ -27,6 +27,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.waitForSelector('#model option', { state: 'attached' });
   const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations);
   const accent = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+  const logoColor = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--icon').trim());
   const favicon = () => p.getAttribute('link[rel="icon"]', 'href');
   const open = async (title) => {
     await p.click('#btn-history');
@@ -47,7 +48,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.waitForSelector('#conv-menu', { state: 'detached' });
   await p.waitForFunction(() => document.querySelector('link[rel="icon"]').href.startsWith('data:image/png'));
   check('vert : enregistré', (await stored()).find((c) => c.id === 'a').color === 'vert');
-  check('   accent de la page', (await accent()) === '#1e8e3e');
+  check('   logo vert, couleur du chat inchangée', (await logoColor()) === '#1e8e3e' && (await accent()) === '#6d3df5');
   check('   icône de l\'onglet teintée', (await favicon()).startsWith('data:image/png'));
   const px = await p.evaluate(async () => {
     const img = new Image(); img.src = document.querySelector('link[rel="icon"]').href; await img.decode();
@@ -61,13 +62,13 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   check('autre conversation : violet', (await accent()) === '#6d3df5' && (await favicon()).endsWith('icon48.png'));
   await open('Budget du trimestre');
   await p.waitForFunction(() => document.querySelector('link[rel="icon"]').href.startsWith('data:'));
-  check('   retour : vert', (await accent()) === '#1e8e3e');
+  check('   retour : vert', (await logoColor()) === '#1e8e3e');
 
   // Rechargement : la couleur suit la conversation.
   await p.reload();
   await p.waitForSelector('#model option', { state: 'attached' });
   await open('Budget du trimestre');
-  check('après rechargement : vert', (await accent()) === '#1e8e3e');
+  check('après rechargement : vert', (await logoColor()) === '#1e8e3e');
 
   await p.setViewportSize({ width: 470, height: 760 });
   await p.click('#btn-conv');
@@ -155,6 +156,31 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await sheet.setViewportSize({ width: 960, height: 150 });
   await sheet.setContent(`<body style="margin:12px;background:#dee1e6">${[48, 16].map((s) => `<p>${icons.map((i) => `<img src="${i.href}" width="${s}" height="${s}" style="margin:3px">`).join(' ')}</p>`).join('')}</body>`);
   await sheet.screenshot({ path: shot('conv-glyph-sheet.png') });
+
+  // Réglages → Personnalisation : la couleur du chat, pour toutes les conversations, sans toucher aux icônes.
+  await pick('.swatch[title="Vert"]');
+  const o = await ctx.newPage(); o.on('pageerror', (e) => errors.push(e.message));
+  await o.setViewportSize({ width: 470, height: 760 });
+  await o.goto(`chrome-extension://${ID}/options/options.html#perso`);
+  await o.click('.toptabs button[data-tab="perso"]');
+  await o.waitForSelector('#chat-color button');
+  check('réglages d\'avant : violet coché', (await o.$$('#chat-color button')).length === 8 && (await o.getAttribute('#chat-color [aria-checked="true"]', 'title')).startsWith('Violet'));
+  await o.click('#chat-color button[title="Bleu"]');
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#1a73e8');
+  check('chat bleu aussitôt, icône toujours verte', (await logoColor()) === '#1e8e3e' && (await favicon()).startsWith('data:'));
+  await open('Recette de crêpes');
+  check('   autre conversation : chat bleu, icône violette', (await accent()) === '#1a73e8' && (await favicon()).endsWith('icon48.png'));
+  await open('Budget du trimestre');
+  await p.reload();
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#1a73e8');
+  check('   gardé après rechargement', (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.chatColor)) === 'bleu');
+  await open('Budget du trimestre');
+  await p.screenshot({ path: shot('chat-color-bleu.png') });
+  await o.locator('#chat-color').scrollIntoViewIfNeeded();
+  await o.screenshot({ path: shot('chat-color-settings.png') });
+  await o.click('#chat-color button[title^="Violet"]');
+  await p.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#6d3df5');
+  check('   retour au violet', (await logoColor()) === '#1e8e3e');
 
   check('aucune erreur de page', !errors.length || (console.log(errors), false));
   await ctx.close(); server.close();

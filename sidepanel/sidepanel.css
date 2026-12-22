@@ -1,7 +1,7 @@
 :root {
   color-scheme: light dark;
   --bg: #fbfaff; --panel: #fff; --text: #1c1b22; --muted: #6f6b7d; --line: #e6e2f0;
-  --accent: #6d3df5; --accent-base: #6d3df5; --accent-soft: #f1ecfe; --user: #efeaff; --code: #f5f3fa; --danger: #b3261e;
+  --accent: #6d3df5; --accent-base: #6d3df5; --icon: var(--accent-base); --accent-soft: #f1ecfe; --user: #efeaff; --code: #f5f3fa; --danger: #b3261e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -36,7 +36,7 @@ header.topbar { gap: 8px; height: 52px; padding: 0 10px 0 12px; background: colo
 .sync-age.err:hover { text-decoration: underline; }
 .sync-age.squeezed { display: none; }
 .brand .logo { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; color: #fff; font-size: 13px;
-  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #ff7ac6)); box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 35%, transparent); }
+  background: linear-gradient(135deg, var(--icon), color-mix(in srgb, var(--icon) 55%, #ff7ac6)); box-shadow: 0 2px 6px color-mix(in srgb, var(--icon) 35%, transparent); }
 .brand .logo svg.i { width: 15px; height: 15px; stroke-width: 2.2; }
 .topactions { display: flex; align-items: center; gap: 2px; }
 svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

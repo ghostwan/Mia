@@ -222,3 +222,7 @@ button.secret-eye svg.i { width: 17px; height: 17px; fill: none; stroke: current
 .sk-editing .skill-form .row { justify-content: flex-end; }
 .sk-editing #skill-context { margin-right: auto; }
 .skill-form .sk-edit-box { margin: 4px 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 3px 8px; }
+.swatches button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--sw); }
+.swatches button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--sw); }
+.swatches button:focus-visible { outline: 2px solid var(--text); outline-offset: 5px; }

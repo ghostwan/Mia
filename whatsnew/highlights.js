@@ -47,7 +47,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'palette', art: 'colors', tint: '#e8710a', size: 'half',
         title: 'Une couleur par conversation',
-        text: 'Menu ⋯ → pastilles : l’icône de l’onglet et l’accent de la page prennent la couleur choisie, sur tous vos ordinateurs. Plusieurs onglets Mia se distinguent enfin d’un coup d’œil.',
+        text: 'Menu ⋯ → pastilles : l’icône de la conversation prend la couleur choisie, sur tous vos ordinateurs. Plusieurs onglets Mia se distinguent enfin d’un coup d’œil.',
       },
       {
         icon: 'plug', art: 'env', tint: '#1a73e8', size: 'half',

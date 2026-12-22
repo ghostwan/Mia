@@ -20,6 +20,7 @@ import { mountPresets } from '../lib/endpoints.js';
 import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill, skillsFromFiles } from '../lib/skills.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
+import { COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
 import { addRevealButtons } from '../lib/secretfield.js';
 import { initSettingsSearch } from './search.js';
 import { pickVoice, localVoices } from '../lib/meetask.js';
@@ -297,6 +298,26 @@ $('shortcuts-ignore').addEventListener('click', async () => { await forgetLostSh
 refreshShortcut();
 window.addEventListener('focus', refreshShortcut);
 
+// Couleur des conversations : pastilles (violet de Mia, puis la palette) ; les chats ouverts suivent aussitôt.
+const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+function paintChatColor() {
+  const current = colorHex(settings.chatColor) ? settings.chatColor : '';
+  $('chat-color').replaceChildren(...['', ...Object.keys(COLORS)].map((name) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.title = b.ariaLabel = name ? COLORS[name][0] : DEFAULT_COLOR_LABEL;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(name === current));
+    b.style.setProperty('--sw', colorHex(name, darkScheme.matches) || 'var(--accent)');
+    b.addEventListener('click', async () => {
+      settings = await saveSettings({ chatColor: name });
+      paintChatColor();
+      $('chat-color').querySelector('[aria-checked="true"]').focus();
+    });
+    return b;
+  }));
+}
+darkScheme.addEventListener('change', () => { if (settings) paintChatColor(); });
 $('tabbar').addEventListener('change', async (e) => { settings = await saveSettings({ tabBar: { enabled: e.target.checked } }); });
 $('tabbar-side').addEventListener('change', async (e) => { settings = await saveSettings({ tabBar: { side: e.target.value } }); });
 
@@ -1369,6 +1390,7 @@ async function reloadFromStorage() {
   for (const f of MODULES) $(`feat-${f}`).checked = feature(settings, f);
   paintServices();
   $('tabbar').checked = settings.tabBar.enabled; $('tabbar-side').value = settings.tabBar.side;
+  paintChatColor();
   $('asr-voices').checked = settings.transcription.voices;
   $('publish-after').value = afterTranscript(settings);
   $('lexicon-enabled').checked = settings.transcription.lexicon?.enabled !== false;
@@ -1543,6 +1565,7 @@ async function reloadFromStorage() {
     $('asr-install-row').replaceChildren(link('Télécharger les outils de Mia ↗'));
   }
   $('tabbar').checked = settings.tabBar.enabled; $('tabbar-side').value = settings.tabBar.side;
+  paintChatColor();
   $('asr-voices').checked = settings.transcription.voices;
   $('asr-voices').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { voices: e.target.checked } }); });
   renderPeople();
