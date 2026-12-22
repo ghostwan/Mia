@@ -202,8 +202,17 @@ conversation. L'état est gardé avec elle (et synchronisé), repris par **Copie
 apprend ce que vous avez coché ou décoché avec votre message suivant (« que me reste-t-il ? »). Demandez « fais-m'en une
 liste à cocher » pour en obtenir une. Ces cases sont propres à la réponse : cocher une tâche ne la termine pas dans la to-do.
 
+**Remplir un tableau** : tout tableau d'une réponse sert de brouillon. Un clic sur un statut (☐) le fait défiler : OK, KO,
+à faire. Un clic sur une autre cellule l'ouvre à la saisie : Entrée (ou un clic ailleurs) garde, Échap annule, Tab passe à
+la cellule suivante. L'en-tête, les lignes et les colonnes ne se modifient pas à la main : demandez-le à Mia. Tout est gardé avec la conversation
+(et synchronisé), repris par **Copier**, et signalé à Mia avec votre message suivant. **Reporter…**, sous un tableau
+modifié, prépare votre demande : complétez-la avec la destination (lien de la page, ticket…) et envoyez. Mia lit le document,
+rattache les lignes, reformule ou traduit vos notes, vous montre les changements et n'écrit qu'après votre accord. Modifier
+une page Confluence ou un ticket existant demande un connecteur qui sait le faire (Atlassian, en mode Copilot CLI) ; sans lui, Mia
+peut créer une page ou vous donner le texte à coller.
+
 **Épingler une réponse** : l'épingle sous une réponse la garde sous la main pendant que la conversation continue. Une
-ligne en haut du fil donne son titre et l'avancement de ses cases (« 4 sur 13 ») : un clic y mène, **Revenir** ramène où
+ligne en haut du fil donne son titre et l'avancement de ses cases ou de ses statuts (« 4 sur 13 », « 6 sur 17, 1 KO ») : un clic y mène, **Revenir** ramène où
 vous en étiez, la croix la désépingle (la réponse reste dans la conversation). Quand toutes les cases sont cochées, la
 ligne indique « Terminé » et propose de désépingler. Avec plusieurs épingles, la ligne se déplie en liste. L'**Historique**
 montre en tête les réponses épinglées de toutes vos conversations (sauf archivées) ; chacune s'ouvre au bon endroit. Les

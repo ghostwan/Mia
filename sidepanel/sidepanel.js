@@ -22,7 +22,8 @@ import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
 import { favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
 import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
 import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from '../lib/selfimprove.js';
-import { renderMarkdown, setTask, enableImagePreviews } from '../lib/markdown.js';
+import { enableCells, suspendCell, resumeCell, finishCell } from './cells.js';
+import { renderMarkdown, setTask, setCell, tableAt, tableRow, enableImagePreviews } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
 import { copyText } from '../lib/clipboard.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
@@ -66,7 +67,7 @@ const state = {
   splitTabs: [],         // autres onglets affichés à côté de l'onglet actif (vue scindée de Chrome)
   excluded: new Set(),   // onglets de la vue scindée retirés du contexte par l'utilisateur
   selection: '',
-  quotes: [],        // passages cités d'une réponse de Mia : { convId, text, action: 'cite'|'remove'|'fix' }
+  quotes: [],        // passages cités d'une réponse de Mia : { convId, text, action: 'cite'|'remove'|'fix' } ; tableau à reporter : { convId, action: 'report', msg, line, text (titre) }
   mentions: [],      // { tabId, title, url, favIconUrl } | { history: true } | { convId, title }
   attachments: [],   // { kind: 'image', name, dataUrl } | { kind: 'text', name, text }
   popup: null,       // { kind, items, index }
@@ -291,6 +292,7 @@ function enableTasks(body, conv, msg) {
       if (!next) { box.checked = !box.checked; return; }
       msg.text = next.text;
       // Cochée puis décochée avant l'envoi : plus rien à signaler.
+      finishCell(true);
       const ticks = conv.ticks || [];
       const others = ticks.filter((t) => t.index !== index || t.line !== line);
       conv.ticks = others.length < ticks.length ? others : [...ticks, { index, line, label: next.label, done: box.checked }];
@@ -299,12 +301,94 @@ function enableTasks(body, conv, msg) {
     });
   }
 }
-/** Cases changées depuis le dernier message, à joindre au suivant ('' si aucune) ; elles ne sont signalées qu'une fois. */
+// ---------- Tableaux à remplir ----------
+// Même principe que les cases : la cellule change le texte de la réponse, gardé en brouillon dans la conversation ; Mia
+// l'apprend au message suivant. msg.filled (facultatif) : tableaux touchés, sous lesquels « Reporter… » apparaît.
+const STATUS_HELP = '☐ à faire, ☑ OK, ☒ KO';
+
+function enableTables(body, conv, msg) {
+  if (!body.querySelector('td[data-col]')) return;
+  const change = (line, col, value) => {
+    const index = conv.messages.indexOf(msg);
+    const before = msg.text;
+    const next = index >= 0 && setCell(before, line, col, value);
+    if (!next) return null;
+    if (next.text === before) return next;
+    msg.text = next.text;
+    const { start } = tableAt(msg.text, line);
+    if (!msg.filled?.includes(start)) msg.filled = [...(msg.filled || []), start];
+    // Remise comme avant l'envoi : plus rien à signaler.
+    const same = (t) => t.index === index && t.line === line && t.col === col;
+    const first = (conv.ticks || []).find(same);
+    const from = first ? first.before : next.before;
+    conv.ticks = [...(conv.ticks || []).filter((t) => !same(t)), ...(from === next.value ? [] : [{ index, line, col, before: from }])];
+    tickConversation(conv.id, { index, before, after: msg.text, ticks: conv.ticks, filled: msg.filled }).catch((e) => showBanner(`Cellule non enregistrée : ${e.message || e}`));
+    if (msg.pinned) renderPins();
+    paintReports(body, conv, msg);
+    return next;
+  };
+  enableCells(body, { change });
+  paintReports(body, conv, msg);
+}
+
+/** Bouton « Reporter… » sous chaque tableau rempli : prépare la demande dans la saisie, sans rien envoyer. */
+function paintReports(body, conv, msg) {
+  for (const wrap of body.querySelectorAll('.table-wrap')) {
+    const line = +wrap.querySelector('td[data-line]')?.dataset.line;
+    const start = line - 2;
+    if (!msg.filled?.includes(start) || wrap.nextElementSibling?.classList.contains('table-report')) continue;
+    const b = el('button', { type: 'button', className: 'table-report', title: 'Demander à Mia de reporter ce brouillon dans une page ou un ticket ; rien n’est écrit sans votre validation' }, icon('share'), el('span', { textContent: 'Reporter…' }));
+    b.addEventListener('click', () => {
+      finishCell(true);
+      state.quotes = state.quotes.filter((q) => q.convId !== conv.id || q.action !== 'report');
+      state.quotes.push({ convId: conv.id, action: 'report', msg, line: start, text: pinTitle(msg.text) });
+      renderChips();
+      if (!input.value.trim()) input.value = 'Reporte ce tableau dans ';
+      autosize(); input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+    wrap.after(b);
+  }
+}
+
+/** Tableau à reporter, tel qu'il est à l'envoi, avec la façon de faire. '' sans demande de report. */
+function reportBlock(quotes) {
+  return quotes.map((q) => {
+    const table = tableAt(q.msg.text, q.line);
+    if (!table) return '';
+    return `[Tableau brouillon rempli par l'utilisateur (${STATUS_HELP}), à reporter dans le document qu'il indique. S'il ne l'a pas indiqué, demande-le.
+Lis d'abord le document : retrouve les lignes qui correspondent, et reprends ses colonnes, ses valeurs de statut, sa langue et son style. Ses notes sont prises à la volée : reformule-les, traduis-les au besoin et complète-les avec le contexte, sans inventer de résultat. Ne touche ni aux autres lignes, ni aux lignes du brouillon encore vides. Montre-lui les changements ligne par ligne, avec ce que tu n'as pas pu rattacher, et n'écris qu'après son accord.]
+${q.msg.text.split('\n').slice(table.start, table.end).join('\n')}`;
+  }).filter(Boolean).join('\n\n');
+}
+
+/** Cellules changées depuis le dernier message : les lignes concernées, en entier, tableau par tableau. */
+function cellsNote(conv, ticks) {
+  const tables = new Map();
+  for (const t of ticks) {
+    const text = conv.messages[t.index]?.text;
+    const table = text && tableAt(text, t.line);
+    if (!table) continue;
+    const key = `${t.index}:${table.start}`;
+    if (!tables.has(key)) tables.set(key, { text, head: table.head, rows: new Map() });
+    const { rows } = tables.get(key);
+    rows.set(t.line, [...(rows.get(t.line) || []), table.head[t.col]]);
+  }
+  if (!tables.size) return '';
+  return `[Tableaux que l'utilisateur a remplis dans tes réponses depuis son dernier message (brouillon ; ${STATUS_HELP}) ; pour information, n'agis dessus que s'il le demande]\n${
+    [...tables.values()].map(({ text, head, rows }) => `Colonnes : ${head.join(' | ')}\n${[...rows].sort((a, b) => a[0] - b[0])
+      .map(([line, cols]) => `- ${tableRow(text, line).join(' | ')} (changé : ${cols.join(', ')})`).join('\n')}`).join('\n\n')}`;
+}
+
+/** Cases et cellules changées depuis le dernier message, à joindre au suivant ('' si aucune) ; signalées une seule fois. */
 function ticksNote(conv) {
-  const ticks = conv.ticks || [];
+  finishCell(true);
+  const all = conv.ticks || [];
   delete conv.ticks;
-  if (!ticks.length) return '';
-  return `[Cases que l'utilisateur a changées dans tes réponses depuis son dernier message ; pour information, n'agis dessus que s'il le demande]\n${ticks.map((t) => `- [${t.done ? 'x' : ' '}] ${t.label}`).join('\n')}`;
+  const ticks = all.filter((t) => t.col === undefined);
+  const cells = cellsNote(conv, all.filter((t) => t.col !== undefined));
+  if (!ticks.length) return cells;
+  return `${cells ? `${cells}\n\n` : ''}[Cases que l'utilisateur a changées dans tes réponses depuis son dernier message ; pour information, n'agis dessus que s'il le demande]\n${ticks.map((t) => `- [${t.done ? 'x' : ' '}] ${t.label}`).join('\n')}`;
 }
 
 // ---------- Réponses épinglées ----------
@@ -315,7 +399,8 @@ let pinsOpen = false; // liste dépliée (plusieurs épingles)
 const userCount = (conv) => conv.messages.filter((m) => m.role === 'user').length;
 const pinState = (msg) => {
   const p = taskProgress(msg.text);
-  return { finished: !!p && p.done === p.total, text: p ? (p.done === p.total ? 'Terminé' : `${p.done} sur ${p.total}`) : '' };
+  const finished = !!p && p.done === p.total && !p.ko;
+  return { finished, text: finished ? 'Terminé' : p ? `${p.done} sur ${p.total}${p.ko ? `, ${p.ko} KO` : ''}` : '' };
 };
 
 function paintPinButton(b, msg) {
@@ -412,23 +497,31 @@ function drawPins() {
 }
 
 /**
- * Épingle posée ou retirée ailleurs (autre panneau, historique) : reprise dans les conversations ouvertes ici, sinon leur
- * prochain enregistrement l'effacerait. Seules les épingles qui viennent de changer comptent.
+ * Épingle posée ou retirée, case cochée ou tableau rempli ailleurs (autre panneau, historique) : repris dans les
+ * conversations ouvertes ici, sinon leur prochain enregistrement l'effacerait. Seul ce qui vient de changer compte.
  */
-function adoptPins({ oldValue = [], newValue = [] }) {
+function adoptEdits({ oldValue = [], newValue = [] }) {
   const old = new Map(oldValue.map((c) => [c.id, c]));
   for (const conv of new Set([state.conv, state.globalConv, ...state.liveConvs.values(), ...state.tabConvs.values()])) {
     const was = old.get(conv?.id);
     const now = was && newValue.find((c) => c.id === conv.id);
     if (!now) continue;
     let changed = false;
+    let rewritten = false;
     now.messages.forEach((m, i) => {
       const mine = conv.messages[i];
+      const prev = was.messages[i];
+      if (m.role === 'assistant' && prev?.role === 'assistant' && prev.text !== m.text && mine?.text === prev.text) {
+        Object.assign(mine, { text: m.text, ...(m.filled ? { filled: m.filled } : {}) });
+        conv.ticks = now.ticks;
+        rewritten = true;
+      }
       if (was.messages[i]?.text !== m.text || mine?.text !== m.text || was.messages[i].pinned === m.pinned || mine.pinned === m.pinned) return;
       if (m.pinned) mine.pinned = m.pinned; else delete mine.pinned;
       changed = true;
     });
-    if (changed) refreshPins(conv);
+    if (rewritten && state.conv === conv) renderConversation({ stay: true });
+    else if (changed) refreshPins(conv);
   }
 }
 
@@ -444,7 +537,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   // Cases actives une fois la réponse terminée et gardée (ni en cours d'écriture, ni message d'erreur).
   const tasks = !streaming && state.conv.messages.includes(msg);
   body.innerHTML = renderMarkdown(msg.text || '', { tasks });
-  if (tasks) enableTasks(body, state.conv, msg);
+  if (tasks) { enableTasks(body, state.conv, msg); enableTables(body, state.conv, msg); }
   const node = el('div', { className: `msg assistant${msg.error ? ' error' : ''}${streaming ? ' live' : ''}` });
   const steps = stepNodes(msg);
   if (steps.length === 1) node.append(el('div', { className: 'steps' }, ...steps));
@@ -954,7 +1047,14 @@ function compactNode(msg) {
 // Tours de la CLI rendus avant leur fin (voir holdTurn) : id de conversation -> { client, turn }.
 const heldTurns = new Map();
 
-function renderConversation() {
+/** `stay` : redessine sans bouger la lecture. */
+function renderConversation({ stay = false } = {}) {
+  const editing = suspendCell();
+  const editedAt = editing ? [...messagesEl.children].indexOf(editing.body?.closest('.msg')) : -1;
+  const editedConv = editing && shownConv === state.conv;
+  shownConv = state.conv;
+  // Saisie ouverte dans une autre conversation : ce qui est écrit est gardé.
+  if (editing && !editedConv) resumeCell(editing);
   syncModelPicker();
   renderTrust();
   renderMeter();
@@ -968,7 +1068,7 @@ function renderConversation() {
   // Une réponse arrive pendant qu'on relit une épingle : la lecture ne bouge pas, sauf si on vient d'écrire à Mia.
   if (pinBack && (pinBack.conv !== conv || pinBack.users !== userCount(conv))) pinBack = null;
   renderPins();
-  const reading = pinBack ? messagesEl.scrollTop : null;
+  const reading = pinBack || stay || editedConv ? messagesEl.scrollTop : null;
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
   const cut = conv.messages.findLastIndex((m) => m.compact);
   messagesEl.replaceChildren(...conv.messages.map((m, i) => {
@@ -989,7 +1089,10 @@ function renderConversation() {
   const draft = crValidateCard(conv);
   if (draft) messagesEl.append(draft);
   if (reading === null) scrollToEnd(true); else messagesEl.scrollTop = reading;
+  if (editedConv) resumeCell(editing, messagesEl.children[editedAt]?.querySelector('.body'));
 }
+
+let shownConv = null; // conversation dessinée dans le fil
 
 function renderLive(conv) {
   if (state.conv !== conv || !conv.live) return;
@@ -1033,10 +1136,11 @@ function chip({ label, title, icon: favicon, svg, thumb, off, onRemove, onToggle
 // Sélectionner du texte dans une réponse affiche une barre : Citer, Supprimer, Corriger…. Le passage devient une
 // puce au-dessus de la saisie ; à l'envoi, les passages sont joints à la suite du message, numérotés s'il y en a
 // plusieurs. Rien n'est envoyé au moment du choix (on peut citer plusieurs passages, puis écrire).
-const QUOTE_LABELS = { cite: 'Citer', remove: 'Supprimer', fix: 'Corriger' };
-const QUOTE_ICONS = { cite: 'quote', remove: 'trash', fix: 'pen' };
+const QUOTE_LABELS = { cite: 'Citer', remove: 'Supprimer', fix: 'Corriger', report: 'Tableau à reporter' };
+const QUOTE_ICONS = { cite: 'quote', remove: 'trash', fix: 'pen', report: 'table' };
 const QUOTE_NOTES = { cite: '', remove: ' → à supprimer', fix: ' → à corriger' };
-const currentQuotes = () => state.quotes.filter((q) => q.convId === state.conv.id);
+const currentQuotes = () => state.quotes.filter((q) => q.convId === state.conv.id && q.action !== 'report');
+const currentReports = () => state.quotes.filter((q) => q.convId === state.conv.id && q.action === 'report');
 
 /** Bloc ajouté au message : les passages cités, avec ce qu'il faut en faire. '' sans citation. */
 // Une tâche citée depuis la page to-do (« Corriger… ») porte son identifiant (todoId) : Mia la corrige avec todo_update.
@@ -1132,6 +1236,8 @@ function renderChips() {
     svg: QUOTE_ICONS[q.action], title: q.text.slice(0, 600),
     onRemove: () => { state.quotes.splice(state.quotes.indexOf(q), 1); renderChips(); },
   })));
+  for (const q of currentReports()) chips.push(chip({ label: `${QUOTE_LABELS.report} · ${q.text}`, svg: QUOTE_ICONS.report, title: 'Joint à votre message tel qu’il sera à l’envoi',
+    onRemove: () => { state.quotes.splice(state.quotes.indexOf(q), 1); renderChips(); } }));
   state.mentions.forEach((m, i) => chips.push(chip({
     label: m.history ? 'Historique' : m.title || m.url, svg: m.history ? 'history' : m.convId ? 'sparkles' : m.meetingId ? 'mic' : m.favIconUrl ? null : 'at', icon: m.favIconUrl, title: m.url,
     onRemove: () => { state.mentions.splice(i, 1); renderChips(); },
@@ -1410,12 +1516,14 @@ async function send(raw, { onQueued, meta } = {}) {
   const conv = state.conv;
   // Passages cités (saisie de l'utilisateur seulement, pas une demande venue d'une autre page) : à la suite du texte.
   const typed = typeof raw !== 'string';
+  finishCell(true);
   const quotes = typed ? quotesBlock(currentQuotes()) : '';
+  const report = typed ? reportBlock(currentReports()) : '';
   const withQuotes = (t) => [t.trim(), quotes].filter(Boolean).join('\n\n');
-  if (quotes) state.quotes = state.quotes.filter((q) => q.convId !== conv.id);
-  if (conv.abort) { const p = queuePrecision(conv, withQuotes(typed ? input.value : raw)); renderChips(); return p; }
+  if (quotes || report) state.quotes = state.quotes.filter((q) => q.convId !== conv.id);
+  if (conv.abort) { const p = queuePrecision(conv, [withQuotes(typed ? input.value : raw), report].filter(Boolean).join('\n\n')); renderChips(); return p; }
   const text = withQuotes(typed ? input.value : raw);
-  if (!text && !state.attachments.length) return;
+  if (!text && !report && !state.attachments.length) return;
   const started = Date.now();
   closePopup();
   // Expérimental : une adresse seule s'ouvre, sans passer par le modèle.
@@ -1464,7 +1572,7 @@ async function send(raw, { onQueued, meta } = {}) {
     console.warn('Contexte indisponible', e);
   }
   const request = skill ? [skillPrompt(skill, state.settings), rest].filter(Boolean).join('\n\n') : rest;
-  const full = [ctx.blocks, ticksNote(conv), request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
+  const full = [ctx.blocks, ticksNote(conv), report, request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
   const images = state.attachments.filter((a) => a.kind === 'image').map((a) => a.dataUrl);
   // Tableau blanc Confluence : les auteurs des post-it ne se lisent que sur l'image.
   if (!images.length && tab?.active && boardCapture(state.settings, tab.url)) {
@@ -1474,7 +1582,7 @@ async function send(raw, { onQueued, meta } = {}) {
     ? [{ type: 'text', text: full }, ...images.map((url) => ({ type: 'image_url', image_url: { url } }))]
     : full;
 
-  conv.messages.push({ role: 'user', text, api, ctx: ctx.labels, images, ...meta });
+  conv.messages.push({ role: 'user', text, api, ctx: [...ctx.labels, ...(report ? ['Tableau à reporter'] : [])], images, ...meta });
   onQueued?.();
   if (!conv.title) conv.title = (text || 'Pièces jointes').slice(0, 70);
   if (state.mode === 'page') {
@@ -3417,7 +3525,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
       const fresh = (changes.conversations.newValue || []).find((c) => c.id === shown.id);
       if (fresh && fresh.messages.length !== shown.messages.length) setMode('global', { conv: { ...fresh, sent: {} } });
     }
-    if (changes.conversations) adoptPins(changes.conversations);
+    if (changes.conversations) adoptEdits(changes.conversations);
     if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {
       state.settings = fresh;
       applyConvMarks(); paintFavStar(); paintMcpSuggest(); applyDiaMode(); renderMeter();

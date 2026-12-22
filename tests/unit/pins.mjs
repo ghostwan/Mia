@@ -12,8 +12,8 @@ assert.equal(pinTitle(''), 'Réponse de Mia');
 assert.equal(pinTitle(undefined), 'Réponse de Mia');
 
 assert.equal(taskProgress('Bonjour'), null);
-assert.deepEqual(taskProgress('```\n- [ ] code\n```\n- [x] a\n- [ ] b\n> 1. [ ] c'), { done: 1, total: 3 });
-assert.deepEqual(taskProgress('<input type="checkbox" data-line="1" checked>\n- [ ] vrai'), { done: 0, total: 1 });
+assert.deepEqual(taskProgress('```\n- [ ] code\n```\n- [x] a\n- [ ] b\n> 1. [ ] c'), { done: 1, total: 3, ko: 0 });
+assert.deepEqual(taskProgress('<input type="checkbox" data-line="1" checked>\n- [ ] vrai'), { done: 0, total: 1, ko: 0 });
 
 const conv = (i, pinned) => ({ id: `c${i}`, updatedAt: 10000 - i, messages: [{ role: 'user', text: 'q' }, { role: 'assistant', text: 'r', ...(pinned ? { pinned } : {}) }] });
 const many = Array.from({ length: 310 }, (_, i) => conv(i, i === 305 && 5));

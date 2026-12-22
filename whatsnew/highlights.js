@@ -17,41 +17,42 @@
 export const HIGHLIGHTS = [
   {
     version: 'next',
-    tagline: 'Où partent vos tokens, des icônes que Mia dessine pour vous, et un modèle par défaut qui tient bon.',
+    tagline: 'La réponse devient votre espace de travail : remplissez, cochez, épinglez, puis Mia reporte au propre.',
     items: [
       {
-        icon: 'chart', art: 'tokens', tint: '#257de0', size: 'hero',
-        title: 'Votre consommation, jour après jour',
-        text: 'Par jour, mois ou trimestre : quelle fonction, quel modèle et quelle conversation consomment, ce que le modèle relit à chaque appel, et des pistes concrètes pour réduire. Des nombres seulement, jamais le contenu de vos échanges.',
-        settings: 'perso/usage-history',
+        icon: 'table', art: 'draft', tint: '#6d3df5', size: 'hero',
+        title: 'Remplissez le tableau, Mia le met au propre',
+        text: 'Un clic passe un statut à OK ou KO, un autre ouvre une cellule pour y noter ce que vous voulez, comme ça vient. C’est votre brouillon, dans la conversation. Puis « Reporter… » : Mia reformule, traduit et complète la page Confluence ou le ticket, après votre accord.',
       },
       {
-        icon: 'rocket', art: 'tabicons', tint: '#e8710a', size: 'half',
-        title: 'L’icône que vous décrivez',
-        text: '« Une fusée qui décolle » : Mia la dessine, la relit et la corrige au besoin. Pour une conversation (menu ⋯), ou pour n’importe quel onglet (clic droit), sur tous vos ordinateurs. Et « renomme cet onglet Budget » suffit.',
-      },
-      {
-        icon: 'scale', art: 'defmodel', tint: '#6d3df5', size: 'half',
-        title: 'Un modèle par défaut',
-        text: 'Celui des nouvelles conversations et des tâches de fond. Un gros modèle choisi pour une question difficile ne s’impose plus aux routines ni aux comptes rendus.',
-        settings: 'model/task-model-default',
-      },
-      {
-        icon: 'pushpin', art: 'pins', tint: '#0b8a9e',
+        icon: 'pushpin', art: 'pins', tint: '#0b8a9e', size: 'half',
         title: 'Une réponse à garder ? Épinglez-la',
         text: 'Elle reste en haut du fil pendant que la conversation continue, avec l’avancement de ses cases à cocher. Un clic y mène, un autre vous ramène où vous en étiez.',
       },
       {
-        icon: 'plug', art: 'access', tint: '#6d3df5',
+        icon: 'chart', art: 'tokens', tint: '#257de0', size: 'half',
+        title: 'Où partent vos tokens',
+        text: 'Par jour, mois ou trimestre : quelle fonction, quel modèle et quelle conversation consomment, avec des pistes concrètes pour réduire. Des nombres seulement, jamais le contenu de vos échanges.',
+        settings: 'perso/usage-history',
+      },
+      {
+        icon: 'plug', art: 'access', tint: '#d6336c',
         title: 'L’accès qui manque, proposé',
         text: 'Un site à consulter avec votre session, un outil à activer : elle vous le propose dans le chat, avec la raison. Vous autorisez ou refusez, et chaque clic reste à valider.',
         setting: { path: 'experimental.proposeAccess', experimental: true },
         settings: 'perso/exp-propose-access',
       },
       {
-        icon: 'refresh', art: 'reload', tint: '#0f9d76',
-        title: 'Recharger sans rien perdre',
-        text: 'Conversations, to-do, tableau de bord se rouvrent au même endroit, et une réponse en cours est gardée.',
+        icon: 'rocket', art: 'tabicons', tint: '#e8710a',
+        title: 'L’icône que vous décrivez',
+        text: '« Une fusée qui décolle » : Mia la dessine et la corrige au besoin, pour une conversation (menu ⋯) ou n’importe quel onglet (clic droit).',
+      },
+      {
+        icon: 'pages', art: 'launch', tint: '#0f9d76',
+        title: 'Vos apps sur l’accueil',
+        text: 'Une application locale gagne son bouton à côté de la to-do et du tableau de bord : un clic la démarre et l’ouvre. Case « Raccourci » sous chaque app.',
+        setting: { path: 'experimental.apps', experimental: true },
+        settings: 'services/exp-apps',
       },
     ],
   },

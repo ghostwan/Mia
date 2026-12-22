@@ -26,6 +26,8 @@ const ART = {
     .map(([ic, label, c], i) => styled(div('lbtn', styled(div('ticon', icon(ic)), `--c:${c}`), span('', label)), `animation-delay:${0.1 + i * 0.12}s`))),
   rename: () => div('mock', span('ask', 'Appelle cette conversation Projet Lune'),
     div('tabchip renamed', styled(div('ticon', icon('mia')), '--c:var(--tint)'), span('', 'Projet Lune'))),
+  draft: () => div('mock', div('draft', ...[['Login', 'ok', 'nickel'], ['Géofencing', 'ko', 'marche pas en arrière-plan'], ['Timeline', 'todo', '']]
+    .flatMap(([name, st, note], i) => [span('', name), styled(span(`st ${st}`, { ok: 'OK', ko: 'KO', todo: '' }[st]), `animation-delay:${0.2 + i * 0.2}s`), span('note', note)])), span('btn', 'Reporter…')),
   pins: () => div('mock', div('tabchip', styled(div('ticon', icon('pushpin')), '--c:var(--tint)'), span('', 'Tests de l’application'), span('pill', '4 sur 13')),
     div('line'), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%')),
   access: () => div('mock', el('strong', { textContent: 'Accéder à boutique.fr ?' }), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%'), span('btn', 'Autoriser')),
