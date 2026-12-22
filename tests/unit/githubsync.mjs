@@ -226,6 +226,21 @@ globalThis.chrome = A;
   await githubSync();
   ok('    rien de neuf : aucun commit :', !calls.some((c) => c.startsWith('POST /git/commits')));
 
+  // Cache HTTP du navigateur (GitHub : max-age=60) : la tête relue juste après un commit ne doit pas être périmée.
+  const direct = globalThis.fetch;
+  const httpCache = new Map();
+  globalThis.fetch = async (url, opts = {}) => {
+    if ((opts.method || 'GET') !== 'GET' || opts.cache === 'no-store') return direct(url, opts);
+    if (!httpCache.has(url)) { const r = await direct(url, opts); const body = await r.json(); httpCache.set(url, { ...r, json: async () => structuredClone(body) }); }
+    return httpCache.get(url);
+  };
+  await githubSync();
+  write(join(dirE, 'suivi/index.html'), '<h1>Suivi v3</h1>');
+  await githubSync();
+  await githubSync().catch(() => {});
+  ok('    app retouchée puis deux synchronisations de suite : la retouche reste :', read(join(dirE, 'suivi/index.html')) === '<h1>Suivi v3</h1>' && rawFile('apps/suivi/index.html') === '<h1>Suivi v3</h1>');
+  globalThis.fetch = direct;
+
   const { planAppsSync, appsDir } = await import('../../lib/apps.js');
   ok('    dossier automatique propre au dépôt, choix manuel respecté :', appsDir({ sync: { github: { repo: 'https://github.com/moi/perso.git' } } }) === '~/.mia/applications/moi-perso' && appsDir({}) === '~/.mia/applications/local' && appsDir({ apps: { dir: '/x' } }) === '/x');
   const plan = planAppsSync({ 'a/x': 'L', 'a/w': 'W' }, { 'a/x': 'R', 'a/y': 'R2', 'a/z': 'Z' }, { 'a/x': 'B', 'a/y': 'B2', 'a/z': 'Z', 'a/w': 'W' });
