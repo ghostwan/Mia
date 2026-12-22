@@ -15,6 +15,9 @@ const full = svg(`\n  <path fill="none" stroke='currentColor' stroke-width="1.8"
 const cleaned = cleanIcon(full);
 ok('toutes les formes, style retiré', cleaned.startsWith('<path d="M3 3 l4 4"/><circle cx="12" cy="12" r="1.6"/><rect ') && !/fill|stroke|\n/.test(cleaned) && (cleaned.match(/</g) || []).length === 7);
 ok('relecture stable', cleanIcon(cleaned) === cleaned);
+const solid = '<path d="M3 3h9v9z" fill="currentColor" fill-rule="evenodd" stroke="none"/>';
+ok('forme pleine gardée', cleanIcon(svg(solid)) === solid && cleanIcon(solid) === solid);
+ok('remplissage hérité du <svg>, blanc = couleur du dessin', cleanIcon(svg(P, ' viewBox="0 0 24 24" fill="white" stroke="none"')) === '<path d="M12 3v18" fill="currentColor" stroke="none"/>');
 ok('arcs compacts', !!cleanIcon('<path d="M4 4a2 2 0 012-2h.5-1.5Z"/>'));
 for (const name of ['rocket', 'home', 'bug', 'cart', 'palette', 'pages']) ok(`icône du jeu « ${name} » acceptée`, cleanIcon(iconPath(name)) === iconPath(name));
 
@@ -37,6 +40,7 @@ const bad = {
   'identifiant': svg('<path d="M1 1h2" id="input"/>'),
   'fill url()': svg('<path d="M1 1h2" fill="url(https://x.test#a)"/>'),
   'couleur propre': svg('<path d="M1 1h2" stroke="#ff0000"/>'),
+  'fond propre': svg('<path d="M1 1h2" fill="black"/>'),
   'animation': svg('<path d="M1 1h2"><animate attributeName="d" to="M0 0"/></path>'),
   'set': svg(`${P}<set attributeName="onclick" to="alert(1)"/>`),
   'groupe': svg(`<g>${P}</g>`),

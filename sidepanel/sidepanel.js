@@ -10,8 +10,9 @@ import {
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
 import { getAllSkills, skillPrompt, todoSources, builtinSkill } from '../lib/skills.js';
 import { icon, drawnIcon, iconPath, skillIcon } from './icons.js';
-import { CUSTOM_GLYPH, ICON_TEXT_MAX, cleanIcon, drawIcon, iconText } from '../lib/convicon.js';
-import { COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
+import { CUSTOM_GLYPH, ICON_TEXT_MAX, badgeUrl, cleanIcon, drawIcon, reviewIcon, iconText } from '../lib/convicon.js';
+import { canMark, getTabMarks, iconFor, saveTabIcon, removeTabIcon, iconShown, ICON_BLOCKED } from '../lib/tabmarks.js';
+import { ICON_COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
 import { addRevealButtons } from '../lib/secretfield.js';
 import { mountDictation } from './dictate.js';
 import { migrateSkillsRepo } from '../lib/catalog.js';
@@ -534,35 +535,23 @@ function convGlyph(conv) {
 const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 const iconCache = new Map();
 let shownMarks;
-/** Fond de l'icône de Mia (même dégradé qu'icon48.png) avec un autre symbole blanc que l'étoile. */
-function glyphIcon({ path, solid }) {
-  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#5b21d6"/></linearGradient>
-    <rect width="48" height="48" rx="12" fill="url(#g)"/>
-    <g transform="translate(4.8 4.8) scale(1.6)" fill="${solid ? '#fff' : 'none'}" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`)}`;
+/** PNG d'une image, `size` pixels de côté ; `small` : ajoute la même à 16 px, à côté (relecture par le modèle). */
+async function toPng(src, size, small = false) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = small ? size + 32 : size;
+  c.height = size;
+  const g = c.getContext('2d');
+  if (small) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, size + 8, 8, 16, 16); }
+  g.drawImage(img, 0, 0, size, size);
+  return c.toDataURL('image/png');
 }
-/** Icône de Mia au symbole et à la teinte voulus (mode « color » : la teinte change, le symbole blanc reste blanc). */
-async function markedIcon(glyph, hex) {
+/** Icône d'onglet au symbole (étoile de Mia sans `glyph`) et à la teinte voulus. */
+function markedIcon(glyph, hex) {
   const key = `${glyph?.path || ''}:${hex}`;
-  if (!iconCache.has(key)) {
-    iconCache.set(key, (async () => {
-      const img = new Image();
-      img.src = glyph ? glyphIcon(glyph) : chrome.runtime.getURL('icons/icon48.png');
-      await img.decode();
-      const c = document.createElement('canvas');
-      c.width = c.height = 48;
-      const g = c.getContext('2d');
-      g.drawImage(img, 0, 0);
-      if (hex) {
-        g.globalCompositeOperation = 'color';
-        g.fillStyle = hex;
-        g.fillRect(0, 0, 48, 48);
-        g.globalCompositeOperation = 'destination-in';
-        g.drawImage(img, 0, 0);
-      }
-      return c.toDataURL('image/png');
-    })());
-  }
+  if (!iconCache.has(key)) iconCache.set(key, toPng(badgeUrl(glyph || { path: iconPath('mia'), solid: true }, hex), 48));
   return iconCache.get(key);
 }
 /**
@@ -599,16 +588,16 @@ async function markConv(id, marks) {
   if (state.conv?.id === id) applyConvMarks();
 }
 
-/** Rangée de pastilles du menu ⋯ : violet de Mia (aucune couleur) puis la palette. */
-function colorSwatches(conv, after) {
+/** Rangée de pastilles de couleur d'une icône : violet de Mia (aucune couleur) puis la palette. */
+function colorSwatches(current, pick) {
   const row = el('div', { className: 'swatches', role: 'group', ariaLabel: 'Couleur de l\'icône' });
   row.title = 'Couleur de l\'icône';
   row.append(icon('palette'));
-  for (const name of [null, ...Object.keys(COLORS)]) {
-    const b = el('button', { type: 'button', className: 'swatch', role: 'menuitemradio', title: name ? COLORS[name][0] : DEFAULT_COLOR_LABEL });
+  for (const name of [null, ...Object.keys(ICON_COLORS)]) {
+    const b = el('button', { type: 'button', className: 'swatch', role: 'menuitemradio', title: name ? ICON_COLORS[name][0] : DEFAULT_COLOR_LABEL });
     b.style.setProperty('--sw', colorHex(name, darkScheme.matches) || 'var(--accent-base)');
-    b.setAttribute('aria-checked', String((conv.color || null) === name));
-    b.addEventListener('click', async (e) => { e.stopPropagation(); after(); await markConv(conv.id, { color: name }); });
+    b.setAttribute('aria-checked', String((current || null) === name));
+    b.addEventListener('click', (e) => { e.stopPropagation(); pick(name); });
     row.append(b);
   }
   return row;
@@ -645,63 +634,85 @@ function drawnRow(conv, after, describe) {
 
 /**
  * Atelier d'icône, dans le menu ⋯ et dans la carte de validation du chat : description, dessin par le modèle (temps
- * écoulé affiché), aperçu de l'icône d'onglet à 48 et 16 px, puis Adopter / Régénérer / Annuler. Un échec garde l'icône
+ * écoulé affiché), relecture de l'image par le modèle (on peut déjà adopter), aperçu de l'icône d'onglet à 48 et 16 px, puis Adopter / Régénérer / Annuler. Un échec garde l'icône
  * actuelle et permet de réessayer. `start` : dessine aussitôt.
- * @param {(result: { svg: string, description: string } | null) => void} done
+ * Pour un onglet (`tab`, avec `current` : son icône choisie, s'il en a une) : aussi « Tout le site » et Retirer.
+ * @param {(result: { svg: string, description: string, color: string | null, site?: boolean } | { remove: true } | null) => void} done
  * @returns {{ node: HTMLElement, stop: () => void }} stop : abandonne le dessin en cours
  */
-function iconStudio(conv, { text = '', start = false, done }) {
+function iconStudio(conv, { text = '', start = false, tab, current, site = !!current?.site, done }) {
   let svg = '', drawnFor = '', ctl = null, timer = 0;
+  let checking = false;
+  let color = (tab ? current?.color : conv.color) || null;
+  if (current && !start) { svg = current.svg; drawnFor = text = iconText(current.text); }
   const field = el('input', { type: 'text', value: iconText(text), maxLength: ICON_TEXT_MAX, placeholder: 'Une fusée qui décolle', ariaLabel: 'Description de l\'icône' });
   const view = el('div', { className: 'icon-view' });
   view.setAttribute('role', 'status');
   const cancel = el('button', { type: 'button', textContent: 'Annuler' });
   const draw = el('button', { type: 'button' });
   const adopt = el('button', { type: 'button', className: 'primary', textContent: 'Adopter' });
-  const node = el('div', { className: 'icon-studio' }, field, view, el('div', { className: 'icon-bar' }, cancel, draw, adopt));
+  const colors = el('div');
+  const whole = el('input', { type: 'checkbox', checked: site });
+  const remove = el('button', { type: 'button', className: 'icon-remove', textContent: 'Retirer', title: 'Rendre à l\'onglet son icône d\'origine', hidden: !current });
+  const node = el('div', { className: 'icon-studio' }, ...(tab ? [el('small', { className: 'icon-for', textContent: tab.title || tab.url, title: tab.url })] : []), field, view,
+    colors, ...(tab ? [el('label', { className: 'icon-site' }, whole, el('span', { textContent: `Tout le site ${new URL(tab.url).host}` }))] : []),
+    el('div', { className: 'icon-bar' }, ...(tab ? [remove] : []), cancel, draw, adopt));
+  const paintColors = () => colors.replaceChildren(colorSwatches(color, (name) => { color = name; paintColors(); if (svg && !ctl) preview(); }));
   const stop = () => { ctl?.abort(); ctl = null; clearInterval(timer); };
   const paint = (failed) => {
     draw.textContent = failed ? 'Réessayer' : svg ? 'Régénérer' : 'Dessiner';
     draw.classList.toggle('primary', !svg);
+    colors.hidden = !svg || !!ctl;
     draw.hidden = !!ctl;
     draw.disabled = !iconText(field.value);
-    adopt.hidden = !svg || !!ctl;
+    adopt.hidden = !svg || (!!ctl && !checking);
     field.disabled = !!ctl;
     view.hidden = !ctl && !svg && !failed;
     view.classList.toggle('error', !!failed);
   };
-  const preview = async () => {
-    const url = await markedIcon({ path: svg }, colorHex(conv.color));
-    const img = (px) => el('img', { src: url, width: px, height: px, alt: px > 20 ? `Aperçu : ${drawnFor}` : '' });
+  const badge = () => badgeUrl({ path: svg }, colorHex(color));
+  const img = (px) => el('img', { src: badge(), width: px, height: px, alt: px > 20 ? `Aperçu : ${drawnFor}` : '' });
+  const preview = () => {
+    view.replaceChildren(img(48), img(16));
+    if (tab) return;
     const line = drawnIcon(svg);
-    line.style.color = colorHex(conv.color, darkScheme.matches) || 'var(--accent-base)';
-    view.replaceChildren(img(48), img(16), line);
+    line.style.color = colorHex(color, darkScheme.matches) || 'var(--accent-base)';
+    view.append(line);
   };
   const run = async () => {
     const wanted = iconText(field.value);
     if (!wanted || ctl) return;
     const mine = ctl = new AbortController();
     const at = Date.now();
-    const again = !!svg;
-    const tick = () => {
-      const s = Math.floor((Date.now() - at) / 1000);
-      view.replaceChildren(el('span', { className: 'ls-text', textContent: again ? 'Mia dessine une autre version…' : 'Mia dessine l\'icône…' }), ...(s >= 2 ? [el('span', { className: 'ls-time', textContent: elapsed(s) })] : []));
-    };
-    tick();
-    timer = setInterval(tick, 1000);
+    const label = el('span', { className: 'icon-step', textContent: svg ? 'Mia dessine une autre version…' : 'Mia dessine l\'icône…' });
+    const time = el('span', { className: 'icon-time' });
+    view.replaceChildren(label, time);
+    timer = setInterval(() => { time.textContent = elapsed(Math.floor((Date.now() - at) / 1000)); }, 1000);
     paint();
+    const options = { text: wanted, model: turnModel(conv) || undefined, signal: mine.signal };
     let error = '';
     try {
       // Même description : une autre version ; description changée : on repart de zéro.
-      const next = await drawIcon(state.settings, { text: wanted, previous: wanted === drawnFor ? svg : '', model: turnModel(conv) || undefined, signal: mine.signal });
+      const next = await drawIcon(state.settings, { ...options, previous: wanted === drawnFor ? svg : '' });
       if (ctl !== mine) return;
-      svg = next; drawnFor = wanted;
+      svg = next.svg; drawnFor = wanted;
+      // Couleur nommée dans la description : seulement si l'utilisateur n'en a pas déjà choisi une, qui est gardée.
+      if (next.color && !color) { color = next.color; paintColors(); }
+      // Le modèle dessine sans voir : on lui montre le résultat, qu'il corrige au besoin.
+      checking = true;
+      label.textContent = 'Mia vérifie le dessin…';
+      view.replaceChildren(img(48), label, time);
+      paint();
+      const seen = await reviewIcon(state.settings, { ...options, svg, image: await toPng(badge(), 256, true) });
+      if (ctl !== mine) return;
+      svg = seen;
     } catch (e) {
       if (ctl !== mine) return; // abandonné
       error = e.message || String(e);
     }
+    checking = false;
     stop();
-    if (svg) await preview(); else view.replaceChildren();
+    if (svg) preview(); else view.replaceChildren();
     if (error) view.append(el('span', { className: 'icon-error', textContent: error }));
     paint(error);
     // Dans le chat, la carte ne prend pas le focus de la saisie.
@@ -718,10 +729,39 @@ function iconStudio(conv, { text = '', start = false, done }) {
   });
   draw.addEventListener('click', run);
   cancel.addEventListener('click', () => finish(null));
-  adopt.addEventListener('click', () => finish({ svg, description: drawnFor }));
+  adopt.addEventListener('click', () => finish({ svg, description: drawnFor, color, ...(tab ? { url: tab.url, tabId: tab.id, site: whole.checked } : {}) }));
+  remove.addEventListener('click', () => finish({ remove: true }));
+  paintColors();
+  if (svg) preview();
   paint();
   if (start) run();
   return { node, stop };
+}
+
+/** Clic droit → « Changer l'icône de cet onglet… » : l'atelier, au-dessus de la saisie (il survit à une réponse qui se termine). */
+let tabIconCard = null;
+async function openTabIcon(tabId) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!canMark(tab?.url)) return;
+  if (!state.settings) await refreshProvider();
+  const current = iconFor(await getTabMarks(), tab.url);
+  tabIconCard?.close();
+  const studio = iconStudio(state.conv, { tab, current, done: async (r) => {
+    if (r && !r.remove) {
+      await saveTabIcon(r.url, { ...r, text: r.description });
+      if (!(await iconShown(tab.id)) && tabIconCard?.card === card) {
+        const ok = el('button', { type: 'button', className: 'primary', textContent: 'Compris' });
+        ok.addEventListener('click', () => tabIconCard?.close());
+        card.replaceChildren(el('strong', { textContent: 'Icône de cet onglet' }), el('p', { className: 'note', textContent: ICON_BLOCKED }), el('div', { className: 'icon-bar' }, ok));
+        return;
+      }
+    } else if (r) await removeTabIcon(tab.url);
+    if (tabIconCard?.card === card) tabIconCard.close();
+  } });
+  const card = el('div', { className: 'confirm tab-icon' }, el('strong', { textContent: 'Icône de cet onglet' }), studio.node);
+  tabIconCard = { card, close: () => { studio.stop(); card.remove(); tabIconCard = null; } };
+  messagesEl.after(card);
+  studio.node.querySelector('input').focus();
 }
 
 /** Messages envoyés au modèle : depuis le dernier compactage (son résumé compris). */
@@ -1522,7 +1562,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
   try {
     // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
-    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv });
+    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv });
     const selfDir = selfImproveDir(settings, await devMode);
     const system = await buildSystemPrompt(settings, {
       selfImprove: selfImprovePrompt(selfDir),
@@ -2209,7 +2249,7 @@ function askConfirmation(conv, msg, confirm, args, signal) {
       return [f, field];
     });
     // Icône de la conversation : l'atelier (dessin, aperçu, Adopter) tient lieu de champs et de boutons.
-    const studio = confirm.icon && iconStudio(conv, { text: args.description, start: true, done: (r) => finish(r && { ...args, ...r }) });
+    const studio = confirm.icon && iconStudio(conv, { text: args.description, start: true, tab: confirm.tab, current: confirm.current, site: !!args.site, done: (r) => finish(r && { ...args, ...r }) });
     const ok = el('button', { className: 'primary', textContent: confirm.action });
     const cancel = el('button', { textContent: 'Annuler' });
     // « Faire confiance » : autorise les clics suivants sur ce site sans carte, pour cette conversation.
@@ -2852,12 +2892,12 @@ function openConvMenu() {
         if (value != null && value.trim() !== (conv.title || '')) await renameConv(conv.id, value);
       }));
     }),
-    colorSwatches(conv, closeConvMenu),
+    colorSwatches(conv.color, async (color) => { closeConvMenu(); await markConv(conv.id, { color }); }),
     glyphGrid(conv, closeConvMenu),
     drawnRow(conv, closeConvMenu, item('sparkles', 'Décrire une icône…', () => {
       const studio = iconStudio(conv, { text: conv.glyphText, done: async (r) => {
         closeConvMenu();
-        if (r) await markConv(conv.id, { glyph: CUSTOM_GLYPH, glyphSvg: r.svg, glyphText: r.description });
+        if (r) await markConv(conv.id, { glyph: CUSTOM_GLYPH, glyphSvg: r.svg, glyphText: r.description, color: r.color });
       } });
       iconMenu = { convId: conv.id, stop: studio.stop };
       menu.replaceChildren(studio.node);
@@ -3062,6 +3102,7 @@ async function consumePending(pending) {
   if (pending.tabId != null && OWN_TAB != null && pending.tabId !== OWN_TAB) return;
   state.lastPending = pending.id;
   await chrome.storage.session.remove('pending');
+  if (pending.tabIcon) return openTabIcon(pending.tabId);
   // Ancienne série de comptes rendus (retirée) restée en attente : ignorée.
   if (pending.crBatch) return;
   if (pending.convId) {

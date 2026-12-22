@@ -158,9 +158,14 @@ En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave
   donne à son icône une couleur et un symbole à la place de l'étoile de Mia (cœur, éclair, livre, fusée… ; visibles dans
   l'onglet, l'en-tête et l'historique), qui la suivent et se synchronisent. **Décrire une icône…**, dans ce même menu, fait
   dessiner le symbole par le modèle du chat à partir de quelques mots (« une fusée qui décolle ») : aperçu à la taille de
-  l'onglet, puis *Adopter*, *Régénérer* ou *Annuler* (« donne à cette conversation une icône de bateau » dans le chat montre
+  l'onglet, puis *Adopter*, *Régénérer* ou *Annuler*. Le dessin peut être au trait ou plein (« une pomme pleine ») ; le modèle
+  regarde l'image obtenue et la corrige au besoin (vous pouvez adopter sans attendre). Une couleur nommée dans la description
+  (« sur fond noir ») ne sert que si vous n'en avez pas déjà choisi une (« donne à cette conversation une icône de bateau » dans le chat montre
   le même aperçu). Un dessin inutilisable est refusé et l'icône actuelle gardée ; l'icône dessinée reste dans le menu si
-  vous essayez un autre symbole ; la couleur du chat lui-même, la même pour
+  vous essayez un autre symbole. **N'importe quel onglet** aussi : clic droit sur la page → *Changer l'icône de cet onglet…*, ou
+  dans le chat (« mets une fusée sur l'onglet Jira », « rends-lui son icône ») ; pour cette page, ou *Tout le site*. « Renomme cet
+  onglet Budget » change son titre pour cette page (« rends-lui son titre » l'annule), et « appelle cette conversation… » renomme la
+  conversation. Limites : pages internes de Chrome exclues, et un site qui interdit les images intégrées garde son icône ; la couleur du chat lui-même, la même pour
   toutes les conversations, se choisit dans *Réglages → Personnalisation → Couleur des conversations*) et depuis la barre d'adresse (`mia` + espace + question). En pleine page, des boutons de raccourci
   vers la **To-do**, le **Tableau de bord** ou la page d'**enregistrement** des réunions peuvent s'afficher au-dessus du chat :
   case « Raccourci sur le chat du nouvel onglet » sous chaque fonction activée (Réglages, onglet Transcription pour

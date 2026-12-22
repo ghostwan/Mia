@@ -302,12 +302,12 @@ input.rename { flex: 1; min-width: 0; width: 100%; box-sizing: border-box; heigh
 .conv-menu .item:hover, .conv-menu .item:focus-visible { background: var(--accent-soft); outline: none; }
 .conv-menu .item svg.i { width: 15px; height: 15px; color: var(--muted); }
 .conv-menu .item.warn:hover, .conv-menu .item.warn:hover svg.i { color: var(--danger); }
-.conv-menu .swatches { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; }
-.conv-menu .swatches svg.i { width: 15px; height: 15px; color: var(--muted); margin-right: 4px; }
-.conv-menu .swatch { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 0; background: var(--sw); cursor: pointer; box-shadow: 0 0 0 1px color-mix(in srgb, var(--sw) 60%, var(--line)); }
-.conv-menu .swatch:hover { transform: scale(1.15); }
-.conv-menu .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--sw); }
-.conv-menu .swatch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+:is(.conv-menu, .icon-studio) .swatches { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; }
+:is(.conv-menu, .icon-studio) .swatches svg.i { width: 15px; height: 15px; color: var(--muted); margin-right: 4px; }
+:is(.conv-menu, .icon-studio) .swatch { flex: none; width: 16px; height: 16px; padding: 0; border-radius: 50%; border: 0; background: var(--sw); cursor: pointer; box-shadow: 0 0 0 1px color-mix(in srgb, var(--sw) 60%, var(--line)); }
+:is(.conv-menu, .icon-studio) .swatch:hover { transform: scale(1.15); }
+:is(.conv-menu, .icon-studio) .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--sw); }
+:is(.conv-menu, .icon-studio) .swatch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .conv-menu .glyphs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 2px 4px 6px; }
 .conv-menu .glyph { display: grid; place-items: center; height: 26px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
 .conv-menu .glyph svg.i { width: 16px; height: 16px; }
@@ -320,12 +320,23 @@ input.rename { flex: 1; min-width: 0; width: 100%; box-sizing: border-box; heigh
 /* Atelier d'icône : menu ⋯ et carte de validation du chat. */
 .icon-studio { display: flex; flex-direction: column; gap: 8px; }
 .conv-menu .icon-studio { padding: 4px; }
+.conv-menu:has(.icon-studio) { width: 280px; }
 .icon-studio input { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
 .icon-studio input:focus { border-color: var(--accent); outline: none; }
 .icon-view { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 48px; font-size: 12.5px; color: var(--muted); }
 .icon-view[hidden], .icon-bar [hidden] { display: none; }
 .icon-view img { flex: none; }
 .icon-view svg.i { width: 20px; height: 20px; }
+.tab-icon { flex: none; margin: 0 12px 8px; }
+.icon-for { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.icon-studio .swatches { justify-content: flex-start; gap: 9px; padding: 2px 0; }
+.icon-studio .icon-site { display: flex; flex-direction: row; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text); min-width: 0; }
+.icon-studio .icon-site span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-studio .icon-site input { flex: none; width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--accent); }
+.icon-bar .icon-remove { margin-right: auto; }
+.icon-view .icon-time { font-variant-numeric: tabular-nums; }
+.icon-studio [hidden] { display: none; }
+.conv-menu .icon-studio .swatches { justify-content: space-between; gap: 4px; padding: 2px 5px 2px 0; }
 .icon-view .icon-error { flex: 1 1 100%; color: var(--danger); line-height: 1.35; }
 .icon-bar { display: flex; justify-content: flex-end; gap: 6px; }
 .icon-bar button { flex: none; height: 28px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }

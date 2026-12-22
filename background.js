@@ -17,6 +17,7 @@ import { checkDueWatches, getWatches } from './lib/watch.js';
 import { getRoutines, dueRoutines, runRoutine } from './lib/routines.js';
 import { isDevMode } from './lib/selfimprove.js';
 import { refreshDue } from './lib/topics.js';
+import { watchTabMarks } from './lib/tabmarks.js';
 import { answerCrAsk, parseCrAskId } from './lib/publish.js';
 import { translateTab, DEFAULT_LANG } from './lib/pagetranslate.js';
 
@@ -304,6 +305,7 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
     chrome.contextMenus.create({ id: 'ask', title: 'Demander à Mia : « %s »', contexts: ['selection'] });
     chrome.contextMenus.create({ id: 'expliquer', title: 'Expliquer avec Mia', contexts: ['selection'] });
     chrome.contextMenus.create({ id: 'resumer', title: 'Résumer cette page avec Mia', contexts: ['page'] });
+    chrome.contextMenus.create({ id: 'tab-icon', title: 'Changer l\'icône de cet onglet…', contexts: ['page'], documentUrlPatterns: ['http://*/*', 'https://*/*'] });
     devMode.then((dev) => { if (dev) { chrome.contextMenus.create({ id: RELOAD_MENU, title: 'Recharger Mia', contexts: ['action'] }); checkDiskVersion(); } });
     syncTranslateMenu();
   });
@@ -333,6 +335,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'ask') openPanel(tab, { mode: 'page', selection: info.selectionText, autoSend: false });
   if (info.menuItemId === 'expliquer') openPanel(tab, { mode: 'page', text: '/expliquer', selection: info.selectionText, autoSend: true });
   if (info.menuItemId === 'resumer') openPanel(tab, { mode: 'page', text: '/resumer', autoSend: true });
+  if (info.menuItemId === 'tab-icon') openPanel(tab, { tabIcon: true });
   if (info.menuItemId === RELOAD_MENU) reloadMia();
   if (info.menuItemId === TRANSLATE_MENU && tab?.id != null) translatePage(tab.id).catch(() => {});
 });
@@ -625,6 +628,7 @@ async function leftAppTab(tabId, url) {
   await chrome.storage.session.set({ appTabs: is ? [...appTabs, tabId] : appTabs.filter((t) => t !== tabId) });
   if (was) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.1 });
 }
+watchTabMarks(); // icônes et noms d'onglets choisis par l'utilisateur
 chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url) leftAppTab(tabId, info.url); });
 chrome.tabs.onRemoved.addListener((tabId) => { leftAppTab(tabId, null); });
 
@@ -638,7 +642,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
     for (const key of edited) syncStamps[key] = Date.now();
     await chrome.storage.local.set({ syncStamps });
   }
-  if (edited.length || changes.conversations || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.voices) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.5 });
+  if (edited.length || changes.conversations || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.tabMarks || changes.voices) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.5 });
 });
 
 // ---------- Fin de transcription : notification « Publier le compte rendu ? » (posée par l'enregistreur) ----------

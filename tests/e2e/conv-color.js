@@ -39,7 +39,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   check('ancien format : violet de Mia', (await accent()) === '#6d3df5' && (await favicon()).endsWith('icon48.png'));
 
   await p.click('#btn-conv');
-  check('menu ⋯ : 8 pastilles, violet coché', (await p.$$('#conv-menu .swatch')).length === 8
+  check('menu ⋯ : 9 pastilles, violet coché', (await p.$$('#conv-menu .swatch')).length === 9
     && (await p.getAttribute('#conv-menu .swatch[aria-checked="true"]', 'title')).startsWith('Violet'));
   const fits = await p.$eval('#conv-menu .swatches', (r) => r.scrollWidth <= r.clientWidth && [...r.children].every((c) => c.getBoundingClientRect().top === r.children[1].getBoundingClientRect().top || c.tagName === 'svg'));
   check('   pastilles sur une ligne à 380 px', fits);

@@ -28,7 +28,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'sparkles', art: 'colors', tint: '#e8710a', size: 'half',
         title: 'L’icône que vous décrivez',
-        text: 'Menu ⋯ → « Décrire une icône… » : « une fusée qui décolle », et Mia la dessine pour la conversation. Aperçu, puis adoptez-la ou demandez-en une autre. Ou choisissez parmi 15 symboles.',
+        text: 'Menu ⋯ → « Décrire une icône… » : « une fusée qui décolle », et Mia la dessine pour la conversation. N’importe quel onglet a droit à la sienne : clic droit → « Changer l’icône de cet onglet… », pour la page ou tout le site.',
       },
     ],
   },
