@@ -259,6 +259,11 @@ arguments, la commande lancée et son résultat, et s'ajoutent le lancement et l
 réflexion. Cocher une option qui ajoute des outils (comme « Agir dans les pages ») en cours de conversation
 ouvre une nouvelle session de la CLI, qui reçoit l'historique : la CLI ne relit pas la liste des outils.
 
+**Commande en arrière-plan** (Copilot CLI). Quand Copilot laisse tourner une commande longue après avoir répondu, Mia vous
+rend la saisie au bout de quelques secondes et affiche « Une commande tourne encore en arrière-plan ». Si la commande
+apporte une suite, elle s'ajoute comme une nouvelle réponse. Vous pouvez écrire sans attendre : la commande continue, et
+Copilot en tiendra compte plus tard. **Arrêter** interrompt la réponse, pas une commande déjà en arrière-plan.
+
 ## Services connectés
 
 | Service | Connexion | Ce que Mia peut faire |

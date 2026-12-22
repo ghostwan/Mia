@@ -94,6 +94,24 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       upd({ sessionUpdate: 'tool_call_update', toolCallId: 'cp1', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'Page mise à jour' } }] });
       await new Promise((r) => setTimeout(r, 1200));
     }
+    // Commande passée en arrière-plan, comme la vraie CLI : réponse rendue, mais tour retenu jusqu'à la fin de la commande
+    // (ARRIERE_PLAN : 9 s, puis une suite avec un outil de Mia ; ARRIERE_LONG : jusqu'à l'annulation).
+    const back = /ARRIERE_(PLAN|LONG)/.exec(text.split('</conversation_precedente>').pop())?.[1];
+    if (back) {
+      const upd = (update) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } });
+      const result = (toolCallId, t) => upd({ sessionUpdate: 'tool_call_update', toolCallId, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: t } }] });
+      cancelled.delete(sessionId);
+      upd({ sessionUpdate: 'tool_call', toolCallId: 'b1', title: 'grep -r motif', kind: 'execute', status: 'pending', rawInput: { command: 'grep -r motif' } });
+      result('b1', '<command with shellId: 7 is still running after 30 seconds. The command is still running.>');
+      say('Réponse complète. ');
+      for (let i = 0; i < (back === 'PLAN' ? 90 : 600) && !cancelled.has(sessionId); i++) await new Promise((r) => setTimeout(r, 100));
+      if (cancelled.has(sessionId)) { cancelled.delete(sessionId); return out({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'cancelled' } }); }
+      upd({ sessionUpdate: 'tool_call', toolCallId: 'b2', title: 'Reading shell output', kind: 'read', status: 'pending', rawInput: { shellId: '7' } });
+      result('b2', '\n<shellId: 7 completed with exit code 0>');
+      const t = await mcp('tools/call', { name: 'list_tabs', arguments: {} });
+      say(`Suite: commande finie, ${t.content[0].text.startsWith('Erreur') ? 'outil refusé' : 'outil servi'}. `);
+      return out({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn', usage: { inputTokens: 2000, outputTokens: 150, totalTokens: 2150 } } });
+    }
     // Agent qui rédige longtemps sans rien envoyer (un gros appel d'outil n'arrive qu'une fois écrit).
     if (/SILENCE/.test(text)) { say('J’envoie la retouche. '); await new Promise((r) => setTimeout(r, 13000)); say('Fini. '); }
     // Appel d'un outil à valider abandonné au bout de 1,5 s (comme le délai MCP de Claude Code) : la carte doit se retirer.

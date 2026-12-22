@@ -594,6 +594,9 @@ function compactNode(msg) {
       ...(when ? [el('small', { textContent: when })] : []), el('em', { textContent: 'Voir le résumé' })), body));
 }
 
+// Tours de la CLI rendus avant leur fin (voir holdTurn) : id de conversation -> { client, turn }.
+const heldTurns = new Map();
+
 function renderConversation() {
   syncModelPicker();
   renderTrust();
@@ -612,6 +615,9 @@ function renderConversation() {
     return node;
   }));
   if (conv.live) messagesEl.append(assistantNode(conv.live, { streaming: true }));
+  if (heldTurns.has(conv.id) && !conv.live) {
+    messagesEl.append(el('div', { className: 'bg-command', role: 'status', title: 'Vous pouvez continuer : si la commande apporte une suite, elle s’ajoutera ici.' }, icon('history'), el('span', { textContent: 'Une commande tourne encore en arrière-plan' })));
+  }
   for (const text of conv.queued || []) {
     const node = userNode({ text });
     node.classList.add('queued');
@@ -1232,6 +1238,7 @@ async function compactConversation(conv, skill, focus) {
     : `${m.role === 'user' ? 'Utilisateur' : 'Mia'} : ${m.text}${m.ctx?.length ? `\n(contexte joint : ${m.ctx.join(', ')})` : ''}`)).join('\n\n');
   const request = [skillPrompt(skill, state.settings), focus && `Consigne de l'utilisateur pour ce résumé : ${focus}`, `<conversation>\n${transcript}\n</conversation>`].filter(Boolean).join('\n\n');
   try {
+    await releaseHeld(conv);
     await state.providerReady?.catch(() => {});
     const turn = await chatTurn({
       model: turnModel(conv) || undefined, signal, tools: [], meter: { use: 'compact', conv: conv.id },
@@ -1341,13 +1348,15 @@ function syncModelPicker() {
 
 // Boucle de réponse : le modèle peut enchaîner plusieurs recherches avant de répondre.
 // started : envoi de la question (pour le temps de réponse affiché, en option, sous la réponse).
+// `resume` : suite d'un tour de la CLI rendu avant sa fin (voir heldTurns), affichée comme une nouvelle réponse.
 /** `prepare(msg, paint)` : travail fait avant le modèle, montré en étapes (ex. onglets Teams et Outlook de /todo). */
-async function complete(conv, started = Date.now(), { prepare, task } = {}) {
+async function complete(conv, started = Date.now(), { prepare, task, resume } = {}) {
   const msg = { role: 'assistant', text: '', steps: [] };
   conv.live = msg;
   conv.abort = new AbortController();
   const { signal } = conv.abort;
   if (state.conv === conv) renderConversation();
+  if (!resume) await releaseHeld(conv);
   // La question s'affiche tout de suite ; le modèle choisi n'est connu qu'une fois la liste chargée.
   await state.providerReady?.catch(() => {});
   const model = turnModel(conv, task);
@@ -1382,14 +1391,14 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
       { role: 'system', content: system },
       ...modelMessages(conv).map((m) => ({ role: m.role, content: m.api ?? m.text })),
     ];
-    const viaCli = settings.provider === 'copilot-cli';
+    const viaCli = !!resume || settings.provider === 'copilot-cli';
     const meter = { use: usageOf(conv), conv: conv.id, ctx: contextTokens(modelMessages(conv)) };
     // Copie de la requête (réglage expérimental) : les tableaux sont lus à la fin, outils et résultats compris.
     if (settings.experimental?.requestView && !viaCli) sentLog = () => ({ kind: 'api', provider: settings.provider, model: model || '', messages: apiMessages(messages), tools: toolList(tools) });
     if (viaCli) {
       // CLI Copilot : c'est elle qui enchaîne les appels d'outils, Mia les exécute à sa demande.
       latest = await completeWithCopilotCli({
-        conv, msg, system, toolkit, signal, paint, model, meter,
+        conv, msg, system, toolkit, signal, paint, model, meter, resume,
         onText: (text) => { latest = text; if (!scheduled) { scheduled = true; requestAnimationFrame(paint); } },
       });
     }
@@ -1490,6 +1499,11 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
   // Temps de réponse, sans l'attente des validations de l'utilisateur.
   msg.took = Math.max(0, Date.now() - started - (msg.waited || 0));
   delete msg.waited;
+  // Suite d'un tour rendu sans aucun texte : rien à ajouter à la conversation.
+  if (resume && !msg.error && (!msg.text.trim() || msg.text === '_(réponse vide)_')) {
+    if (state.conv === conv) renderConversation();
+    return followUpPrecisions(conv, { stopped: signal.aborted });
+  }
   if (msg.error) {
     // Une erreur est affichée mais n'est ni renvoyée au modèle ni conservée.
     await followUpPrecisions(conv, { stopped: true });
@@ -1513,6 +1527,45 @@ async function complete(conv, started = Date.now(), { prepare, task } = {}) {
   if (state.conv === conv) renderConversation();
   await followUpPrecisions(conv, { stopped: signal.aborted });
   if (!signal.aborted) await crAfterReply(conv, msg);
+  armHeld(conv);
+}
+
+// ---------- Tour de la CLI rendu avant sa fin ----------
+// Une commande passée en arrière-plan retient le tour de la CLI alors que sa réponse est là : Mia rend la saisie, et
+// ajoute la suite à la conversation quand elle arrive. Un nouveau message abandonne ce tour (la commande continue, la
+// CLI en donnera le résultat à un tour suivant). État du panneau seulement, jamais enregistré.
+function holdTurn(conv, client, turn) {
+  const held = { client, turn };
+  heldTurns.set(conv.id, held);
+  client.busy++; // liaison gardée ouverte tant que ce tour l'est
+  turn.result.catch(() => {}).finally(() => { client.busy--; });
+  // Outil de Mia appelé avant la reprise : il attend la réponse qui l'affichera.
+  const early = async (...args) => {
+    turn.wake();
+    await turn.attached;
+    return client.onToolCall === early ? "Erreur : l'utilisateur est passé à une autre demande." : client.onToolCall(...args);
+  };
+  client.onToolCall = early;
+}
+/** Une fois la réponse rangée dans la conversation : la suite, déjà arrivée ou à venir, y sera ajoutée. */
+function armHeld(conv) {
+  const held = heldTurns.get(conv.id);
+  if (!held || conv.abort) return;
+  const { turn } = held;
+  const wake = () => {
+    if (heldTurns.get(conv.id) !== held || conv.abort) return;
+    heldTurns.delete(conv.id);
+    // Terminé sans rien ajouter : seule la mention disparaît.
+    if (turn.settled && !turn.buffer.some((u) => /^(agent_message|tool_call)/.test(u.sessionUpdate || ''))) { if (state.conv === conv) renderConversation(); return; }
+    complete(conv, Date.now(), { resume: held }).catch((e) => console.warn('Suite de la réponse', e));
+  };
+  if (turn.woken) wake(); else turn.onWake = wake;
+}
+async function releaseHeld(conv) {
+  const held = heldTurns.get(conv.id);
+  if (!held) return;
+  heldTurns.delete(conv.id);
+  await held.client.release(held.turn);
 }
 
 /** Fin de réponse : les précisions pas encore lues partent comme message suivant (ou reviennent dans la saisie après un arrêt ou une erreur). */
@@ -1576,18 +1629,18 @@ async function getAcp(model) {
   return opening;
 }
 
-async function completeWithCopilotCli({ conv, msg, system, toolkit, signal, onText, paint, model = '', retried = false, meter }) {
+async function completeWithCopilotCli({ conv, msg, system, toolkit, signal, onText, paint, model = '', retried = false, meter, resume }) {
   const cli = cliName(state.settings);
   const status = (text) => { msg.status = text; paint(); };
-  status(`Démarrage de ${cli}…`);
-  const client = await getAcp(model);
+  if (!resume) status(`Démarrage de ${cli}…`);
+  const client = resume?.client || await getAcp(model);
   if (client.fresh) { client.fresh = false; addStep(msg, `Lancement de ${cli}`, { tech: true, detail: asJson(await acpOptions(model)) }); }
   client.busy++;
-  try { return await cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status, meter }); } finally { client.busy--; }
+  try { return await cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status, meter, resume }); } finally { client.busy--; }
 }
 
-async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status, meter }) {
-  client.setTools(toolkit.defs);
+async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, paint, model, retried, cli, status, meter, resume }) {
+  if (!resume) client.setTools(toolkit.defs);
   // Jauge : part estimée des consignes et des outils de Mia ; coût de la requête (multiplicateur du modèle).
   conv.ctxParts = { system: estimateTokens(String(system || '').length), tools: estimateTokens(JSON.stringify(toolkit.defs).length) };
   // Exécution d'un outil de Mia demandé par la CLI, avec validation pour les créations.
@@ -1629,14 +1682,14 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   const shellWrite = !!client.options?.shellWrite;
   const entry = acpSessions.get(conv.id);
   // Échange précédent mené sur une autre liaison (autre modèle) : nouvelle session ici, qui reçoit l'historique.
-  const moved = !!entry && entry.client !== client;
-  let sessionId = moved ? undefined : entry?.id;
+  const moved = !resume && !!entry && entry.client !== client;
+  let sessionId = resume ? resume.turn.sessionId : moved ? undefined : entry?.id;
   if (moved) acpSessions.delete(conv.id);
   let prefix = '';
   // Outils de Mia changés depuis l'ouverture de la session (réglage coché, service activé) : la CLI ne relit
   // pas la liste, on repart d'une session neuve qui reçoit l'historique.
   const toolsKey = toolkit.names.join(',');
-  const toolsChanged = !!sessionId && client.tools.has(sessionId) && client.tools.get(sessionId) !== toolsKey;
+  const toolsChanged = !resume && !!sessionId && client.tools.has(sessionId) && client.tools.get(sessionId) !== toolsKey;
   if (toolsChanged) {
     acpSessions.delete(conv.id);
     sessionId = undefined;
@@ -1669,8 +1722,8 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     prefix = sessionPreamble(system, [], { shellWrite });
     client.primed.add(sessionId);
   }
-  client.tools.set(sessionId, toolsKey);
-  status(`Demande envoyée à ${cli}, en attente de sa réponse…`);
+  if (!resume) client.tools.set(sessionId, toolsKey);
+  if (resume) { addStep(msg, 'Suite, après une commande en arrière-plan'); status(`${cli} continue…`); } else status(`Demande envoyée à ${cli}, en attente de sa réponse…`);
   const calls = new Map(); // toolCallId -> étape
   let thought = null;
   const own = new Set(toolkit.names);
@@ -1709,15 +1762,18 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     status(`${cli} rédige la suite…`);
     msg.statusSeen = msg.status; msg.statusAt = quietSince;
   }, 2000);
-  if (state.settings.experimental?.requestView) {
+  if (state.settings.experimental?.requestView && !resume) {
     // Ce que reçoit la CLI : préambule (consignes et historique, en début de session) et message ; outils de Mia
     // proposés par MCP. Ses propres outils et connecteurs ne passent pas par Mia.
     msg.cliSent = { kind: 'cli', provider: 'copilot-cli', cli, model: model || conv.cliModel || '', newSession: !!prefix,
       messages: [...(prefix ? [{ role: 'system', text: clipLog(prefix) }] : []), { role: 'user', text: clipLog(contentText(last.content)) }],
       tools: toolList(toolkit.defs) };
   }
-  const { text, stopReason, usage } = await client.prompt(sessionId, toAcpBlocks(last.content, prefix), {
+  // Arrêt demandé pendant la préparation : rien n'est envoyé.
+  if (signal.aborted) { clearInterval(quiet); signal.removeEventListener('abort', onAbort); throw new DOMException('Interrompu', 'AbortError'); }
+  const turnOptions = {
     signal: ctl.signal,
+    background: true,
     // Toute la conversation est dans le contexte de la session, même si seul le dernier message part.
     meter: { ...meter, model: model || conv.cliModel || '', parts: messageParts([{ role: 'system', content: system }, ...history], toolkit.defs, meter?.ctx) },
     // Après l'annulation pour relance, la CLI répond « Info: Operation cancelled by user » : rien à montrer.
@@ -1783,7 +1839,10 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
       trustChip: t.label,
       trustHint: `« ${t.label} » passe sans validation jusqu'à la fin de cette conversation`,
     }, { title: `${toolCall.title || toolCall.kind || 'Action'}${view.rest && Object.keys(view.rest).length ? `\n${JSON.stringify(view.rest, null, 1).slice(0, 1500)}` : ''}` }, signal)); },
-  }).finally(() => { clearInterval(quiet); signal.removeEventListener('abort', onAbort); });
+  };
+  const { text, stopReason, usage, held } = await (resume ? client.resume(resume.turn, turnOptions) : client.prompt(sessionId, toAcpBlocks(last.content, prefix), turnOptions))
+    .finally(() => { clearInterval(quiet); signal.removeEventListener('abort', onAbort); });
+  if (held) holdTurn(conv, client, held);
   if (late && !signal.aborted) {
     addStep(msg, `Connecteurs GitHub pas encore chargés : relance de ${cli}`, { tech: true });
     onText('');
@@ -1795,7 +1854,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   addUsage(msg, usage);
   // Requête premium : multiplicateur du modèle choisi (connu une fois la session ouverte).
   const used = (await cachedCliModels(cliEngine(state.settings))).find((m) => m.id === (model || conv.cliModel || ''));
-  if (used?.cost != null && !msg.premium) msg.premium = used.cost;
+  if (used?.cost != null && !msg.premium && !resume) msg.premium = used.cost;
   return text;
 }
 
@@ -2466,6 +2525,7 @@ async function dropConversation(id, { deleted = false } = {}) {
   if (deleted) {
     state.deletedConvs.add(id);
     live?.abort?.abort();
+    releaseHeld({ id });
     await deleteConversation(id);
   }
   state.liveConvs.delete(id);
