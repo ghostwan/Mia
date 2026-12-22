@@ -33,6 +33,7 @@ const PATHS = {
   plane: '<path d="M20.5 3.5 3.5 10l6.5 3.5L14 20.5Z"/><path d="M20.5 3.5 10 13.5"/>',
   music: '<path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>',
   cart: '<path d="M3 4.5h2.5L8 15.5h9.5l2.5-8H6.3"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16" cy="19" r="1.4"/>',
+  chart: '<path d="M4 20h16M7 16.5v-5M12 16.5v-11M17 16.5v-8"/>',
   // Skills intégrés
   summary: '<path d="M8 6.5h12M8 12h12M8 17.5h7"/><circle cx="4.5" cy="6.5" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="17.5" r=".8"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3Z"/>',
@@ -76,6 +77,14 @@ const PATHS = {
   server: '<rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 7.5h.01M7.5 16.5h.01M11 7.5h5.5M11 16.5h5.5"/>',
   external: '<path d="M13.5 4.5h6v6M19.5 4.5 11 13"/><path d="M17.5 14v4a2 2 0 0 1-2 2h-9.5a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2h4"/>',
   plug: '<path d="M9 3.5V8M15 3.5V8M6.5 8h11v2.5a5.5 5.5 0 0 1-11 0Z"/><path d="M12 16v4.5"/>',
+};
+
+/**
+ * Icône d'onglet de chaque outil de Mia : son symbole en blanc sur le violet de Mia (l'étoile reste au chat). Fichiers
+ * icons/pages/<nom>.svg, écrits par `node tests/tools/page-icons.mjs` (vérifiés par unit/page-icons.mjs).
+ */
+export const PAGE_ICONS = {
+  todo: 'todo', dashboard: 'calendar', topics: 'topics', recorder: 'mic', pages: 'pages', catalog: 'catalog', usage: 'chart', options: 'settings',
 };
 
 /** Icône de chaque skill intégré (par identifiant) ; skills personnels ⚡ et skills du dépôt 📚 à part. */
