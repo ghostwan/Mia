@@ -264,7 +264,8 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
 
 - **Partage par catalogues** (19/12/2026) : activé par défaut, désactivable ; partager = une pull request
   (merge request) par défaut ; publication directe sur la branche principale si qui gère le catalogue le choisit
-  (réglage dans le dépôt, pas dans Mia : il vaut pour tous ; la protection de branche de la forge reste l'arbitre) ; GitHub et GitLab,
+  (réglage dans le dépôt, pas dans Mia : il vaut pour tous ; la protection de branche de la forge reste l'arbitre ;
+  la copie locale suit aussitôt la version publiée, `publishedSource`) ; GitHub et GitLab,
   d'entreprise ou non (amis compris). Numéro de version **facultatif** : la nouvelle version se repère au contenu
   (arbre git), et chaque mise à jour montre ses nouveautés (titre des commits, sinon résumé du diff par le modèle).
   Conflit : garder, prendre, fusionner avec Mia (fusion par le modèle, relue avant d'être enregistrée), proposer.

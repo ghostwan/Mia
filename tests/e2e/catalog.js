@@ -257,7 +257,8 @@ const server = http.createServer((req, res) => {
   await opt.click('dialog.mia-dlg button:has-text("Publier dans le catalogue")');
   await opt.waitForFunction(() => /^[✓✗]/.test(document.querySelector('dialog.mia-dlg .dlg-status')?.textContent || ''), null, { timeout: 30000 });
   check('publié directement sur main', /visible dans le catalogue/.test(await opt.textContent('dialog.mia-dlg .dlg-status')) && sh(remote, 'log', '-1', '--format=%s', 'main') === 'Bilan de sprint en 5 lignes');
-  check('pas en attente de fusion', !(await store('customSkills')).find((x) => x.id === 'bilan').source?.pending);
+  const bilan = (await store('customSkills')).find((x) => x.id === 'bilan').source;
+  check('publié : suivi à la version publiée, pas en attente', !bilan?.pending && bilan?.tree === sh(remote, 'rev-parse', 'main:skills/bilan'));
   await opt.click('dialog.mia-dlg .dlg-head button');
 
   // App installée puis retouchée sur le disque : « Republier » à la place de l'icône Partager.
@@ -290,6 +291,20 @@ const server = http.createServer((req, res) => {
   check('recherche : version et état', kit.search.includes('/standup') && kit.search.includes('1.4.0'));
   check('partage désactivé : aucun outil', !kit.off);
   check('chat : skill partagé retouché, Mia propose de le republier', /partagé dans le catalogue/.test(kit.saved) && /catalog_share, type skill, id standup/.test(kit.saved));
+
+  // App retouchée puis republiée directement : à jour, sans faux conflit, toujours autorisée.
+  const republished = await gallery.evaluate(async () => {
+    const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js');
+    const { catalogView } = await import('/lib/catalog.js'); const { listApps } = await import('/lib/apps.js');
+    const said = await (await getToolkit(await getSettings())).run('catalog_share', { type: 'app', id: 'suivi', changes: 'Suivi : deuxième version' });
+    const s = await getSettings();
+    const inst = (await catalogView(s)).installed.find((i) => i.local.type === 'app' && i.local.id === 'suivi');
+    const app = (await listApps(s)).apps.find((a) => a.id === 'suivi');
+    return { said, state: inst.state, tree: inst.local.source.tree, approved: s.apps.approved.suivi === app.hash };
+  });
+  check('app republiée directement : à jour, sans conflit', /Publié directement/.test(republished.said) && republished.state === 'uptodate' && republished.tree === sh(remote, 'rev-parse', 'main:apps/suivi'));
+  check('app republiée : autorisation gardée', republished.approved);
+  if (republished.state !== 'uptodate') console.log(republished);
 
   // Désactivation : plus de bouton ni de lien.
   await sw.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...settings, share: { ...settings.share, enabled: false } } })));

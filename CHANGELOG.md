@@ -9,6 +9,7 @@
 - Couleur des conversations (Réglages → Personnalisation) : la couleur du chat (messages, boutons, liens) se choisit une fois pour toutes les conversations, indépendamment de leurs icônes.
 - Recharger Mia (clic droit sur l'icône, ou « recharge-toi ») ne fait plus perdre vos onglets : conversations, to-do, tableau de bord… se rouvrent au même endroit, et une réponse en cours est gardée là où elle s'est arrêtée. Un onglet de chat fermé puis rouvert (⌘⇧T) retrouve aussi sa conversation.
 - Synchronisation : une application locale que vous venez de retoucher ne revient plus à sa version précédente quand deux synchronisations se suivent de près.
+- Catalogue à publication directe : après avoir publié votre version d'un skill, d'une page ou d'une app, elle est « À jour » ; Mia ne vous demande plus de résoudre un conflit avec votre propre publication.
 
 ## 2.2.0 — 21/12/2026
 - « Quoi de neuf » : après le passage à une nouvelle version, une page présente en grand tout ce qui est arrivé depuis la vôtre (une section par version, chiffres clés, illustrations) et permet d'activer sur place une fonction présentée, même expérimentale. Elle se revoit à tout moment, avec tout ce qui est arrivé depuis la 2.0, par le lien « Quoi de neuf » de l'onglet Mia (à côté de la version) ou de la page des nouveautés ; une case la désactive (aussi dans Réglages → Personnalisation).
