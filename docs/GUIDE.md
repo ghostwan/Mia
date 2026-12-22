@@ -206,10 +206,12 @@ le Markdown qui est collé. Deux options, décochées par défaut, se trouvent d
   message ; les outils propres à la CLI ne passent pas par Mia.
 
 **Modèle par fonction** (Réglages → Modèle) : un modèle moins cher pour les tâches répétitives, sans toucher à celui
-du chat. **Comptes rendus** (une réunion ou une série) : la conversation garde ce modèle, et le sélecteur du chat le
+du chat. **Par défaut** : le modèle de chaque nouvelle conversation et de toutes les fonctions qui n'ont pas le leur (routines,
+fiches de réunion, agenda, pages surveillées, traduction, bulle de sélection…) ; le sélecteur du chat ne change alors que la
+conversation affichée. Laissé sur « Dernier choisi dans le chat », c'est le sélecteur du chat qui décide pour tout. **Comptes rendus** (une réunion ou une série) : la conversation garde ce modèle, et le sélecteur du chat le
 change pour elle seule. **Mise à jour de la to-do** (`/todo`, module to-do) : le modèle de cette réponse. Chaque modèle
 est proposé avec son multiplicateur de requêtes premium (ex. 15×) quand la CLI Copilot le donne ; « Comme le chat »
-par défaut. Avec la CLI, un second modèle lance une seconde CLI, sans interrompre la conversation en cours.
+tant que rien n'est choisi. Avec la CLI, un second modèle lance une seconde CLI, sans interrompre la conversation en cours.
 
 **Occupation du contexte et forfait** (Réglages → Personnalisation, décoché par défaut) : un petit rond à côté du
 modèle se remplit à mesure que la conversation occupe la fenêtre de contexte du modèle (orange à 70 %, rouge à

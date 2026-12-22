@@ -170,7 +170,9 @@
       <div class="row"><button id="open-welcome" type="button">Assistant de configuration</button></div>
 
       <h2 class="sec" id="task-models">Modèle par fonction</h2>
-      <p class="hint">Un modèle moins cher pour les tâches répétitives, sans changer celui du chat. Le multiplicateur (ex. 15×) est le nombre de requêtes premium Copilot décomptées par requête. « Comme le chat » : le modèle choisi dans le chat.</p>
+      <p class="hint">Un modèle moins cher pour les tâches répétitives, sans changer celui du chat, et un modèle par défaut pour tout le reste. Le multiplicateur (ex. 15×) est le nombre de requêtes premium Copilot décomptées par requête. « Comme le chat » : le modèle choisi dans le chat.</p>
+      <label>Par défaut <select id="task-model-default"></select>
+        <span class="hint">Chaque nouvelle conversation et toutes les fonctions sans modèle à elles : routines, fiches de réunion, lecture de l'agenda, pages surveillées, traduction, bulle de sélection… Le sélecteur du chat change alors le modèle de la conversation affichée seulement. « Dernier choisi dans le chat » : le sélecteur du chat décide pour tout.</span></label>
       <label>Comptes rendus <select id="task-model-cr"></select>
         <span class="hint">Compte rendu d'une réunion enregistrée, seul ou en série. La conversation garde ce modèle ; le sélecteur du chat le change pour elle seule.</span></label>
       <label id="task-model-todo-row">Mise à jour de la to-do <select id="task-model-todo"></select>

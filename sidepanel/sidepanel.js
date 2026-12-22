@@ -5,7 +5,7 @@ import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
   getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, markConversation, feature,
-  saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, serviceOn, cliConnector,
+  saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
 import { getAllSkills, skillPrompt, todoSources, builtinSkill } from '../lib/skills.js';
@@ -1316,7 +1316,7 @@ function takePrecisions(conv) {
 }
 
 /**
- * Modèle propre à la conversation (comptes rendus : conv.model, choisi avec le fournisseur conv.modelProvider), ou
+ * Modèle propre à la conversation (comptes rendus, ou choisi dans le chat quand les réglages ont un modèle par défaut : conv.model, choisi avec le fournisseur conv.modelProvider), ou
  * null si elle suit le sélecteur du chat. '' = modèle par défaut de l'agent local.
  */
 const convModel = (conv) => (conv?.modelProvider && conv.modelProvider === state.settings?.provider ? conv.model || '' : null);
@@ -1339,11 +1339,11 @@ function syncModelPicker() {
     if (![...select.options].some((o) => o.value === own)) select.append(el('option', { value: own, textContent: own }));
     select.value = own;
   } else if (select.dataset.own) {
-    const saved = state.settings?.model?.[state.settings.provider] ?? '';
+    const saved = defaultModel(state.settings);
     if ([...select.options].some((o) => o.value === saved)) select.value = saved;
   }
   select.dataset.own = own !== null ? '1' : '';
-  select.title = own !== null ? 'Modèle de cette conversation de comptes rendus (le changer ne vaut que pour elle)' : '';
+  select.title = own !== null ? 'Modèle de cette conversation (le changer ne vaut que pour elle)' : '';
 }
 
 // Boucle de réponse : le modèle peut enchaîner plusieurs recherches avant de répondre.
@@ -2826,8 +2826,11 @@ async function refreshProvider() {
   state.settings = await getSettings();
   const { provider } = state.settings;
   const select = $('model');
-  const saved = state.settings.model[provider];
+  const saved = defaultModel(state.settings);
+  const fixed = !!taskModel(state.settings, 'default');
   const fill = (models) => {
+    // Modèle par défaut des réglages absent de la liste (pas encore lue, retiré) : gardé tel quel, jamais remplacé en silence.
+    if (fixed && !models.some((m) => m.id === saved)) models = [...models, { id: saved, name: saved }];
     select.replaceChildren(...models.map((m) => el('option', { value: m.id, textContent: m.name })));
     if (models.some((m) => m.id === saved)) select.value = saved;
     select.dataset.own = '';
@@ -2863,7 +2866,7 @@ async function refreshProvider() {
   try {
     const models = await listModels();
     fill(models.length ? models : [{ id: saved, name: saved }]);
-    if (models.length && !models.some((m) => m.id === saved)) {
+    if (!fixed && models.length && !models.some((m) => m.id === saved)) {
       await saveSettings({ model: { [provider]: select.value } });
     }
   } catch (e) {
@@ -2874,9 +2877,10 @@ async function refreshProvider() {
 
 $('model').addEventListener('change', () => renderMeter());
 $('model').addEventListener('change', async (e) => {
-  // Conversation de comptes rendus : le choix ne vaut que pour elle.
-  if (convModel(state.conv) !== null) {
-    state.conv.model = e.target.value;
+  // Conversation de comptes rendus, ou modèle par défaut fixé dans les réglages : le choix ne vaut que pour elle.
+  if (convModel(state.conv) !== null || taskModel(state.settings, 'default')) {
+    Object.assign(state.conv, { model: e.target.value, modelProvider: state.settings.provider });
+    syncModelPicker();
     if (state.conv.messages.length) await saveConversation(state.conv);
     return;
   }
@@ -3009,8 +3013,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
     // Rappel des tâches du nouvel onglet : suit la to-do tant que l'accueil est affiché.
     if (changes.todos && state.fullPage && state.settings?.newTabTodos && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
     const before = changes.settings?.oldValue; const after = changes.settings?.newValue;
-    const providerChanged = after && JSON.stringify([before?.provider, before?.anthropic, before?.models, before?.custom])
-      !== JSON.stringify([after.provider, after.anthropic, after.models, after.custom]);
+    const providerChanged = after && JSON.stringify([before?.provider, before?.anthropic, before?.models, before?.custom, before?.taskModels?.default])
+      !== JSON.stringify([after.provider, after.anthropic, after.models, after.custom, after.taskModels?.default]);
     if (providerChanged) { clearTimeout(providerRefresh); providerRefresh = setTimeout(refreshProvider, 300); }
   }
 });

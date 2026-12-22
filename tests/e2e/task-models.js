@@ -2,7 +2,7 @@
 // de comptes rendus garde son modèle (le sélecteur du chat le change pour elle seule), /todo répond avec le sien,
 // le reste du chat avec celui du sélecteur.
 const { chromium } = require('playwright'); const http = require('http');
-const { EXT, ID, tmp, todayAgo, withTodayAgo } = require('../lib');
+const { EXT, ID, tmp, shot, todayAgo, withTodayAgo } = require('../lib');
 const PORT = 9341; // le panneau latéral n'est pas une page Playwright : protocole de débogage
 
 const asked = []; // { model, text } de chaque requête au modèle
@@ -85,6 +85,33 @@ const server = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b +
   const model = (needle) => asked.filter((a) => a.text.includes(needle)).at(-1)?.model;
   console.log('7. chat : modèle du sélecteur', model('CHAT1') === 'grand', '| /todo : modèle de la to-do', asked.filter((a) => a.model === 'todo-m').length === 1,
     '| ensuite : de nouveau le sélecteur', model('CHAT2') === 'grand');
+
+  // Modèle par défaut : nouvelles conversations et fonctions sans modèle à elles ; le sélecteur ne vaut plus que pour la conversation.
+  console.log('8. par défaut : « Dernier choisi dans le chat »', await opt.$eval('#task-model-default', (s) => s.value === '' && s.options[0].textContent === 'Dernier choisi dans le chat'));
+  await opt.selectOption('#task-model-default', 'petit');
+  await page.waitForFunction(() => document.getElementById('model').value === 'petit', null, { timeout: 5000 }).catch(() => {});
+  console.log('9. panneau ouvert : sélecteur sur le modèle par défaut', await page.$eval('#model', (s) => s.value) === 'petit');
+  await ask('Bonjour CHAT3');
+  await page.evaluate(() => { const s = document.getElementById('model'); s.value = 'grand'; s.dispatchEvent(new Event('change')); });
+  await ask('Bonjour CHAT4');
+  const s2 = await settings();
+  console.log('10. chat : modèle par défaut', model('CHAT3') === 'petit', '| sélecteur changé : pour cette conversation', model('CHAT4') === 'grand', '| réglages inchangés', s2.taskModels.default.custom === 'petit' && s2.model.custom === 'grand');
+  const other = await ctx.newPage(); await other.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
+  await other.waitForFunction(() => document.querySelectorAll('#model option').length > 1);
+  console.log('11. nouvelle conversation : modèle par défaut', await other.$eval('#model', (s) => s.value) === 'petit');
+  await opt.evaluate(async () => {
+    const { readOnlyAsk } = await import('/lib/routines.js'); const { chatStream } = await import('/lib/providers.js'); const { getSettings } = await import('/lib/storage.js');
+    await readOnlyAsk(await getSettings(), 's', 'ROUTINE1', { noTools: true, use: 'routine' });
+    await chatStream({ messages: [{ role: 'user', content: 'TRADUC1' }], meter: { use: 'translate' } });
+  });
+  console.log('12. routine et traduction : modèle par défaut', model('ROUTINE1') === 'petit' && model('TRADUC1') === 'petit');
+  // Modèle par défaut retiré du service : gardé et montré, pas remplacé en silence.
+  await sw.evaluate(async () => { const { settings: s } = await chrome.storage.local.get('settings'); s.taskModels.default.custom = 'retire'; await chrome.storage.local.set({ settings: s }); });
+  await other.reload(); await other.waitForFunction(() => document.querySelectorAll('#model option').length > 1);
+  console.log('13. modèle retiré du service : gardé', await other.$eval('#model', (s) => s.value) === 'retire' && (await settings()).model.custom === 'grand');
+  await opt.reload(); await opt.setViewportSize({ width: 1000, height: 900 }); await opt.evaluate(() => { location.hash = 'model'; });
+  await opt.waitForFunction(() => document.querySelectorAll('#task-model-default option').length > 1);
+  await opt.$eval('#task-models', (e) => e.scrollIntoView()); await opt.screenshot({ path: shot('task-models.png') });
   if (process.env.VERBOSE) console.log('   requêtes', JSON.stringify(asked.map((a) => a.model + ':' + a.text.slice(0, 40))));
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

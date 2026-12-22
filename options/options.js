@@ -10,7 +10,7 @@ import { getDirectory, saveDirectory, knownFullNames, autoLink, importPeople, ex
 import { datadogMonitors } from '../lib/analytics.js';
 import {
   getSettings, saveSettings, getMemories, addMemories, updateMemory, deleteMemory, clearMemories,
-  getCustomSkills, saveCustomSkills, saveSkillEnv, feature, SERVICES, serviceOn, saveMcpSeen, mcpSeenAt, TASK_MODELS, taskModel,
+  getCustomSkills, saveCustomSkills, saveSkillEnv, feature, SERVICES, serviceOn, saveMcpSeen, mcpSeenAt, TASK_MODELS, taskModel, defaultModel,
 } from '../lib/storage.js';
 
 // Modules à case propre ; les services de travail ont chacun leur interrupteur (SERVICES).
@@ -56,7 +56,7 @@ function showProvider(provider) {
   paintTaskModels();
 }
 
-// Modèle par fonction : « Comme le chat » ('') puis les modèles du fournisseur actif, avec leur multiplicateur.
+// Modèle par fonction : « Comme le chat » (« Dernier choisi dans le chat » pour le modèle par défaut, '') puis les modèles du fournisseur actif, avec leur multiplicateur.
 const modelLabel = (m) => (m.cost != null ? `${m.name} · ${String(m.cost).replace('.', ',')}×` : m.name);
 async function paintTaskModels() {
   if (!settings) return;
@@ -65,7 +65,7 @@ async function paintTaskModels() {
     const select = $(`task-model-${task}`);
     const saved = taskModel(settings, task);
     const list = saved && !models.some((m) => m.id === saved) ? [...models, { id: saved, name: saved }] : models;
-    select.replaceChildren(el('option', { value: '', textContent: 'Comme le chat' }), ...list.map((m) => el('option', { value: m.id, textContent: modelLabel(m) })));
+    select.replaceChildren(el('option', { value: '', textContent: task === 'default' ? 'Dernier choisi dans le chat' : 'Comme le chat' }), ...list.map((m) => el('option', { value: m.id, textContent: modelLabel(m) })));
     select.value = saved;
   }
   $('task-model-todo-row').hidden = !feature(settings, 'todo');
@@ -154,7 +154,7 @@ $('test').addEventListener('click', async () => {
       return;
     }
     const models = await listModels({ refresh: true });
-    const wanted = settings.model[settings.provider];
+    const wanted = defaultModel(settings);
     const model = models.some((m) => m.id === wanted) ? wanted : models[0]?.id || wanted;
     const reply = await chatStream({ model, messages: [{ role: 'user', content: 'Réponds uniquement : OK' }], meter: { use: 'test' } });
     out.textContent = `✓ ${models.length} modèle(s) disponibles — ${model} répond « ${reply.trim().slice(0, 40)} »`;
