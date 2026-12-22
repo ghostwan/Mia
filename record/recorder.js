@@ -19,7 +19,7 @@ import {
   ensureCombos, fillComboSelect, asDefault, DEFAULT_MODEL,
   combosOf, defaultCombo as defaultComboOf, comboById as comboByIdOf, comboLabel as comboLabelOf,
 } from '../lib/asrcombos.js';
-import { publishTargets, transcriptName, publishedUrl, docUrl, afterTranscript, meetingConv, meetingMessages, confluenceParent, publishPending, crAskButtons, crAskId, clearCrAsk, discussPending, discussConvId } from '../lib/publish.js';
+import { publishTargets, transcriptName, publishedUrl, docUrl, afterTranscript, meetingConv, meetingMessages, publishPending, crAskButtons, crAskId, clearCrAsk, discussPending, discussConvId } from '../lib/publish.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -654,25 +654,23 @@ function crLink(meeting) {
 // Ouvre le panneau de Mia (dans le geste de l'utilisateur) et lui confie une demande.
 const openChat = (pending) => askPanel(windowId, pending);
 
-function publish(meeting, target, mia, { auto = false } = {}) {
-  const { chatId, pending } = publishPending({ ...meeting, title: meeting.title || label(meeting) }, target, mia, { auto });
+function publish(meeting, target, mia) {
+  const { chatId, pending } = publishPending({ ...meeting, title: meeting.title || label(meeting) }, target, mia);
   openChat({ id: crypto.randomUUID(), ...pending });
   clearCrAsk(meeting.id).catch(() => {});
   meeting.chatId = chatId; // champ facultatif : absent sur les réunions plus anciennes
   delete meeting.crAsk;
   persist();
-  if (auto) return;
   $('view-copied').textContent = 'Envoyé au chat de Mia : relisez le compte rendu avant de le publier.';
   setTimeout(() => { if (state.shownId === meeting.id) renderPublish(meeting); }, 1500);
 }
 
 /**
  * Fin d'une transcription, selon le réglage « À la fin d'une transcription » (afterTranscript) : proposer de publier le
- * compte rendu (crAsk : carte dans la réunion, repère « CR ? » dans la liste), le publier sur Confluence sans validation
- * (page parente ou espace réglés, sinon on demande), ou rien. Une seule fois par réunion (champ facultatif autoPublished).
- * Si le panneau ne peut pas s'ouvrir seul, la demande automatique l'attend à sa prochaine ouverture.
+ * compte rendu (crAsk : carte dans la réunion, repère « CR ? » dans la liste), ou rien. Une seule fois par réunion (champ
+ * facultatif autoPublished, nom historique).
  */
-async function maybeAutoPublish(meeting) {
+async function afterTranscription(meeting) {
   if (!meeting || meeting.status !== 'done' || !meeting.segments?.length || meeting.crUrl || meeting.chatId || meeting.autoPublished) return;
   const mia = await getSettings().catch(() => null);
   if (!mia) return;
@@ -683,8 +681,6 @@ async function maybeAutoPublish(meeting) {
     return;
   }
   meeting.autoPublished = true;
-  const where = confluenceParent(mia.services?.confluence?.meetings);
-  if (mode === 'auto' && publishTargets(mia).some((t) => t.id === 'confluence') && (where.id || where.space)) return publish(meeting, 'confluence', mia, { auto: true });
   meeting.crAsk = true;
   await persist();
   if (talk) notifyTalk(meeting); else notifyAsk(meeting, mia);
@@ -711,7 +707,7 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
     });
     meeting.status = 'done';
     await persist();
-    maybeAutoPublish(meeting);
+    afterTranscription(meeting);
   } catch (e) {
     failure = e;
   }
@@ -1272,7 +1268,7 @@ async function stopRecording() {
     return;
   }
   await persist();
-  maybeAutoPublish(meeting);
+  afterTranscription(meeting);
   showMeeting(meeting.id, true);
   if (session.failed) {
     $('view-status').textContent = `La transcription s'est interrompue (${session.failed.message}). Tout le son est conservé sur cet ordinateur : corrigez l'installation (réglages), puis cliquez sur « Transcrire ».`;
@@ -1439,7 +1435,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); paintAsk(); if (rec) paintTeamsRow(rec); });
   if (area === 'local' && changes.githubSyncStatus && state.meetings) loadSynced().then(() => { renderMeetings(); if (state.shownId) showMeeting(state.shownId); });
   if (area === 'local' && changes.recMeetings && state.meetings) followMeetings(changes.recMeetings.newValue || []);
-  // Compte rendu publié par le chat (publication automatique ou non) : le lien est relevé sans attendre un clic.
+  // Compte rendu publié par le chat : le lien est relevé sans attendre un clic.
   if (area === 'local' && changes.conversations && state.mia && state.meetings.some((m) => m.chatId && !m.crUrl)) renderBatch();
   // Publication en cours dans le chat : le lien de la page apparaît dès que Mia la donne.
   const shown = area === 'local' && changes.conversations && state.meetings?.find((m) => m.id === state.shownId);

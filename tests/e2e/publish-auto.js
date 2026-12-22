@@ -1,5 +1,5 @@
-// Publication automatique du compte rendu (réglage « publier à la fin de chaque transcription ») : la demande confiée au
-// chat porte l'accord d'avance ; un brouillon montré dans le chat est validé d'office, sans carte « Oui, publier ».
+// Publication automatique du compte rendu, retirée : un ancien réglage ou une ancienne demande n'accorde plus rien, le
+// brouillon attend toujours « Oui, publier ».
 const { chromium } = require('playwright');
 const { EXT, ID, tmp } = require('../lib');
 const http = require('http');
@@ -34,21 +34,21 @@ const server = http.createServer((req, res) => {
   const panel = await ctx.newPage(); panel.on('pageerror', (e) => errors.push(e.message));
   await panel.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html?for=${wid}`);
   await panel.waitForSelector('#model option', { state: 'attached' });
-  const asked = await rec.evaluate(async (s) => {
-    const { publishRequest } = await import(chrome.runtime.getURL('lib/publish.js'));
-    const m = { id: 'm1', title: 'Rétro', startedAt: Date.UTC(2026, 10, 25, 9) };
-    return { auto: publishRequest('confluence', m, s, { auto: true }), normal: publishRequest('confluence', m, s) };
-  }, settings);
-  console.log('consigne auto : sans brouillon ni validation', /sans me montrer de brouillon ni me demander de validation/.test(asked.auto), '| consigne normale inchangée', /carte de validation/.test(asked.normal) && !/publication automatique/.test(asked.normal));
+  // Réglages : l'ancien choix s'affiche « Me demander ».
+  const o = await ctx.newPage(); await o.goto(`chrome-extension://${ID}/options/options.html#transcription`);
+  await o.waitForFunction(() => document.getElementById('publish-after').value);
+  console.log('ancien réglage « auto » : on demande', (await o.inputValue('#publish-after')) === 'ask', '| choix retiré', !(await o.$('#publish-after option[value="auto"]')));
+  await o.close();
 
-  await sw.evaluate(async ([wid, text]) => chrome.storage.session.set({ pending: { id: 'p1', mode: 'global', autoSend: true, fresh: true, crMeeting: 'm1', crAutoApprove: true, windowId: wid,
-    newConv: { id: 'conv-auto', title: 'Réunion : Rétro' }, text, attachments: [{ kind: 'text', name: 'Transcription – Rétro.txt', text: 'On décide X.' }] } }), [wid, asked.auto]);
+  // Demande laissée en attente par une ancienne version : le brouillon attend l'accord de l'utilisateur.
+  await sw.evaluate(async (wid) => chrome.storage.session.set({ pending: { id: 'p1', mode: 'global', autoSend: true, fresh: true, crMeeting: 'm1', crAutoApprove: true, windowId: wid,
+    newConv: { id: 'conv-auto', title: 'Réunion : Rétro' }, text: 'Rédige et publie le compte rendu.', attachments: [{ kind: 'text', name: 'Transcription – Rétro.txt', text: 'On décide X.' }] } }), wid);
+  await panel.waitForSelector('.cr-validate', { timeout: 25000 });
+  await panel.waitForTimeout(500);
+  console.log('brouillon : carte « Oui, publier », rien envoyé d\'office', requests.length === 1);
+  await panel.click('.cr-validate .primary');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live)').length >= 2, null, { timeout: 25000 });
-  const second = requests[1]?.messages.filter((m) => m.role === 'user').at(-1).content;
-  const secondText = typeof second === 'string' ? second : (second || []).map((p) => p.text || '').join('\n');
-  console.log('brouillon validé d\'office : 2e demande = validation', /je valide ce compte rendu/.test(secondText), '| aucune carte « Oui, publier »', !(await panel.$('.cr-validate')));
-  const conv = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'conv-auto'));
-  console.log('conversation marquée crAutoApprove', conv?.crAutoApprove === true);
+  console.log('après accord : publication demandée', requests.length === 2);
   console.log('erreurs de page:', errors.length ? errors : 'aucune');
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

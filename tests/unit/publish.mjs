@@ -76,10 +76,11 @@ assert.deepStrictEqual(meetingMessages(serie, 'b').map((m) => m.text), ['B', 'pb
 assert.deepStrictEqual(meetingMessages(serie, 'z'), []);
 console.log('✓ anciennes séries de comptes rendus relues');
 
-// À la fin d'une transcription : demander par défaut, ancienne case « publier automatiquement » → auto.
+// À la fin d'une transcription : demander par défaut, l'ancienne publication automatique, retirée, redevient une question.
 assert.strictEqual(afterTranscript({}), 'ask');
 assert.strictEqual(afterTranscript({ publish: { auto: false } }), 'ask');
-assert.strictEqual(afterTranscript({ publish: { auto: true } }), 'auto', 'migration de l\'ancienne case');
+assert.strictEqual(afterTranscript({ publish: { auto: true } }), 'ask', 'ancienne case : on demande');
+assert.strictEqual(afterTranscript({ publish: { auto: true, after: 'auto' } }), 'ask', 'ancien choix : on demande');
 assert.strictEqual(afterTranscript({ publish: { auto: true, after: 'none' } }), 'none', 'le nouveau réglage prime');
 assert.strictEqual(afterTranscript({ publish: { after: 'zzz' } }), 'ask');
 console.log('✓ fin de transcription : demander, rien ou publier');

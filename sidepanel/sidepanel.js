@@ -2323,7 +2323,6 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
   if (!state.deletedConvs.has(conv.id)) await saveConversation(conv);
   if (state.conv === conv) renderConversation();
   await followUpPrecisions(conv, { stopped: signal.aborted });
-  if (!signal.aborted) await crAfterReply(conv, msg);
   armHeld(conv);
 }
 
@@ -2851,8 +2850,7 @@ function renderTrust() {
 
 function askConfirmation(conv, msg, confirm, args, signal) {
   // Brouillon de compte rendu déjà validé par « Oui, publier » : la publication qui suit passe sans seconde carte.
-  // « Oui, tout accepter » : toutes les publications de la série passent sans carte.
-  if (confirm.publish && (conv.crApproved || conv.crAutoApprove)) {
+  if (confirm.publish && conv.crApproved) {
     delete conv.crApproved;
     return Promise.resolve({ ...args });
   }
@@ -3762,8 +3760,6 @@ async function consumePending(pending) {
   // pour y poser des questions sur la réunion). Aussi quand le fil affiché attend une réponse : la demande
   // y serait ignorée.
   if (pending.fresh || (!pending.convId && state.conv.abort)) await setMode('global', { conv: { ...newConv('global'), ...(pending.newConv?.id ? { id: String(pending.newConv.id), title: String(pending.newConv.title || '') } : {}) } });
-  // Publication automatique d'un compte rendu (réglage) : pas de carte de validation pour cette conversation.
-  if (pending.crAutoApprove && pending.crMeeting) state.conv.crAutoApprove = true;
   if (pending.selection) state.selection = pending.selection.trim().slice(0, 20000);
   // Tâche citée depuis la page to-do (« Corriger… ») : puce au-dessus de la saisie, la correction s'écrit ensuite.
   for (const q of Array.isArray(pending.quotes) ? pending.quotes : []) {
@@ -3791,15 +3787,6 @@ async function consumePending(pending) {
 }
 
 // ---------- Compte rendu confié au chat (publication d'une réunion) ----------
-
-/** Publication automatique : un brouillon montré dans le chat est validé d'office. */
-async function crAfterReply(conv, msg) {
-  if (!conv.crAutoApprove || conv.abort || conv.messages.at(-1) !== msg) return;
-  if (crDraftShown(conv) && state.conv === conv) {
-    conv.crApproved = Date.now();
-    return send(CR_YES);
-  }
-}
 
 // Outil de création de page (Confluence, Notion) d'un connecteur de la CLI.
 const CREATE_PAGE = /create[\w\s-]*page|createConfluence/i;

@@ -515,8 +515,7 @@ interrogeable par `/reunions` et depuis votre mobile.
 au cas par cas. Par défaut, **Mia demande** : la réunion affiche « Publier le compte rendu ? » (Confluence, Notion ou Non) et la liste un
 repère **CR ?** ; une **notification Chrome** pose la même question (Confluence / Notion, ou Publier / Non avec une seule destination),
 même si la page d'enregistrement est fermée : un bouton ouvre le panneau de Mia qui rédige le compte rendu, un clic sur la notification
-ouvre la réunion. Autres choix : *Ne rien faire*, ou *Publier sur Confluence sans validation* (ancienne case « publier à la fin de chaque
-transcription », reprise telle quelle). En mode Copilot CLI avec « tout autoriser », la CLI ne montre pas de carte : la validation se fait par écrit.
+ouvre la réunion. Autre choix : *Ne rien faire*. Rien n'est jamais publié sans votre accord. En mode Copilot CLI avec « tout autoriser », la CLI ne montre pas de carte : la validation se fait par écrit.
 
 Une réunion dont la transcription en direct s'est coupée en route est marquée **suite à transcrire** : son texte reste
 affiché et « Transcrire la suite » transcrit le son restant.
@@ -538,12 +537,6 @@ Mia ; « Lier un compte rendu » / « Modifier le lien » permet de le coller ou
 pour un compte rendu publié autrement). Option *Transcription → Publier une transcription → Proposer de supprimer la
 transcription* (décochée) : une fois le lien connu, la réunion propose « Supprimer la transcription » (son et texte) ou
 « Garder ».
-
-**Publication automatique** (*Transcription → Publier une transcription → Publier le compte rendu sur Confluence à la
-fin de chaque transcription*, décochée) : dès qu'une transcription est terminée, Mia rédige le compte rendu et le publie
-sur Confluence **sans brouillon ni validation** (le réglage vaut accord) ; les corrections se font ensuite dans la
-conversation. Sans page parente ni espace réglés (*Services → Confluence*), rien n'est publié. Si le panneau ne peut pas
-s'ouvrir seul, la demande l'attend à sa prochaine ouverture.
 
 **Interroger ses réunions** (toujours actif, rien à régler) : le chat cherche dans les transcriptions de vos réunions enregistrées
 (`recorded_meetings_search`) et dans les comptes rendus gardés dans votre dépôt. La recherche se fait dans Mia, sans modèle, et ne
@@ -1205,8 +1198,7 @@ qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrase
   **Enregistrer** apparaît une heure avant, titre et participants remplis (le reste derrière « Options »). Pendant la réunion,
   posez vos questions : ce qui s'est dit jusque-là est joint (transcription en direct). À la fin, la transcription rejoint la
   conversation. Vous pouvez passer à une autre conversation du même onglet, l'enregistrement continue ; ne fermez pas l'onglet.
-  Pour une réunion hors agenda, le micro de l'en-tête ouvre une conversation prête à enregistrer. Si vous avez choisi la
-  publication automatique du compte rendu, elle garde sa propre conversation.
+  Pour une réunion hors agenda, le micro de l'en-tête ouvre une conversation prête à enregistrer.
 - **Mes réunions** : l'icône à la place du tableau de bord ouvre le fil de vos réunions, passées en haut, « Maintenant », puis à
   venir (cette semaine, et deux de plus à la demande). Un micro signale une transcription, une bulle une conversation commencée ;
   un clic l'ouvre. La recherche porte sur les titres et les personnes, dans tout l'historique. Les réunions à venir demandent le
@@ -1430,8 +1422,7 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
   (chats, transcriptions, pages…) et celle du dépôt chez GitHub, historique compris (en rouge au-delà de 500 Mo).
 - **Transcriptions des réunions enregistrées**, cochée par défaut : le texte de chaque transcription terminée est déposé dans
   `meetings/<id>.json` (jamais le son), repris sur les autres ordinateurs ; une correction ou une suppression se propage.
-  Décochée, ce qui est déjà dans le dépôt y reste. Avec la publication automatique, la transcription part dans la
-  synchronisation qui suit la publication.
+  Décochée, ce qui est déjà dans le dépôt y reste.
 - Options, **décochées par défaut** : conversations complètes (contenu des pages, images), contenu des
   1 to 1, empreintes vocales, jetons et clés d'API (Copilot, Microsoft, clés des services). Un jeton
   reçu ne remplace jamais celui d'un appareil qui en a déjà un.
