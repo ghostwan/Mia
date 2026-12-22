@@ -31,6 +31,7 @@ import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, 
 import { publishedUrl, meetingAttachment } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
+import { appShortcuts, openApp } from '../lib/apps.js';
 import { captureFullPage } from '../lib/fullshot.js';
 import { messageParts, contextTokens } from '../lib/tokenlog.js';
 import { saveRequestLog, getRequestLog, apiMessages, toolList, clipLog, contentText } from '../lib/requestlog.js';
@@ -131,13 +132,32 @@ function newTabShortcuts() {
     want.dashboard && state.settings?.experimental?.dashboard && ['dashboard', 'Tableau de bord', 'calendar', chrome.runtime.getURL('dashboard/dashboard.html')],
     want.record && ['record', 'Enregistrer', 'mic', chrome.runtime.getURL('record/recorder.html')],
   ].filter(Boolean);
-  if (!list.length) return [];
+  const apps = appShortcuts(state.settings);
+  if (!list.length && !apps.length) return [];
   return [el('nav', { className: 'nt-shortcuts', ariaLabel: 'Raccourcis' }, ...list.map(([id, label, ico, url]) => {
     const b = el('button', { className: 'nt-shortcut', title: label }, icon(ico), el('span', { textContent: label }));
     b.dataset.shortcut = id;
     b.addEventListener('click', () => openPage(url));
     return b;
-  }))];
+  }), ...apps.map(appShortcut))];
+}
+
+/** Raccourci d'une application locale : démarre son serveur au besoin, puis ouvre l'app (ou revient à son onglet). */
+let appBanner = false; // bannière posée par un raccourci d'app, à retirer au clic suivant
+function appShortcut({ id, name }) {
+  const text = el('span', { textContent: name });
+  const b = el('button', { className: 'nt-shortcut', title: name }, icon('server'), text);
+  b.dataset.shortcut = `app:${id}`;
+  b.addEventListener('click', async () => {
+    if (appBanner) { appBanner = false; showBanner(''); }
+    b.disabled = true; text.textContent = 'Ouverture…';
+    try { await openApp(state.settings, id, { focus: true }); } catch (e) {
+      appBanner = true;
+      showBanner(e.message, 'Voir les applications', chrome.runtime.getURL('options/options.html#services/apps'));
+    }
+    b.disabled = false; text.textContent = name;
+  });
+  return b;
 }
 
 /**
@@ -2806,13 +2826,13 @@ $('history-close').addEventListener('click', () => { $('history').hidden = true;
 
 // ---------- Fournisseur, modèles, bannière ----------
 
-function showBanner(text, action) {
+function showBanner(text, action, url) {
   const b = $('banner');
   if (!text) { b.hidden = true; return; }
   b.replaceChildren(text, ' ');
   if (action) {
     const a = el('a', { textContent: action });
-    a.addEventListener('click', () => chrome.runtime.openOptionsPage());
+    a.addEventListener('click', () => (url ? chrome.tabs.create({ url }) : chrome.runtime.openOptionsPage()));
     b.append(a);
   }
   b.hidden = false;

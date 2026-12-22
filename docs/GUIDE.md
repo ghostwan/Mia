@@ -158,7 +158,8 @@ En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave
   toutes les conversations, se choisit dans *Réglages → Personnalisation → Couleur des conversations*) et depuis la barre d'adresse (`mia` + espace + question). En pleine page, des boutons de raccourci
   vers la **To-do**, le **Tableau de bord** ou la page d'**enregistrement** des réunions peuvent s'afficher au-dessus du chat :
   case « Raccourci sur le chat du nouvel onglet » sous chaque fonction activée (Réglages, onglet Transcription pour
-  l'enregistrement ; décochée par défaut).
+  l'enregistrement ; décochée par défaut). Vos **applications locales** y ont aussi leur bouton, app par app (voir
+  « Applications locales »).
   La largeur du chat en pleine page se choisit dans Réglages → Personnalisation (étroite, normale, large,
   toute la fenêtre) ; une languette cachée à gauche de la zone de saisie (elle apparaît au survol) la remonte ou la descend par glisser
   (double-clic : position par défaut).
@@ -1139,6 +1140,10 @@ app y a son sous-dossier avec un `app.json` :
 - **« Mes pages » → Applications** : « Ouvrir » démarre le serveur s'il ne répond pas (dans le dossier de l'app,
   par l'hôte natif), attend qu'il soit prêt, puis ouvre le site ; « Arrêter » arrête un serveur lancé par Mia.
   Le serveur continue de tourner après la fermeture de l'onglet ; son journal est dans `~/.mia/apps/<app>.log`.
+- **Raccourci dans l'onglet Mia** : cochez « Raccourci sur le chat du nouvel onglet » sous une app autorisée (Réglages →
+  Fonctions & services → Applications locales). Son bouton s'affiche au-dessus du chat pleine page ; un clic démarre
+  l'app au besoin et l'ouvre, ou revient à son onglet s'il est déjà ouvert. Le choix se synchronise ; une app absente
+  de l'ordinateur reste listée sous les autres, avec « Retirer le raccourci ».
 - **Données de l'app** : une app servie par Mia garde ce que vous y saisissez (listes, réglages de l'app) dans des
   fichiers JSON de son dossier `data/`, synchronisés avec `apps/<app>/data/` du dépôt : vous les retrouvez sur vos
   autres ordinateurs. Seule l'app elle-même peut y écrire (pas un autre site), 500 Ko au plus par fichier. La

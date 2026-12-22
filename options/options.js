@@ -26,7 +26,7 @@ import { initSettingsSearch } from './search.js';
 import { pickVoice, localVoices } from '../lib/meetask.js';
 import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
 import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES } from '../lib/routines.js';
-import { appsDir, listApps, openApp, stopApp, approvalPatch } from '../lib/apps.js';
+import { appsDir, listApps, openApp, stopApp, approvalPatch, shortcutPatch } from '../lib/apps.js';
 import { isDevMode, detectSelfDir } from '../lib/selfimprove.js';
 import { getWatches, removeWatch, setWatchEvery, watchStatus, everyLabel, WATCH_EVERY } from '../lib/watch.js';
 import { speechSettings, speakText, downloadVoice, installedVoices, PIPER_DEFAULTS, PIPER_CATALOG, KOKORO_VOICES } from '../lib/voice.js';
@@ -994,6 +994,9 @@ async function renderApps() {
     $('apps-result').textContent = `✗ ${e.message}`; $('apps').replaceChildren(); appsShown = ''; return;
   }
   $('apps-result').textContent = found.apps.length ? '' : `Aucune app (sous-dossier avec app.json) dans ${found.dir}.`;
+  // Raccourcis du nouvel onglet : le nom affiché suit celui de l'app.
+  const pinned = settings.newTabShortcuts?.apps || {};
+  for (const a of found.apps) if (!a.problem && pinned[a.id] && pinned[a.id] !== a.name) settings = await saveSettings(shortcutPatch(a.id, a.name));
   const act = (label, fn, cls = 'small') => {
     const b = el('button', { type: 'button', className: cls, textContent: label });
     b.addEventListener('click', async () => {
@@ -1015,8 +1018,17 @@ async function renderApps() {
       if (a.running && a.managed) buttons.push(act('Arrêter', () => stopApp(settings, a.id)));
       buttons.push(act('Retirer l’autorisation', async () => { settings = await saveSettings(approvalPatch(a.id, '')); }));
     }
-    return el('li', { className: 'app' }, el('span', {}, `${a.name}`, el('small', { textContent: `${a.id}/ · ${state}` }), cmd), ...buttons);
-  }));
+    let pin = '';
+    if (a.approved) {
+      const box = el('input', { type: 'checkbox', checked: !!pinned[a.id] });
+      box.addEventListener('change', async () => { settings = await saveSettings(shortcutPatch(a.id, box.checked ? a.name : '')); });
+      pin = el('label', { className: 'check app-pin' }, box, ' Raccourci sur le chat du nouvel onglet');
+    }
+    return el('li', { className: 'app' }, el('span', {}, `${a.name}`, el('small', { textContent: `${a.id}/ · ${state}` }), cmd, pin), ...buttons);
+  }), ...Object.entries(pinned).filter(([id, name]) => name && !found.apps.some((a) => a.id === id)).map(([id, name]) => el('li', { className: 'app' },
+    // App supprimée, ou pas encore synchronisée sur cet ordinateur : son raccourci reste, à retirer ici au besoin.
+    el('span', {}, name, el('small', { textContent: `${id}/ · absente de cet ordinateur` })),
+    act('Retirer le raccourci', async () => { settings = await saveSettings(shortcutPatch(id, '')); }))));
 }
 $('apps-refresh').addEventListener('click', () => { appsShown = ''; renderApps(); });
 $('apps-dir').addEventListener('change', () => setTimeout(() => { appsShown = ''; renderApps(); }, 300));

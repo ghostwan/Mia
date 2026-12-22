@@ -69,6 +69,43 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   let down = false; try { await fetch(`http://localhost:${port}`); } catch { down = true; }
   console.log('   arrêter: serveur arrêté', down);
 
+  // Raccourci sur le chat du nouvel onglet : case décochée par défaut, réglages sans newTabShortcuts.apps.
+  const home2 = await ctx.newPage(); home2.on('pageerror', (e) => errors.push(e.message));
+  await home2.setViewportSize({ width: 380, height: 800 });
+  await home2.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
+  await home2.waitForSelector('.empty h2');
+  const pin = '.nt-shortcut[data-shortcut="app:demo"]';
+  console.log('raccourci: aucun par défaut', !(await home2.$(pin)) && !(await opt.isChecked('#apps .app-pin input')));
+  await opt.check('#apps .app-pin input');
+  await home2.waitForSelector(pin);
+  console.log('   coché: bouton au nom de l’app', await home2.textContent(pin) === 'Démo');
+  const [viaPin] = await Promise.all([ctx.waitForEvent('page'), home2.click(pin)]);
+  await viaPin.waitForLoadState();
+  console.log('   clic: serveur démarré et app ouverte', (await viaPin.textContent('body')).includes('DEMO_OK'));
+  await home2.waitForFunction((s) => !document.querySelector(s).disabled, pin);
+  const count = ctx.pages().length;
+  await home2.click(pin);
+  await home2.waitForFunction((s) => !document.querySelector(s).disabled, pin);
+  console.log('   second clic: même onglet', ctx.pages().length === count);
+  await viaPin.close();
+  // Plusieurs raccourcis, nom très long : rien ne déborde à 380 px.
+  await opt.evaluate(async () => {
+    const { saveSettings } = await import('/lib/storage.js');
+    await saveSettings({ apps: { approved: { x1: 'a', x2: 'a', x3: 'a' } }, features: { todo: true }, newTabShortcuts: { todo: true, record: true, apps: { x1: 'Suivi de l’équipe au nom vraiment très long', x2: 'Arbre git', x3: 'Budget' } } });
+  });
+  await home2.waitForFunction(() => document.querySelectorAll('.nt-shortcut').length === 6);
+  console.log('   six raccourcis à 380 px: rien ne déborde', await home2.$eval('.nt-shortcuts', (n) => n.scrollWidth <= n.clientWidth + 1 && [...n.children].every((b) => b.scrollWidth <= b.clientWidth && b.offsetHeight < 40)));
+  await home2.screenshot({ path: shot('apps-shortcuts-380.png') });
+  await home2.setViewportSize({ width: 470, height: 800 });
+  await home2.screenshot({ path: shot('apps-shortcuts-470.png') });
+  // App absente de l'ordinateur : signalée dans les réglages, raccourci retirable.
+  await opt.reload();
+  await opt.waitForSelector('#apps li:has-text("Arbre git")');
+  await opt.locator('#apps').screenshot({ path: shot('apps-shortcuts-settings.png') });
+  await opt.click('#apps li:has-text("Arbre git") button');
+  await home2.waitForFunction(() => !document.querySelector('.nt-shortcut[data-shortcut="app:x2"]'));
+  console.log('   app absente: raccourci retiré', true);
+
   // app.json modifié (commande changée) : l'autorisation ne vaut plus, l'hôte refuserait de lancer.
   fs.writeFileSync(path.join(apps, 'demo/app.json'), JSON.stringify({ ...appJson, start: ['node', 'autre.mjs'] }));
   await pages.reload();
@@ -79,6 +116,11 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   await opt.waitForFunction(() => /à autoriser de nouveau/.test(document.querySelector('#apps li.app')?.textContent || ''));
   console.log('   réglages: signalé', true, '| nouvelle commande montrée', await opt.textContent('#apps .app-cmd') === 'node autre.mjs');
   await opt.screenshot({ path: shot('apps-settings.png'), fullPage: false });
+  await home2.click(pin);
+  await home2.waitForSelector('#banner:not([hidden])');
+  console.log('   raccourci: erreur expliquée, lien vers les apps', /autorisez-la/.test(await home2.textContent('#banner')) && !!(await home2.$('#banner a')));
+  await home2.screenshot({ path: shot('apps-shortcuts-error.png') });
+  await home2.close();
 
   // Créée depuis le chat (outil create_app, après validation) : fichiers écrits par l'hôte, servis par Mia,
   // autorisée d'office, ouverte dans un onglet ; retouchée par update_app (même adresse, onglet rechargé).

@@ -61,11 +61,12 @@ main { flex: 1; overflow-y: auto; padding: 14px max(12px, calc((100% - var(--cha
 .suggest { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
 .suggest:hover { border-color: var(--accent); }
 /* Raccourcis du nouvel onglet (pleine page) vers les pages des fonctions activées. */
-.nt-shortcuts { display: flex; gap: 6px; margin-bottom: 12px; }
+.nt-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .nt-shortcut span { overflow: hidden; text-overflow: ellipsis; }
-.nt-shortcut { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 8px; white-space: nowrap; min-width: 0; flex: 0 1 auto; font-size: 13px;
+.nt-shortcut { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 8px; white-space: nowrap; min-width: 0; max-width: min(100%, 200px); flex: 0 1 auto; font-size: 13px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--text); font-family: inherit; cursor: pointer; }
-.nt-shortcut svg.i { width: 16px; height: 16px; color: var(--accent); }
+.nt-shortcut:disabled { opacity: .6; cursor: progress; }
+.nt-shortcut svg.i { flex: none; width: 16px; height: 16px; color: var(--accent); }
 .nt-shortcut:hover { border-color: var(--accent); }
 .suggest small { color: var(--muted); display: block; }
 /* Rappel des tâches pressantes (nouvel onglet) */
