@@ -277,6 +277,8 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
 
 ## Décisions prises (à ne pas défaire sans l'utilisateur)
 
+- **Réunions en conversation** (22/12/2026) : Mia se prépare seule avant chaque réunion importante, avec un appel au modèle à chaque
+  fois ; elle n'attend pas le premier message de l'utilisateur.
 - **Partage par catalogues** (19/12/2026) : activé par défaut, désactivable ; partager = une pull request
   (merge request) par défaut ; publication directe sur la branche principale si qui gère le catalogue le choisit
   (réglage dans le dépôt, pas dans Mia : il vaut pour tous ; la protection de branche de la forge reste l'arbitre ;
