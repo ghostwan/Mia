@@ -30,7 +30,7 @@ enableImagePreviews(); // images des réponses : chargées au clic seulement
 import { docxToText } from '../lib/docx.js';
 import { pdfToText } from '../lib/pdf.js';
 import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo } from '../lib/todos.js';
-import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
+import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, joinUrlOf, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
 import { openBeside } from '../lib/splitview.js';
 import { quickToday } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
@@ -836,6 +836,7 @@ async function readContexts(conv, message, ctxs, msg, paint, { load = loadContex
     if (got.error) step.text += ` — ${got.error}`;
     if (got.request) message.api = got.request;
     if (got.blocks) blocks.push(got.blocks);
+    if (got.joinUrl) ctx.url = got.joinUrl;
     if (got.people) ctx.people = got.people; // participants lus à l'instant : l'enregistreur les reprend
     if (got.private) conv.private = true; // tâche issue d'un 1 to 1 : la conversation reste sur cet ordinateur
     if (got.text && !got.request) await saveSnap(ctx, got.text).catch(() => {});
@@ -916,9 +917,10 @@ async function renderContext() {
       news.addEventListener('click', () => refreshContext(conv, ctx));
       out.append(news);
     }
-    if (ctx.kind === 'event' && url && ctx.end > Date.now()) {
+    const joinUrl = joinUrlOf(ctx);
+    if (joinUrl) {
       const join = el('button', { className: 'pin-text', textContent: 'Rejoindre' });
-      join.addEventListener('click', () => chrome.tabs.create({ url }));
+      join.addEventListener('click', () => chrome.tabs.create({ url: joinUrl }));
       out.append(join);
     }
     const todo = ctx.kind === 'todo' && todos.find((t) => t.id === ctx.ref && !t.deleted);

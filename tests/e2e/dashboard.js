@@ -35,7 +35,7 @@ const model = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b +=
   sse(r, 'ok');
 }); });
 const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(`<title>Calendrier - Outlook</title><main>Point roadmap avec le produit · Déjeuner équipe · Focus
-<button aria-label="Point roadmap avec le produit, ${e1hm} à 23:59, Lundi ${e1dd} novembre 2026, Salle Everest, Par Paul Durand, Busy" onclick="const b=document.createElement('button');b.setAttribute('aria-label','Afficher l\\'événement');b.onclick=()=>{document.body.append(Object.assign(document.createElement('section'),{textContent:'Participants : Alice Dupont, Bob Martin'}))};document.body.append(b)">x</button></main>`); });
+<button aria-label="Point roadmap avec le produit, ${e1hm} à 23:59, Lundi ${e1dd} novembre 2026, Salle Everest, Par Paul Durand, Busy" onclick="const b=document.createElement('button');b.setAttribute('aria-label','Afficher l\\'événement');b.onclick=()=>{document.body.append(Object.assign(document.createElement('section'),{innerHTML:'Participants : Alice Dupont, Bob Martin <a href=https://teams.microsoft.com/l/meetup-join/19%3aOUTLOOK/0>Rejoindre</a>'}))};document.body.append(b)">x</button></main>`); });
 
 (async () => {
   await new Promise((r) => model.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${model.address().port}`;
@@ -184,6 +184,7 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   await pm.reload();
   // Liste vide : lue d'elle-même dans Outlook à l'ouverture, sans clic.
   await pm.waitForFunction(() => [...document.querySelectorAll('#m-people span')].some((s) => s.textContent === 'Alice Dupont'), null, { timeout: 30000 });
+  console.log('   lien pour rejoindre lu dans l\'invitation', (await pm.getAttribute('#m-join', 'href')) === 'https://teams.microsoft.com/l/meetup-join/19%3aOUTLOOK/0', '| affiché', await pm.isVisible('#m-join'));
   console.log('lire les participants (automatique): fiche', JSON.stringify(await pm.$$eval('#m-people span', (e) => e.map((x) => x.textContent))), '| bouton masqué', await pm.$eval('#m-read-people', (b) => b.hidden),
     '| transcription', decodeURIComponent(await pm.$eval('#m-rec', (f) => f.src)).includes('Alice Dupont'),
     '| onglet Outlook refermé', (await sw.evaluate(() => chrome.tabs.query({ url: 'https://outlook.office.com/*' }))).length === 0);

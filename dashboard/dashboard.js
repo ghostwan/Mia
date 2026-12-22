@@ -163,7 +163,8 @@ async function showMeeting(id) {
   $('m-subject').textContent = event.subject;
   $('m-when').textContent = `${day(event.start)} · ${hm(event.start)} – ${hm(event.end)}`;
   $('m-meta').textContent = [event.organizer && `Organisée par ${event.organizer}`, event.location].filter(Boolean).join(' · ');
-  if (event.joinUrl) { $('m-join').href = event.joinUrl; $('m-join').hidden = false; }
+  const paintJoin = () => { if (event.joinUrl) { $('m-join').href = event.joinUrl; $('m-join').hidden = false; } };
+  paintJoin();
   const tick = () => {
     const min = Math.round((event.start - Date.now()) / 60000);
     $('m-countdown').textContent = min > 0 ? `dans ${min} min` : Date.now() < event.end ? 'en cours' : 'terminée';
@@ -183,7 +184,8 @@ async function showMeeting(id) {
       btn.disabled = true; $('m-people-note').hidden = false;
       $('m-people-note').replaceChildren(el('span', { className: 'spinner' }), el('span', { textContent: 'Lecture des participants dans Outlook…' }));
       try {
-        event.attendees = await readOutlookAttendees(event, shownDay);
+        const got = await readOutlookAttendees(event, shownDay);
+        event.attendees = got.attendees; event.joinUrl = got.joinUrl; paintJoin();
         people = everyone(event, userName); paintPeople();
         const url = chrome.runtime.getURL(`record/recorder.html?title=${encodeURIComponent(event.subject)}&people=${encodeURIComponent(people.join('\n'))}`);
         $('m-rec').src = `${url}&embed=1`; $('m-rec-open').href = url;

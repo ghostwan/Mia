@@ -1199,6 +1199,8 @@ qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrase
   posez vos questions : ce qui s'est dit jusque-là est joint (transcription en direct). À la fin, la transcription rejoint la
   conversation. Vous pouvez passer à une autre conversation du même onglet, l'enregistrement continue ; ne fermez pas l'onglet.
   Pour une réunion hors agenda, le micro de l'en-tête ouvre une conversation prête à enregistrer.
+  **Rejoindre**, en haut de la conversation, ouvre la réunion en ligne dans un nouvel onglet, jusqu'à une heure après la fin prévue.
+  Pour enregistrer aussi les autres, rejoignez-la dans le navigateur et cochez « Capter aussi le son d'un onglet » (Options du bloc).
 - **Mes réunions** : l'icône à la place du tableau de bord ouvre le fil de vos réunions, passées en haut, « Maintenant », puis à
   venir (cette semaine, et deux de plus à la demande). Un micro signale une transcription, une bulle une conversation commencée ;
   un clic l'ouvre. La recherche porte sur les titres et les personnes, dans tout l'historique. Les réunions à venir demandent le
