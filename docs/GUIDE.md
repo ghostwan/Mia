@@ -156,7 +156,11 @@ En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave
   `⌘⇧E` / `Alt+Shift+M`, ou chaque nouvel onglet `⌘T` — désactivable dans les réglages ;
   l'onglet prend le sujet de la conversation ouverte ; pour distinguer plusieurs onglets Mia, le menu ⋯ de la conversation
   donne à son icône une couleur et un symbole à la place de l'étoile de Mia (cœur, éclair, livre, fusée… ; visibles dans
-  l'onglet, l'en-tête et l'historique), qui la suivent et se synchronisent ; la couleur du chat lui-même, la même pour
+  l'onglet, l'en-tête et l'historique), qui la suivent et se synchronisent. **Décrire une icône…**, dans ce même menu, fait
+  dessiner le symbole par le modèle du chat à partir de quelques mots (« une fusée qui décolle ») : aperçu à la taille de
+  l'onglet, puis *Adopter*, *Régénérer* ou *Annuler* (« donne à cette conversation une icône de bateau » dans le chat montre
+  le même aperçu). Un dessin inutilisable est refusé et l'icône actuelle gardée ; l'icône dessinée reste dans le menu si
+  vous essayez un autre symbole ; la couleur du chat lui-même, la même pour
   toutes les conversations, se choisit dans *Réglages → Personnalisation → Couleur des conversations*) et depuis la barre d'adresse (`mia` + espace + question). En pleine page, des boutons de raccourci
   vers la **To-do**, le **Tableau de bord** ou la page d'**enregistrement** des réunions peuvent s'afficher au-dessus du chat :
   case « Raccourci sur le chat du nouvel onglet » sous chaque fonction activée (Réglages, onglet Transcription pour

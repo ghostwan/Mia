@@ -9,7 +9,8 @@ import {
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
 import { getAllSkills, skillPrompt, todoSources, builtinSkill } from '../lib/skills.js';
-import { icon, iconPath, skillIcon } from './icons.js';
+import { icon, drawnIcon, iconPath, skillIcon } from './icons.js';
+import { CUSTOM_GLYPH, ICON_TEXT_MAX, cleanIcon, drawIcon, iconText } from '../lib/convicon.js';
 import { COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
 import { addRevealButtons } from '../lib/secretfield.js';
 import { mountDictation } from './dictate.js';
@@ -523,20 +524,26 @@ const CONV_GLYPHS = {
   code: ['code', 'Code'], livre: ['book', 'Livre'], idee: ['bulb', 'Idée'], agenda: ['calendar', 'Agenda'],
   maison: ['home', 'Maison'], voyage: ['plane', 'Voyage'], musique: ['music', 'Musique'], courses: ['cart', 'Courses'],
 };
+/** Symbole choisi d'une conversation : { path, solid }, ou null (étoile). Icône dessinée : tracé revalidé à chaque lecture. */
+function convGlyph(conv) {
+  if (conv?.glyph === CUSTOM_GLYPH) { const path = cleanIcon(conv.glyphSvg); return path ? { path } : null; }
+  if (!Object.hasOwn(CONV_GLYPHS, conv?.glyph || '')) return null;
+  const [name, , solid] = CONV_GLYPHS[conv.glyph];
+  return { path: iconPath(name), solid };
+}
 const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 const iconCache = new Map();
 let shownMarks;
 /** Fond de l'icône de Mia (même dégradé qu'icon48.png) avec un autre symbole blanc que l'étoile. */
-function glyphIcon(glyph) {
-  const [name, , solid] = CONV_GLYPHS[glyph];
+function glyphIcon({ path, solid }) {
   return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#5b21d6"/></linearGradient>
     <rect width="48" height="48" rx="12" fill="url(#g)"/>
-    <g transform="translate(4.8 4.8) scale(1.6)" fill="${solid ? '#fff' : 'none'}" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${iconPath(name)}</g></svg>`)}`;
+    <g transform="translate(4.8 4.8) scale(1.6)" fill="${solid ? '#fff' : 'none'}" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`)}`;
 }
 /** Icône de Mia au symbole et à la teinte voulus (mode « color » : la teinte change, le symbole blanc reste blanc). */
 async function markedIcon(glyph, hex) {
-  const key = `${glyph}:${hex}`;
+  const key = `${glyph?.path || ''}:${hex}`;
   if (!iconCache.has(key)) {
     iconCache.set(key, (async () => {
       const img = new Image();
@@ -566,8 +573,8 @@ function applyConvMarks() {
   const dark = darkScheme.matches;
   const accent = colorHex(state.settings?.chatColor, dark);
   const tint = colorHex(state.conv?.color, dark);
-  const glyph = CONV_GLYPHS[state.conv?.glyph] ? state.conv.glyph : '';
-  const key = [accent, tint, glyph].join('|');
+  const glyph = convGlyph(state.conv);
+  const key = [accent, tint, glyph?.path].join('|');
   if (key === shownMarks) return;
   shownMarks = key;
   const root = document.documentElement.style;
@@ -576,7 +583,7 @@ function applyConvMarks() {
   put('--accent-soft', accent && `color-mix(in srgb, ${accent} ${dark ? 22 : 11}%, var(--panel))`);
   put('--user', accent && `color-mix(in srgb, ${accent} ${dark ? 22 : 13}%, var(--panel))`);
   put('--icon', tint);
-  document.querySelector('.brand .logo').replaceChildren(glyph ? icon(CONV_GLYPHS[glyph][0]) : '✦');
+  document.querySelector('.brand .logo').replaceChildren(glyph ? drawnIcon(glyph.path) : '✦');
   const link = document.querySelector('link[rel="icon"]');
   if (!link) return;
   if (!tint && !glyph) { link.href = '../icons/icon48.png'; return; }
@@ -610,7 +617,7 @@ function colorSwatches(conv, after) {
 /** Grille de symboles du menu ⋯ : étoile de Mia (aucun symbole) puis CONV_GLYPHS. */
 function glyphGrid(conv, after) {
   const grid = el('div', { className: 'glyphs', role: 'group', ariaLabel: 'Symbole de l\'icône' });
-  const current = CONV_GLYPHS[conv.glyph] ? conv.glyph : null;
+  const current = convGlyph(conv) ? conv.glyph : null;
   for (const name of [null, ...Object.keys(CONV_GLYPHS)]) {
     const label = name ? CONV_GLYPHS[name][1] : 'Étoile de Mia (par défaut)';
     const b = el('button', { type: 'button', className: 'glyph', role: 'menuitemradio', title: label, ariaLabel: label }, icon(name ? CONV_GLYPHS[name][0] : 'mia'));
@@ -619,6 +626,102 @@ function glyphGrid(conv, after) {
     grid.append(b);
   }
   return grid;
+}
+
+/** Ligne du menu ⋯ sous les symboles : l'icône dessinée de la conversation, si elle en a une, et « Décrire une icône… ». */
+function drawnRow(conv, after, describe) {
+  const own = cleanIcon(conv.glyphSvg);
+  const row = el('div', { className: 'glyph-own' });
+  if (own) {
+    const label = `Icône dessinée${iconText(conv.glyphText) ? ` : ${iconText(conv.glyphText)}` : ''}`;
+    const b = el('button', { type: 'button', className: 'glyph', role: 'menuitemradio', title: label, ariaLabel: label }, drawnIcon(own));
+    b.setAttribute('aria-checked', String(conv.glyph === CUSTOM_GLYPH));
+    b.addEventListener('click', async (e) => { e.stopPropagation(); after(); await markConv(conv.id, { glyph: CUSTOM_GLYPH }); });
+    row.append(b);
+  }
+  row.append(describe);
+  return row;
+}
+
+/**
+ * Atelier d'icône, dans le menu ⋯ et dans la carte de validation du chat : description, dessin par le modèle (temps
+ * écoulé affiché), aperçu de l'icône d'onglet à 48 et 16 px, puis Adopter / Régénérer / Annuler. Un échec garde l'icône
+ * actuelle et permet de réessayer. `start` : dessine aussitôt.
+ * @param {(result: { svg: string, description: string } | null) => void} done
+ * @returns {{ node: HTMLElement, stop: () => void }} stop : abandonne le dessin en cours
+ */
+function iconStudio(conv, { text = '', start = false, done }) {
+  let svg = '', drawnFor = '', ctl = null, timer = 0;
+  const field = el('input', { type: 'text', value: iconText(text), maxLength: ICON_TEXT_MAX, placeholder: 'Une fusée qui décolle', ariaLabel: 'Description de l\'icône' });
+  const view = el('div', { className: 'icon-view' });
+  view.setAttribute('role', 'status');
+  const cancel = el('button', { type: 'button', textContent: 'Annuler' });
+  const draw = el('button', { type: 'button' });
+  const adopt = el('button', { type: 'button', className: 'primary', textContent: 'Adopter' });
+  const node = el('div', { className: 'icon-studio' }, field, view, el('div', { className: 'icon-bar' }, cancel, draw, adopt));
+  const stop = () => { ctl?.abort(); ctl = null; clearInterval(timer); };
+  const paint = (failed) => {
+    draw.textContent = failed ? 'Réessayer' : svg ? 'Régénérer' : 'Dessiner';
+    draw.classList.toggle('primary', !svg);
+    draw.hidden = !!ctl;
+    draw.disabled = !iconText(field.value);
+    adopt.hidden = !svg || !!ctl;
+    field.disabled = !!ctl;
+    view.hidden = !ctl && !svg && !failed;
+    view.classList.toggle('error', !!failed);
+  };
+  const preview = async () => {
+    const url = await markedIcon({ path: svg }, colorHex(conv.color));
+    const img = (px) => el('img', { src: url, width: px, height: px, alt: px > 20 ? `Aperçu : ${drawnFor}` : '' });
+    const line = drawnIcon(svg);
+    line.style.color = colorHex(conv.color, darkScheme.matches) || 'var(--accent-base)';
+    view.replaceChildren(img(48), img(16), line);
+  };
+  const run = async () => {
+    const wanted = iconText(field.value);
+    if (!wanted || ctl) return;
+    const mine = ctl = new AbortController();
+    const at = Date.now();
+    const again = !!svg;
+    const tick = () => {
+      const s = Math.floor((Date.now() - at) / 1000);
+      view.replaceChildren(el('span', { className: 'ls-text', textContent: again ? 'Mia dessine une autre version…' : 'Mia dessine l\'icône…' }), ...(s >= 2 ? [el('span', { className: 'ls-time', textContent: elapsed(s) })] : []));
+    };
+    tick();
+    timer = setInterval(tick, 1000);
+    paint();
+    let error = '';
+    try {
+      // Même description : une autre version ; description changée : on repart de zéro.
+      const next = await drawIcon(state.settings, { text: wanted, previous: wanted === drawnFor ? svg : '', model: turnModel(conv) || undefined, signal: mine.signal });
+      if (ctl !== mine) return;
+      svg = next; drawnFor = wanted;
+    } catch (e) {
+      if (ctl !== mine) return; // abandonné
+      error = e.message || String(e);
+    }
+    stop();
+    if (svg) await preview(); else view.replaceChildren();
+    if (error) view.append(el('span', { className: 'icon-error', textContent: error }));
+    paint(error);
+    // Dans le chat, la carte ne prend pas le focus de la saisie.
+    if (node.closest('.conv-menu')) (error ? draw : adopt).focus();
+  };
+  const finish = (value) => { stop(); done(value); };
+  // Le menu se ferme sur un clic au-dehors : ceux de l'atelier n'en sortent pas, même sur un élément remplacé.
+  node.addEventListener('click', (e) => e.stopPropagation());
+  field.addEventListener('input', () => paint());
+  field.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); run(); }
+    if (e.key === 'Escape') { e.preventDefault(); finish(null); }
+  });
+  draw.addEventListener('click', run);
+  cancel.addEventListener('click', () => finish(null));
+  adopt.addEventListener('click', () => finish({ svg, description: drawnFor }));
+  paint();
+  if (start) run();
+  return { node, stop };
 }
 
 /** Messages envoyés au modèle : depuis le dernier compactage (son résumé compris). */
@@ -644,7 +747,8 @@ function renderConversation() {
   const conv = state.conv;
   updateTabTitle();
   setSending(!!conv.abort);
-  closeConvMenu();
+  // Une réponse qui se termine ne ferme pas l'atelier d'icône ouvert sur cette conversation.
+  if (iconMenu?.convId !== conv.id) closeConvMenu();
   envCard?.finish(false);
   $('btn-conv').hidden = !conv.messages.length;
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
@@ -1418,7 +1522,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
   try {
     // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
-    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName });
+    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv });
     const selfDir = selfImproveDir(settings, await devMode);
     const system = await buildSystemPrompt(settings, {
       selfImprove: selfImprovePrompt(selfDir),
@@ -2104,18 +2208,21 @@ function askConfirmation(conv, msg, confirm, args, signal) {
       if (f.show) field.readOnly = true;
       return [f, field];
     });
+    // Icône de la conversation : l'atelier (dessin, aperçu, Adopter) tient lieu de champs et de boutons.
+    const studio = confirm.icon && iconStudio(conv, { text: args.description, start: true, done: (r) => finish(r && { ...args, ...r }) });
     const ok = el('button', { className: 'primary', textContent: confirm.action });
     const cancel = el('button', { textContent: 'Annuler' });
     // « Faire confiance » : autorise les clics suivants sur ce site sans carte, pour cette conversation.
     const trust = confirm.trust && el('button', { className: 'trust',
       textContent: confirm.trustButton || `${confirm.action} et faire confiance à ${confirm.trust}`,
       title: confirm.trustHint || 'Les prochains clics sur ce site, dans cette conversation, se feront sans validation' });
-    const card = el('div', { className: 'confirm' },
+    const card = studio ? el('div', { className: 'confirm' }, el('strong', { textContent: confirm.title }), studio.node) : el('div', { className: 'confirm' },
       el('strong', { textContent: confirm.title }),
       el('p', { className: 'note', textContent: confirm.note || 'Rien n’est créé tant que vous n’avez pas validé. Vous pouvez corriger le brouillon.' }),
       ...inputs.map(([f, field]) => el('label', {}, f.label, field)),
       el('div', { className: 'confirm-bar' }, cancel, ...(trust ? [trust] : []), ok));
     const finish = (value) => {
+      studio?.stop?.();
       note.then(clearAsk);
       signal.removeEventListener('abort', onAbort);
       msg.waited = (msg.waited || 0) + Date.now() - asked;
@@ -2671,8 +2778,9 @@ async function openHistory(archivedView = false) {
       : `Page · ${[host, c.pageTitle].filter(Boolean).join(' — ') || 'page inconnue'}`;
     const row = el('div', { className: `conv${c.mode === 'global' ? '' : ' conv-page'}`, title: c.mode === 'global' ? 'Conversation du chat global' : `Conversation de la page : ${c.pageTitle || ''}\n${url || ''}`.trim() });
     // Symbole et couleur choisis pour la conversation, sinon son origine (chat global ou page).
-    const ico = el('span', { className: 'conv-ico' }, icon(CONV_GLYPHS[c.glyph]?.[0] || (c.mode === 'global' ? 'sparkles' : 'globe')));
-    if (colorHex(c.color) || CONV_GLYPHS[c.glyph]) ico.style.color = colorHex(c.color, darkScheme.matches) || 'var(--accent-base)';
+    const glyph = convGlyph(c);
+    const ico = el('span', { className: 'conv-ico' }, glyph ? drawnIcon(glyph.path) : icon(c.mode === 'global' ? 'sparkles' : 'globe'));
+    if (colorHex(c.color) || glyph) ico.style.color = colorHex(c.color, darkScheme.matches) || 'var(--accent-base)';
     row.append(
       ico,
       el('span', { className: 'conv-body' },
@@ -2724,7 +2832,12 @@ function filterHistory(rows, none, query) {
 $('btn-history').addEventListener('click', () => { $('history-filter').value = ''; openHistory(); setTimeout(() => $('history-filter').focus()); });
 
 // Menu « ⋯ » de l'en-tête : renommer, colorer, changer le symbole, archiver ou supprimer la conversation affichée (suppression confirmée).
-function closeConvMenu() { document.getElementById('conv-menu')?.remove(); }
+let iconMenu = null; // atelier d'icône ouvert dans le menu : { convId, stop }
+function closeConvMenu() {
+  iconMenu?.stop();
+  iconMenu = null;
+  document.getElementById('conv-menu')?.remove();
+}
 function openConvMenu() {
   const conv = state.conv;
   const item = (name, label, fn, cls = '') => {
@@ -2741,6 +2854,16 @@ function openConvMenu() {
     }),
     colorSwatches(conv, closeConvMenu),
     glyphGrid(conv, closeConvMenu),
+    drawnRow(conv, closeConvMenu, item('sparkles', 'Décrire une icône…', () => {
+      const studio = iconStudio(conv, { text: conv.glyphText, done: async (r) => {
+        closeConvMenu();
+        if (r) await markConv(conv.id, { glyph: CUSTOM_GLYPH, glyphSvg: r.svg, glyphText: r.description });
+      } });
+      iconMenu = { convId: conv.id, stop: studio.stop };
+      menu.replaceChildren(studio.node);
+      const field = studio.node.querySelector('input');
+      field.focus(); field.select();
+    })),
     conv.archived
       ? item('unarchive', 'Désarchiver la conversation', async () => { closeConvMenu(); await archiveConv(conv.id, false); })
       : item('archive', 'Archiver la conversation', async () => { closeConvMenu(); await archiveConv(conv.id, true); }),

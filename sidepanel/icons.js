@@ -91,11 +91,14 @@ export const skillIcon = (skill) => (skill?.repo ? 'book' : skill?.custom ? 'zap
 export const iconPath = (name) => PATHS[name] || '';
 
 /** Élément <svg> de l'icône demandée (repli : étincelles). */
-export function icon(name, className = 'i') {
+export const icon = (name, className = 'i') => drawnIcon(PATHS[name] || PATHS.sparkles, className);
+
+/** Élément <svg> d'un tracé : du jeu, ou dessiné par le modèle et passé par cleanIcon (lib/convicon.js), jamais autrement. */
+export function drawnIcon(path, className = 'i') {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', className);
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = PATHS[name] || PATHS.sparkles;
+  svg.innerHTML = path;
   return svg;
 }

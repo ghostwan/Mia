@@ -25,6 +25,11 @@ export const HIGHLIGHTS = [
         text: 'Par jour, mois ou trimestre : quelle fonction, quel modèle et quelle conversation consomment, ce que le modèle relit à chaque appel, et des pistes concrètes pour réduire. Des nombres seulement, jamais le contenu de vos échanges.',
         settings: 'perso/usage-history',
       },
+      {
+        icon: 'sparkles', art: 'colors', tint: '#e8710a', size: 'half',
+        title: 'L’icône que vous décrivez',
+        text: 'Menu ⋯ → « Décrire une icône… » : « une fusée qui décolle », et Mia la dessine pour la conversation. Aperçu, puis adoptez-la ou demandez-en une autre. Ou choisissez parmi 15 symboles.',
+      },
     ],
   },
   {
