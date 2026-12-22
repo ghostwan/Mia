@@ -1,5 +1,5 @@
-// Couleur d'une conversation (menu « ⋯ ») : accent de la page et icône de l'onglet teintée, pour distinguer les
-// onglets Mia. Une conversation à l'ancien format (sans champ `color`) garde le violet de Mia.
+// Couleur et symbole d'une conversation (menu « ⋯ ») : accent de la page, icône de l'onglet, logo et historique, pour
+// distinguer les conversations. À l'ancien format (sans `color` ni `glyph`) : violet et étoile de Mia.
 const { chromium } = require('playwright');
 const http = require('http');
 const { EXT, ID, tmp, shot } = require('../lib');
@@ -76,6 +76,85 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.click('#conv-menu .swatch[title^="Violet"]');
   await p.waitForFunction(() => document.querySelector('link[rel="icon"]').getAttribute('href').endsWith('icon48.png'));
   check('violet : couleur retirée', (await stored()).find((c) => c.id === 'a').color === null && (await accent()) === '#6d3df5');
+
+  // Symbole : à la place de l'étoile, dans l'onglet, l'en-tête et l'historique ; indépendant de la couleur.
+  const logo = () => p.$eval('.brand .logo', (n) => (n.querySelector('svg') ? 'svg' : n.textContent));
+  // Part de blanc dans l'icône d'onglet, et opacité du coin : le symbole est bien dessiné sur le fond arrondi.
+  const iconStats = () => p.evaluate(async () => {
+    const img = new Image(); img.src = document.querySelector('link[rel="icon"]').href; await img.decode();
+    const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, 48, 48).data; let white = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240 && d[i + 3] > 240) white++;
+    const at = (x, y) => [...d.slice((y * 48 + x) * 4, (y * 48 + x) * 4 + 4)];
+    return { white: white / 2304, corner: at(0, 0)[3], bg: at(3, 24) };
+  });
+  const convA = async () => (await stored()).find((c) => c.id === 'a');
+  const pick = async (sel) => {
+    await p.click('#btn-conv');
+    const already = await p.getAttribute(`#conv-menu ${sel}`, 'aria-checked') === 'true';
+    const href = await favicon();
+    await p.click(`#conv-menu ${sel}`);
+    if (!already) await p.waitForFunction((h) => document.querySelector('link[rel="icon"]').getAttribute('href') !== h, href);
+  };
+  check('symbole : étoile par défaut', (await logo()) === '✦');
+  await p.setViewportSize({ width: 380, height: 760 });
+  await p.click('#btn-conv');
+  check('   16 symboles, étoile cochée', (await p.$$('#conv-menu .glyph')).length === 16
+    && (await p.getAttribute('#conv-menu .glyph[aria-checked="true"]', 'title')).startsWith('Étoile'));
+  const names = await p.$$eval('#conv-menu .glyph', (l) => l.map((b) => b.title));
+  check('   deux lignes, rien ne déborde', await p.$eval('#conv-menu .glyphs', (r) => r.scrollWidth <= r.clientWidth && new Set([...r.children].map((c) => c.offsetTop)).size === 2));
+  await p.click('#btn-conv');
+
+  await pick('.glyph[title="Cœur"]');
+  let st = await convA();
+  check('cœur : enregistré, sans toucher à la couleur', st.glyph === 'coeur' && st.color === null && (await accent()) === '#6d3df5');
+  let ic = await iconStats();
+  check('   dessiné dans l\'onglet, fond violet', ic.white > 0.1 && ic.white < 0.6 && ic.corner < 128 && ic.bg[2] > 200 && ic.bg[1] < 120);
+  check('   logo de l\'en-tête', (await logo()) === 'svg');
+  await pick('.swatch[title="Vert"]');
+  ic = await iconStats(); st = await convA();
+  check('cœur vert : les deux se combinent', st.glyph === 'coeur' && st.color === 'vert' && ic.white > 0.1 && ic.bg[1] > ic.bg[0] && ic.bg[1] > ic.bg[2]);
+  await open('Recette de crêpes');
+  check('   autre conversation : étoile', (await logo()) === '✦' && (await favicon()).endsWith('icon48.png'));
+
+  await p.reload();
+  await p.waitForSelector('#model option', { state: 'attached' });
+  await p.click('#btn-history');
+  await p.waitForSelector('#history-list .conv');
+  check('historique après rechargement : cœur vert', await p.$eval('#history-list .conv:has-text("Budget du trimestre") .conv-ico',
+    (n) => n.style.color === 'rgb(30, 142, 62)' && n.querySelector('path').getAttribute('d').startsWith('M12 20S3.5')));
+  await p.screenshot({ path: shot('conv-glyph-history.png') });
+  await p.click('#history-list .conv:has-text("Budget du trimestre")');
+  await p.waitForSelector('.brand .logo svg');
+  await p.click('#btn-conv');
+  await p.screenshot({ path: shot('conv-glyph-menu.png') });
+  await p.click('#btn-conv');
+
+  // Chaque symbole donne une icône distincte et visible.
+  const icons = [];
+  for (const name of names.slice(1)) {
+    await pick(`.glyph[title="${name}"]`);
+    icons.push({ href: await favicon(), ...(await iconStats()) });
+  }
+  check('15 icônes distinctes et lisibles', new Set(icons.map((i) => i.href)).size === 15 && icons.every((i) => i.white > 0.04));
+
+  // Symbole inconnu (version plus récente sur un autre ordinateur) : étoile, sans erreur.
+  await sw.evaluate(async () => {
+    const { conversations } = await chrome.storage.local.get('conversations');
+    await chrome.storage.local.set({ conversations: conversations.map((c) => (c.id === 'b' ? { ...c, glyph: 'inconnu' } : c)) });
+  });
+  await open('Recette de crêpes');
+  check('symbole inconnu : étoile', (await logo()) === '✦' && (await favicon()).endsWith('icon48.png'));
+  await open('Budget du trimestre');
+  await p.waitForSelector('.brand .logo svg');
+  await pick('.glyph[title^="Étoile"]');
+  check('étoile : symbole retiré', (await convA()).glyph === null && (await logo()) === '✦');
+
+  // Planche des icônes d'onglet à 48 et 16 px, à relire à l'œil.
+  const sheet = await ctx.newPage();
+  await sheet.setViewportSize({ width: 960, height: 150 });
+  await sheet.setContent(`<body style="margin:12px;background:#dee1e6">${[48, 16].map((s) => `<p>${icons.map((i) => `<img src="${i.href}" width="${s}" height="${s}" style="margin:3px">`).join(' ')}</p>`).join('')}</body>`);
+  await sheet.screenshot({ path: shot('conv-glyph-sheet.png') });
 
   check('aucune erreur de page', !errors.length || (console.log(errors), false));
   await ctx.close(); server.close();

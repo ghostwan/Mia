@@ -1,5 +1,8 @@
 # Nouveautés de Mia
 
+## Prochaine version
+- Symbole d'une conversation (menu ⋯, sous les couleurs) : remplacez l'étoile de l'icône de Mia par un cœur, un éclair, un livre, une fusée… (15 symboles). Il s'affiche dans l'onglet, l'en-tête du chat et l'historique, où la couleur choisie apparaît aussi, et suit la conversation sur tous vos ordinateurs.
+
 ## 2.2.0 — 21/12/2026
 - « Quoi de neuf » : après le passage à une nouvelle version, une page présente en grand tout ce qui est arrivé depuis la vôtre (une section par version, chiffres clés, illustrations) et permet d'activer sur place une fonction présentée, même expérimentale. Elle se revoit à tout moment, avec tout ce qui est arrivé depuis la 2.0, par le lien « Quoi de neuf » de l'onglet Mia (à côté de la version) ou de la page des nouveautés ; une case la désactive (aussi dans Réglages → Personnalisation).
 - Fiche d'un skill, plus lisible : un clic sur son nom (Réglages → Mémoire & skills), l'œil à côté de lui dans le menu `/` du chat ou la fiche du catalogue montre ses consignes mises en forme, ou son SKILL.md en source, numéroté et coloré, avec copier, Modifier et Utiliser. Modifier ouvre un éditeur en fenêtre : champs en tête, consignes numérotées ligne par ligne et colorées pendant la saisie (titres, listes, `code`, blocs de code), et un aperçu.
