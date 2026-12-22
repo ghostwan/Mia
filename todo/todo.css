@@ -25,6 +25,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .todo input[type=checkbox] { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--accent); flex: none; cursor: pointer; }
 .todo .main { flex: 1; min-width: 0; }
 .todo .title { overflow-wrap: anywhere; }
+.todo button.title { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.todo button.title:hover, .todo button.title:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; outline: none; }
 .todo.done .title { text-decoration: line-through; color: var(--muted); }
 .todo .details { color: var(--muted); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 5px; font-size: 12px; color: var(--muted); }

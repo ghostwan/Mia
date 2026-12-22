@@ -1185,6 +1185,29 @@ app y a son sous-dossier avec un `app.json` :
   reste dans l'historique du dépôt). Avec un hôte natif installé avant cette version, réinstallez les outils de Mia.
 - L'adresse doit être locale (`http://localhost:port`). Nécessite l'hôte natif (outils de Mia).
 
+### Tout en conversation
+
+Activez **Tout en conversation** (*Expérimental*, décochée ; Réglages → Personnalisation → Chat et barre de saisie) : cliquer sur
+un élément ouvre une conversation nourrie de son contenu, au lieu de l'élément. Mia le lit, fait le point (ce qui est nouveau, ce
+qu'on attend de vous), puis vous continuez avec elle. Toute écriture (page, ticket, message) reste soumise à votre validation.
+
+| Élément | Ce qui ouvre la conversation | Ce que Mia lit |
+| --- | --- | --- |
+| **Lien** | Le coller dans Mia et valider ; clic droit → « Parler de ce lien avec Mia » ou « Parler de cette page avec Mia » ; notification d'une page surveillée | La page, avec votre session : onglet déjà ouvert, API de Jira ou GitLab, sinon onglet en arrière-plan refermé aussitôt ; PDF compris |
+| **Tâche** | Cliquer dessus dans la to-do ou sur l'accueil du nouvel onglet (elle passe « En cours ») | La tâche, et sa source : page, réunion ou conversation d'origine. Mails et messages : par ses outils |
+| **Réunion** | La notification de fin de transcription ; « Discuter de cette réunion » dans l'enregistreur ; l'accueil du nouvel onglet (deux jours) | La transcription |
+| **Lien d'une réponse de Mia** | Cliquer dessus (option décochée au départ) | La page |
+
+- **Un élément, une conversation** : le même lien, la même tâche ou la même réunion reprend la conversation déjà menée, aussi sur
+  vos autres ordinateurs. L'accueil du nouvel onglet propose les dernières à reprendre.
+- **De quoi on parle** : une ligne en haut du fil rappelle l'élément. Un clic l'ouvre ; « Quoi de neuf ? » relit la page et dit ce
+  qui a changé depuis la dernière lecture ; « Marquer faite » coche la tâche.
+- **Ajouter un élément** : collez un autre lien dans la conversation, seul ou dans une question (« et par rapport à https://… ? »).
+- **Ouvrir vraiment la page** : <kbd>⌘</kbd> ou <kbd>Ctrl</kbd> + <kbd>Entrée</kbd>. L'accueil d'un site (`github.com`) s'ouvre toujours, sans
+  conversation. Une adresse tapée dans la barre de Chrome, ou un lien cliqué dans une page, s'ouvre normalement.
+- Page illisible ou qui demande une connexion : Mia essaie avec ses outils et connecteurs, sinon elle vous dit quoi faire.
+- Chaque ouverture d'un nouvel élément interroge le modèle. Le dernier relevé de chaque page reste sur cet ordinateur.
+
 ### Ouvrir une adresse
 
 Activez **Ouvrir l'adresse envoyée seule dans le chat** : un message qui n'est qu'une adresse

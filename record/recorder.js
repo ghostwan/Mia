@@ -9,6 +9,7 @@ import { knownFullNames, autoLink, rememberPerson } from '../lib/directory.js';
 import { getSettings, getConversations, saveSettings as saveMiaSettings } from '../lib/storage.js';
 import { askPanel, openSidePanel } from '../lib/panel.js';
 import { icon } from '../sidepanel/icons.js';
+import { convFirst, openContext, meetingContext } from '../lib/convcontext.js';
 import { recStamp } from '../lib/sync.js';
 import { parseAsk, recentTranscript, askPrompt, speakable } from '../lib/meetask.js';
 import { speakText } from '../lib/voice.js';
@@ -575,7 +576,7 @@ async function renderPublish(meeting) {
   const again = convs.some((c) => c.id === discussConvId(meeting) && c.messages?.length);
   const discuss = el('button', { className: 'with-icon discuss', title: again ? 'Rouvre la conversation de Mia déjà menée sur cette réunion' : 'Ouvre une nouvelle conversation de Mia avec la transcription de cette réunion jointe' });
   discuss.append(icon('sparkles'), again ? 'Reprendre la discussion' : 'Discuter de cette réunion');
-  discuss.addEventListener('click', async () => openChat({ id: crypto.randomUUID(), ...discussPending(meeting, mia || {}, state.settings || {}, await getConversations().catch(() => convs)) }));
+  discuss.addEventListener('click', async () => (convFirst(mia, 'meetings') ? openContext(talkContext(meeting)) : openChat({ id: crypto.randomUUID(), ...discussPending(meeting, mia || {}, state.settings || {}, await getConversations().catch(() => convs)) })));
   // Compte rendu déjà publié : plus de bouton de publication (une correction se fait dans sa conversation).
   box.replaceChildren(...askCard(meeting, mia), ...crLink(meeting), ...(ready ? [discuss] : []), ...(conv ? [ask] : []), ...(mia && ready && !meeting.crUrl ? publishTargets(mia).map((t) => {
     const skill = mia.publish?.[t.id]?.skill;
@@ -597,6 +598,15 @@ function notifyAsk(meeting, mia) {
     type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), requireInteraction: true,
     title: 'Publier le compte rendu ?', message: `${meeting.title || label(meeting)} : transcription terminée.`,
     buttons: buttons.map(({ title }) => ({ title })),
+  }, () => void chrome.runtime.lastError);
+}
+
+const talkContext = (meeting) => meetingContext({ ...meeting, title: meeting.title || label(meeting) });
+/** Tout en conversation : la réunion vient de finir, un clic en ouvre la conversation (traité par le service worker). */
+function notifyTalk(meeting) {
+  chrome.notifications?.create(`talk:${meeting.id}`, {
+    type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), requireInteraction: true,
+    title: 'Faire le point sur la réunion ?', message: `${meeting.title || label(meeting)} : transcription terminée. Cliquez pour en parler avec Mia.`,
   }, () => void chrome.runtime.lastError);
 }
 
@@ -666,13 +676,17 @@ async function maybeAutoPublish(meeting) {
   const mia = await getSettings().catch(() => null);
   if (!mia) return;
   const mode = afterTranscript(mia);
-  if (mode === 'none' || !publishTargets(mia).length) return;
+  const talk = convFirst(mia, 'meetings'); // tout en conversation : on propose d'en parler, le compte rendu s'y demande
+  if (mode === 'none' || !publishTargets(mia).length) {
+    if (talk) { meeting.autoPublished = true; await persist(); notifyTalk(meeting); }
+    return;
+  }
   meeting.autoPublished = true;
   const where = confluenceParent(mia.services?.confluence?.meetings);
   if (mode === 'auto' && publishTargets(mia).some((t) => t.id === 'confluence') && (where.id || where.space)) return publish(meeting, 'confluence', mia, { auto: true });
   meeting.crAsk = true;
   await persist();
-  notifyAsk(meeting, mia);
+  if (talk) notifyTalk(meeting); else notifyAsk(meeting, mia);
   renderBatch();
   if (state.shownId === meeting.id) renderPublish(meeting);
 }

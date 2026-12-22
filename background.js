@@ -20,6 +20,7 @@ import { refreshDue } from './lib/topics.js';
 import { watchTabMarks } from './lib/tabmarks.js';
 import { answerCrAsk, parseCrAskId } from './lib/publish.js';
 import { translateTab, DEFAULT_LANG } from './lib/pagetranslate.js';
+import { convFirst, openContext, linkContext, meetingContext } from './lib/convcontext.js';
 
 initSwitcher(); // sélecteur d'onglets (expérimental) : ordre récent et miniatures
 
@@ -288,7 +289,7 @@ async function installOriginRule() {
 }
 installOriginRule().catch((e) => console.warn('Règle réseau non installée', e));
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.settings) { syncTranslateMenu(); installOriginRule().catch(() => {}); scheduleDashboard().catch(() => {}); scheduleWatch().catch(() => {}); scheduleRoutines().catch(() => {}); }
+  if (area === 'local' && changes.settings) { syncTranslateMenu(); syncTalkMenu(); installOriginRule().catch(() => {}); scheduleDashboard().catch(() => {}); scheduleWatch().catch(() => {}); scheduleRoutines().catch(() => {}); }
 });
 
 /** Ouvre « Quoi de neuf » après le passage de `from` à la version installée, si elle a des points forts. */
@@ -307,7 +308,7 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
     chrome.contextMenus.create({ id: 'resumer', title: 'Résumer cette page avec Mia', contexts: ['page'] });
     chrome.contextMenus.create({ id: 'tab-icon', title: 'Changer l\'icône de cet onglet…', contexts: ['page'], documentUrlPatterns: ['http://*/*', 'https://*/*'] });
     devMode.then((dev) => { if (dev) { chrome.contextMenus.create({ id: RELOAD_MENU, title: 'Recharger Mia', contexts: ['action'] }); checkDiskVersion(); } });
-    syncTranslateMenu();
+    syncTranslateMenu(); syncTalkMenu();
   });
   // Installation neuve : l'assistant de configuration (les réglages complets restent à un clic).
   if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
@@ -337,7 +338,39 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'resumer') openPanel(tab, { mode: 'page', text: '/resumer', autoSend: true });
   if (info.menuItemId === 'tab-icon') openPanel(tab, { tabIcon: true });
   if (info.menuItemId === RELOAD_MENU) reloadMia();
+  if (info.menuItemId === TALK_LINK) openContext(linkContext(info.linkUrl), beside(tab)).catch(() => {});
+  if (info.menuItemId === TALK_PAGE && tab?.url) openContext(linkContext(tab.url, tab.title), beside(tab)).catch(() => {});
   if (info.menuItemId === TRANSLATE_MENU && tab?.id != null) translatePage(tab.id).catch(() => {});
+});
+
+// ---------- Tout en conversation (expérimental, lib/convcontext.js) ----------
+// Clic droit sur un lien ou une page : sa conversation s'ouvre dans l'onglet suivant.
+const TALK_LINK = 'mia-talk-link';
+const TALK_PAGE = 'mia-talk-page';
+const beside = (tab) => (tab?.index != null ? { index: tab.index + 1, windowId: tab.windowId } : {});
+function syncTalkMenu() {
+  getSettings().then((s) => {
+    const on = convFirst(s, 'links');
+    const web = ['http://*/*', 'https://*/*'];
+    for (const item of [
+      { id: TALK_LINK, title: 'Parler de ce lien avec Mia', contexts: ['link'], targetUrlPatterns: web },
+      { id: TALK_PAGE, title: 'Parler de cette page avec Mia', contexts: ['page'], documentUrlPatterns: web },
+    ]) {
+      chrome.contextMenus.remove(item.id, () => {
+        void chrome.runtime.lastError;
+        if (on) chrome.contextMenus.create(item, () => void chrome.runtime.lastError);
+      });
+    }
+  }).catch(() => {});
+}
+syncTalkMenu();
+// Fin de transcription : la notification de l'enregistreur ouvre la conversation de la réunion.
+chrome.notifications.onClicked.addListener(async (id) => {
+  if (!id.startsWith('talk:')) return;
+  chrome.notifications.clear(id);
+  const { recMeetings = [] } = await chrome.storage.local.get('recMeetings');
+  const m = recMeetings.find((x) => x.id === id.slice(5));
+  if (m) openContext(meetingContext(m)).catch(() => {});
 });
 
 // ---------- Traduction de la page en place (expérimental, lib/pagetranslate.js) ----------
@@ -515,6 +548,8 @@ chrome.notifications.onClicked.addListener(async (id) => {
   chrome.notifications.clear(id);
   const w = (await getWatches()).find((x) => x.id === id.split(':')[1]);
   if (!w) return;
+  // Tout en conversation : ce qui a changé s'explique dans la conversation de la page.
+  if (convFirst(await getSettings(), 'links')) { openContext(linkContext(w.url, w.title), { refresh: true }).catch(() => {}); return; }
   // L'onglet de la page s'il est ouvert (rechargé), sinon un nouvel onglet.
   const tab = (await chrome.tabs.query({})).find((t) => t.url === w.url);
   if (tab) { chrome.tabs.update(tab.id, { active: true }); chrome.tabs.reload(tab.id); chrome.windows.update(tab.windowId, { focused: true }); }

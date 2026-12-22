@@ -29,10 +29,12 @@ import { copyText } from '../lib/clipboard.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
 import { docxToText } from '../lib/docx.js';
 import { pdfToText } from '../lib/pdf.js';
-import { addTodos, todoPageUrl, getTodos, reminders } from '../lib/todos.js';
+import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo } from '../lib/todos.js';
+import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, linkContext, todoContext, meetingContext, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
+import { openBeside } from '../lib/splitview.js';
 import { speakText } from '../lib/voice.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
-import { publishedUrl, meetingAttachment } from '../lib/publish.js';
+import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
@@ -112,6 +114,14 @@ function renderEmpty() {
       ? ['Cherche dans mes autres sources ce qui se rapporte à cette page.', 'Trouver le contexte lié', 'Tickets, pages, mails et messages en rapport']
       : ['/traduire', 'Traduire cette page', 'En français, ou dans la langue de votre choix'],
   ]).filter(Boolean);
+  // Tout en conversation (expérimental), nouvel onglet : on part d'un lien ou d'un élément, pas d'une suggestion générale.
+  if (state.fullPage && convFirst(state.settings)) {
+    messagesEl.replaceChildren(el('div', { className: 'empty' }, ...newTabShortcuts(),
+      el('h2', { textContent: 'De quoi parle-t-on ?' }),
+      el('p', { textContent: `${convFirst(state.settings, 'links') ? 'Collez un lien, posez une question' : 'Posez une question'}, ou partez d’un élément.` }),
+      ...talkHome()));
+    return;
+  }
   messagesEl.replaceChildren(el('div', { className: 'empty' },
     ...newTabShortcuts(),
     ...newTabTodos(),
@@ -782,6 +792,206 @@ onBeforeReload(async () => {
   }
 });
 
+// ---------- Tout en conversation (expérimental, lib/convcontext.js) ----------
+// Un élément (lien, tâche, réunion) ouvre sa conversation : Mia le lit, puis fait le point. `conv.contexts` garde ce dont
+// la conversation parle ; une ligne en haut du fil le rappelle et permet d'y retourner.
+
+/** Conversation de l'élément, dans cette page : celle déjà menée sur lui, sinon une nouvelle, que Mia commence. */
+async function startContext(ctx, { refresh = false } = {}) {
+  const convs = await getConversations();
+  const known = contextConv(ctx, convs);
+  if (known) {
+    await showConversation(known);
+    if (refresh) await refreshContext(state.conv, state.conv.contexts?.[0] || ctx);
+    return;
+  }
+  const conv = { ...newConv('global'), ...contextConvFields(ctx, convs), contexts: [] };
+  await setMode('global', { conv });
+  await contextTurn(conv, ctx);
+}
+
+/** Question ouverte par un contexte : elle s'affiche en quelques mots ; le contenu, lu ensuite, part au modèle. */
+async function contextTurn(conv, ctx, { ask, load } = {}) {
+  const kind = CONTEXT_KINDS[ctx.kind];
+  const first = !conv.messages.length;
+  const message = { role: 'user', text: ask || kind.ask, api: (!first && kind.add) || kind.request, ctx: [ctx.title] };
+  conv.messages.push(message);
+  await complete(conv, Date.now(), { prepare: (msg, paint, { signal }) => readContexts(conv, message, [ctx], msg, paint, { load, signal }) });
+}
+
+/** Lit les contextes et les place devant la question, étape par étape à l'écran. Un échec est dit, sans bloquer la réponse. */
+async function readContexts(conv, message, ctxs, msg, paint, { load = loadContext, signal } = {}) {
+  const stopped = new Promise((_, reject) => { signal?.addEventListener('abort', () => reject(new Error('lecture interrompue')), { once: true }); });
+  stopped.catch(() => {});
+  const blocks = [];
+  for (const [i, ctx] of ctxs.entries()) {
+    const what = { link: 'Lecture de la page', todo: 'Lecture de la tâche et de sa source', meeting: 'Lecture de la transcription' }[ctx.kind];
+    const step = addStep(msg, `${what}${ctxs.length > 1 ? ` (${i + 1} sur ${ctxs.length})` : ''} : ${ctx.title}`, { state: 'run' });
+    msg.status = `${step.text}…`;
+    paint();
+    const got = await Promise.race([load(ctx, state.settings), stopped]);
+    finishStep(step, { ok: !got.error && !got.warning, result: got.error || got.warning || '' });
+    if (got.error) step.text += ` — ${got.error}`;
+    if (got.request) message.api = got.request;
+    if (got.blocks) blocks.push(got.blocks);
+    if (got.private) conv.private = true; // tâche issue d'un 1 to 1 : la conversation reste sur cet ordinateur
+    if (got.text && !got.request) await saveSnap(ctx, got.text).catch(() => {});
+    // Titre provisoire (l'adresse) : remplacé par celui de la page.
+    const title = !got.error && String(got.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (title && ctx.kind === 'link') {
+      if (conv.title === ctx.title) conv.title = title;
+      message.ctx = message.ctx.map((c) => (c === ctx.title ? title : c));
+      ctx.title = title;
+    }
+    const at = (conv.contexts ||= []).findIndex((c) => contextKey(c) === contextKey(ctx));
+    const entry = { ...ctx, at: Date.now() };
+    if (at < 0) conv.contexts.push(entry); else conv.contexts[at] = entry;
+  }
+  const body = blocks.join('\n\n');
+  if (body) message.api = Array.isArray(message.api) ? message.api.map((p, i) => (i ? p : { ...p, text: `${body}\n\n${p.text}` })) : `${body}\n\n${message.api}`;
+  msg.status = '';
+  // Gardée dès maintenant : l'élément retrouve sa conversation même si on y revient avant la fin de la réponse.
+  if (!state.deletedConvs.has(conv.id)) await saveConversation(conv);
+  if (state.conv === conv) renderConversation();
+}
+
+/** « Quoi de neuf ? » : la page est relue et comparée à sa dernière lecture. */
+async function refreshContext(conv, ctx) {
+  if (conv.abort) return;
+  await contextTurn(conv, { ...ctx }, { ask: 'Quoi de neuf sur cette page ?', load: rereadContext });
+}
+
+/** Adresse envoyée seule : elle nourrit une conversation au lieu de s'ouvrir. Renvoie false si le message suit son cours. */
+async function talkAbout(url, conv) {
+  if (isHomePage(url)) { await openUrl(url); return true; }
+  const ctx = linkContext(url);
+  input.value = ''; autosize();
+  const known = conv.contexts?.find((c) => contextKey(c) === contextKey(ctx));
+  if (known) await refreshContext(conv, known);
+  else if (conv.messages.length) await contextTurn(conv, ctx, { ask: url });
+  else await startContext(ctx);
+  return true;
+}
+
+let contextOpen = false; // liste dépliée (plusieurs éléments)
+let contextPaint = 0;
+/** Ligne « de quoi on parle », en haut du fil. */
+async function renderContext() {
+  const box = $('context');
+  const conv = state.conv;
+  const list = (conv.messages.length && conv.contexts) || [];
+  const turn = ++contextPaint;
+  box.hidden = !list.length;
+  if (!list.length) { box.replaceChildren(); return; }
+  const todos = list.some((c) => c.kind === 'todo') ? await getTodos().catch(() => []) : [];
+  if (turn !== contextPaint) return;
+  const row = (ctx) => {
+    const kind = CONTEXT_KINDS[ctx.kind];
+    if (!kind) return null; // contexte d'une version plus récente de Mia
+    const url = ctx.kind === 'meeting' ? chrome.runtime.getURL(`record/recorder.html?meeting=${encodeURIComponent(ctx.ref)}`) : ctx.url;
+    const open = () => (url ? openBeside(url) : openPage(todoPageUrl()));
+    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Ouvrir la réunion' }[ctx.kind]}` },
+      icon(kind.icon), el('span', { className: 't', textContent: ctx.title }), icon('external', 'i chev'));
+    go.addEventListener('click', open);
+    const out = el('div', { className: 'pin-row' }, go);
+    if (ctx.kind === 'link') {
+      const news = el('button', { className: 'pin-text', textContent: 'Quoi de neuf ?', disabled: !!conv.abort, title: ctx.at ? `Relire la page et dire ce qui a changé depuis le ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(ctx.at)}` : 'Relire la page et dire ce qui a changé' });
+      news.addEventListener('click', () => refreshContext(conv, ctx));
+      out.append(news);
+    }
+    const todo = ctx.kind === 'todo' && todos.find((t) => t.id === ctx.ref && !t.deleted);
+    if (todo) {
+      const done = el('button', { className: 'pin-text', textContent: todo.done ? 'Rouvrir' : 'Marquer faite' });
+      done.addEventListener('click', () => updateTodo(todo.id, { done: !todo.done }));
+      out.classList.toggle('ctx-done', !!todo.done);
+      out.append(done);
+    }
+    return out;
+  };
+  const rows = list.map(row).filter(Boolean);
+  if (rows.length < 2) { contextOpen = false; box.replaceChildren(...rows); box.hidden = !rows.length; return; }
+  const head = el('button', { className: 'pin-go', ariaExpanded: String(contextOpen) }, icon('folder'), el('span', { className: 't', textContent: `${rows.length} éléments dans cette conversation` }), icon('next', 'i chev turn'));
+  head.addEventListener('click', () => { contextOpen = !contextOpen; renderContext(); });
+  box.replaceChildren(el('div', { className: 'pin-row' }, head), ...(contextOpen ? [el('div', { className: 'pin-list' }, ...rows)] : []));
+}
+
+/** Suites proposées sous le premier point de Mia, selon l'élément ; elles disparaissent dès que l'échange continue. */
+function contextNext(conv) {
+  const ctx = conv.contexts?.[0];
+  if (!ctx || conv.live || conv.abort || conv.messages.length !== 2 || conv.messages[1].role !== 'assistant') return null;
+  const todo = feature(state.settings, 'todo');
+  const list = {
+    link: [
+      todo && ['Créer mes tâches', 'Ajoute à ma to-do ce que cette page attend de moi, avec les échéances.'],
+      ['Préparer une réponse', "Prépare une réponse courte à l'auteur de cette page. Je la relirai avant tout envoi."],
+      ['Points à clarifier', 'Quels points de cette page sont flous, risqués ou à faire préciser ?'],
+    ],
+    todo: [
+      ['Vas-y, prépare', 'Vas-y : prépare ce qui peut l’être et montre-le-moi avant d’écrire où que ce soit.'],
+      ['Découper en étapes', 'Découpe cette tâche en étapes courtes, en cases à cocher.'],
+    ],
+    meeting: [
+      ...publishTargets(state.settings || {}).map((t) => [`Compte rendu ${t.label}`, null, () => meetingReport(conv, ctx, t.id)]),
+      todo && ['Créer mes tâches', 'Ajoute à ma to-do ce que je dois faire à la suite de cette réunion, avec les échéances.'],
+      ['Message de suivi', 'Rédige un court message de suivi pour les participants : décisions et actions. Je le relirai avant tout envoi.'],
+    ],
+  }[ctx.kind];
+  return list && el('div', { className: 'ctx-next' }, ...list.filter(Boolean).map(([label, text, run]) => {
+    const b = el('button', { textContent: label, title: text || 'Mia rédige le compte rendu et vous le montre avant de le publier' });
+    b.addEventListener('click', () => (run ? run() : send(text)));
+    return b;
+  }));
+}
+/** Compte rendu demandé depuis la conversation d'une réunion : même demande que « Publier » dans l'enregistreur. */
+async function meetingReport(conv, ctx, target) {
+  const meeting = await crInConversation(ctx.ref, conv.id);
+  if (!meeting) return showBanner("Cette réunion n'est plus sur cet ordinateur.");
+  if (state.conv === conv) await send(publishRequest(target, meeting, state.settings), { meta: { crMeeting: meeting.id } });
+}
+
+/** Accueil du nouvel onglet : conversations à reprendre, réunions qui viennent de finir, tâches pressantes. */
+function talkHome() {
+  const box = el('section', { className: 'nt-todos nt-talk', hidden: true, ariaLabel: 'Reprendre ou commencer' });
+  (async () => {
+    const [convs, todos, { recMeetings = [] }] = await Promise.all([getConversations(), getTodos(), chrome.storage.local.get('recMeetings')]);
+    const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
+    const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const when = (at) => (new Date(at).toDateString() === new Date().toDateString() ? time : day).format(at);
+    const doneTodo = new Set(todos.filter((t) => t.done || t.deleted).map((t) => t.id));
+    const recent = convs.filter((c) => c.contexts?.length && CONTEXT_KINDS[c.contexts[0].kind] && c.messages?.length && !c.archived && !(c.contexts[0].kind === 'todo' && doneTodo.has(c.contexts[0].ref))).slice(0, 3);
+    const shown = new Set(recent.map((c) => contextKey(c.contexts[0])));
+    const fresh = (ctx) => !shown.has(contextKey(ctx));
+    const row = (ico, title, why, level, go) => {
+      const b = el('button', { className: `nt-todo ${level}`, title: `${title}\n${why}` }, icon(ico), el('span', { className: 'nt-todo-title', textContent: title }), el('small', { textContent: why }));
+      b.addEventListener('click', go);
+      return b;
+    };
+    const rows = [
+      ...(convFirst(state.settings, 'meetings') ? recMeetings.filter((m) => m.status === 'done' && m.segments?.length && Date.now() - m.startedAt < 2 * 86400000)
+        .map((m) => [meetingContext(m), m]).filter(([ctx]) => fresh(ctx) && !contextConv(ctx, convs)).slice(0, 2)
+        .map(([ctx, m]) => row('mic', ctx.title, `réunion · ${when(m.startedAt)}`, 'today', () => startContext(ctx))) : []),
+      ...(convFirst(state.settings, 'todos') && feature(state.settings, 'todo') ? reminders(todos).filter(({ todo }) => fresh(todoContext(todo))).slice(0, 3)
+        .map(({ todo, why, level }) => row(level === 'high' ? 'flag' : 'todo', todo.title, why, level, async () => { if (!todo.doing) await startTodo(todo.id); await startContext(todoContext(todo)); })) : []),
+      ...recent.map((c) => row(CONTEXT_KINDS[c.contexts[0].kind].icon, c.title || c.contexts[0].title, `à reprendre · ${when(c.updatedAt || Date.now())}`, '', () => showConversation(c))),
+    ];
+    if (!rows.length || !box.isConnected) return;
+    box.replaceChildren(...rows);
+    box.hidden = false;
+    // Seulement la place libre : l'accueil ne défile pas.
+    while (rows.length && messagesEl.scrollHeight > messagesEl.clientHeight + 1) rows.pop().remove();
+    box.hidden = !rows.length;
+  })().catch((e) => console.warn('Accueil', e));
+  return [box];
+}
+
+// Lien d'une réponse de Mia (option « replies ») : il ouvre sa conversation ; ⌘ / Ctrl + clic ouvre la page.
+messagesEl.addEventListener('click', (e) => {
+  const a = !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.target.closest('.msg.assistant .body a[href]');
+  if (!a || !/^https?:/.test(a.href) || isHomePage(a.href) || !convFirst(state.settings, 'replies')) return;
+  e.preventDefault();
+  openContext(linkContext(a.href, a.textContent.trim() === a.href ? '' : a.textContent.trim()));
+});
+
 // ---------- Couleur et symbole de l'icône d'une conversation, pour la retrouver ; couleur des conversations (réglage) ----------
 // Symbole de l'icône, à la place de l'étoile de Mia : [icône du jeu, libellé, silhouette pleine dans l'onglet (lisible à 16 px)].
 // Une conversation sans symbole (anciennes comprises), ou au symbole inconnu de cette version, garde l'étoile.
@@ -1068,6 +1278,7 @@ function renderConversation({ stay = false } = {}) {
   // Une réponse arrive pendant qu'on relit une épingle : la lecture ne bouge pas, sauf si on vient d'écrire à Mia.
   if (pinBack && (pinBack.conv !== conv || pinBack.users !== userCount(conv))) pinBack = null;
   renderPins();
+  renderContext();
   const reading = pinBack || stay || editedConv ? messagesEl.scrollTop : null;
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
   const cut = conv.messages.findLastIndex((m) => m.compact);
@@ -1088,6 +1299,8 @@ function renderConversation({ stay = false } = {}) {
   }
   const draft = crValidateCard(conv);
   if (draft) messagesEl.append(draft);
+  const next = contextNext(conv);
+  if (next) messagesEl.append(next);
   if (reading === null) scrollToEnd(true); else messagesEl.scrollTop = reading;
   if (editedConv) resumeCell(editing, messagesEl.children[editedAt]?.querySelector('.body'));
 }
@@ -1526,6 +1739,10 @@ async function send(raw, { onQueued, meta } = {}) {
   if (!text && !report && !state.attachments.length) return;
   const started = Date.now();
   closePopup();
+  // Tout en conversation (expérimental) : une adresse seule nourrit une conversation au lieu de s'ouvrir.
+  const talk = typed && convFirst(state.settings, 'links') && !state.attachments.length && !quotes && !report;
+  const about = talk && typedUrl(text);
+  if (about && await talkAbout(about, conv)) return;
   // Expérimental : une adresse seule s'ouvre, sans passer par le modèle.
   const url = state.settings?.experimental?.openUrl && !state.attachments.length && typedUrl(text);
   if (url) return openUrl(url);
@@ -1598,7 +1815,11 @@ async function send(raw, { onQueued, meta } = {}) {
     if (crModel) { Object.assign(conv, { model: crModel, modelProvider: state.settings.provider }); syncModelPicker(); }
   }
   const todo = skill?.id === 'todo';
-  await complete(conv, started, { prepare: todo ? openWorkTabs : undefined, task: todo ? 'todo' : undefined });
+  // Adresses citées dans la question : lues avant de répondre, et ajoutées à ce dont parle la conversation.
+  const links = talk && !skill ? linksIn(rest).map((u) => linkContext(u)).filter((c) => !conv.contexts?.some((k) => contextKey(k) === contextKey(c))) : [];
+  const asked = conv.messages.at(-1);
+  const read = links.length && ((msg, paint, { signal }) => readContexts(conv, asked, links, msg, paint, { signal }));
+  await complete(conv, started, { prepare: todo ? openWorkTabs : read || undefined, task: todo ? 'todo' : undefined });
 }
 
 /**
@@ -2831,6 +3052,9 @@ input.addEventListener('keydown', (e) => {
     favMuted.delete(state.conv.id);
     return openFavPopup(favTyped());
   }
+  // Tout en conversation : ⌘ / Ctrl + Entrée ouvre vraiment l'adresse saisie.
+  const go = e.key === 'Enter' && (e.metaKey || e.ctrlKey) && convFirst(state.settings, 'links') && typedUrl(input.value.trim());
+  if (go) { e.preventDefault(); closePopup(); openUrl(go); return undefined; }
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
   return undefined;
 });
@@ -3532,8 +3756,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
       if (state.fullPage && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
     }).catch(() => {});
     if (changes.favorites) paintFavStar();
+    if (changes.todos && state.conv?.contexts?.some((c) => c.kind === 'todo')) renderContext();
     // Rappel des tâches du nouvel onglet : suit la to-do tant que l'accueil est affiché.
-    if (changes.todos && state.fullPage && state.settings?.newTabTodos && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
+    if (changes.todos && state.fullPage && (state.settings?.newTabTodos || convFirst(state.settings)) && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
     const before = changes.settings?.oldValue; const after = changes.settings?.newValue;
     const providerChanged = after && JSON.stringify([before?.provider, before?.anthropic, before?.models, before?.custom, before?.taskModels?.default])
       !== JSON.stringify([after.provider, after.anthropic, after.models, after.custom, after.taskModels?.default]);
@@ -3603,10 +3828,13 @@ chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
   const convId = state.fullPage && new URLSearchParams(location.search).get('conv');
   const opened = convId && (await getConversations()).find((c) => c.id === convId);
   if (opened) await showConversation(opened);
+  const asked = askedContext(location.search);
   state.started = true;
   syncAddress();
-  const { pending } = await chrome.storage.session.get('pending');
-  await consumePending(pending);
+  // Onglet ouvert sur un élément (lien, tâche, réunion) : sa conversation, sans prendre une demande destinée au panneau.
+  const about = state.fullPage && asked;
+  if (about) startContext(about.ctx, about).catch((e) => showBanner(e.message));
+  else await consumePending((await chrome.storage.session.get('pending')).pending);
   input.focus();
   // Ancien dépôt de skills : devient un catalogue, ses skills des skills perso (le changement recharge la liste).
   migrateSkillsRepo(state.settings).catch(() => {});

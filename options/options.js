@@ -794,6 +794,7 @@ $('usage-history').addEventListener('change', async (e) => { settings = await sa
 // Jeton changé : la consommation en cache est relue.
 $('usage-token').addEventListener('change', () => chrome.storage.local.remove('copilotQuota'));
 
+const CONV_FIRST = ['links', 'todos', 'meetings', 'replies']; // ce qui ouvre une conversation (lib/convcontext.js)
 function paintLabs() {
   paintUsage();
   $('exp-propose-access').checked = !!settings.experimental?.proposeAccess;
@@ -803,6 +804,9 @@ function paintLabs() {
   $('exp-page-translate').checked = !!settings.experimental?.pageTranslate;
   $('exp-teams-speaker').checked = !!settings.experimental?.teamsSpeaker;
   $('page-translate-detail').hidden = !settings.experimental?.pageTranslate;
+  $('exp-conv-first').checked = !!settings.experimental?.convFirst;
+  $('conv-first-detail').hidden = !settings.experimental?.convFirst;
+  for (const key of CONV_FIRST) $(`conv-${key}`).checked = !!settings.convFirst?.[key];
   $('exp-open-url').checked = !!settings.experimental?.openUrl;
   $('exp-split-view').checked = !!settings.experimental?.splitView;
   $('exp-mcp-suggest').checked = !!settings.experimental?.mcpSuggest;
@@ -875,7 +879,10 @@ $('dash-weekdays').addEventListener('change', async (e) => { settings = await sa
 for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], ['dash-week', 'week'], ['dash-calendar', 'openCalendar'], ['dash-teams', 'openTeams']]) {
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { [key]: e.target.checked } }); });
 }
-for (const [id, key] of [['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+for (const key of CONV_FIRST) {
+  $(`conv-${key}`).addEventListener('change', async (e) => { settings = await saveSettings({ convFirst: { [key]: e.target.checked } }); });
+}
+for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
   $(id).addEventListener('change', async (e) => {
     settings = await saveSettings({ experimental: { [key]: e.target.checked } });
     paintLabs();

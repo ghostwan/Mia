@@ -3,6 +3,7 @@ import { SOURCES, getTodos, addTodos, updateTodo, todoConv, weekStart, isArchive
 import { icon } from '../sidepanel/icons.js';
 import { getSettings, serviceOn, getConversations } from '../lib/storage.js';
 import { askPanel } from '../lib/panel.js';
+import { convFirst, openContext, todoContext, contextConv } from '../lib/convcontext.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -21,6 +22,12 @@ const matches = (t, q = query()) => { const hay = fold([t.title, t.details, t.so
 const duplicate = (todos, title) => todos.find((t) => fold(t.title).trim() === fold(title).trim() || similar(t.title, title)) || null;
 let windowId;
 chrome.windows.getCurrent().then((w) => { windowId = w.id; });
+
+/** La conversation de la tâche, dans son onglet ; l'ouvrir, c'est la commencer. */
+async function openTalk(todo) {
+  if (!todo.done && !todo.doing) await startTodo(todo.id);
+  await openContext(todoContext(todo));
+}
 
 function row(todo) {
   const box = el('input', { type: 'checkbox', checked: !!todo.done, title: todo.done ? 'Rouvrir' : 'Marquer comme fait' });
@@ -60,14 +67,17 @@ function row(todo) {
   // Corriger la tâche dans le chat : elle y est citée, on écrit la correction, Mia la reporte (todo_update).
   const fix = el('button', { className: 'fix', title: 'Corriger… : la tâche est citée dans le chat de Mia, écrivez la correction', ariaLabel: 'Corriger…' }, icon('pen'));
   fix.addEventListener('click', () => askPanel(windowId, { mode: 'global', fresh: true, quotes: [{ text: todo.title, todoId: todo.id }] }));
+  const talk = convFirst(settings, 'todos');
+  const talked = talk && contextConv(todoContext(todo), convs);
   if (!todo.done) {
     const acts = el('span', { className: 'todo-acts' });
     const doing = el('button', { className: `doing${todo.doing ? ' on' : ''}`, title: todo.doing ? 'Ne plus marquer cette tâche comme en cours' : 'Marquer cette tâche comme en cours : elle remonte en haut de la liste' },
       icon(todo.doing ? 'stop' : 'play'), el('span', { textContent: todo.doing ? 'Arrêter' : 'En cours' }));
     doing.addEventListener('click', () => (todo.doing ? stopTodo(todo.id) : startTodo(todo.id)));
     const treat = el('button', { className: 'treat', title: 'Ouvre Mia avec cette tâche : elle lit la source et prépare la suite (toute écriture vous est soumise)' },
-      icon('sparkles'), el('span', { textContent: 'Traiter' }), el('span', { className: 'full', textContent: ' avec Mia' }));
+      icon('sparkles'), el('span', { textContent: talked ? 'Reprendre' : 'Traiter' }), el('span', { className: 'full', textContent: ' avec Mia' }));
     treat.addEventListener('click', () => {
+      if (talk) return openTalk(todo);
       if (!todo.doing) startTodo(todo.id);
       askPanel(windowId, { mode: 'global', text: treatPrompt(todo), autoSend: true, fresh: true });
     });
@@ -82,7 +92,11 @@ function row(todo) {
     meta.append(acts);
   }
 
-  const main = el('div', { className: 'main' }, el('div', { className: 'title', textContent: todo.title }));
+  // Tout en conversation (expérimental) : cliquer sur la tâche ouvre sa conversation.
+  const title = talk ? el('button', { type: 'button', className: 'title talk', textContent: todo.title, title: talked ? 'Reprendre la conversation de cette tâche' : 'Ouvrir une conversation avec Mia sur cette tâche' })
+    : el('div', { className: 'title', textContent: todo.title });
+  if (talk) title.addEventListener('click', () => openTalk(todo));
+  const main = el('div', { className: 'main' }, title);
   if (todo.details) main.append(el('div', { className: 'details', textContent: todo.details }));
   main.append(meta);
 
@@ -98,9 +112,10 @@ function section(title, todos, cls = '') {
 
 // Conversations Mia, pour le lien « Ouvrir la conversation » des tâches nées dans le chat.
 let convs = [];
+let settings = null;
 async function render() {
   const all = (await getTodos()).filter((t) => !t.deleted);
-  convs = await getConversations().catch(() => []);
+  [convs, settings] = await Promise.all([getConversations().catch(() => []), getSettings().catch(() => null)]);
   const live = all.filter((t) => !isArchived(t));
   const open = live.filter((t) => !t.done);
 
@@ -169,7 +184,7 @@ $('add-title').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $(
 
 $('refresh').addEventListener('click', () => askPanel(windowId, { mode: 'global', text: '/todo', autoSend: true }));
 
-chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.todos) render(); });
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && (changes.todos || changes.settings || (changes.conversations && convFirst(settings, 'todos')))) render(); });
 // Le passage à une nouvelle semaine archive les tâches faites : on rafraîchit au retour sur l'onglet.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 render();
