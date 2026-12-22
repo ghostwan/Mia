@@ -2,6 +2,7 @@
 
 ## Prochaine version
 - Page « Consommation » : l'historique de vos tokens par jour, mois ou trimestre. Elle montre ce qui consomme (chat, chaque skill, comptes rendus, to-do, tâches de fond), avec quel modèle, dans quelles conversations, et ce que le modèle lit à chaque fois (consignes, outils, pages jointes, connecteurs), puis propose des pistes pour réduire. Un clic sur une colonne détaille cette période. Des nombres seulement, jamais le contenu des échanges ; synchronisé avec votre dépôt. Elle s'ouvre par « Voir ma consommation » (Réglages → Personnalisation) ou « Historique » dans la jauge de contexte ; une case arrête le comptage.
+- Symbole d'une conversation (menu ⋯, sous les couleurs) : remplacez l'étoile de l'icône de Mia par un cœur, un éclair, un livre, une fusée… (15 symboles). Il s'affiche dans l'onglet, l'en-tête du chat et l'historique, où la couleur choisie apparaît aussi, et suit la conversation sur tous vos ordinateurs.
 
 ## 2.2.0 — 21/12/2026
 - « Quoi de neuf » : après le passage à une nouvelle version, une page présente en grand tout ce qui est arrivé depuis la vôtre (une section par version, chiffres clés, illustrations) et permet d'activer sur place une fonction présentée, même expérimentale. Elle se revoit à tout moment, avec tout ce qui est arrivé depuis la 2.0, par le lien « Quoi de neuf » de l'onglet Mia (à côté de la version) ou de la page des nouveautés ; une case la désactive (aussi dans Réglages → Personnalisation).

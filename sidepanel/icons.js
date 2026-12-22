@@ -23,6 +23,16 @@ const PATHS = {
   zap: '<path d="M13 3.5 5 13.5h6l-1 7 8-10h-6Z"/>',
   pin: '<path d="M12 20.5s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="9.5" r="2.4"/>',
   book: '<path d="M4.5 5.5A2 2 0 0 1 6.5 3.5h13v14h-13a2 2 0 0 0-2 2Z"/><path d="M4.5 19.5a2 2 0 0 0 2 2h13v-4"/>',
+  // Symboles de conversation (avec d'autres du jeu : CONV_GLYPHS de sidepanel.js)
+  mia: '<path d="M12 3.5c1 5 3.5 7.5 8.5 8.5-5 1-7.5 3.5-8.5 8.5-1-5-3.5-7.5-8.5-8.5 5-1 7.5-3.5 8.5-8.5Z"/>',
+  heart: '<path d="M12 20S3.5 15.2 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8C20.5 15.2 12 20 12 20Z"/>',
+  chat: '<path d="M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H12l-5 4v-4h-.5a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/>',
+  home: '<path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>',
+  bug: '<path d="M7.5 11a4.5 4.5 0 0 1 9 0v4a4.5 4.5 0 0 1-9 0ZM9 7.2 7 4.5M15 7.2l2-2.7M7.5 13h-4M20.5 13h-4M7.8 9.8 4.5 8M16.2 9.8 19.5 8M7.9 16.5 4.5 19M16.1 16.5l3.4 2.5M12 11v8"/>',
+  rocket: '<path d="M12 3c3 2 4.5 5 4.5 8.5v5h-9v-5C7.5 8 9 5 12 3Z"/><path d="M7.5 11.5 4.5 15v4l3-2.5M16.5 11.5l3 3.5v4l-3-2.5M12 19v2.5"/><circle cx="12" cy="10" r="1.6"/>',
+  plane: '<path d="M20.5 3.5 3.5 10l6.5 3.5L14 20.5Z"/><path d="M20.5 3.5 10 13.5"/>',
+  music: '<path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>',
+  cart: '<path d="M3 4.5h2.5L8 15.5h9.5l2.5-8H6.3"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16" cy="19" r="1.4"/>',
   // Skills intégrés
   summary: '<path d="M8 6.5h12M8 12h12M8 17.5h7"/><circle cx="4.5" cy="6.5" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="17.5" r=".8"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3Z"/>',
@@ -76,6 +86,9 @@ const SKILL_ICONS = {
   retenir: 'brain', reunions: 'folder', sujets: 'topics',
 };
 export const skillIcon = (skill) => (skill?.repo ? 'book' : skill?.custom ? 'zap' : SKILL_ICONS[skill?.id] || 'sparkles');
+
+/** Tracé (contenu du <svg>) d'une icône du jeu, pour la dessiner hors du DOM. */
+export const iconPath = (name) => PATHS[name] || '';
 
 /** Élément <svg> de l'icône demandée (repli : étincelles). */
 export function icon(name, className = 'i') {

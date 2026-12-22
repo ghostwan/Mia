@@ -4,12 +4,12 @@ import { getToolkit, splitSide } from '../lib/tools.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
-  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, colorConversation, feature,
+  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, markConversation, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
 import { getAllSkills, skillPrompt, todoSources, builtinSkill } from '../lib/skills.js';
-import { icon, skillIcon } from './icons.js';
+import { icon, iconPath, skillIcon } from './icons.js';
 import { addRevealButtons } from '../lib/secretfield.js';
 import { mountDictation } from './dictate.js';
 import { migrateSkillsRepo } from '../lib/catalog.js';
@@ -469,45 +469,66 @@ async function askSkillEnv(skill) {
 function updateTabTitle() {
   const t = state.conv?.messages.length && state.conv.title?.replace(/\s+/g, ' ').trim();
   document.title = t ? `${t} — Mia` : 'Mia';
-  applyConvColor();
+  applyConvMarks();
 }
 
-// ---------- Couleur de la conversation : accent de la page et icône de l'onglet, pour distinguer les onglets Mia ----------
+// ---------- Couleur et symbole de la conversation : accent de la page et icône de l'onglet, pour distinguer les onglets Mia ----------
 // [clair, sombre] ; une conversation sans couleur (anciennes comprises) garde le violet de Mia.
 const CONV_COLORS = {
   bleu: ['#1a73e8', '#8ab4f8'], cyan: ['#0b8a99', '#6fd6e2'], vert: ['#1e8e3e', '#81c995'], orange: ['#d56e0c', '#fcad70'],
   rouge: ['#d93025', '#f28b82'], rose: ['#c2187a', '#ff8bcb'], gris: ['#5f6368', '#bdc1c6'],
 };
 const COLOR_LABELS = { bleu: 'Bleu', cyan: 'Cyan', vert: 'Vert', orange: 'Orange', rouge: 'Rouge', rose: 'Rose', gris: 'Gris' };
+// Symbole de l'icône, à la place de l'étoile de Mia : [icône du jeu, libellé, silhouette pleine dans l'onglet (lisible à 16 px)].
+// Une conversation sans symbole (anciennes comprises), ou au symbole inconnu de cette version, garde l'étoile.
+const CONV_GLYPHS = {
+  coeur: ['heart', 'Cœur', true], eclair: ['zap', 'Éclair', true], bulle: ['chat', 'Bulle', true], drapeau: ['flag', 'Drapeau', true],
+  dossier: ['folder', 'Dossier', true], fusee: ['rocket', 'Fusée'], bug: ['bug', 'Bug'],
+  code: ['code', 'Code'], livre: ['book', 'Livre'], idee: ['bulb', 'Idée'], agenda: ['calendar', 'Agenda'],
+  maison: ['home', 'Maison'], voyage: ['plane', 'Voyage'], musique: ['music', 'Musique'], courses: ['cart', 'Courses'],
+};
 const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 const iconCache = new Map();
-let shownColor;
-/** Icône de Mia recolorée (mode « color » : la teinte change, l'étoile blanche reste blanche). */
-async function tintedIcon(hex) {
-  if (!iconCache.has(hex)) {
-    iconCache.set(hex, (async () => {
+let shownMarks;
+/** Fond de l'icône de Mia (même dégradé qu'icon48.png) avec un autre symbole blanc que l'étoile. */
+function glyphIcon(glyph) {
+  const [name, , solid] = CONV_GLYPHS[glyph];
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#5b21d6"/></linearGradient>
+    <rect width="48" height="48" rx="12" fill="url(#g)"/>
+    <g transform="translate(4.8 4.8) scale(1.6)" fill="${solid ? '#fff' : 'none'}" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${iconPath(name)}</g></svg>`)}`;
+}
+/** Icône de Mia au symbole et à la teinte voulus (mode « color » : la teinte change, le symbole blanc reste blanc). */
+async function markedIcon(glyph, hex) {
+  const key = `${glyph}:${hex}`;
+  if (!iconCache.has(key)) {
+    iconCache.set(key, (async () => {
       const img = new Image();
-      img.src = chrome.runtime.getURL('icons/icon48.png');
+      img.src = glyph ? glyphIcon(glyph) : chrome.runtime.getURL('icons/icon48.png');
       await img.decode();
       const c = document.createElement('canvas');
       c.width = c.height = 48;
       const g = c.getContext('2d');
       g.drawImage(img, 0, 0);
-      g.globalCompositeOperation = 'color';
-      g.fillStyle = hex;
-      g.fillRect(0, 0, 48, 48);
-      g.globalCompositeOperation = 'destination-in';
-      g.drawImage(img, 0, 0);
+      if (hex) {
+        g.globalCompositeOperation = 'color';
+        g.fillStyle = hex;
+        g.fillRect(0, 0, 48, 48);
+        g.globalCompositeOperation = 'destination-in';
+        g.drawImage(img, 0, 0);
+      }
       return c.toDataURL('image/png');
     })());
   }
-  return iconCache.get(hex);
+  return iconCache.get(key);
 }
-function applyConvColor() {
+/** Couleur et symbole de la conversation affichée : accent de la page, logo de l'en-tête, icône de l'onglet. */
+function applyConvMarks() {
   const pair = CONV_COLORS[state.conv?.color];
-  const key = pair ? `${state.conv.color}:${darkScheme.matches}` : '';
-  if (key === shownColor) return;
-  shownColor = key;
+  const glyph = CONV_GLYPHS[state.conv?.glyph] ? state.conv.glyph : '';
+  const key = `${pair ? `${state.conv.color}:${darkScheme.matches}` : ''}|${glyph}`;
+  if (key === shownMarks) return;
+  shownMarks = key;
   const root = document.documentElement.style;
   if (pair) {
     const hex = pair[darkScheme.matches ? 1 : 0];
@@ -515,19 +536,20 @@ function applyConvColor() {
     root.setProperty('--accent-soft', `color-mix(in srgb, ${hex} ${darkScheme.matches ? 22 : 11}%, var(--panel))`);
     root.setProperty('--user', `color-mix(in srgb, ${hex} ${darkScheme.matches ? 22 : 13}%, var(--panel))`);
   } else for (const v of ['--accent', '--accent-soft', '--user']) root.removeProperty(v);
+  document.querySelector('.brand .logo').replaceChildren(glyph ? icon(CONV_GLYPHS[glyph][0]) : '✦');
   const link = document.querySelector('link[rel="icon"]');
   if (!link) return;
-  if (!pair) { link.href = '../icons/icon48.png'; return; }
-  tintedIcon(pair[0]).then((url) => { if (shownColor === key) link.href = url; }).catch(() => {});
+  if (!pair && !glyph) { link.href = '../icons/icon48.png'; return; }
+  markedIcon(glyph, pair?.[0] || '').then((url) => { if (shownMarks === key) link.href = url; }).catch(() => {});
 }
-darkScheme.addEventListener('change', () => { shownColor = undefined; applyConvColor(); });
+darkScheme.addEventListener('change', () => { shownMarks = undefined; applyConvMarks(); });
 
-/** Change la couleur partout : stockage et objets vivants (sinon un enregistrement ultérieur remettrait l'ancienne). */
-async function colorConv(id, color) {
-  await colorConversation(id, color);
+/** Change couleur ou symbole partout : stockage et objets vivants (sinon un enregistrement ultérieur remettrait l'ancien). */
+async function markConv(id, marks) {
+  await markConversation(id, marks);
   const live = [state.conv, state.globalConv, state.liveConvs.get(id), ...state.tabConvs.values()];
-  for (const conv of live) if (conv?.id === id) conv.color = color || null;
-  if (state.conv?.id === id) applyConvColor();
+  for (const conv of live) if (conv?.id === id) Object.assign(conv, marks);
+  if (state.conv?.id === id) applyConvMarks();
 }
 
 /** Rangée de pastilles du menu ⋯ : violet de Mia (aucune couleur) puis la palette. */
@@ -539,10 +561,24 @@ function colorSwatches(conv, after) {
     const b = el('button', { type: 'button', className: 'swatch', role: 'menuitemradio', title: name ? COLOR_LABELS[name] : 'Violet (par défaut)' });
     b.style.setProperty('--sw', name ? CONV_COLORS[name][darkScheme.matches ? 1 : 0] : 'var(--accent-base)');
     b.setAttribute('aria-checked', String((conv.color || null) === name));
-    b.addEventListener('click', async (e) => { e.stopPropagation(); after(); await colorConv(conv.id, name); });
+    b.addEventListener('click', async (e) => { e.stopPropagation(); after(); await markConv(conv.id, { color: name }); });
     row.append(b);
   }
   return row;
+}
+
+/** Grille de symboles du menu ⋯ : étoile de Mia (aucun symbole) puis CONV_GLYPHS. */
+function glyphGrid(conv, after) {
+  const grid = el('div', { className: 'glyphs', role: 'group', ariaLabel: 'Symbole de l\'icône' });
+  const current = CONV_GLYPHS[conv.glyph] ? conv.glyph : null;
+  for (const name of [null, ...Object.keys(CONV_GLYPHS)]) {
+    const label = name ? CONV_GLYPHS[name][1] : 'Étoile de Mia (par défaut)';
+    const b = el('button', { type: 'button', className: 'glyph', role: 'menuitemradio', title: label, ariaLabel: label }, icon(name ? CONV_GLYPHS[name][0] : 'mia'));
+    b.setAttribute('aria-checked', String(current === name));
+    b.addEventListener('click', async (e) => { e.stopPropagation(); after(); await markConv(conv.id, { glyph: name }); });
+    grid.append(b);
+  }
+  return grid;
 }
 
 /** Messages envoyés au modèle : depuis le dernier compactage (son résumé compris). */
@@ -2533,8 +2569,12 @@ async function openHistory(archivedView = false) {
     const source = c.mode === 'global' ? 'Chat global'
       : `Page · ${[host, c.pageTitle].filter(Boolean).join(' — ') || 'page inconnue'}`;
     const row = el('div', { className: `conv${c.mode === 'global' ? '' : ' conv-page'}`, title: c.mode === 'global' ? 'Conversation du chat global' : `Conversation de la page : ${c.pageTitle || ''}\n${url || ''}`.trim() });
+    // Symbole et couleur choisis pour la conversation, sinon son origine (chat global ou page).
+    const ico = el('span', { className: 'conv-ico' }, icon(CONV_GLYPHS[c.glyph]?.[0] || (c.mode === 'global' ? 'sparkles' : 'globe')));
+    if (CONV_COLORS[c.color]) ico.style.color = CONV_COLORS[c.color][darkScheme.matches ? 1 : 0];
+    else if (CONV_GLYPHS[c.glyph]) ico.style.color = 'var(--accent-base)';
     row.append(
-      el('span', { className: 'conv-ico' }, icon(c.mode === 'global' ? 'sparkles' : 'globe')),
+      ico,
       el('span', { className: 'conv-body' },
         el('span', { className: 't', textContent: c.title || 'Sans titre' }),
         el('small', { className: 'conv-src', textContent: source })),
@@ -2583,7 +2623,7 @@ function filterHistory(rows, none, query) {
 }
 $('btn-history').addEventListener('click', () => { $('history-filter').value = ''; openHistory(); setTimeout(() => $('history-filter').focus()); });
 
-// Menu « ⋯ » de l'en-tête : renommer, colorer, archiver ou supprimer la conversation affichée (suppression confirmée).
+// Menu « ⋯ » de l'en-tête : renommer, colorer, changer le symbole, archiver ou supprimer la conversation affichée (suppression confirmée).
 function closeConvMenu() { document.getElementById('conv-menu')?.remove(); }
 function openConvMenu() {
   const conv = state.conv;
@@ -2600,6 +2640,7 @@ function openConvMenu() {
       }));
     }),
     colorSwatches(conv, closeConvMenu),
+    glyphGrid(conv, closeConvMenu),
     conv.archived
       ? item('unarchive', 'Désarchiver la conversation', async () => { closeConvMenu(); await archiveConv(conv.id, false); })
       : item('archive', 'Archiver la conversation', async () => { closeConvMenu(); await archiveConv(conv.id, true); }),

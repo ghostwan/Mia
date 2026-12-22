@@ -153,7 +153,8 @@ En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave
   Disponible aussi en pleine page (⤢, qui reprend la conversation affichée ;
   `⌘⇧E` / `Alt+Shift+M`, ou chaque nouvel onglet `⌘T` — désactivable dans les réglages ;
   l'onglet prend le sujet de la conversation ouverte ; pour distinguer plusieurs onglets Mia, le menu ⋯ de la conversation
-  lui donne une couleur — icône de l'onglet et accent de la page —, qui la suit et se synchronise) et depuis la barre d'adresse (`mia` + espace + question). En pleine page, des boutons de raccourci
+  lui donne une couleur — icône de l'onglet et accent de la page — et un symbole à la place de l'étoile de Mia (cœur,
+  éclair, livre, fusée… ; visible dans l'onglet, l'en-tête et l'historique), qui la suivent et se synchronisent) et depuis la barre d'adresse (`mia` + espace + question). En pleine page, des boutons de raccourci
   vers la **To-do**, le **Tableau de bord** ou la page d'**enregistrement** des réunions peuvent s'afficher au-dessus du chat :
   case « Raccourci sur le chat du nouvel onglet » sous chaque fonction activée (Réglages, onglet Transcription pour
   l'enregistrement ; décochée par défaut).
