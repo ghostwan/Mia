@@ -5,3 +5,4 @@ native/mia-host-launcher.sh
 native/.venv/
 __pycache__/
 dist/
+icons/onglets/

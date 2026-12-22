@@ -781,6 +781,7 @@ async function openTabIcon(tabId) {
   const studio = iconStudio(state.conv, { tab, current, done: async (r) => {
     if (r && !r.remove) {
       await saveTabIcon(r.url, { ...r, text: r.description });
+      studio.node.replaceChildren(el('p', { className: 'note', textContent: 'Mia pose l\'icône…' }));
       if (!(await iconShown(tab.id)) && tabIconCard?.card === card) {
         const ok = el('button', { type: 'button', className: 'primary', textContent: 'Compris' });
         ok.addEventListener('click', () => tabIconCard?.close());

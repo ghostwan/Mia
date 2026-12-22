@@ -1274,6 +1274,30 @@ function selfDirOp(req = {}) {
   return { dir, version: manifest.version || '', git: existsSync(join(dir, '.git')) };
 }
 
+/**
+ * Icône d'onglet pour un site qui interdit les images intégrées : écrite dans icons/onglets/ du dossier de l'extension
+ * (Chrome la sert malgré la politique du site). Nom = empreinte du contenu ; les ICONS_KEPT plus récentes sont gardées,
+ * une icône retirée est réécrite au besoin.
+ */
+const ICONS_KEPT = 300;
+function tabIconOp(req = {}) {
+  const svg = String(req.svg || '');
+  if (svg.length > 20_000 || !/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^<>]*>/.test(svg) || !svg.endsWith('</svg>')
+    || /<(?!\/?(svg|linearGradient|stop|g|rect|path|circle|ellipse|line|polyline|polygon)[\s/>])|[\s/"']on\w+\s*=|href|&/i.test(svg)) throw new Error('Icône refusée.');
+  const dir = join(selfDirOp({ dir: req.dir }).dir, 'icons', 'onglets');
+  const name = `${createHash('sha256').update(svg).digest('hex')}.svg`;
+  mkdirSync(dir, { recursive: true });
+  const tmp = join(dir, `.${process.pid}.tmp`);
+  writeFileSync(tmp, svg);
+  renameSync(tmp, join(dir, name));
+  const files = readdirSync(dir).filter((f) => /^[0-9a-f]{64}\.svg$/.test(f) && f !== name);
+  if (files.length >= ICONS_KEPT) {
+    const byAge = files.map((f) => ({ f, at: statSync(join(dir, f)).mtimeMs })).sort((a, b) => b.at - a.at);
+    for (const { f } of byAge.slice(ICONS_KEPT - 1)) rmSync(join(dir, f), { force: true });
+  }
+  return { name };
+}
+
 function onExtensionMessage(msg) {
   if (msg.speak) { if (startSpeaker()) speaker.stdin.write(`${JSON.stringify(msg.speak)}\n`); return; }
   if (msg.start) startAgent(msg.start);
@@ -1292,6 +1316,9 @@ function onExtensionMessage(msg) {
   }
   else if (msg.selfDir) {
     try { send({ selfDirResult: { ok: true, ...selfDirOp(msg.selfDir) } }); } catch (e) { send({ selfDirResult: { ok: false, error: e.message } }); }
+  }
+  else if (msg.tabIcon) {
+    try { send({ tabIconResult: { ok: true, ...tabIconOp(msg.tabIcon) } }); } catch (e) { send({ tabIconResult: { ok: false, error: e.message } }); }
   }
   else if (msg.envCheck) {
     try { send({ envCheckResult: { ok: true, present: envPresent(msg.envCheck.names) } }); } catch (e) { send({ envCheckResult: { ok: false, error: e.message } }); }

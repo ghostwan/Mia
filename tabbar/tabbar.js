@@ -9,7 +9,7 @@ const norm = (s) => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
 const hideBar = () => chrome.tabs.sendMessage(self.id, { type: 'mia:tabbar-hide' }, { frameId: 0 }).catch(() => {});
 
 function favicon(tab) {
-  if (!tab.favIconUrl || !/^(https?|data):/.test(tab.favIconUrl)) { const s = document.createElement('span'); s.className = 'fav'; return s; }
+  if (!tab.favIconUrl || !(/^(https?|data):/.test(tab.favIconUrl) || tab.favIconUrl.startsWith(chrome.runtime.getURL('icons/onglets/')))) { const s = document.createElement('span'); s.className = 'fav'; return s; }
   const img = document.createElement('img');
   img.className = 'fav'; img.src = tab.favIconUrl; img.alt = '';
   img.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'fav'; img.replaceWith(s); });
