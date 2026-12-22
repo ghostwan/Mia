@@ -165,7 +165,8 @@ En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave
   vous essayez un autre symbole. **N'importe quel onglet** aussi : clic droit sur la page → *Changer l'icône de cet onglet…*, ou
   dans le chat (« mets une fusée sur l'onglet Jira », « rends-lui son icône ») ; pour cette page, ou *Tout le site*. « Renomme cet
   onglet Budget » change son titre pour cette page (« rends-lui son titre » l'annule), et « appelle cette conversation… » renomme la
-  conversation. Limites : pages internes de Chrome exclues, et un site qui interdit les images intégrées garde son icône ; la couleur du chat lui-même, la même pour
+  conversation. Limites : pages internes de Chrome exclues, et un site qui interdit les images intégrées garde son icône si les outils de Mia (hôte natif) ne sont pas
+  installés (avec eux, l'image est écrite dans le dossier de Mia, `icons/onglets/`, et s'affiche) ; la couleur du chat lui-même, la même pour
   toutes les conversations, se choisit dans *Réglages → Personnalisation → Couleur des conversations*) et depuis la barre d'adresse (`mia` + espace + question). En pleine page, des boutons de raccourci
   vers la **To-do**, le **Tableau de bord** ou la page d'**enregistrement** des réunions peuvent s'afficher au-dessus du chat :
   case « Raccourci sur le chat du nouvel onglet » sous chaque fonction activée (Réglages, onglet Transcription pour
