@@ -16,6 +16,16 @@ const styled = (node, style) => { node.style.cssText = style; return node; };
 const ART = {
   tokens: () => div('mock', el('strong', { textContent: 'Tokens par jour' }), div('columns', ...[[30, 14, 10], [44, 20, 0], [26, 10, 16], [58, 24, 12], [36, 12, 8], [22, 16, 0], [48, 18, 14]]
     .map((c, i) => styled(div('column', ...c.map((h) => styled(el('i'), `height:${h}px`))), `animation-delay:${0.1 + i * 0.07}s`))), span('pill', 'Pour réduire : compacter')),
+  tabicons: () => div('tabs', ...[['#e8710a', 'rocket', 'Projet Lune'], ['#d6336c', 'heart', 'Cadeaux de Noël'], ['#1c1b22', 'book', 'Notes de lecture']]
+    .map(([c, ic, label], i) => styled(div('tabchip', styled(div('ticon', icon(ic)), `--c:${c}`), label), `--c:${c};animation-delay:${0.1 + i * 0.12}s`))),
+  defmodel: () => div('mock', div('field', el('b', { textContent: 'Par défaut' }), span('val', 'Sonnet')),
+    div('field', el('b', { textContent: 'Routines' }), span('val', 'Par défaut')), div('field', el('b', { textContent: 'Cette conversation' }), span('pick', 'Opus'))),
+  reload: () => div('tabs', styled(div('spin', icon('refresh')), ''), ...[['#0f9d76', 'chat', 'Conversation'], ['#6d3df5', 'todo', 'To-do'], ['#257de0', 'chart', 'Tableau de bord']]
+    .map(([c, ic, label], i) => styled(div('tabchip', styled(div('ticon', icon(ic)), `--c:${c}`), label), `--c:${c};animation-delay:${0.5 + i * 0.15}s`))),
+  launch: () => div('launch', ...[['todo', 'To-do', '#6d3df5'], ['chart', 'Tableau', '#257de0'], ['pages', 'Suivi', '#d6336c']]
+    .map(([ic, label, c], i) => styled(div('lbtn', styled(div('ticon', icon(ic)), `--c:${c}`), span('', label)), `animation-delay:${0.1 + i * 0.12}s`))),
+  rename: () => div('mock', span('ask', 'Appelle cette conversation Projet Lune'),
+    div('tabchip renamed', styled(div('ticon', icon('mia')), '--c:var(--tint)'), span('', 'Projet Lune'))),
   request: () => div('mock', div('line'), styled(div('line'), 'width:72%'), span('pill', '2,4 k tokens'),
     div('bars', ...[['Consignes', 38], ['Page jointe', 92], ['Historique', 55], ['Outils', 70], ['Lu en cache', 46]]
       .flatMap(([label, w], i) => [span('', label), styled(span('bar'), `width:${w}%;animation-delay:${0.3 + i * 0.12}s`)]))),
@@ -142,6 +152,8 @@ if (groups.length > 1) {
     for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.hash === `#${e.target.id}`));
   }, { rootMargin: '-45% 0px -50% 0px' });
   sections.forEach((s) => io.observe(s));
+  // Revenu en haut de page : la première version.
+  addEventListener('scroll', () => { if (scrollY < 40) links.forEach((l, k) => l.classList.toggle('on', k === 0)); }, { passive: true });
   links[0].classList.add('on');
 }
 

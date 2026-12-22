@@ -1,34 +1,57 @@
-// Points forts de chaque version, présentés par la page « Quoi de neuf » (whatsnew.html) qui s'ouvre une fois
+// Points forts de chaque version, présentés par la page « Quoi de neuf » (whatsnew.html) qui s'ouvre une fois
 // après le passage à une nouvelle version (pas à un simple build) : tout ce qui est arrivé depuis la version
 // précédente, une section par version. Moins d'éléments, mieux choisis (3 à 6 par version) ; le détail complet
 // reste dans CHANGELOG.md.
 //
 // version : 'next' tant que la version n'est pas publiée. La release officielle revoit ce groupe (choix des points
-// forts, textes, vignettes : voir CLAUDE.md, « Release officielle ») et lui donne son numéro (x.y.z).
+// forts, textes, vignettes : voir CLAUDE.md, « Release officielle ») et lui donne son numéro (x.y.z).
 // tagline : la phrase qui résume la version.
 // Élément :
 //   icon     : nom d'icône de sidepanel/icons.js
 //   art      : vignette dessinée par whatsnew.js (ART), sinon grande icône
 //   tint     : couleur d'accent de la carte
 //   size     : 'hero' (toute la largeur, en tête), 'half' (moitié) ; sinon un tiers
-//   setting  : { path: 'experimental.requestView', experimental?: true } → interrupteur « Activer » sur la carte
-//   settings : 'onglet' ou 'onglet/id' des réglages → bouton « Voir dans les réglages »
+//   setting  : { path: 'experimental.requestView', experimental?: true } → interrupteur « Activer » sur la carte
+//   settings : 'onglet' ou 'onglet/id' des réglages → bouton « Voir dans les réglages »
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
     version: 'next',
-    tagline: 'Où partent vos tokens, et comment en dépenser moins.',
+    tagline: 'Où partent vos tokens, des icônes que Mia dessine pour vous, et un modèle par défaut qui tient bon.',
     items: [
       {
-        icon: 'scale', art: 'tokens', tint: '#257de0', size: 'hero',
+        icon: 'chart', art: 'tokens', tint: '#257de0', size: 'hero',
         title: 'Votre consommation, jour après jour',
         text: 'Par jour, mois ou trimestre : quelle fonction, quel modèle et quelle conversation consomment, ce que le modèle relit à chaque appel, et des pistes concrètes pour réduire. Des nombres seulement, jamais le contenu de vos échanges.',
         settings: 'perso/usage-history',
       },
       {
-        icon: 'sparkles', art: 'colors', tint: '#e8710a', size: 'half',
+        icon: 'rocket', art: 'tabicons', tint: '#e8710a', size: 'half',
         title: 'L’icône que vous décrivez',
-        text: 'Menu ⋯ → « Décrire une icône… » : « une fusée qui décolle », et Mia la dessine pour la conversation. N’importe quel onglet a droit à la sienne : clic droit → « Changer l’icône de cet onglet… », pour la page ou tout le site.',
+        text: '« Une fusée qui décolle » : Mia la dessine, la relit et la corrige au besoin. Pour une conversation (menu ⋯), ou pour n’importe quel onglet (clic droit), sur tous vos ordinateurs.',
+      },
+      {
+        icon: 'scale', art: 'defmodel', tint: '#6d3df5', size: 'half',
+        title: 'Un modèle par défaut',
+        text: 'Celui des nouvelles conversations et des tâches de fond. Un gros modèle choisi pour une question difficile ne s’impose plus aux routines ni aux comptes rendus.',
+        settings: 'model/task-model-default',
+      },
+      {
+        icon: 'refresh', art: 'reload', tint: '#0f9d76',
+        title: 'Recharger sans rien perdre',
+        text: 'Conversations, to-do, tableau de bord se rouvrent au même endroit, et une réponse en cours est gardée.',
+      },
+      {
+        icon: 'pages', art: 'launch', tint: '#d6336c',
+        title: 'Vos apps sur l’accueil',
+        text: 'Une application locale gagne son raccourci à côté de la to-do et du tableau de bord.',
+        setting: { path: 'experimental.apps', experimental: true },
+        settings: 'services/exp-apps',
+      },
+      {
+        icon: 'pen', art: 'rename', tint: '#0b8a9e',
+        title: 'Renommer depuis le chat',
+        text: '« Appelle cette conversation Projet Lune », « renomme cet onglet Budget » : c’est fait, sur tous vos ordinateurs.',
       },
     ],
   },
@@ -74,7 +97,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'catalog', art: 'catalog', tint: '#0f9d76', size: 'hero',
         title: 'Catalogues partagés',
-        text: 'Un bouton « Partager » publie un skill, une page ou une app dans un dépôt GitHub ou GitLab d’équipe, de métier ou entre amis, après un aperçu. Le catalogue s’installe en un clic, signale les nouvelles versions avec leurs nouveautés, et fusionne avec Mia quand chacun a modifié de son côté.',
+        text: 'Un bouton « Partager » publie un skill, une page ou une app dans un dépôt GitHub ou GitLab d’équipe, de métier ou entre amis, après un aperçu. Le catalogue s’installe en un clic, signale les nouvelles versions avec leurs nouveautés, et fusionne avec Mia quand chacun a modifié de son côté.',
         settings: 'memory/share-enabled',
       },
       {
