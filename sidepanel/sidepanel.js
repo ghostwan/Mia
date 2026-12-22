@@ -31,6 +31,7 @@ import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, 
 import { publishedUrl, meetingAttachment } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
+import { onBeforeReload } from '../lib/reload.js';
 import { appShortcuts, openApp } from '../lib/apps.js';
 import { captureFullPage } from '../lib/fullshot.js';
 import { messageParts, contextTokens } from '../lib/tokenlog.js';
@@ -491,7 +492,27 @@ function updateTabTitle() {
   const t = state.conv?.messages.length && state.conv.title?.replace(/\s+/g, ' ').trim();
   document.title = t ? `${t} — Mia` : 'Mia';
   applyConvMarks();
+  syncAddress();
 }
+
+/** Pleine page : l'adresse suit la conversation affichée, pour la retrouver si l'onglet est rechargé ou rouvert. */
+function syncAddress() {
+  if (!state.fullPage || !state.started) return; // au démarrage, l'adresse dit encore quelle conversation ouvrir
+  const search = state.conv?.messages.length ? `?conv=${encodeURIComponent(state.conv.id)}` : '';
+  if (search !== location.search) history.replaceState(null, '', location.pathname + search);
+}
+
+// Mia va se recharger : la réponse en cours est gardée telle quelle (sinon une première question serait perdue).
+onBeforeReload(async () => {
+  for (const conv of new Set([state.conv, ...state.liveConvs.values()])) {
+    if (!conv?.live || !conv.messages.length || state.deletedConvs.has(conv.id)) continue;
+    const { confirmNode, status, statusSeen, statusAt, waited, cliSent, ...msg } = conv.live;
+    const steps = (msg.steps || []).map((st) => (st?.state === 'run' ? { ...st, state: 'ok' } : st));
+    // Compactage en cours : son résumé partiel n'est pas une réponse.
+    const partial = msg.compacting ? [] : [{ ...msg, steps, note: 'Réponse interrompue par le rechargement de Mia.' }];
+    await saveConversation({ ...conv, messages: [...conv.messages, ...partial] });
+  }
+});
 
 // ---------- Couleur et symbole de l'icône d'une conversation, pour la retrouver ; couleur des conversations (réglage) ----------
 // Symbole de l'icône, à la place de l'étoile de Mia : [icône du jeu, libellé, silhouette pleine dans l'onglet (lisible à 16 px)].
@@ -1247,7 +1268,7 @@ async function compactConversation(conv, skill, focus) {
     messagesEl.append(assistantNode({ role: 'assistant', text: 'Rien à compacter pour l’instant.', error: true }));
     return scrollToEnd(true);
   }
-  const msg = { role: 'assistant', text: '', steps: ['Compactage de la conversation'] };
+  const msg = { role: 'assistant', text: '', steps: ['Compactage de la conversation'], compacting: true };
   conv.live = msg;
   conv.abort = new AbortController();
   const { signal } = conv.abort;
@@ -1267,6 +1288,7 @@ async function compactConversation(conv, skill, focus) {
     msg.text = turn.text.trim();
     if (!msg.text) throw new Error('Le modèle a renvoyé un résumé vide : rien n’a été compacté.');
     addUsage(msg, turn.usage);
+    delete msg.compacting;
     Object.assign(msg, { compact: true, at: Date.now(), steps: [], api: `Résumé des échanges précédents (conversation compactée à la demande de l'utilisateur) :\n\n${msg.text}` });
     conv.messages.push(msg);
     // CLI Copilot : sa session garde tout l'historique ; la suivante repartira du résumé.
@@ -3100,6 +3122,7 @@ chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
   const opened = convId && (await getConversations()).find((c) => c.id === convId);
   if (opened) await showConversation(opened);
   state.started = true;
+  syncAddress();
   const { pending } = await chrome.storage.session.get('pending');
   await consumePending(pending);
   input.focus();

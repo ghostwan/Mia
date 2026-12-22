@@ -59,6 +59,7 @@ se lit dans le code (`grep` du nom cité).
 | `lib/pagetranslate.js` | Traduction de la page en place (expérimental, `experimental.pageTranslate`, langue `translate.lang`) : bouton `btn-translate` du panneau ou clic droit `mia-translate` → message `mia:translate-page` → `translateTab` dans le service worker (lots de ~3 000 caractères, 3 en parallèle, `chatStream`). Côté page, `pageTranslateStep` : blocs = premier ancêtre non « inline » des textes, éléments en ligne en `<tN>` (l'élément d'origine est réutilisé : écouteurs gardés), éléments à garder en `<kN/>` ; original gardé pour la bascule ; bandeau en shadow DOM. Test `e2e/page-translate.js`. |
 | `lib/fullshot.js` | Capture de la page entière (expérimental, `experimental.fullShot`, bouton Capture du panneau) : défilement de la fenêtre ou du plus grand conteneur défilant, éléments fixes masqués après le premier écran, une image par tranche de 3 écrans, 12 écrans au plus. Test : `e2e/full-shot.js`. |
 | `lib/switcher.js` | Sélecteur d'onglets (expérimental, ⌥ Tab / Alt+Q) : ordre récent et miniatures en session ; `content/switcher.js` + `switcher/switcher.html`. Test : `e2e/tab-switcher.js`. |
+| `lib/reload.js` | Rechargement sans perdre les onglets de Mia : `reloadMia` (service worker ; ailleurs, `requestReload`, jamais `chrome.runtime.reload()` directement) fait enregistrer les réponses en cours (`onBeforeReload`), note les onglets dans `reopenTabs` (local, non synchronisé, effacé à la lecture), `reopenTabs()` les rouvre. L'adresse d'un chat en pleine page suit sa conversation (`syncAddress`, `?conv=`). Le ↻ de `chrome://extensions` ne prévient pas l'extension : non couvert. Test : `e2e/reload-tabs.js`. |
 | `lib/websearch.js` | `web_search` / `web_read` (réglage `webSearch`, absent = vrai) par un onglet en arrière-plan ; `blocked` repère consentement et anti-robot. |
 | `lib/teamsfiles.js` | Fichiers PDF / Word de la conversation Teams ouverte (`tab_teams_files`) : repérés dans la page, téléchargés par les cookies puis, à défaut, depuis un onglet SharePoint caché (SSO). Test : `e2e/teams-files.js`. |
 | `lib/pdf.js` | Texte d'un PDF joint, sans dépendance (Flate seulement, refuse chiffrés et scannés). Tests : `unit/pdf.mjs`, `e2e/chat-pdf.js`. |
@@ -116,9 +117,8 @@ se lit dans le code (`grep` du nom cité).
 21. Routines en réel : CLI Copilot depuis le service worker avec les connecteurs (Work IQ, GitHub pour les PR,
     Google Agenda), demandes d'autorisation de la CLI refusées sans bloquer la lecture ? avec « tout autoriser »,
     seule la consigne empêche une écriture par un connecteur ; brief du jour sur un vrai agenda.
-22. Rechargement de Mia (« Recharger Mia » sur l'icône, outil `reload_extension`) : `chrome.runtime.reload()`
-    ne se teste pas dans le Chromium de Playwright (l'extension ne revient pas). À vérifier dans Chrome réel :
-    Mia revient, badge effacé, menu toujours là après le rechargement (recréé par `onInstalled` « update » ?).
+22. Rechargement de Mia (« Recharger Mia » sur l'icône, outil `reload_extension`) : vérifié dans Chromium avec le mode
+    développeur (`e2e/reload-tabs.js`). À voir dans Chrome sur Mac : groupes d'onglets, onglets épinglés, badge effacé.
 23. Auto-amélioration (`lib/selfimprove.js`) : `--add-dir` de la vraie CLI Copilot, `additionalDirectories` bien
     transmis par l'adaptateur ACP de Claude Code (`_meta.claudeCode.options`), consigne suivie (CLAUDE.md lu, tests,
     commit) ; hôte installé par les outils de Mia (copie sans le code) : détection impossible, dossier à saisir.
@@ -237,7 +237,7 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
   scripts compris (vérifié : page, vignettes). Sans hôte : rendu statique, sans scripts. Décision : servir par
   l'hôte plutôt qu'une page hébergée en ligne (rien ne dépend d'un site).
 - Pages internes : Firefox refuse d'ouvrir `chrome://` comme `about:addons` depuis une extension. « Modifier les
-  raccourcis » appelle `browser.commands.openShortcutSettings()` (vérifié), « recharger Mia » `runtime.reload()`.
+  raccourcis » appelle `browser.commands.openShortcutSettings()` (vérifié), « recharger Mia » passe par `requestReload()`.
   Nouvel onglet : Firefox refuse aussi `about:newtab` / `about:home` ; la version Firefox ne remplace donc pas le
   nouvel onglet (`chrome_url_overrides` retiré au build) : background.js remplace `about:newtab` par Mia quand le
   réglage « Mia dans chaque nouvel onglet » est coché ; décoché, la page de Firefox reste. Onglet tout juste ouvert

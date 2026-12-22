@@ -1,3 +1,4 @@
+import { requestReload } from '../lib/reload.js';
 import { checkShortcuts, forgetLostShortcuts } from '../lib/shortcuts.js';
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { gitlabUser } from '../lib/gitlab.js';
@@ -191,7 +192,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     // Firefox n'ouvre pas ses pages internes depuis une extension : fonctions dédiées à la place.
     if (IS_FIREFOX && link.dataset.open === 'chrome-shortcuts') { globalThis.browser.commands.openShortcutSettings(); return; }
-    if (IS_FIREFOX && link.dataset.open === 'chrome-extensions') { chrome.runtime.reload(); return; }
+    if (IS_FIREFOX && link.dataset.open === 'chrome-extensions') { requestReload(); return; }
     const target = LINKS[link.dataset.open]();
     // Adresse inconnue tant que le champ dont elle dépend est vide : on y place le curseur.
     if (Array.isArray(target)) $(target[0]).focus(); else chrome.tabs.create({ url: target });

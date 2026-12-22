@@ -10,6 +10,7 @@ import { buildSystemPrompt, splitMemories } from './lib/prompt.js';
 import { syncNow, anySyncConfigured, SYNCED_SECTIONS } from './lib/sync.js';
 import { openDueMeetings, dashboardEnabled, meetingPageUrl } from './lib/dashboard.js';
 import { checkShortcuts } from './lib/shortcuts.js';
+import { reloadMia, rememberTabs, reopenTabs } from './lib/reload.js';
 import { initSwitcher } from './lib/switcher.js';
 import { checkGrammar } from './lib/grammar.js';
 import { checkDueWatches, getWatches } from './lib/watch.js';
@@ -219,6 +220,10 @@ chrome.action.onClicked.addListener((tab) => { showPanel(tab?.windowId, { toggle
 // Le zip publié est aussi chargé « non empaqueté » avec le même identifiant : DEV_COPY (lib/config.js) le distingue.
 const RELOAD_MENU = 'mia-reload';
 const DEV_CHECK = 'mia-dev-check';
+// Rechargement demandé (menu ci-dessus, « recharge-toi » dans le chat) : les onglets de Mia reviennent ensuite.
+chrome.runtime.onMessage.addListener((msg) => { if (msg?.type === 'mia:reload') reloadMia(); });
+reopenTabs().catch((e) => console.warn('Réouverture des onglets', e));
+Object.assign(globalThis, { rememberTabs, reopenTabs, reloadMia }); // pour les tests
 const devMode = isDevMode();
 async function checkDiskVersion() {
   if (!(await devMode)) return null;
@@ -328,7 +333,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'ask') openPanel(tab, { mode: 'page', selection: info.selectionText, autoSend: false });
   if (info.menuItemId === 'expliquer') openPanel(tab, { mode: 'page', text: '/expliquer', selection: info.selectionText, autoSend: true });
   if (info.menuItemId === 'resumer') openPanel(tab, { mode: 'page', text: '/resumer', autoSend: true });
-  if (info.menuItemId === RELOAD_MENU) chrome.runtime.reload();
+  if (info.menuItemId === RELOAD_MENU) reloadMia();
   if (info.menuItemId === TRANSLATE_MENU && tab?.id != null) translatePage(tab.id).catch(() => {});
 });
 

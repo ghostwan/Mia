@@ -18,7 +18,9 @@ Aucune étape de build, aucune dépendance : JavaScript natif, Manifest V3.
 **Mettre à jour Mia chargée depuis ce dépôt** : après un `git pull`, l'icône de Mia porte le badge « MAJ »
 (le `manifest.json` du dossier annonce une autre version que celle qui tourne ; relu chaque minute et à chaque
 clic sur l'icône). Clic droit sur l'icône → **Recharger Mia** (aussi sans badge). Le rechargement coupe la
-conversation en cours et ferme les pages de Mia ; il ne vaut que pour le profil Chrome courant. Menu et badge
+réponse en cours (ce qui est déjà écrit est gardé) ; les onglets de Mia (conversations, to-do, tableau de bord…) se
+rouvrent au même endroit, le panneau latéral est à rouvrir. Le bouton ↻ de `chrome://extensions`, lui, ferme les
+onglets de Mia sans les rouvrir. Le rechargement ne vaut que pour le profil Chrome courant. Menu et badge
 n'existent pas dans le zip publié.
 
 Mia a le même identifiant (`miaaejifbjokdhceagmhfddbdpnogpop`) quel que soit son dossier, dépôt comme zip publié :
@@ -910,7 +912,7 @@ navigateur pour ajuster. Tempo Cloud (api.tempo.io, avec jeton) n'est pas encore
   de départ —, ouvrir une page dans un nouvel onglet (`open_tab`), changer d'onglet (`switch_tab`),
   en fermer un (`close_tab`), afficher ou masquer la barre d'onglets verticale (`set_tab_bar`). À la demande
   seulement, et confirmé en une ligne. « Recharge-toi » (`reload_extension`, après une mise à jour du dépôt) :
-  Mia se recharge dans le profil Chrome courant, après validation, ce qui coupe la conversation en cours.
+  Mia se recharge dans le profil Chrome courant, après validation : la réponse en cours s'arrête, les onglets de Mia se rouvrent.
 
 Le **prompt du modèle** est alors générique : *aucune* notion de travail, de sprint ni d'outil d'entreprise —
 le modèle ne sait que ce que l'utilisateur lui dit et ce que montrent ses onglets. C'est un assistant
@@ -1566,6 +1568,7 @@ native/                hôte natif (pont ACP, serveur MCP des outils de Mia, tra
 lib/transcribe.js      moteurs de transcription (hôte natif ou serveur compatible OpenAI)
 lib/gitlab.js          GitLab en lecture : recherche dans le code, fichiers, merge requests
 lib/analytics.js       BigQuery par l'onglet de la console, Datadog (clés ou onglet)
+lib/reload.js          rechargement de Mia : onglets notés puis rouverts, réponse en cours gardée
 lib/watch.js           surveiller une page : relevés, comparaison, résumé du changement
 lib/routines.js        routines planifiées : échéances, exécution en lecture seule, conversation et modèles
 lib/tokenlog.js        historique de consommation en tokens (compteurs, périodes, pistes d'économie)
