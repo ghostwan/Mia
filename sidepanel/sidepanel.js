@@ -4,7 +4,7 @@ import { getToolkit, splitSide } from '../lib/tools.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
-  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, feature,
+  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
@@ -13,6 +13,7 @@ import { icon, drawnIcon, iconPath, skillIcon } from './icons.js';
 import { CUSTOM_GLYPH, ICON_TEXT_MAX, badgeUrl, cleanIcon, drawIcon, reviewIcon, iconText } from '../lib/convicon.js';
 import { canMark, getTabMarks, iconFor, saveTabIcon, removeTabIcon, iconShown, ICON_BLOCKED } from '../lib/tabmarks.js';
 import { ICON_COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
+import { pinnedMessages, pinTitle, taskProgress } from '../lib/pins.js';
 import { addRevealButtons } from '../lib/secretfield.js';
 import { mountDictation } from './dictate.js';
 import { migrateSkillsRepo } from '../lib/catalog.js';
@@ -294,6 +295,7 @@ function enableTasks(body, conv, msg) {
       const others = ticks.filter((t) => t.index !== index || t.line !== line);
       conv.ticks = others.length < ticks.length ? others : [...ticks, { index, line, label: next.label, done: box.checked }];
       tickConversation(conv.id, { index, before, after: msg.text, ticks: conv.ticks }).catch((e) => showBanner(`Case non enregistrée : ${e.message || e}`));
+      if (msg.pinned) renderPins();
     });
   }
 }
@@ -303,6 +305,138 @@ function ticksNote(conv) {
   delete conv.ticks;
   if (!ticks.length) return '';
   return `[Cases que l'utilisateur a changées dans tes réponses depuis son dernier message ; pour information, n'agis dessus que s'il le demande]\n${ticks.map((t) => `- [${t.done ? 'x' : ' '}] ${t.label}`).join('\n')}`;
+}
+
+// ---------- Réponses épinglées ----------
+// Une réponse épinglée (msg.pinned, date) reste à sa place dans le fil ; une ligne en haut de la conversation y mène, puis
+// ramène où l'on était (pinBack). L'historique les liste aussi. Désépingler ne supprime rien.
+let pinBack = null; // { conv, top (null : la fin du fil), users } : où revenir après être allé voir une épingle
+let pinsOpen = false; // liste dépliée (plusieurs épingles)
+const userCount = (conv) => conv.messages.filter((m) => m.role === 'user').length;
+const pinState = (msg) => {
+  const p = taskProgress(msg.text);
+  return { finished: !!p && p.done === p.total, text: p ? (p.done === p.total ? 'Terminé' : `${p.done} sur ${p.total}`) : '' };
+};
+
+function paintPinButton(b, msg) {
+  b.classList.toggle('on', !!msg.pinned);
+  b.setAttribute('aria-pressed', String(!!msg.pinned));
+  b.title = b.ariaLabel = msg.pinned ? 'Désépingler' : 'Épingler cette réponse';
+}
+
+async function setPin(conv, msg, on) {
+  const before = msg.pinned;
+  if (on) msg.pinned = Date.now(); else delete msg.pinned;
+  refreshPins(conv);
+  const ok = await pinReply(conv.id, { index: conv.messages.indexOf(msg), text: msg.text, pinned: msg.pinned }).catch(() => false);
+  if (ok) return;
+  if (before) msg.pinned = before; else delete msg.pinned;
+  refreshPins(conv);
+  showBanner(on ? 'Réponse non épinglée : elle n’est plus dans la conversation enregistrée.' : 'Réponse non désépinglée : elle n’est plus dans la conversation enregistrée.');
+}
+
+/** Boutons sous les réponses et ligne du haut, sans redessiner le fil (la position de lecture ne bouge pas). */
+function refreshPins(conv) {
+  if (state.conv !== conv) return;
+  conv.messages.forEach((m, i) => { const b = messagesEl.children[i]?.querySelector('.actions > .pin'); if (b) paintPinButton(b, m); });
+  renderPins();
+}
+
+function jumpToPin(msg) {
+  const conv = state.conv;
+  const node = messagesEl.children[conv.messages.indexOf(msg)];
+  if (!node) return;
+  // D'une épingle à l'autre, on revient toujours au point de départ.
+  if (pinBack?.conv !== conv) {
+    const atEnd = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 120;
+    pinBack = { conv, top: atEnd ? null : messagesEl.scrollTop, users: userCount(conv) };
+  }
+  pinsOpen = false;
+  renderPins();
+  messagesEl.scrollTop += node.getBoundingClientRect().top - messagesEl.getBoundingClientRect().top - 10;
+  node.classList.remove('pin-flash');
+  void node.offsetWidth; // relance l'animation
+  node.classList.add('pin-flash');
+}
+
+function returnFromPin() {
+  const top = pinBack?.top;
+  pinBack = null;
+  renderPins();
+  messagesEl.scrollTop = top ?? messagesEl.scrollHeight;
+}
+// Revenu de soi-même en fin de fil : plus rien à proposer.
+messagesEl.addEventListener('scroll', () => {
+  if (!pinBack || pinBack.top !== null || pinBack.conv !== state.conv) return;
+  if (messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 4) { pinBack = null; renderPins(); }
+});
+
+/** Redessine la ligne du haut ; le fil est recalé de ce qu'elle gagne ou perd en hauteur, pour ne pas bouger à l'œil. */
+function renderPins() {
+  const top = messagesEl.getBoundingClientRect().top;
+  drawPins();
+  const moved = messagesEl.getBoundingClientRect().top - top;
+  if (moved) messagesEl.scrollTop += moved;
+}
+function drawPins() {
+  const box = $('pins');
+  const conv = state.conv;
+  const pins = pinnedMessages(conv).sort((a, b) => b.pinned - a.pinned);
+  if (pinBack && (pinBack.conv !== conv || !pins.length)) pinBack = null;
+  if (pins.length < 2) pinsOpen = false;
+  box.hidden = !pins.length;
+  if (!pins.length) { box.replaceChildren(); return; }
+  const row = (msg) => {
+    const { finished, text } = pinState(msg);
+    const go = el('button', { className: 'pin-go', title: 'Aller à cette réponse' }, icon('pushpin'),
+      el('span', { className: 't', textContent: pinTitle(msg.text) }), ...(text ? [el('span', { className: `pin-state${finished ? ' done' : ''}`, textContent: text })] : []));
+    go.addEventListener('click', () => jumpToPin(msg));
+    // Tout est coché : Mia propose de libérer la réponse, sans le faire d'elle-même.
+    const off = finished ? el('button', { className: 'pin-text', textContent: 'Désépingler' })
+      : el('button', { className: 'icon', title: 'Désépingler', ariaLabel: 'Désépingler' }, icon('x'));
+    off.addEventListener('click', () => setPin(conv, msg, false));
+    return el('div', { className: 'pin-row' }, go, off);
+  };
+  const back = pinBack && el('button', { className: 'pin-text', title: 'Revenir où vous en étiez dans la conversation', textContent: 'Revenir' });
+  back?.addEventListener('click', returnFromPin);
+  if (pins.length === 1) {
+    const only = row(pins[0]);
+    if (back) only.lastChild.before(back);
+    box.replaceChildren(only);
+    return;
+  }
+  const head = el('button', { className: 'pin-go', ariaExpanded: String(pinsOpen) }, icon('pushpin'), el('span', { className: 't', textContent: `${pins.length} réponses épinglées` }), icon('next', 'i chev'));
+  head.addEventListener('click', () => { pinsOpen = !pinsOpen; renderPins(); });
+  box.replaceChildren(el('div', { className: 'pin-row' }, head, ...(back ? [back] : [])),
+    ...(pinsOpen ? [el('div', { className: 'pin-list' }, ...pins.map(row))] : []));
+}
+
+/**
+ * Épingle posée ou retirée ailleurs (autre panneau, historique) : reprise dans les conversations ouvertes ici, sinon leur
+ * prochain enregistrement l'effacerait. Seules les épingles qui viennent de changer comptent.
+ */
+function adoptPins({ oldValue = [], newValue = [] }) {
+  const old = new Map(oldValue.map((c) => [c.id, c]));
+  for (const conv of new Set([state.conv, state.globalConv, ...state.liveConvs.values(), ...state.tabConvs.values()])) {
+    const was = old.get(conv?.id);
+    const now = was && newValue.find((c) => c.id === conv.id);
+    if (!now) continue;
+    let changed = false;
+    now.messages.forEach((m, i) => {
+      const mine = conv.messages[i];
+      if (was.messages[i]?.text !== m.text || mine?.text !== m.text || was.messages[i].pinned === m.pinned || mine.pinned === m.pinned) return;
+      if (m.pinned) mine.pinned = m.pinned; else delete mine.pinned;
+      changed = true;
+    });
+    if (changed) refreshPins(conv);
+  }
+}
+
+/** Ouvre la conversation d'une réponse épinglée, directement sur elle (depuis l'historique). */
+async function openPin(c, index) {
+  if (state.conv.id !== c.id) await showConversation(c);
+  const msg = state.conv.id === c.id && state.conv.messages[index];
+  if (msg) jumpToPin(msg);
 }
 
 function assistantNode(msg, { streaming = false } = {}) {
@@ -343,6 +477,13 @@ function assistantNode(msg, { streaming = false } = {}) {
     const speak = el('button', { title: 'Lire à voix haute', ariaLabel: 'Lire à voix haute' }, icon('speaker'));
     speak.addEventListener('click', () => readAloud(msg, speak));
     const actions = el('div', { className: 'actions' }, copy, speak);
+    if (tasks && !msg.error) {
+      const conv = state.conv;
+      const pin = el('button', { className: 'pin' }, icon('pushpin'));
+      paintPinButton(pin, msg);
+      pin.addEventListener('click', () => setPin(conv, msg, !msg.pinned));
+      actions.append(pin);
+    }
     if (state.conv.messages[state.conv.messages.length - 1] === msg) {
       const redo = el('button', { title: 'Régénérer', ariaLabel: 'Régénérer' }, icon('refresh'));
       redo.addEventListener('click', regenerate);
@@ -824,6 +965,10 @@ function renderConversation() {
   if (iconMenu?.convId !== conv.id) closeConvMenu();
   envCard?.finish(false);
   $('btn-conv').hidden = !conv.messages.length;
+  // Une réponse arrive pendant qu'on relit une épingle : la lecture ne bouge pas, sauf si on vient d'écrire à Mia.
+  if (pinBack && (pinBack.conv !== conv || pinBack.users !== userCount(conv))) pinBack = null;
+  renderPins();
+  const reading = pinBack ? messagesEl.scrollTop : null;
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
   const cut = conv.messages.findLastIndex((m) => m.compact);
   messagesEl.replaceChildren(...conv.messages.map((m, i) => {
@@ -843,7 +988,7 @@ function renderConversation() {
   }
   const draft = crValidateCard(conv);
   if (draft) messagesEl.append(draft);
-  scrollToEnd(true);
+  if (reading === null) scrollToEnd(true); else messagesEl.scrollTop = reading;
 }
 
 function renderLive(conv) {
@@ -2868,6 +3013,20 @@ async function openHistory(archivedView = false) {
     row.addEventListener('click', () => { if (row.classList.contains('confirming') || row.classList.contains('renaming')) return; $('history').hidden = true; showConversation(c); });
     return row;
   }) : [el('p', { className: 'note', textContent: empty })];
+  // Réponses épinglées en tête, filtrées avec le reste ; chacune ouvre sa conversation à cet endroit.
+  const pins = list.flatMap((c) => c.messages.map((msg, index) => ({ c, msg, index }))).filter((p) => p.msg.pinned).sort((a, b) => b.msg.pinned - a.msg.pinned).map(({ c, msg, index }) => {
+    const title = pinTitle(msg.text);
+    const source = [pinState(msg).text, c.title || 'Sans titre'].filter(Boolean).join(' · ');
+    const off = el('button', { className: 'icon', title: 'Désépingler', ariaLabel: 'Désépingler' }, icon('x'));
+    off.addEventListener('click', async (e) => { e.stopPropagation(); await pinReply(c.id, { index, text: msg.text }); refresh(); });
+    const row = el('div', { className: 'conv conv-pin', title: 'Ouvrir la conversation sur cette réponse' }, el('span', { className: 'conv-ico' }, icon('pushpin')),
+      el('span', { className: 'conv-body' }, el('span', { className: 't', textContent: title }), el('small', { className: 'conv-src', textContent: source })),
+      el('span', { className: 'conv-acts' }, off));
+    row.filterData = { conv: { messages: [msg] }, title: fold(`${title} ${c.title || ''}`), source };
+    row.addEventListener('click', () => { $('history').hidden = true; openPin(c, index); });
+    return row;
+  });
+  if (pins.length) rows.unshift(el('div', { className: 'conv-sep', textContent: 'Réponses épinglées' }), ...pins, el('div', { className: 'conv-sep', textContent: 'Conversations' }));
   const more = [];
   if (!archivedView && archived.length) {
     const b = el('button', { id: 'history-archived', className: 'link' }, icon('archive'), ` Archivées (${archived.length})`);
@@ -2904,6 +3063,8 @@ function filterHistory(rows, none, query) {
       src.classList.add('snippet');
     } else { src.textContent = d.source; src.classList.remove('snippet'); }
   }
+  // Un intertitre sans ligne visible en dessous disparaît.
+  rows.forEach((row, i) => { if (row.classList.contains('conv-sep')) { const end = rows.findIndex((r, j) => j > i && r.classList.contains('conv-sep')); row.hidden = rows.slice(i + 1, end < 0 ? undefined : end).every((r) => r.hidden); } });
   none.hidden = !words.length || shown > 0 || !rows.some((r) => r.filterData);
 }
 $('btn-history').addEventListener('click', () => { $('history-filter').value = ''; openHistory(); setTimeout(() => $('history-filter').focus()); });
@@ -3245,6 +3406,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
       const fresh = (changes.conversations.newValue || []).find((c) => c.id === shown.id);
       if (fresh && fresh.messages.length !== shown.messages.length) setMode('global', { conv: { ...fresh, sent: {} } });
     }
+    if (changes.conversations) adoptPins(changes.conversations);
     if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {
       state.settings = fresh;
       applyConvMarks(); paintFavStar(); paintMcpSuggest(); applyDiaMode(); renderMeter();

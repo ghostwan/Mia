@@ -202,6 +202,13 @@ conversation. L'état est gardé avec elle (et synchronisé), repris par **Copie
 apprend ce que vous avez coché ou décoché avec votre message suivant (« que me reste-t-il ? »). Demandez « fais-m'en une
 liste à cocher » pour en obtenir une. Ces cases sont propres à la réponse : cocher une tâche ne la termine pas dans la to-do.
 
+**Épingler une réponse** : l'épingle sous une réponse la garde sous la main pendant que la conversation continue. Une
+ligne en haut du fil donne son titre et l'avancement de ses cases (« 4 sur 13 ») : un clic y mène, **Revenir** ramène où
+vous en étiez, la croix la désépingle (la réponse reste dans la conversation). Quand toutes les cases sont cochées, la
+ligne indique « Terminé » et propose de désépingler. Avec plusieurs épingles, la ligne se déplie en liste. L'**Historique**
+montre en tête les réponses épinglées de toutes vos conversations (sauf archivées) ; chacune s'ouvre au bon endroit. Les
+épingles sont synchronisées avec les conversations. Régénérer une réponse épinglée la remplace, et retire son épingle.
+
 **Dicter** : le micro de la barre de saisie transcrit ce que vous dites avec le moteur de transcription de Mia
 (local par défaut : le son ne quitte pas l'ordinateur, voir *Transcription locale*). Le texte s'insère au fil
 de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez.
@@ -1210,7 +1217,7 @@ messages, sans tenir compte des accents). Au survol d'une conversation de l'hist
 « Archivées » et dans la recherche de la barre de saisie) et **Supprimer** l'efface après confirmation. Le
 menu **⋯** de l'en-tête fait de même pour la conversation ouverte.
 Les conversations existantes restent disponibles ; les pages non accessibles en HTTP, HTTPS ou fichier
-conservent le fonctionnement habituel. La limite habituelle de 300 conversations enregistrées s'applique.
+conservent le fonctionnement habituel. La limite habituelle de 300 conversations enregistrées s'applique ; celles qui ont une réponse épinglée sont gardées au-delà.
 
 ### Tableau de bord des réunions
 

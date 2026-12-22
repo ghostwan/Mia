@@ -40,6 +40,8 @@ corriger, répondre, traduire, extraire un tableau, relire du code, rédiger une
 vôtres en le demandant simplement à Mia (ou dans un éditeur qui montre consignes rendues et SKILL.md), ou partagez-les avec votre équipe dans un dépôt Git (format lisible
 aussi par GitHub Copilot). Tapez `@` pour citer un autre onglet, une ancienne conversation ou une réunion transcrite.
 
+Épinglez une réponse (liste à cocher, plan…) pour y revenir d'un clic pendant que la conversation continue.
+
 Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je travaille sur l'appli Android »).
 
 <br clear="right">

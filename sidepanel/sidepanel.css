@@ -463,3 +463,26 @@ footer { position: relative; }
 #sent-view .sent-count .sub { padding-left: 12px; }
 #sent-view .sent-count .sub b { font-weight: 400; }
 #sent-view .sent-count b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Réponses épinglées : une ligne au-dessus du fil, alignée sur lui ; dépliable s'il y en a plusieurs. */
+.pins { flex: none; padding: 4px max(12px, calc((100% - var(--chat-w) + 24px) / 2)); border-bottom: 1px solid var(--line); background: var(--panel); }
+.pin-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pin-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; font-size: 13px; text-align: left; }
+.pin-go:hover { background: var(--accent-soft); }
+.pin-go svg.i { width: 15px; height: 15px; color: var(--accent); }
+.pin-go svg.chev { color: var(--muted); transition: transform .15s; }
+.pin-go[aria-expanded="true"] svg.chev { transform: rotate(90deg); }
+.pin-go .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.pin-state { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pin-state.done { color: var(--accent); font-weight: 600; }
+.pin-text { flex: none; height: 26px; padding: 0 9px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pin-row .icon { flex: none; min-width: 26px; height: 26px; padding: 0 5px; }
+.pin-row .icon svg.i { width: 14px; height: 14px; }
+.pin-list { max-height: 40vh; overflow-y: auto; }
+.pin-go:focus-visible, .pin-text:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.actions > button.pin.on { opacity: 1; background: none; }
+.actions > button.pin.on svg.i { fill: color-mix(in srgb, var(--accent) 25%, transparent); }
+.pin-flash > .body { animation: pin-flash 1.4s ease-out; border-radius: 8px; }
+@keyframes pin-flash { from { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); } }
+.conv-pin .conv-ico { color: var(--accent); }
+.conv-sep { padding: 10px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }

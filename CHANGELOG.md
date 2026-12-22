@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Réponses épinglées : gardez sous la main une réponse de Mia (liste de tests, plan, tableau…) tout en continuant la conversation. L'épingle sous la réponse l'affiche dans une ligne en haut du fil, avec l'avancement de ses cases (« 4 sur 13 ») ; un clic y mène, « Revenir » vous ramène où vous en étiez. L'historique liste aussi vos réponses épinglées, toutes conversations confondues. Un clic la désépingle, sans rien supprimer ; Mia vous le propose quand tout est coché.
 - Cases à cocher dans les réponses : quand Mia vous donne des étapes ou des points à vérifier, cochez-les directement dans la conversation. Elles restent cochées, sur tous vos ordinateurs, et Mia en tient compte à votre message suivant (« que me reste-t-il ? »).
 - Applications locales : une app peut avoir son bouton de raccourci sur l'accueil de l'onglet Mia, à côté de la to-do et du tableau de bord. Cochez « Raccourci sur le chat du nouvel onglet » sous l'app (Réglages → Fonctions & services → Applications locales) ; un clic la démarre au besoin et l'ouvre, ou revient à son onglet.
 - Modèle par défaut (Réglages → Modèle → Modèle par fonction) : choisissez le modèle des nouvelles conversations et de toutes les fonctions qui n'ont pas le leur (routines, fiches de réunion, agenda, pages surveillées, traduction…). Le sélecteur du chat ne change alors que la conversation affichée : prendre un gros modèle pour une question difficile ne l'impose plus aux tâches de fond.

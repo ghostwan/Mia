@@ -37,6 +37,11 @@ export const HIGHLIGHTS = [
         settings: 'model/task-model-default',
       },
       {
+        icon: 'pushpin', art: 'pins', tint: '#0b8a9e',
+        title: 'Une réponse à garder ? Épinglez-la',
+        text: 'Elle reste en haut du fil pendant que la conversation continue, avec l’avancement de ses cases à cocher. Un clic y mène, un autre vous ramène où vous en étiez.',
+      },
+      {
         icon: 'refresh', art: 'reload', tint: '#0f9d76',
         title: 'Recharger sans rien perdre',
         text: 'Conversations, to-do, tableau de bord se rouvrent au même endroit, et une réponse en cours est gardée.',
@@ -47,11 +52,6 @@ export const HIGHLIGHTS = [
         text: 'Une application locale gagne son raccourci à côté de la to-do et du tableau de bord.',
         setting: { path: 'experimental.apps', experimental: true },
         settings: 'services/exp-apps',
-      },
-      {
-        icon: 'pen', art: 'rename', tint: '#0b8a9e',
-        title: 'Renommer depuis le chat',
-        text: '« Appelle cette conversation Projet Lune », « renomme cet onglet Budget » : c’est fait, sur tous vos ordinateurs.',
       },
     ],
   },
