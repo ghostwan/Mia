@@ -1190,6 +1190,23 @@ page, le site qu'elle ouvre pour vous le montrer (lien, page générée, to-do) 
 au lieu d'un nouvel onglet. Si l'écran est déjà partagé avec une page ouverte par Mia, elle la remplace ; une page que vous avez
 mise à côté n'est jamais touchée. Il faut Chrome 155 ou plus (sinon, nouvel onglet) ; le panneau latéral n'est pas concerné.
 
+### Proposer un site ou un outil manquant
+
+Réglages → Personnalisation → **Proposer un site ou un outil qui lui manque** (*Expérimental*, décochée). Quand Mia n'a pas
+ce qu'il faut pour finir votre demande, elle vous le propose dans le chat, avec la raison, au lieu de s'arrêter :
+
+- **un site** (« Laisser Mia accéder à exemple.fr ? ») : après votre accord, il s'ouvre dans un onglet en arrière-plan, avec
+  votre session. Mia le lit, y cherche et y remplit des champs, même si « Agir dans les pages » est décochée ; chaque clic
+  reste soumis à validation. Si le site demande de se connecter, Mia affiche l'onglet et vous laisse faire ;
+- **une fonction de Mia** désactivée (to-do, recherche web, surveillance de pages, routines) : activée sur place, utilisable
+  au message suivant ;
+- **un service** (Jira, GitLab, Microsoft 365…) ou, avec un agent local, **un connecteur MCP** : Mia ouvre les réglages ou la
+  page du connecteur, l'installation reste la vôtre.
+
+L'accord pour un site vaut pour ce nom de site exact et pour la conversation en cours : la pastille « Autorisé : Accès à… »
+le rappelle et sa croix le retire. Un refus n'arrête pas la réponse : Mia continue avec ce qu'elle a. Exemple : « où en est ma
+commande de chaussures ? ». Ce qui est lu sur le site est envoyé au modèle.
+
 ### Connecteur MCP du site visité
 
 Activez **Proposer le connecteur MCP du site visité** (mode Copilot CLI) : sur Notion, Jira/Confluence, Outlook

@@ -54,6 +54,9 @@ cliquer. **Chaque clic vous est montré et attend votre validation** ; sur un si
 autorise les clics suivants pour la conversation en cours. Mia ne saisit jamais de mot de passe. À activer
 dans Réglages → Personnalisation.
 
+S'il lui manque un site ou un outil pour finir votre demande, elle peut aussi vous le **proposer dans le chat** : vous
+autorisez ou refusez, pour la conversation en cours (option expérimentale, au même endroit).
+
 ### Créer des pages
 ![Galerie « Mes pages » : pages créées par Mia](docs/pages.png)
 

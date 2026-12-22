@@ -28,7 +28,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'rocket', art: 'tabicons', tint: '#e8710a', size: 'half',
         title: 'L’icône que vous décrivez',
-        text: '« Une fusée qui décolle » : Mia la dessine, la relit et la corrige au besoin. Pour une conversation (menu ⋯), ou pour n’importe quel onglet (clic droit), sur tous vos ordinateurs.',
+        text: '« Une fusée qui décolle » : Mia la dessine, la relit et la corrige au besoin. Pour une conversation (menu ⋯), ou pour n’importe quel onglet (clic droit), sur tous vos ordinateurs. Et « renomme cet onglet Budget » suffit.',
       },
       {
         icon: 'scale', art: 'defmodel', tint: '#6d3df5', size: 'half',
@@ -42,16 +42,16 @@ export const HIGHLIGHTS = [
         text: 'Elle reste en haut du fil pendant que la conversation continue, avec l’avancement de ses cases à cocher. Un clic y mène, un autre vous ramène où vous en étiez.',
       },
       {
+        icon: 'plug', art: 'access', tint: '#6d3df5',
+        title: 'L’accès qui manque, proposé',
+        text: 'Un site à consulter avec votre session, un outil à activer : elle vous le propose dans le chat, avec la raison. Vous autorisez ou refusez, et chaque clic reste à valider.',
+        setting: { path: 'experimental.proposeAccess', experimental: true },
+        settings: 'perso/exp-propose-access',
+      },
+      {
         icon: 'refresh', art: 'reload', tint: '#0f9d76',
         title: 'Recharger sans rien perdre',
         text: 'Conversations, to-do, tableau de bord se rouvrent au même endroit, et une réponse en cours est gardée.',
-      },
-      {
-        icon: 'pages', art: 'launch', tint: '#d6336c',
-        title: 'Vos apps sur l’accueil',
-        text: 'Une application locale gagne son raccourci à côté de la to-do et du tableau de bord.',
-        setting: { path: 'experimental.apps', experimental: true },
-        settings: 'services/exp-apps',
       },
     ],
   },
