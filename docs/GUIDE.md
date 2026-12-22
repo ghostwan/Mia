@@ -242,6 +242,10 @@ modèle, tâches de fond comprises. Elle s'ouvre par **Voir ma consommation** (R
   avec un agent local ce qu'il ajoute lui-même (consignes, connecteurs). Répartition estimée d'après la taille des textes.
 - **Pour réduire** : au plus trois pistes, du plus gros enjeu au plus petit (services ou connecteurs à couper, conversation à
   compacter, modèle plus léger pour une fonction, tâches de fond à espacer, modèle Copilot à fort multiplicateur).
+Les tokens affichés sont l'**entrée et la sortie réunies, cache compris**, pour les seuls échanges passés par Mia ; la page
+rappelle depuis quel jour elle compte. Une CLI interrogée sur sa propre consommation additionne aussi vos sessions lancées
+ailleurs (terminal, éditeur). Avec un agent local, Mia compte des **demandes** : l'agent peut appeler plusieurs fois le modèle
+pour une seule. Avec une API, elle compte chaque **appel au modèle**.
 Le total est celui que rapporte le fournisseur ; s'il ne donne rien, il est estimé et la page le dit. Avec la CLI Copilot,
 les **requêtes premium** (ce que Copilot facture) sont comptées aussi, d'après le multiplicateur du modèle. Seuls des
 nombres sont gardés (36 mois), jamais le contenu des échanges. L'historique commence à l'installation de cette version ; la

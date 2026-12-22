@@ -41,6 +41,8 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
     await page.waitForSelector('#by-use li b');
     check('échange compté, tours d’outils compris (page ouverte mise à jour) :', /Tokens81,1 k/.test(await text(page, '#tiles')) && /Appels au modèle2/.test(await text(page, '#tiles')) && /Relus en cache37 %/.test(await text(page, '#tiles')));
     check('imputé au chat, au modèle et à la conversation :', /Chat81,1 k · 100 %/.test(await text(page, '#by-use')) && /mock — Compatible OpenAI/.test(await text(page, '#by-model')) && /Quand arrive le tramway/.test(await text(page, '#by-conv')));
+    const today = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+    check('ce qui est compté, et depuis quand :', (await text(page, '#counted')).includes('entrée + sortie, cache compris') && (await text(page, '#counted')).includes(`depuis le ${today}`));
     check('composition : consignes, outils de Mia, résultats :', /Consignes et mémoire/.test(await text(page, '#by-part')) && /Outils de Mia proposés/.test(await text(page, '#by-part')) && /Résultats d'outils/.test(await text(page, '#by-part')));
     await panel.click('#ctx-meter');
     await panel.waitForSelector('#ctx-pop button:text("Historique")');
@@ -69,7 +71,7 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
       }
       await chrome.storage.local.set(Object.fromEntries(Object.values(items).map((x) => [`tokenUsage-${x.month}`, x])));
       const [m] = Object.keys(items);
-      await chrome.storage.local.set({ tokenUsageOthers: [{ id: `${m}-autre`, month: m, device: 'autre', updatedAt: 1, rows: { '01|routine|claude|sonnet': { n: 4, in: 90000, out: 2000, agent: 90000 } }, convs: {} }] });
+      await chrome.storage.local.set({ tokenUsageOthers: [{ id: `${m}-autre`, month: m, device: 'autre', updatedAt: 1, rows: { '01|routine|claude|sonnet': { n: 4, in: 90000, out: 2000, agent: 90000 }, '01|translate|anthropic|sonnet': { n: 2, in: 3000, out: 300 } }, convs: {} }] });
     });
     await page.waitForFunction(() => document.querySelectorAll('#legend span').length === 6);
     check('jour : 30 colonnes :', (await page.$$('.plot button')).length === 30 && /30 derniers jours/.test(await text(page, '#period')));
@@ -83,12 +85,14 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
     }
     await page.click('#units button:text("Mois")');
     check('mois : 12 colonnes :', (await page.$$('.plot button')).length === 12 && /12 derniers mois/.test(await text(page, '#period')));
+    check('API et agent local mêlés : « Demandes et appels » :', /Demandes et appels/.test(await text(page, '#tiles')) && /Tokens en moyenne/.test(await text(page, '#tiles')));
     const before = await text(page, '#tiles');
     await page.click('.plot button:nth-last-of-type(2)');
     check('clic sur une colonne : le détail porte sur ce mois :', (await text(page, '#tiles')) !== before && /\d{4}/.test(await text(page, '#period')) && (await page.isVisible('#whole')));
     await page.hover('.plot button:nth-last-of-type(3)');
     check('survol : détail par famille :', await page.isVisible('#tip') && /Comptes rendus/.test(await text(page, '#tip')) && /au total/.test(await text(page, '#tip')));
     await page.screenshot({ path: shot('usage-page-mois.png') });
+    check('agent local seul : des demandes :', /Demandes\d/.test(await text(page, '#tiles')) && /Tokens par demande/.test(await text(page, '#tiles')));
     await page.click('#whole');
     check('retour à toute la période :', (await text(page, '#tiles')) === before);
     await page.click('#units button:text("Trimestre")');

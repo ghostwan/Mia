@@ -2,7 +2,7 @@
 // Une colonne du graphique se choisit d'un clic : tout ce qui est dessous porte alors sur cette période.
 import { getSettings, getConversations } from '../lib/storage.js';
 import { icon } from '../sidepanel/icons.js';
-import { readUsage, periods, flatten, total, tokensOf, groupBy, savings, UNITS, FAMILIES, PARTS, useLabel, engineLabel } from '../lib/tokenlog.js';
+import { readUsage, periods, flatten, total, tokensOf, groupBy, savings, firstDay, isAgent, UNITS, FAMILIES, PARTS, useLabel, engineLabel } from '../lib/tokenlog.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c != null && c !== '')); return n; };
@@ -17,6 +17,13 @@ const short = (n) => {
   const [x, unit] = v < 999500 ? [v / 1000, 'k'] : [v / 1e6, 'M'];
   return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: x < 100 ? 1 : 0 }).format(x)} ${unit}`;
 };
+/** Ce que compte `n` : des demandes (agent local), des appels au modèle (API), ou les deux. */
+function unitOf(rows) {
+  const agent = rows.some((r) => isAgent(r.engine));
+  if (agent && rows.some((r) => !isAgent(r.engine))) return { title: 'Demandes et appels', one: 'demande ou appel', many: 'demandes et appels' };
+  return agent ? { title: 'Demandes', one: 'demande', many: 'demandes' } : { title: 'Appels au modèle', one: 'appel', many: 'appels' };
+}
+const longDay = (iso) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${iso}T12:00`));
 const pct = (r) => (r > 0 && r < 0.01 ? '< 1 %' : `${Math.round(r * 100)} %`);
 const openSettings = (where) => chrome.tabs.create({ url: chrome.runtime.getURL(`options/options.html#${where}`) });
 const openConv = (id) => chrome.tabs.create({ url: chrome.runtime.getURL(`sidepanel/sidepanel.html?conv=${encodeURIComponent(id)}`) });
@@ -155,20 +162,22 @@ function render() {
   const all = total(sel.rows);
   const sum = tokensOf(all) || 1;
   $('period').textContent = state.picked ? list.find((p) => p.key === state.picked).long : { day: `${n} derniers jours`, month: `${n} derniers mois`, quarter: `${n} derniers trimestres` }[state.unit];
+  const unit = unitOf(sel.rows);
   const tile = (label, value, title = '') => el('div', { className: 'tile', title }, el('span', { textContent: label }), el('b', { textContent: value }));
   $('tiles').replaceChildren(
     tile('Tokens', short(tokensOf(all)), `Lus : ${short(all.in)} · écrits : ${short(all.out)}`),
-    tile('Appels au modèle', nb.format(all.n || 0), 'Avec un agent local (Copilot CLI, Claude Code), une demande compte pour un appel.'),
-    tile('Tokens par appel', short(tokensOf(all) / (all.n || 1))),
+    tile(unit.title, nb.format(all.n || 0), 'Avec un agent local (Copilot CLI, Claude Code), une demande compte pour un, même si l’agent appelle plusieurs fois le modèle. Avec une API, chaque appel au modèle est compté.'),
+    tile(unit.one === 'demande ou appel' ? 'Tokens en moyenne' : `Tokens par ${unit.one}`, short(tokensOf(all) / (all.n || 1))),
     tile('Écrits par le modèle', short(all.out), all.think ? `Dont ${short(all.think)} de réflexion` : ''),
     ...(all.hit ? [tile('Relus en cache', pct(all.hit / (all.in || 1)), 'Part de ce que le modèle lit déjà vue peu avant : facturée bien moins cher par la plupart des fournisseurs.')] : []),
     ...(all.prem ? [tile('Requêtes premium', nb.format(all.prem), 'D’après le multiplicateur de chaque modèle annoncé par la CLI Copilot.')] : []));
+  $('counted').textContent = `Tokens : entrée + sortie, cache compris. Échanges passés par Mia seulement, comptés depuis le ${longDay(firstDay(items))}.`;
   $('estimated').hidden = !all.est;
   $('estimated').textContent = all.est === all.n ? 'Chiffres estimés d’après la taille des textes : le fournisseur ne donne pas sa consommation.'
-    : `${pct((all.est || 0) / all.n)} des appels sont estimés d’après la taille des textes : le fournisseur n’a pas donné leur consommation.`;
+    : `${pct((all.est || 0) / all.n)} des ${unit.many} sont estimés d’après la taille des textes : le fournisseur n’a pas donné leur consommation.`;
   drawTips(sel);
 
-  const detail = (c) => `${nb.format(c.n || 0)} appel${c.n > 1 ? 's' : ''} · lus : ${short(c.in)} · écrits : ${short(c.out)}`;
+  const detail = (c, u = unit) => `${nb.format(c.n || 0)} ${c.n > 1 ? u.many : u.one} · lus : ${short(c.in)} · écrits : ${short(c.out)}`;
   const top = (groups, max) => (groups.length <= max ? groups : [...groups.slice(0, max - 1), { key: null, cell: total(groups.slice(max - 1)) }]);
   const familyOfUse = new Map(sel.rows.map((r) => [r.use, r.family]));
   bars('by-use', top(groupBy(sel.rows, (r) => r.use), 8).map((g) => ({ name: g.key === null ? 'Le reste' : useLabel(g.key), value: tokensOf(g.cell), share: tokensOf(g.cell) / sum, detail: detail(g.cell), fill: `var(--f-${familyOfUse.get(g.key) || 'other'})` })));
@@ -176,7 +185,7 @@ function render() {
   bars('by-part', Object.entries(PARTS).filter(([k]) => all[k]).map(([k, name]) => ({ name, value: all[k], share: all[k] / read })).sort((a, b) => b.value - a.value));
   bars('by-model', top(groupBy(sel.rows, (r) => `${r.engine}|${r.model}`), 6).map((g) => {
     const [engine, model] = (g.key || '').split('|');
-    return { name: g.key === null ? 'Les autres' : `${model || 'Modèle par défaut'} — ${engineLabel(engine)}`, value: tokensOf(g.cell), share: tokensOf(g.cell) / sum, detail: detail(g.cell) + (g.cell.prem ? ` · ${nb.format(g.cell.prem)} requêtes premium` : '') };
+    return { name: g.key === null ? 'Les autres' : `${model || 'Modèle par défaut'} — ${engineLabel(engine)}`, value: tokensOf(g.cell), share: tokensOf(g.cell) / sum, detail: detail(g.cell, g.key === null ? unit : unitOf([{ engine }])) + (g.cell.prem ? ` · ${nb.format(g.cell.prem)} requêtes premium` : '') };
   }));
   bars('by-conv', groupBy(sel.convs, (r) => r.conv).slice(0, 6).map((g) => ({ name: titleOf(g.key), value: tokensOf(g.cell), share: tokensOf(g.cell) / sum, detail: detail(g.cell), open: titles.has(g.key) ? () => openConv(g.key) : null })));
 }
