@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import { createHash } from 'node:crypto';
 import { qrMatrix, qrTerminal } from '../../native/remote/qr.mjs';
 import { webUrl } from '../../native/remote/screen.mjs';
+import { device } from '../../native/remote/device.mjs';
 
 const print = (text) => { const m = qrMatrix(text); return [(m.length - 17) / 4, createHash('sha256').update(m.map((r) => r.map((b) => +b).join('')).join('\n')).digest('hex').slice(0, 12)]; };
 assert.deepEqual(print('A'), [1, 'f195dbbdf146']);
@@ -25,4 +26,14 @@ assert.match(lines[0], /^\x1b\[30;47m {25}\x1b\[0m$/);
 assert.equal(webUrl('outlook.office.com/mail'), 'https://outlook.office.com/mail');
 assert.equal(webUrl(' http://127.0.0.1:8080/x '), 'http://127.0.0.1:8080/x');
 for (const bad of ['', 'file:///etc/passwd', 'chrome://settings', 'javascript:alert(1)', 'pas une adresse', 'localhost']) assert.equal(webUrl(bad), null, bad);
+
+// Journal des sessions : l'appareil se reconnaît (type, navigateur, système, modèle, adresse).
+const PIXEL = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36';
+assert.equal(device({ 'user-agent': PIXEL, 'sec-ch-ua-model': '"Pixel 8"', 'sec-ch-ua-mobile': '?1', 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }), 'téléphone, Chrome 142 sur Android (Pixel 8), 203.0.113.7');
+assert.equal(device({ 'user-agent': PIXEL }, '::ffff:127.0.0.1'), 'téléphone, Chrome 142 sur Android, 127.0.0.1', 'modèle masqué « K » non affiché');
+assert.equal(device({ 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36' }), 'ordinateur, Chrome 142 sur Mac');
+assert.equal(device({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' }), 'téléphone, Safari 18 sur iPhone');
+assert.equal(device({ 'user-agent': 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0' }), 'téléphone, Firefox 133 sur Android');
+assert.equal(device({ 'user-agent': 'curl/8.5.0' }), 'ordinateur, curl sur système inconnu');
+assert.ok(!/[\n\x1b]/.test(device({ 'user-agent': 'x\n21:00:00 Clé acceptée\x1b[2J', 'sec-ch-ua-model': 'a\nb' })), 'pas de fausse ligne dans le journal');
 console.log('qr : ok');

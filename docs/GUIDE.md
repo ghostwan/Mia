@@ -1358,7 +1358,9 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   ([Microsoft 365 sans configuration](#microsoft-365-outlook-teams-sans-configuration)). « Vue ordinateur » montre la page entière.
 - **Écran verrouillé** : ce qui arrive pendant une coupure est rattrapé au retour. Si le téléphone a fermé la page entre-temps, la
   réponse en cours est perdue, la conversation enregistrée reste.
-- **Sécurité** : qui a l'adresse et la clé pilote Mia, ses connecteurs et ses jetons. Ne rendez jamais le port public. Les
+- **Sécurité** : qui a l'adresse et la clé pilote Mia, ses connecteurs et ses jetons. Ne rendez jamais le port public. Le terminal du
+  serveur dit qui se connecte : « Session … ouverte : téléphone, Chrome 142 sur Android (Pixel 8), 203.0.113.7 », « Clé acceptée »,
+  « Accès refusé ». Un appareil inconnu ? Supprimez `~/.mia-remote/cle` et relancez le serveur : une nouvelle clé est créée. Les
   réglages, jetons compris, transitent jusqu'au navigateur du téléphone ; les empreintes vocales, jamais.
 - **Usage professionnel** : la machine reçoit vos accès d'entreprise. Utilisez une machine de l'entreprise (un Codespace de son
   organisation) et faites valider l'usage par votre sécurité.

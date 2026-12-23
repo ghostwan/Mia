@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createScreens } from './screen.mjs';
 import { qrTerminal } from './qr.mjs';
+import { device } from './device.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXT = realpathSync(path.resolve(HERE, '..', '..'));
@@ -235,17 +236,21 @@ function dropClient(c, reset) {
   c.res?.end();
   evaluate(`globalThis.__miaBridge?.drop(${JSON.stringify(c.id)})`).catch(() => {});
 }
-function newClient(id) {
+const deviceOf = (req) => device(req.headers, req.socket?.remoteAddress);
+/** Page de Mia d'où vient la requête (« sidepanel », « options »…). */
+const pageOf = (req) => { try { return new URL(req.headers.referer).pathname.split('/').filter(Boolean).pop()?.replace(/\.html$/, '') || 'accueil'; } catch { return 'page inconnue'; } };
+
+function newClient(id, req) {
   const c = { id, seq: 0, buffer: [], bytes: 0, res: null, lastBatch: 0, seen: Date.now() };
   clients.set(id, c);
-  log(`Téléphone ${id.slice(0, 8)} connecté.`);
+  log(`Session ${id.slice(0, 8)} ouverte (${pageOf(req)}) : ${deviceOf(req)}`);
   return c;
 }
 const ack = (c, a) => { while (c.buffer.length && c.buffer[0].id <= a) c.bytes -= c.buffer.shift().data.length; };
 setInterval(() => {
   for (const c of clients.values()) {
     if (c.res) c.res.write(': .\n\n'); // garde la connexion ouverte à travers les relais
-    else if (Date.now() - c.seen > GONE_AFTER) { log(`Téléphone ${c.id.slice(0, 8)} parti.`); dropClient(c); }
+    else if (Date.now() - c.seen > GONE_AFTER) { log(`Session ${c.id.slice(0, 8)} fermée (sans nouvelle depuis une heure).`); dropClient(c); }
   }
 }, 20000).unref();
 
@@ -271,7 +276,8 @@ const PAGE_CSP = "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'";
 const shimSource = () => `window.__MIA_REMOTE=${JSON.stringify({ id: ID, tabId: bridge.tabId, manifest }).replace(/</g, '\\u003c')};\n${readFileSync(path.join(HERE, 'shim.js'), 'utf8')}`;
 
 function send(res, code, body, headers = {}) {
-  res.writeHead(code, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
+  // Accept-CH : Chrome donne alors le modèle du téléphone, pour le journal des sessions.
+  res.writeHead(code, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'accept-ch': 'Sec-CH-UA-Model', ...headers });
   res.end(body);
 }
 function sendText(req, res, type, text, headers = {}) {
@@ -285,6 +291,15 @@ function readBody(req, max = 100 * 1024 * 1024) {
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
+}
+// Accès refusés : une ligne par appareil et par minute, pas une par fichier demandé.
+const refusals = new Map();
+function refused(req, why) {
+  const who = deviceOf(req); const now = Date.now();
+  if (now - (refusals.get(who) || 0) < 60000) return;
+  if (refusals.size > 500) refusals.clear();
+  refusals.set(who, now);
+  log(`Accès refusé (${why}) : ${who}`);
 }
 const cookieOf = (req) => /(?:^|;\s*)mia_remote=([^;]+)/.exec(req.headers.cookie || '')?.[1];
 
@@ -319,7 +334,7 @@ function events(req, res, url) {
   res.write('retry: 1000\n\n');
   // Reprise impossible (serveur redémarré, événements déjà libérés) : le téléphone recharge la page.
   if ((!c && last) || (c && last && c.buffer.length && c.buffer[0].id > last + 1) || (c && last > c.seq)) { res.write('event: reset\ndata: {}\n\n'); return res.end(); }
-  c ||= newClient(id);
+  c ||= newClient(id, req);
   c.res?.end();
   c.res = res;
   c.seen = Date.now();
@@ -333,7 +348,7 @@ async function ops(req, res) {
   let batch;
   try { batch = JSON.parse(await readBody(req)); } catch { return send(res, 400, 'Requête illisible'); }
   // Le premier lot d'une page peut devancer l'ouverture de son flux d'événements.
-  const c = clients.get(batch.c) || (batch.n === 1 && /^[\w-]{8,80}$/.test(batch.c || '') ? newClient(batch.c) : null);
+  const c = clients.get(batch.c) || (batch.n === 1 && /^[\w-]{8,80}$/.test(batch.c || '') ? newClient(batch.c, req) : null);
   if (!c) return send(res, 410, 'Téléphone inconnu');
   c.seen = Date.now();
   ack(c, Number(batch.a) || 0);
@@ -356,11 +371,12 @@ const server = createServer(async (req, res) => {
     const secure = req.headers['x-forwarded-proto'] === 'https';
     // Première visite avec la clé : elle passe dans un cookie et quitte l'adresse.
     if (url.searchParams.has('k')) {
-      if (!sameKey(url.searchParams.get('k'))) return send(res, 401, 'Clé refusée.', { 'content-type': 'text/plain; charset=utf-8' });
+      if (!sameKey(url.searchParams.get('k'))) { refused(req, 'clé fausse'); return send(res, 401, 'Clé refusée.', { 'content-type': 'text/plain; charset=utf-8' }); }
+      log(`Clé acceptée : ${deviceOf(req)}`);
       url.searchParams.delete('k');
       return send(res, 302, null, { location: (url.pathname === '/' ? '/sidepanel/sidepanel.html' : url.pathname) + url.search, 'set-cookie': `mia_remote=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? '; Secure' : ''}` });
     }
-    if (!sameKey(cookieOf(req))) return send(res, 401, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mia</title><body style="font:16px system-ui;margin:2rem"><h1>Mia à distance</h1><p>Ouvrez l\'adresse complète affichée au démarrage du serveur (elle se termine par <code>?k=…</code>), ou collez ici la clé (<code>cat ~/.mia-remote/cle</code> sur la machine) :</p><form><input name="k" type="password" autocomplete="off" aria-label="Clé" placeholder="Clé" style="font:inherit;padding:.5rem;width:16rem;max-width:100%"> <button style="font:inherit;padding:.5rem 1rem">Ouvrir</button></form>', { 'content-type': 'text/html; charset=utf-8' });
+    if (!sameKey(cookieOf(req))) { refused(req, 'sans clé'); return send(res, 401, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mia</title><body style="font:16px system-ui;margin:2rem"><h1>Mia à distance</h1><p>Ouvrez l\'adresse complète affichée au démarrage du serveur (elle se termine par <code>?k=…</code>), ou collez ici la clé (<code>cat ~/.mia-remote/cle</code> sur la machine) :</p><form><input name="k" type="password" autocomplete="off" aria-label="Clé" placeholder="Clé" style="font:inherit;padding:.5rem;width:16rem;max-width:100%"> <button style="font:inherit;padding:.5rem 1rem">Ouvrir</button></form>', { 'content-type': 'text/html; charset=utf-8' }); }
     // Une autre page web ne peut pas piloter Mia : elle ne peut pas poser cet en-tête (ni lire le cookie).
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       if (req.headers['x-mia-remote'] !== '1') return send(res, 403, 'Requête refusée');
@@ -385,6 +401,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/__mia/screen/tabs') return send(res, 200, JSON.stringify(await screens.list()), { 'content-type': TYPES.json });
     if (url.pathname === '/__mia/screen/watch') {
       const n = (k, d) => Math.max(1, Number(url.searchParams.get(k)) || d);
+      log(`Onglet distant affiché : ${deviceOf(req)}`);
       return await screens.watch(req, res, { id: url.searchParams.get('t'), width: Math.min(n('w', 400), 2000), height: Math.min(n('h', 700), 3000), scale: n('s', 1), desktop: url.searchParams.get('d') === '1' });
     }
     if (url.pathname.startsWith('/_favicon/')) {
