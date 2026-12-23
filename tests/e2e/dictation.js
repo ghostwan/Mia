@@ -2,7 +2,7 @@
 // s'insère dans la saisie, sans être envoyé.
 const { chromium } = require('playwright');
 const fs = require('fs'); const path = require('path');
-const { EXT, ID, FIX, tmp, shot } = require('../lib');
+const { EXT, ID, FIX, tmp, shot, verify } = require('../lib');
 
 (async () => {
   const profile = tmp('dictation');
@@ -20,21 +20,21 @@ const { EXT, ID, FIX, tmp, shot } = require('../lib');
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
   await page.waitForSelector('#btn-dictate');
-  console.log('1. bouton micro visible par défaut', await page.isVisible('#btn-dictate'));
+  verify('1. bouton micro visible par défaut', await page.isVisible('#btn-dictate'));
   await page.fill('#input', 'Note :');
   // Survol du micro : le moteur se prépare avant le clic.
   await page.hover('#btn-dictate');
   for (let i = 0; i < 30 && !launchCount(); i++) await page.waitForTimeout(100);
-  console.log('1b. survol : moteur lancé à l\'avance', launchCount() === 1);
+  verify('1b. survol : moteur lancé à l\'avance', launchCount() === 1);
   await page.click('#btn-dictate');
   await page.waitForSelector('#btn-dictate.on');
-  console.log('2. à l\'écoute', (await page.getAttribute('#input', 'placeholder')).includes('écoute'));
+  verify('2. à l\'écoute', (await page.getAttribute('#input', 'placeholder')).includes('écoute'));
   await page.waitForFunction(() => new Set([...document.querySelectorAll('#dictate-wave i')].map((b) => b.style.height)).size > 2, null, { timeout: 15000 }).catch(() => {});
   const heights = await page.$$eval('#dictate-wave i', (b) => b.map((x) => parseInt(x.style.height) || 3));
-  console.log('2b. vaguelette : visible et animée par le son', await page.isVisible('#dictate-wave'), new Set(heights).size > 2, heights.join(' '));
-  console.log('2c. barre d\'outils sans débordement', await page.$eval('.toolbar', (t) => t.scrollWidth <= t.clientWidth + 1));
+  verify('2b. vaguelette : visible et animée par le son', await page.isVisible('#dictate-wave'), new Set(heights).size > 2, `(${heights.join(' ')})`);
+  verify('2c. barre d\'outils sans débordement', await page.$eval('.toolbar', (t) => t.scrollWidth <= t.clientWidth + 1));
   await page.waitForFunction(() => /Parole/.test(document.getElementById('input').value), null, { timeout: 30000 });
-  console.log('3. texte inséré pendant la dictée', /^Note : Parole \d+\./.test(await page.inputValue('#input')));
+  verify('3. texte inséré pendant la dictée', /^Note : Parole \d+\./.test(await page.inputValue('#input')));
   await page.screenshot({ path: shot('dictation-380.png') });
   await page.setViewportSize({ width: 470, height: 700 }); await page.screenshot({ path: shot('dictation-470.png') });
   await page.click('#btn-dictate');
@@ -43,9 +43,9 @@ const { EXT, ID, FIX, tmp, shot } = require('../lib');
   await page.click('#btn-dictate'); await page.waitForSelector('#btn-dictate.on');
   await page.waitForTimeout(500);
   await page.click('#btn-dictate'); await page.waitForSelector('#btn-dictate:not(.on):not(.busy)', { timeout: 30000 });
-  console.log('5. deuxième dictée : moteur réutilisé', launchCount() === 1);
-  console.log('4b. vaguelette masquée à l\'arrêt', await page.isHidden('#dictate-wave'));
-  console.log('4. arrêtée, rien envoyé', !(await page.locator('.msg.user').count()), '| saisie:', JSON.stringify(await page.inputValue('#input')));
-  console.log('ERRORS:', errors);
+  verify('5. deuxième dictée : moteur réutilisé', launchCount() === 1);
+  verify('4b. vaguelette masquée à l\'arrêt', await page.isHidden('#dictate-wave'));
+  verify('4. arrêtée, rien envoyé', !(await page.locator('.msg.user').count()), '| texte dicté gardé dans la saisie', /^Note : Parole \d+\./.test(await page.inputValue('#input')));
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); process.exit(0);
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

@@ -48,7 +48,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     await rec.click('#opt-ask');
     const off = await rec.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.experimental?.meetingAsk === false).then(() => true, () => false);
     await rec.click('#opt-deferred');
-    const greyed = await rec.$eval('#opt-ask', (i) => i.disabled);
+    const greyed = await rec.waitForFunction(() => document.getElementById('opt-ask').disabled).then(() => true, () => false);
     await rec.click('#opt-deferred'); await rec.click('#opt-ask');
     const on = await rec.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.experimental?.meetingAsk === true).then(() => true, () => false);
     check('option à l\'enregistreur (décochée, grisée en différé, recochée)', off && greyed && on);

@@ -1,7 +1,7 @@
 // Publication automatique du compte rendu, retirée : un ancien réglage ou une ancienne demande n'accorde plus rien, le
 // brouillon attend toujours « Oui, publier ».
 const { chromium } = require('playwright');
-const { EXT, ID, tmp } = require('../lib');
+const { EXT, ID, tmp, verify } = require('../lib');
 const http = require('http');
 const requests = [];
 const draft = `Compte rendu de la réunion.\n${'Décision importante prise pendant la réunion. '.repeat(20)}`;
@@ -37,7 +37,7 @@ const server = http.createServer((req, res) => {
   // Réglages : l'ancien choix s'affiche « Me demander ».
   const o = await ctx.newPage(); await o.goto(`chrome-extension://${ID}/options/options.html#transcription`);
   await o.waitForFunction(() => document.getElementById('publish-after').value);
-  console.log('ancien réglage « auto » : on demande', (await o.inputValue('#publish-after')) === 'ask', '| choix retiré', !(await o.$('#publish-after option[value="auto"]')));
+  verify('ancien réglage « auto » : on demande', (await o.inputValue('#publish-after')) === 'ask', '| choix retiré', !(await o.$('#publish-after option[value="auto"]')));
   await o.close();
 
   // Demande laissée en attente par une ancienne version : le brouillon attend l'accord de l'utilisateur.
@@ -45,10 +45,10 @@ const server = http.createServer((req, res) => {
     newConv: { id: 'conv-auto', title: 'Réunion : Rétro' }, text: 'Rédige et publie le compte rendu.', attachments: [{ kind: 'text', name: 'Transcription – Rétro.txt', text: 'On décide X.' }] } }), wid);
   await panel.waitForSelector('.cr-validate', { timeout: 25000 });
   await panel.waitForTimeout(500);
-  console.log('brouillon : carte « Oui, publier », rien envoyé d\'office', requests.length === 1);
+  verify('brouillon : carte « Oui, publier », rien envoyé d\'office', requests.length === 1);
   await panel.click('.cr-validate .primary');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live)').length >= 2, null, { timeout: 25000 });
-  console.log('après accord : publication demandée', requests.length === 2);
-  console.log('erreurs de page:', errors.length ? errors : 'aucune');
+  verify('après accord : publication demandée', requests.length === 2);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

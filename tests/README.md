@@ -39,12 +39,14 @@ dans l'ordre où les fichiers se terminent, puis la liste des échecs.
 
 ## Lire un résultat
 
-Les scénarios de bout en bout **affichent leurs vérifications** (« lien de contexte : … », « tâche faite :
-true »…) plutôt que d'utiliser des assertions. `run.js` ne signale donc que les plantages et les
-« ECHEC ». **Lancez avec `VERBOSE=1` et relisez les lignes** : un `false` n'est pas forcément une erreur
-(beaucoup de contrôles vérifient qu'une donnée privée n'a **pas** fuité, qu'une option désactivée ne fait
-**rien**), mais un `false` là où le libellé attend un succès en est une. Transformer ces affichages en
-assertions est une amélioration utile.
+Un nouveau test vérifie avec `verify` de `lib.js`, qui s'écrit comme `console.log` et fait échouer le test si une condition
+n'est pas remplie : `verify('réunion supprimée', liste.length === 1, '| trace gardée', id in tombstones)`. Un texte ou un nombre
+n'est qu'affiché : comparer la valeur attendue. Un contrôle négatif s'écrit à l'endroit (`!fuite`, pas `fuite`).
+
+L'enregistreur, les comptes rendus, les réglages des personnes et la synchronisation sont entièrement vérifiés ainsi (ou par
+`check` / `assert`). D'autres scénarios **affichent encore leurs vérifications** avec `console.log` : `run.js` n'y voit que
+les plantages et les « ECHEC ». Les lancer avec `VERBOSE=1` et relire les lignes : un `false` là où le libellé attend un
+succès est une erreur. Les convertir au passage, en regardant aussi les valeurs affichées que rien ne compare.
 
 Derrière un proxy HTTPS (variable `HTTPS_PROXY`), Chromium y envoie aussi les domaines redirigés par
 `--host-resolver-rules` vers les faux serveurs locaux : ces tests doivent lancer Chromium avec

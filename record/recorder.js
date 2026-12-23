@@ -1449,7 +1449,11 @@ const paintAsk = () => {
   $('opt-ask').disabled = !!state.settings.deferred;
   $('opt-ask-row').classList.toggle('off', !!state.settings.deferred);
 };
-$('opt-ask').addEventListener('change', async (e) => { state.mia = await saveMiaSettings({ experimental: { meetingAsk: e.target.checked } }); });
+$('opt-ask').addEventListener('change', async (e) => {
+  // Pris en compte tout de suite : un réaffichage pendant l'enregistrement du réglage ne remet pas l'ancienne valeur.
+  state.mia = { ...state.mia, experimental: { ...state.mia?.experimental, meetingAsk: e.target.checked } };
+  state.mia = await saveMiaSettings({ experimental: { meetingAsk: e.target.checked } });
+});
 $('opt-deferred').addEventListener('change', () => setTimeout(paintAsk));
 for (const [id, key] of FIELDS) $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.type === 'number' ? Math.max(0, Number(e.target.value) || 0) : e.target.value }));
 

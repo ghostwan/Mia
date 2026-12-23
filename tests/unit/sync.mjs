@@ -1,3 +1,6 @@
+import lib from '../lib.js';
+
+const { verify } = lib;
 globalThis.chrome = { identity: { getRedirectURL: () => '' }, storage: { local: {} } };
 const { mergeState } = await import('../../lib/sync.js');
 const arc = { provider: 'copilot', userName: 'Erwan', sync: {}, services: { jira: { baseUrl: 'https://jira' }, gitlab: { token: '' } } };
@@ -5,19 +8,18 @@ const chromeNew = { provider: 'copilot', userName: '', sync: {}, services: { jir
 const remote = { settings: arc, memories: [{ id: 'a', text: 'A' }], stamps: { settings: 1000, memories: 1000 } };
 const local = { settings: chromeNew, memories: [{ id: 'b', text: 'B' }], syncStamps: { settings: 5000 } }; // saisi après
 let m = mergeState(local, remote, 9000, { first: true });
-console.log('1. nouvel ordinateur : reçoit les réglages:', m.local.settings.services.jira.baseUrl === 'https://jira', m.local.settings.userName === 'Erwan', '| garde son identifiant et son jeton:', m.local.settings.sync.googleClientId, m.local.settings.services.gitlab.token, '| distant intact:', m.remote.settings.services.jira.baseUrl, '| mémoire réunie:', m.local.memories.map((x) => x.id).join(), m.remote.stamps.memories);
+verify('1. nouvel ordinateur : reçoit les réglages:', m.local.settings.services.jira.baseUrl === 'https://jira', m.local.settings.userName === 'Erwan', '| garde son jeton:', m.local.settings.services.gitlab.token === 'local-tok', '| distant intact:', m.remote.settings.services.jira.baseUrl === 'https://jira', '| mémoire réunie:', m.local.memories.map((x) => x.id).join() === 'a,b', m.remote.stamps.memories === 9000);
 m = mergeState(local, remote, 9000);
-console.log('2. ordinateur déjà synchronisé, modification locale plus récente → locale gagne:', m.remote.settings.services.jira.baseUrl === '' && !m.local.settings);
+verify('2. ordinateur déjà synchronisé, modification locale plus récente → locale gagne:', m.remote.settings.services.jira.baseUrl === '' && !m.local.settings);
 m = mergeState(local, {}, 9000, { first: true });
-console.log('3. premier ordinateur, distant vide → envoie les siens:', m.remote.settings.userName === '', '| jeton retiré:', m.remote.settings.services.gitlab.token === '');
+verify('3. premier ordinateur, distant vide → envoie les siens:', m.remote.settings.userName === '', '| jeton retiré:', m.remote.settings.services.gitlab.token === '');
 // Combinaisons modèle + langue (1.26) : un appareil plus ancien, qui n'en a pas, ne les efface pas ici.
 const combos = [{ id: 'nemo-canary-1b-v2|fr', name: 'Français imposé', model: 'nemo-canary-1b-v2', language: 'fr' }];
 const withCombos = { ...chromeNew, transcription: { model: 'nemo-canary-1b-v2', language: 'fr', combos, comboId: combos[0].id } };
 const older = { settings: { ...arc, transcription: { model: 'nemo-canary-1b-v2', language: 'fr', deferred: true } }, stamps: { settings: 9000 } };
 m = mergeState({ settings: withCombos, syncStamps: { settings: 1000 } }, older, 9500);
 const t = m.local.settings.transcription;
-console.log('4. appareil sans combinaisons : celles d\'ici gardées:', t.combos.length === 1 && t.comboId === combos[0].id, '| autres réglages reçus:', t.deferred === true);
-if (!(t.combos.length === 1 && t.deferred === true)) process.exitCode = 1;
+verify('4. appareil sans combinaisons : celles d\'ici gardées:', t.combos.length === 1 && t.comboId === combos[0].id, '| autres réglages reçus:', t.deferred === true);
 
 // Destination GitHub privée (1.28) : ce qu'elle reçoit en plus, case par case.
 const { mergeVoices } = await import('../../lib/sync.js');

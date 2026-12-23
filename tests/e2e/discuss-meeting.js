@@ -1,7 +1,7 @@
 // Discuter d'une transcription précise : bouton « Discuter de cette réunion » de l'enregistreur (nouvelle conversation,
 // transcription jointe, rien d'envoyé) et réunions proposées dans le menu @ du panneau.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, todayAgo, withTodayAgo } = require('../lib');
+const { EXT, ID, tmp, shot, todayAgo, withTodayAgo, verify } = require('../lib');
 const http = require('http');
 const requests = [];
 const server = http.createServer((req, res) => {
@@ -49,23 +49,23 @@ const lastUser = () => {
   await rec.bringToFront();
   await rec.click('#meetings .meeting[data-id="m1"]');
   await rec.waitForSelector('#view-publish button.discuss');
-  console.log('bouton « Discuter » présent', !!(await rec.$('#view-publish button.discuss')), '| pas de conversation de CR', !(await rec.$('#view-publish button:has-text("Conversation du compte rendu")')));
+  verify('bouton « Discuter » présent', !!(await rec.$('#view-publish button.discuss')), '| pas de conversation de CR', !(await rec.$('#view-publish button:has-text("Conversation du compte rendu")')));
   for (const w of [380, 470]) {
     await rec.setViewportSize({ width: w, height: 900 });
     await rec.locator('#view').screenshot({ path: shot(`discuss-meeting-${w}.png`) });
-    console.log(`${w} px : pas de débordement`, !(await rec.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)));
+    verify(`${w} px : pas de débordement`, !(await rec.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)));
   }
   await rec.setViewportSize({ width: 1000, height: 900 });
   const sent = requests.length;
   await rec.click('#view-publish button.discuss');
   await panel.waitForFunction(() => [...document.querySelectorAll('#chips .chip .label')].some((x) => x.textContent.startsWith('Transcription – Rétro sprint')));
-  console.log('panneau : transcription jointe, saisie vide, rien envoyé', (await panel.inputValue('#input')) === '' && requests.length === sent && !(await panel.$('.msg.user')));
+  verify('panneau : transcription jointe, saisie vide, rien envoyé', (await panel.inputValue('#input')) === '' && requests.length === sent && !(await panel.$('.msg.user')));
   await panel.fill('#input', 'Quelles décisions ?'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.msg.assistant:not(.live) .actions', { timeout: 20000 });
   const t1 = lastUser();
-  console.log('envoyé : transcription', t1.includes('MARQUEUR_RETRO'), '| corrigée par le lexique', t1.includes('Kubernetes'), '| identifiant', t1.includes('(id m1)'));
+  verify('envoyé : transcription', t1.includes('MARQUEUR_RETRO'), '| corrigée par le lexique', t1.includes('Kubernetes'), '| identifiant', t1.includes('(id m1)'));
   const conv = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.messages?.length));
-  console.log('conversation titrée', JSON.stringify(conv?.title));
+  verify('conversation titrée', conv?.title === 'Réunion : Rétro sprint');
 
   // Deuxième clic : la discussion précédente est rouverte (comme le chat d'un onglet), sans nouvelle transcription jointe.
   await panel.click('#btn-new');
@@ -75,9 +75,9 @@ const lastUser = () => {
   await rec.waitForSelector('#view-publish button.discuss:has-text("Reprendre la discussion")');
   await rec.click('#view-publish button.discuss');
   await panel.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Quelles décisions ?')));
-  console.log('discussion rouverte : même conversation', conv?.id === 'reunion-m1', '| pas de nouvelle pièce jointe', (await panel.$$('#chips .chip')).length === 0);
+  verify('discussion rouverte : même conversation', conv?.id === 'reunion-m1', '| pas de nouvelle pièce jointe', (await panel.$$('#chips .chip')).length === 0);
   const convCount = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.filter((c) => c.id.startsWith('reunion-m1')).length);
-  console.log('une seule conversation pour la réunion', convCount === 1);
+  verify('une seule conversation pour la réunion', convCount === 1);
   await panel.bringToFront();
 
   // Menu @ du panneau : réunions transcrites proposées (pas celle en cours), jointes à l'envoi.
@@ -85,15 +85,15 @@ const lastUser = () => {
   await panel.fill('#input', ''); await panel.type('#input', '@budg');
   await panel.waitForSelector('#popup .item');
   const items = await panel.$$eval('#popup .item', (e) => e.map((x) => x.textContent));
-  console.log('menu @ : réunion proposée', items.some((t) => t.includes('Point budget') && t.includes('Réunion enregistrée')), '| réunion en cours absente', !items.some((t) => t.includes('En cours')));
+  verify('menu @ : réunion proposée', items.some((t) => t.includes('Point budget') && t.includes('Réunion enregistrée')), '| réunion en cours absente', !items.some((t) => t.includes('En cours')));
   await panel.click('#popup .item:has-text("Point budget")');
-  console.log('puce', JSON.stringify(await panel.$$eval('#chips .chip .label', (e) => e.map((x) => x.textContent))));
+  verify('puce de la réunion', JSON.stringify(await panel.$$eval('#chips .chip .label', (e) => e.map((x) => x.textContent))) === '["Réunion « Point budget »"]');
   await panel.type('#input', 'Résume');
   await panel.press('#input', 'Enter');
   await panel.waitForFunction((n) => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === n, 1, { timeout: 20000 });
   const t2 = lastUser();
-  console.log('mention envoyée : transcription', t2.includes('MARQUEUR_BUDGET'), '| identifiant', t2.includes('(id m2)'), '| pas l\'autre réunion', !t2.includes('MARQUEUR_RETRO'));
+  verify('mention envoyée : transcription', t2.includes('MARQUEUR_BUDGET'), '| identifiant', t2.includes('(id m2)'), '| pas l\'autre réunion', !t2.includes('MARQUEUR_RETRO'));
 
-  console.log('erreurs:', errors.length ? errors : 'aucune');
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error(e); process.exit(1); });

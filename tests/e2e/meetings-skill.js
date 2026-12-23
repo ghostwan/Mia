@@ -1,6 +1,6 @@
 // Skill « Mes réunions » : réglages Confluence (page parente, étiquette) → CQL injecté dans la demande.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp } = require('../lib');
+const { EXT, ID, tmp, verify } = require('../lib');
 const http = require('http');
 const requests = [];
 const server = http.createServer((req, res) => {
@@ -34,7 +34,7 @@ const server = http.createServer((req, res) => {
   await opt.press('#confluence-meetings-label', 'Tab');
   await opt.waitForTimeout(600);
   const saved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.services?.confluence);
-  console.log('réglages enregistrés:', saved?.meetings?.endsWith('/123456/Comptes+rendus'), '| étiquette', saved?.meetingsLabel === 'compte-rendu');
+  verify('réglages enregistrés:', saved?.meetings?.endsWith('/123456/Comptes+rendus'), '| étiquette', saved?.meetingsLabel === 'compte-rendu');
 
   // Chat : /reunions envoie le périmètre CQL au modèle.
   const panel = await ctx.newPage(); panel.on('pageerror', (e) => errors.push(e.message));
@@ -42,13 +42,13 @@ const server = http.createServer((req, res) => {
   await panel.waitForSelector('#model option', { state: 'attached' });
   await panel.fill('#input', '/reu');
   await panel.waitForSelector('#popup .item');
-  console.log('skill proposé:', (await panel.$$eval('#popup .item', (e) => e.map((x) => x.textContent))).some((t) => t.includes('/reunions') && /comptes rendus/.test(t)));
+  verify('skill proposé:', (await panel.$$eval('#popup .item', (e) => e.map((x) => x.textContent))).some((t) => t.includes('/reunions') && /comptes rendus/.test(t)));
   await panel.fill('#input', '/reunions Qu’a-t-on décidé sur la recette ?');
   await panel.press('#input', 'Enter');
   await panel.waitForSelector('.msg.assistant:not(.live) .actions');
   const last = requests.at(-1).messages.filter((m) => m.role === 'user').at(-1).content;
   const text = typeof last === 'string' ? last : last.map((p) => p.text || '').join('\n');
-  console.log('périmètre CQL envoyé:', text.includes('type = page AND ancestor = 123456 AND label = "compte-rendu"'), '| question gardée', text.includes('décidé sur la recette'), '| pas de gabarit restant', !text.includes('{{'));
-  console.log('ERRORS:', errors);
+  verify('périmètre CQL envoyé:', text.includes('type = page AND ancestor = 123456 AND label = "compte-rendu"'), '| question gardée', text.includes('décidé sur la recette'), '| pas de gabarit restant', !text.includes('{{'));
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

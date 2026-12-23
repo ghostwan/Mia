@@ -1,7 +1,7 @@
 // Transcription incomplète : une réunion avec du texte et du son en attente s'affiche « suite à transcrire »
 // (bouton « Transcrire la suite ») ; une réunion « à transcrire » sans plus aucun son en attente passe transcrite.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, todayAgo, withTodayAgo } = require('../lib');
+const { EXT, ID, tmp, todayAgo, withTodayAgo, verify } = require('../lib');
 
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('recpartial'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
@@ -26,11 +26,11 @@ const { EXT, ID, tmp, todayAgo, withTodayAgo } = require('../lib');
   const page = await ctx.newPage();
   await page.goto(`chrome-extension://${ID}/record/recorder.html`); await page.waitForSelector('#meetings .meeting');
   const badges = await page.$$eval('#meetings .meeting', (rows) => Object.fromEntries(rows.map((r) => [r.querySelector('.t').textContent.split(' — ')[0], r.querySelector('.badge').textContent])));
-  console.log('badges: partielle', badges['Coupée en route'] === 'suite à transcrire', '| plus rien en attente → transcrite', badges['Finie sans être notée'] === '',
+  verify('badges: partielle', badges['Coupée en route'] === 'suite à transcrire', '| plus rien en attente → transcrite', badges['Finie sans être notée'] === '',
     '| jamais transcrite', badges['Jamais transcrite'] === 'à transcrire');
-  console.log('   statut enregistré', JSON.stringify(await sw.evaluate(async () => (await chrome.storage.local.get('recMeetings')).recMeetings.map((m) => `${m.id}:${m.status}`))) === '["p1:pending","p2:done","p3:pending"]');
+  verify('   statut enregistré', JSON.stringify(await sw.evaluate(async () => (await chrome.storage.local.get('recMeetings')).recMeetings.map((m) => `${m.id}:${m.status}`))) === '["p1:pending","p2:done","p3:pending"]');
   await page.click('#meetings .meeting >> text=Coupée en route');
-  console.log('réunion partielle: bouton', JSON.stringify(await page.textContent('#view-transcribe')), '| message', /Transcription incomplète/.test(await page.textContent('#view-status')),
+  verify('réunion partielle: bouton', (await page.textContent('#view-transcribe')) === 'Transcrire la suite', '| message', /Transcription incomplète/.test(await page.textContent('#view-status')),
     '| texte affiché', (await page.textContent('#view-transcript')).includes('Bonjour'));
   await ctx.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

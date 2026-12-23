@@ -27,7 +27,7 @@ const { added, merged } = await importVoices(exported);
 const after = await getVoices();
 const norm = Math.hypot(...after.Camille.vec);
 console.log('import: ajoutées', added, '| fusionnées', merged, '| Paul présent', !!after.Paul, '| Camille échantillons', before, '→', after.Camille.n, '| vecteur normé', Math.abs(norm - 1) < 1e-3);
-assert.equal(added, 1); assert.equal(merged, 1); assert.ok(after.Paul); assert.ok(Math.abs(norm - 1) < 1e-3);
+assert.equal(after.Camille.n, before + 1); assert.equal(added, 1); assert.equal(merged, 1); assert.ok(after.Paul); assert.ok(Math.abs(norm - 1) < 1e-3);
 
 // Fichier illisible
 let threw = false;
@@ -35,5 +35,5 @@ try { await importVoices({ nope: true }); } catch { threw = true; }
 // un objet sans .voices est traité comme la map elle-même : « nope » n'est pas une voix valide -> 0 ajout
 const r = await importVoices({});
 console.log('robustesse: objet vide ->', JSON.stringify(r), '| format brut toléré:', !threw);
-assert.deepEqual(r, { added: 0, merged: 0 });
+assert.deepEqual(r, { added: 0, merged: 0 }); assert.equal(threw, false);
 console.log('OK');

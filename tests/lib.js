@@ -55,4 +55,19 @@ function todayAgo(ms) {
 /** Rend todayAgo disponible dans le service worker (pour les dates écrites depuis sw.evaluate). */
 const withTodayAgo = (sw) => sw.evaluate(`globalThis.todayAgo = ${todayAgo.toString()}; true`);
 
-module.exports = { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, todayAgo, withTodayAgo };
+/**
+ * Affiche des vérifications comme console.log ('libellé', condition, '| autre libellé', condition…), et fait échouer le test
+ * si l'une n'est pas remplie : false, null, undefined ou NaN. Les autres valeurs (texte, nombre, liste) ne sont
+ * qu'affichées : ce qui compte s'écrit en condition. Au moins une condition par appel, sinon rien n'est vérifié.
+ */
+function verify(...args) {
+  console.log(...args);
+  const bad = (v) => v === false || v == null || Number.isNaN(v);
+  const label = (i) => args.slice(0, i).reverse().find((v) => typeof v === 'string') || '';
+  const failed = args.flatMap((v, i) => (bad(v) ? [`${args[0] === label(i) ? '' : `${args[0]} … `}${label(i)}`] : []));
+  if (!args.some((v) => v === true || bad(v))) failed.push(`${args[0]} : aucune condition vérifiée`);
+  for (const f of failed) console.error('ECHEC', f);
+  if (failed.length) process.exitCode = 1;
+}
+
+module.exports = { verify, EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, todayAgo, withTodayAgo };

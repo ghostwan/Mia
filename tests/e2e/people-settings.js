@@ -3,7 +3,7 @@
 // voix ambiguë à rattacher à la main ; nom affiché modifiable ; ajout ; oubli et retrait confirmés.
 // Enregistreur : autocomplétion des participants (annuaire, voix, agenda), identité retenue à l'ajout.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify } = require('../lib');
 
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('people'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 900, height: 1000 } });
@@ -26,44 +26,44 @@ const { EXT, ID, tmp, shot } = require('../lib');
   const store = () => sw.evaluate(async () => { const { voices, recSettings } = await chrome.storage.local.get(['voices', 'recSettings']); return { voices: Object.keys(voices).sort(), dir: recSettings.nicknames }; });
   const rows = () => o.$$eval('#people-list li.voice', (l) => l.map((x) => `${x.dataset.name}${x.dataset.full ? `=${x.dataset.full}` : ''}`));
   let st = await store();
-  console.log('migration: voix sous leur nom complet', JSON.stringify(st.voices) === '["Inès Durand","Paul Durand","Thomas"]',
+  verify('migration: voix sous leur nom complet', JSON.stringify(st.voices) === '["Inès Durand","Paul Durand","Thomas"]',
     '| annuaire', st.dir.split('\n').sort().join('|') === 'Inès Durand = Inès|Paul Durand = Paul', '| message', /2 voix rattachées.*Paul → Paul Durand/.test(await o.textContent('#people-linked')));
-  console.log('   liste', JSON.stringify(await rows()), '| nom complet en titre', (await o.textContent('#people-list li[data-full="Paul Durand"] .v-name')) === 'Paul Durand', '| Thomas ambigu : voix sans identité', (await o.textContent('#people-list li.orphan')).includes('Voix sans identité'));
+  verify('   liste', JSON.stringify(await rows()) === '["Inès=Inès Durand","Paul=Paul Durand","Thomas"]', '| nom complet en titre', (await o.textContent('#people-list li[data-full="Paul Durand"] .v-name')) === 'Paul Durand', '| Thomas ambigu : voix sans identité', (await o.textContent('#people-list li.orphan')).includes('Voix sans identité'));
   await o.evaluate(() => document.getElementById('people-sec').scrollIntoView());
   await o.screenshot({ path: shot('people-list.png') });
 
   // Rattacher la voix ambiguë : suggestions de l'agenda, Entrée.
   await o.click('#people-list li.orphan button[title^="Rattacher"]');
-  console.log('rattacher: suggestions de l’agenda', JSON.stringify(await o.$$eval('#person-known option', (l) => l.map((x) => x.value))) === '["Camille Martin","Thomas Dubois","Thomas Martin"]');
+  verify('rattacher: suggestions de l’agenda', JSON.stringify(await o.$$eval('#person-known option', (l) => l.map((x) => x.value))) === '["Camille Martin","Thomas Dubois","Thomas Martin"]');
   await o.fill('#people-list .v-rename', 'Thomas Martin'); await o.press('#people-list .v-rename', 'Enter');
   await o.waitForSelector('#people-list li[data-full="Thomas Martin"]');
   st = await store();
-  console.log('   voix et annuaire', st.voices.includes('Thomas Martin') && !st.voices.includes('Thomas') && st.dir.includes('Thomas Martin = Thomas'));
+  verify('   voix et annuaire', st.voices.includes('Thomas Martin') && !st.voices.includes('Thomas') && st.dir.includes('Thomas Martin = Thomas'));
 
   // Nom affiché modifié : la voix reste sous l'identité.
   await o.click('#people-list li[data-full="Paul Durand"] .v-nick');
   await o.fill('#people-list .v-rename', 'Polo'); await o.press('#people-list .v-rename', 'Enter');
   await o.waitForSelector('#people-list li[data-name="Polo"]');
   st = await store();
-  console.log('nom affiché: changé', st.dir.includes('Paul Durand = Polo'), '| voix inchangée', st.voices.includes('Paul Durand'));
+  verify('nom affiché: changé', st.dir.includes('Paul Durand = Polo'), '| voix inchangée', st.voices.includes('Paul Durand'));
 
   // Ajout : nom affiché proposé (prénom).
   await o.fill('#person-full', 'Camille Martin');
-  console.log('ajout: nom affiché proposé', await o.inputValue('#person-nick') === 'Camille');
+  verify('ajout: nom affiché proposé', await o.inputValue('#person-nick') === 'Camille');
   await o.click('#person-add');
   await o.waitForSelector('#people-list li[data-full="Camille Martin"]');
-  console.log('   ajoutée, sans voix', (await o.textContent('#people-list li[data-full="Camille Martin"]')).includes('pas de voix apprise'));
+  verify('   ajoutée, sans voix', (await o.textContent('#people-list li[data-full="Camille Martin"]')).includes('pas de voix apprise'));
 
   // Oublier une voix, retirer une personne : confirmés sur la ligne.
   await o.click('#people-list li[data-full="Inès Durand"] button[title="Oublier sa voix"]');
-  console.log('oubli: confirmation', (await o.textContent('#people-list li[data-full="Inès Durand"]')).includes('Oublier sa voix ?'), '| rien d’effacé avant', (await store()).voices.includes('Inès Durand'));
+  verify('oubli: confirmation', (await o.textContent('#people-list li[data-full="Inès Durand"]')).includes('Oublier sa voix ?'), '| rien d’effacé avant', (await store()).voices.includes('Inès Durand'));
   await o.click('#people-list li[data-full="Inès Durand"] button:has-text("Oublier")');
   await o.waitForFunction(() => document.querySelector('#people-list li[data-full="Inès Durand"]')?.textContent.includes('pas de voix apprise'));
-  console.log('   voix oubliée, personne gardée', !(await store()).voices.includes('Inès Durand'));
+  verify('   voix oubliée, personne gardée', !(await store()).voices.includes('Inès Durand'));
   await o.click('#people-list li[data-full="Inès Durand"] button[title="Retirer cette personne"]');
   await o.click('#people-list li[data-full="Inès Durand"] button:has-text("Retirer")');
   await o.waitForFunction(() => !document.querySelector('#people-list li[data-full="Inès Durand"]'));
-  console.log('retrait: personne retirée', !(await store()).dir.includes('Inès'));
+  verify('retrait: personne retirée', !(await store()).dir.includes('Inès'));
 
   // Import d'une liste : nouvelles personnes, voix rattachées ; alias et autre graphie du nom fusionnés.
   await sw.evaluate(() => chrome.storage.local.get('voices').then(({ voices }) => {
@@ -76,7 +76,7 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await o.waitForFunction(() => /✓/.test(document.getElementById('people-import-result').textContent));
   st = await store();
   const vs = await sw.evaluate(async () => (await chrome.storage.local.get('voices')).voices);
-  console.log('import:', await o.textContent('#people-import-result'), '| voix fusionnées', !!vs['Julien Morel'] && !vs['Julien B'] && !vs['Julien B.'] && !vs['Julien MOREL'] && vs['Julien Morel'].n === 12,
+  verify('import: bilan', (await o.textContent('#people-import-result')).trim() === '✓ 2 personnes ajoutées, 4 voix rattachées.', '| voix fusionnées', !!vs['Julien Morel'] && !vs['Julien B'] && !vs['Julien B.'] && !vs['Julien MOREL'] && vs['Julien Morel'].n === 12,
     '| Yann rattaché', !!vs['Yann Riou'] && !vs.Yann, '| personne existante gardée (nom affiché inchangé)', st.dir.includes('Paul Durand = Polo') && !st.dir.includes('Paulo'),
     '| annuaire', st.dir.includes('Julien Morel = Julien B') && !st.dir.includes('= Julien B.') && st.dir.includes('Yann Riou = Yann'));
 
@@ -87,18 +87,18 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await r.fill('.people-add', 'dub');
   await r.waitForSelector('.people-suggest li');
   const sugg = await r.$$eval('.people-suggest li', (l) => l.map((x) => x.textContent));
-  console.log('autocomplétion: « dub »', JSON.stringify(sugg) === '["Thomas Dubois"]');
+  verify('autocomplétion: « dub »', JSON.stringify(sugg) === '["Thomas Dubois"]');
   await r.fill('.people-add', 'po');
   await r.waitForFunction(() => [...document.querySelectorAll('.people-suggest li')].some((x) => x.textContent === 'PoloPaul Durand'));
-  console.log('   par nom affiché, avec nom complet', true);
+  verify('   par nom affiché, avec nom complet', true);
   await r.fill('.people-add', 'dub'); await r.waitForSelector('.people-suggest li');
   await r.press('.people-add', 'Enter');
   await r.waitForFunction(() => [...document.querySelectorAll('#people-chips .chip')].some((c) => c.textContent.includes('Thomas D.')));
-  console.log('   ajout au clavier : nom affiché distinct de l’autre Thomas', true);
+  verify('   ajout au clavier : nom affiché distinct de l’autre Thomas', true);
   await r.waitForFunction(async () => true);
   for (let i = 0; i < 20 && !(await store()).dir.includes('Thomas Dubois = Thomas D.'); i++) await r.waitForTimeout(150);
-  console.log('   identité retenue dans l’annuaire', (await store()).dir.includes('Thomas Dubois = Thomas D.'));
+  verify('   identité retenue dans l’annuaire', (await store()).dir.includes('Thomas Dubois = Thomas D.'));
   await r.screenshot({ path: shot('people-autocomplete.png') });
-  console.log('erreurs de page:', errors.length === 0 || errors);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });
