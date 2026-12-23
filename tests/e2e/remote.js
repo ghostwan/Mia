@@ -164,6 +164,23 @@ function startServer() {
     // Onglet de travail (arrière-plan) ouvert juste après un appui : dans le Chrome distant, pas sur le téléphone.
     same('onglet de travail ouvert à distance', await phone.evaluate(async (url) => { document.body.click(); const t = await chrome.tabs.create({ url, active: false }); const real = t.id > 0; if (real) await chrome.tabs.remove(t.id); return real; }, `${other}/travail`), true);
 
+    // --- Dictée : sur le téléphone, la reconnaissance vocale du navigateur (ici simulée) écrit dans la saisie.
+    const talk = await ctx.newPage();
+    await talk.addInitScript(() => {
+      window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.heard = this; } stop() { this.onend(); }
+        say(text) { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: true })] }); } };
+    });
+    await talk.goto(`${base}/sidepanel/sidepanel.html`);
+    await talk.waitForSelector('#model option', { state: 'attached' });
+    await talk.click('#btn-dictate');
+    await talk.waitForFunction(() => window.heard && document.getElementById('btn-dictate').classList.contains('on'));
+    await talk.evaluate(() => window.heard.say(' quelles sont mes réunions demain '));
+    await talk.waitForFunction(() => document.getElementById('input').value.length > 5);
+    same('dictée par la reconnaissance vocale du téléphone', await talk.evaluate(() => [document.getElementById('input').value, window.heard.lang.slice(0, 2), window.heard.continuous]), ['quelles sont mes réunions demain', 'en', true]);
+    await talk.click('#btn-dictate');
+    await talk.waitForFunction(() => !document.getElementById('btn-dictate').classList.contains('on'));
+    await talk.close();
+
     // --- Onglets distants : un onglet du Chromium distant affiché sur le téléphone, pour s'y connecter.
     await phone.reload();
     await phone.click('#btn-remote');

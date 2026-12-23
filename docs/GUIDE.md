@@ -1350,6 +1350,9 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   (`cat ~/.mia-remote/cle`).
 - **Installer comme une application** : dans le menu du navigateur du téléphone, « Installer l'application » (ou « Ajouter à
   l'écran d'accueil ») : Mia s'ouvre alors en plein écran, sans barre d'adresse, avec son icône.
+- **Dicter une question** : le micro de la saisie utilise la reconnaissance vocale du navigateur du téléphone (Chrome) : le
+  texte s'écrit au fil de la parole, sans moteur de transcription ni reconnaissance des voix. Le son passe alors par le service
+  vocal du navigateur. Brave coupe ce service : utilisez la touche micro du clavier, qui fait la même chose.
 - **Taille du texte** : Réglages → Personnalisation → « Texte de cet appareil » (A− / A+, de 100 à 150 %). Le choix reste sur
   l'appareil : il ne change ni les autres téléphones ni Mia sur l'ordinateur. Sur un ordinateur, utilisez le zoom du navigateur.
 - **Repère** : une pastille verte au coin du logo de Mia, et de l'icône de l'onglet, rappelle que la session est à distance.

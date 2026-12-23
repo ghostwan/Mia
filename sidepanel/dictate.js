@@ -52,8 +52,39 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
   button.addEventListener('pointerenter', prewarm);
   button.addEventListener('focus', prewarm);
 
+  // Mia à distance (page servie à un téléphone) : la reconnaissance vocale du navigateur transcrit au fil de
+  // la parole, sans moteur à charger. Le son passe alors par le service vocal du navigateur, pas par Mia.
+  let speechFailed = false;
+  function startSpeech(Speech) {
+    const speech = new Speech();
+    const session = { speech };
+    speech.lang = navigator.language || 'fr-FR';
+    speech.continuous = true;
+    speech.interimResults = false;
+    speech.onresult = async (e) => {
+      const lexicon = (await getSettings()).transcription?.lexicon;
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const text = e.results[i].isFinal ? e.results[i][0].transcript.trim() : '';
+        if (text) onText(applyLexicon(text, lexicon));
+      }
+    };
+    speech.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      if (e.error === 'not-allowed') { onError('Micro refusé : autorisez-le pour ce site dans le navigateur, puis réessayez.'); return; }
+      // Service vocal absent (Brave le coupe) : les essais suivants passent par le moteur de transcription.
+      speechFailed = true;
+      onError('La dictée du navigateur n’est pas disponible ici : utilisez la touche micro du clavier, ou ouvrez Mia dans Chrome.');
+    };
+    speech.onend = () => { if (rec === session) { rec = null; setState('off'); } };
+    rec = session;
+    try { speech.start(); } catch (err) { rec = null; speechFailed = true; onError(err?.message || String(err)); return; }
+    setState('listening');
+  }
+
   async function start() {
     if (button.classList.contains('busy')) return;
+    const Speech = document.documentElement.classList.contains('mia-remote') && !speechFailed && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (Speech) { startSpeech(Speech); return; }
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -127,6 +158,7 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
   async function stop() {
     const session = rec;
     if (!session) return;
+    if (session.speech) { session.speech.stop(); return; } // la fin arrive par onend, après le dernier morceau
     rec = null;
     release(session);
     flush(session);
