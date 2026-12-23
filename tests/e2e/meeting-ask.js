@@ -3,7 +3,7 @@
 // locale (simulée) ; « Jean-Michel, rappelle-moi… » reste une tâche (accusé de réception, aucun appel au modèle).
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
-const { EXT, ID, FIX, tmp, shot } = require('../lib');
+const { EXT, ID, FIX, tmp, shot, waitFor } = require('../lib');
 
 const requests = [];
 const server = http.createServer((req, res) => {
@@ -46,11 +46,11 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     // Option cochée au lancement de l'enregistrement (réglage de Mia experimental.meetingAsk) ; grisée en différé.
     await rec.waitForFunction(() => document.getElementById('opt-ask').checked);
     await rec.click('#opt-ask');
-    const off = await rec.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.experimental?.meetingAsk === false).then(() => true, () => false);
+    const off = await waitFor(rec, async () => (await chrome.storage.local.get('settings')).settings.experimental?.meetingAsk === false).then(() => true, () => false);
     await rec.click('#opt-deferred');
     const greyed = await rec.waitForFunction(() => document.getElementById('opt-ask').disabled).then(() => true, () => false);
     await rec.click('#opt-deferred'); await rec.click('#opt-ask');
-    const on = await rec.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.experimental?.meetingAsk === true).then(() => true, () => false);
+    const on = await waitFor(rec, async () => (await chrome.storage.local.get('settings')).settings.experimental?.meetingAsk === true).then(() => true, () => false);
     check('option à l\'enregistreur (décochée, grisée en différé, recochée)', off && greyed && on);
     await rec.screenshot({ path: shot('meeting-ask-option.png') });
     const wid = await rec.evaluate(async () => (await chrome.windows.getCurrent()).id);

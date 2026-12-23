@@ -22,6 +22,8 @@
 - Synchronisation : une application locale que vous venez de retoucher ne revient plus à sa version précédente quand deux synchronisations se suivent de près.
 - Catalogue à publication directe : après avoir publié votre version d'un skill, d'une page ou d'une app, elle est « À jour » ; Mia ne vous demande plus de résoudre un conflit avec votre propre publication.
 - Une carte de validation un peu haute s'affiche en entier dès son arrivée, boutons compris, sans avoir à faire défiler le chat.
+- Plus rien ne se perd en route : ce que vous faites pendant une synchronisation (tâche, réponse, suppression) est gardé, les skills et souvenirs ajoutés sur deux ordinateurs sont réunis au lieu de se remplacer, et une conversation continuée dans deux panneaux garde les deux suites.
+- Enregistreur plus sûr : deux pages d'enregistrement ouvertes ne s'effacent plus l'une l'autre. Un casque débranché en pleine réunion est signalé et Mia continue avec le micro disponible. Un disque plein est dit tout de suite, et le son reste en mémoire jusqu'à ce que la place revienne.
 
 ## 2.2.0 — 21/12/2026
 - « Quoi de neuf » : après le passage à une nouvelle version, une page présente en grand tout ce qui est arrivé depuis la vôtre (une section par version, chiffres clés, illustrations) et permet d'activer sur place une fonction présentée, même expérimentale. Elle se revoit à tout moment, avec tout ce qui est arrivé depuis la 2.0, par le lien « Quoi de neuf » de l'onglet Mia (à côté de la version) ou de la page des nouveautés ; une case la désactive (aussi dans Réglages → Personnalisation).

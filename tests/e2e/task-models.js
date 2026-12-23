@@ -2,7 +2,7 @@
 // de comptes rendus garde son modèle (le sélecteur du chat le change pour elle seule), /todo répond avec le sien,
 // le reste du chat avec celui du sélecteur.
 const { chromium } = require('playwright'); const http = require('http');
-const { EXT, ID, tmp, shot, todayAgo, withTodayAgo, verify } = require('../lib');
+const { EXT, ID, tmp, shot, todayAgo, withTodayAgo, verify, waitFor } = require('../lib');
 const PORT = 9341; // le panneau latéral n'est pas une page Playwright : protocole de débogage
 
 const asked = []; // { model, text } de chaque requête au modèle
@@ -35,7 +35,7 @@ const server = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b +
     '| modèles proposés', JSON.stringify(await opt.$$eval('#task-model-cr option', (o) => o.map((x) => x.value))) === '["","grand","petit","todo-m"]',
     '| to-do proposée (module actif)', await opt.$eval('#task-model-todo-row', (e) => !e.hidden));
   await opt.selectOption('#task-model-cr', 'petit'); await opt.selectOption('#task-model-todo', 'todo-m');
-  await opt.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.taskModels?.todo?.custom === 'todo-m');
+  await waitFor(opt, async () => (await chrome.storage.local.get('settings')).settings.taskModels?.todo?.custom === 'todo-m');
   const s1 = await settings();
   verify('2. enregistré', s1.taskModels.cr.custom === 'petit' && s1.taskModels.todo.custom === 'todo-m', '| modèle du chat inchangé', s1.model.custom === 'grand');
   await opt.$eval('#feat-todo', (c) => c.click());

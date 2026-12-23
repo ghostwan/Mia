@@ -34,6 +34,7 @@ import { speechSettings, speakText, downloadVoice, installedVoices, PIPER_DEFAUL
 import { acpOneShot, cliOptions, cliEngine, listMcpServers, agentLabel } from '../lib/acp.js';
 import { testJira, testConfluence } from '../lib/tools.js';
 import { afterTranscript } from '../lib/publish.js';
+import { exclusive } from '../lib/lock.js';
 import { m365Login, m365Logout, m365Status, m365RedirectUri } from '../lib/m365.js';
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.js';
@@ -412,7 +413,8 @@ function editMemory(row, m) {
 $('memory-add').addEventListener('click', async () => {
   const v = $('memory-new').value.trim();
   if (!v) return;
-  await addMemories([v]);
+  const { full } = await addMemories([v]);
+  if (full) return alert('La mémoire de Mia est pleine : effacez des souvenirs avant d’en ajouter.');
   $('memory-new').value = '';
   renderMemories();
 });
@@ -1605,7 +1607,7 @@ async function reloadFromStorage() {
   for (const [id, key] of recFields) $(id).addEventListener('change', async (e) => {
     const t = e.target;
     const value = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(0, Number(t.value) || 0) : t.value.trim();
-    await chrome.storage.local.set({ recSettings: { ...await recStored(), [key]: value } });
+    await exclusive(async () => chrome.storage.local.set({ recSettings: { ...await recStored(), [key]: value } }));
   });
   chrome.storage.onChanged.addListener((c) => { if (c.recSettings) paintRec(); });
   settings = await ensureCombos();

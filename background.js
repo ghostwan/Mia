@@ -1,6 +1,7 @@
 // Service worker : ouverture du panneau, barre d'adresse, menus contextuels,
 // et réponses « en ligne » pour la bulle de sélection des pages.
 import { IS_FIREFOX } from './lib/firefox.js'; // en premier : adapte les API de Chrome absentes de Firefox
+import { exclusive } from './lib/lock.js';
 import { datadogApi } from './lib/analytics.js';
 import { chatStream } from './lib/providers.js';
 import { getSettings, saveSettings, feature } from './lib/storage.js';
@@ -680,9 +681,11 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (changes.syncStamps) return;
   const edited = SYNCED_SECTIONS.filter((key) => changes[key]);
   if (edited.length) {
-    const { syncStamps = {} } = await chrome.storage.local.get('syncStamps');
-    for (const key of edited) syncStamps[key] = Date.now();
-    await chrome.storage.local.set({ syncStamps });
+    await exclusive(async () => {
+      const { syncStamps = {} } = await chrome.storage.local.get('syncStamps');
+      for (const key of edited) syncStamps[key] = Date.now();
+      await chrome.storage.local.set({ syncStamps });
+    });
   }
   if (edited.length || changes.conversations || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.tabMarks || changes.voices) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.5 });
 });

@@ -77,4 +77,18 @@ function same(label, value, expected) {
   verify(label, ok);
 }
 
-module.exports = { verify, same, EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, todayAgo, withTodayAgo };
+/**
+ * Attend qu'une condition asynchrone (lecture de chrome.storage…) soit remplie dans la page ou le service worker. Remplace
+ * `waitForFunction(async …)`, qui rend la main aussitôt : pour Playwright, une promesse est déjà une valeur vraie.
+ */
+async function waitFor(page, fn, arg, { timeout = 15000 } = {}) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const value = await page.evaluate(fn, arg);
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`Délai dépassé (${timeout} ms) : ${String(fn).slice(0, 200)}`);
+    await new Promise((r) => setTimeout(r, 40));
+  }
+}
+
+module.exports = { verify, same, waitFor, EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, todayAgo, withTodayAgo };

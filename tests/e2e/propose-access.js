@@ -2,7 +2,7 @@
 // refus, accord limité au site et à la conversation, pastille qui le retire, page de connexion, fonction activée.
 const { chromium } = require('playwright');
 const http = require('http');
-const { EXT, tmp, shot } = require('../lib');
+const { EXT, tmp, shot, waitFor } = require('../lib');
 const results = [];
 let script = [];
 let offered = [];
@@ -53,7 +53,7 @@ const server = http.createServer((req, res) => {
   await opts.waitForSelector('#exp-propose-access', { state: 'visible' });
   check('case décochée par défaut :', !(await opts.isChecked('#exp-propose-access')));
   await opts.check('#exp-propose-access');
-  await opts.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.experimental?.proposeAccess === true);
+  await waitFor(opts, async () => (await chrome.storage.local.get('settings')).settings.experimental?.proposeAccess === true);
   const outside = await opts.evaluate(async () => {
     const { getToolkit } = await import(chrome.runtime.getURL('lib/tools.js')); const { getSettings } = await import(chrome.runtime.getURL('lib/storage.js'));
     return (await getToolkit(await getSettings())).names;
@@ -116,7 +116,7 @@ const server = http.createServer((req, res) => {
   await send('Rappelle-moi'); await panel.waitForSelector('.confirm');
   check('carte de l\'outil :', /Activer « To-do list »/.test(await panel.textContent('.confirm')) && !offered.includes('todo_add'));
   await panel.click('.confirm .primary'); await done();
-  await panel.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.features?.todo === true);
+  await waitFor(panel, async () => (await chrome.storage.local.get('settings')).settings.features?.todo === true);
   await send('continue'); await done();
   check('outils présents au message suivant :', offered.includes('todo_add'));
 

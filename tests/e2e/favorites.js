@@ -2,7 +2,7 @@
 // quelques lettres ; Entrée sans choix = question au chat ; ↓ + Entrée = ouverture (dans l'onglet en pleine page,
 // dans un nouvel onglet depuis le panneau), sans appel au modèle.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, verify, same } = require('../lib');
+const { EXT, ID, tmp, shot, verify, same, waitFor } = require('../lib');
 const http = require('http');
 
 const calls = [];
@@ -83,7 +83,7 @@ const server = http.createServer((req, res) => {
   const learnedTab = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
   await panel.press('#input', 'ArrowDown'); await panel.press('#input', 'Enter');
   await (await learnedTab)?.close();
-  await panel.waitForFunction(async () => !!(await chrome.storage.local.get('shortcuts')).shortcuts, null, { timeout: 3000 }).catch(() => {});
+  await waitFor(panel, async () => !!(await chrome.storage.local.get('shortcuts')).shortcuts, null, { timeout: 3000 }).catch(() => {});
   const learned = await panel.evaluate(async () => (await chrome.storage.local.get('shortcuts')).shortcuts || {});
   await panel.fill('#input', ''); await panel.type('#input', 'ac'); await panel.waitForSelector('#popup .item');
   const autoHead = await panel.textContent('#popup .head').catch(() => '');
@@ -115,7 +115,7 @@ const server = http.createServer((req, res) => {
   await panel.click('#popup .item .del'); await panel.waitForSelector('#popup .item.del-confirm');
   await panel.screenshot({ path: shot('favorites-remove-confirm.png') });
   await panel.press('#input', 'Enter');
-  await panel.waitForFunction(async () => !((await chrome.storage.local.get('favorites')).favorites || []).some((f) => f.id === 'z'));
+  await waitFor(panel, async () => !((await chrome.storage.local.get('favorites')).favorites || []).some((f) => f.id === 'z'));
   verify('favori de Mia: supprimé après confirmation', true, '| aucun appel au modèle', calls.length === 0);
   // « Demander confirmation » décochée : la croix supprime aussitôt.
   await sw.evaluate(async (b) => {
@@ -125,7 +125,7 @@ const server = http.createServer((req, res) => {
   await panel.waitForTimeout(300);
   await panel.fill('#input', ''); await panel.type('#input', 'ypsi'); await panel.waitForSelector('#popup .item .del', { state: 'attached' });
   await panel.hover('#popup .item'); await panel.click('#popup .item .del');
-  await panel.waitForFunction(async () => !((await chrome.storage.local.get('favorites')).favorites || []).some((f) => f.id === 'y'), null, { timeout: 3000 }).catch(() => {});
+  await waitFor(panel, async () => !((await chrome.storage.local.get('favorites')).favorites || []).some((f) => f.id === 'y'), null, { timeout: 3000 }).catch(() => {});
   const ypsiGone = await panel.evaluate(async () => !((await chrome.storage.local.get('favorites')).favorites || []).some((f) => f.id === 'y'));
   verify('sans confirmation: supprimé d’un clic', ypsiGone, '| pas de ligne de confirmation', !(await panel.$('#popup .item.del-confirm')));
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, remove: false, confirmRemove: true } } }); });

@@ -1,7 +1,7 @@
 // Publier une transcription : bouton par service connecté sur la page d'enregistrement → chat de Mia
 // avec le skill choisi et la transcription jointe ; rien n'est publié sans validation.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, todayAgo, withTodayAgo, verify } = require('../lib');
+const { EXT, ID, tmp, shot, todayAgo, withTodayAgo, verify, waitFor } = require('../lib');
 const http = require('http');
 const requests = [];
 const server = http.createServer((req, res) => {
@@ -88,6 +88,7 @@ const server = http.createServer((req, res) => {
   await rec.fill('#view-publish .cr-url', 'https://exemple.atlassian.net/wiki/spaces/~1/pages/777/Bon');
   await rec.press('#view-publish .cr-url', 'Enter');
   await rec.waitForFunction(() => /777/.test(document.querySelector('#view-publish a.button')?.href || ''));
+  await waitFor(rec, async () => /777/.test((await chrome.storage.local.get('recMeetings')).recMeetings[0].crUrl));
   verify('lien modifié à la main:', /777/.test(await sw.evaluate(async () => (await chrome.storage.local.get('recMeetings')).recMeetings[0].crUrl)));
   await rec.setViewportSize({ width: 470, height: 900 });
   await rec.locator('#view').screenshot({ path: shot('publish-cr-link-470.png') });
@@ -113,24 +114,25 @@ const server = http.createServer((req, res) => {
   // La même question en notification (traitée par le service worker) : retirée quand on répond dans la page.
   await sw.evaluate(() => new Promise((r) => chrome.notifications.create('crask:confluence,notion:m2', { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 't', message: 'm' }, r)));
   await rec.click('#view-publish .cr-offer button:has-text("Non")');
-  await rec.waitForFunction(async () => !Object.keys(await chrome.notifications.getAll()).length, null, { timeout: 5000 }).catch(() => {});
+  await waitFor(rec, async () => !Object.keys(await chrome.notifications.getAll()).length, null, { timeout: 5000 }).catch(() => {});
   verify('notification retirée après « Non »', !Object.keys(await sw.evaluate(() => chrome.notifications.getAll())).length);
   await rec.waitForSelector('#view-publish .cr-offer', { state: 'detached' });
-  await rec.waitForFunction(async () => !(await chrome.storage.local.get('recMeetings')).recMeetings.find((m) => m.id === 'm2').crAsk);
+  await waitFor(rec, async () => !(await chrome.storage.local.get('recMeetings')).recMeetings.find((m) => m.id === 'm2').crAsk);
   verify('« Non » : plus de demande', !(await rec.$('#meetings .meeting[data-id="m2"] .cr-ask')), '| plus de série ni de suppression en lot', !(await rec.$('#cr-batch')));
   // Précisions de la réunion : ajoutée, modifiée, retirée ; celle ajoutée depuis le chat apparaît.
   const notes = () => sw.evaluate(async () => (await chrome.storage.local.get('recMeetings')).recMeetings.find((m) => m.id === 'm2').notes);
   await rec.fill('#view-notes .note-text', 'Ce n\'est pas le live stream qui est abandonné.'); await rec.press('#view-notes .note-text', 'Enter');
   await rec.waitForSelector('#view-notes .note');
+  await waitFor(rec, async () => (await chrome.storage.local.get('recMeetings')).recMeetings.find((m) => m.id === 'm2').notes?.length === 1);
   const added = await notes();
   await rec.fill('#view-notes .note .note-text', 'C\'est le module Zeta qui est abandonné.'); await rec.press('#view-notes .note .note-text', 'Enter');
-  await rec.waitForFunction(async () => /Zeta/.test((await chrome.storage.local.get('recMeetings')).recMeetings.find((m) => m.id === 'm2').notes?.[0]?.text));
+  await waitFor(rec, async () => /Zeta/.test((await chrome.storage.local.get('recMeetings')).recMeetings.find((m) => m.id === 'm2').notes?.[0]?.text));
   await rec.setViewportSize({ width: 470, height: 900 });
   verify('précisions : ajoutée', added?.length === 1 && /live stream/.test(added[0].text), '| modifiée', true, '| 470 px sans débordement', !(await rec.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)));
   await rec.locator('#view').screenshot({ path: shot('recorder-notes-470.png') });
   await rec.setViewportSize({ width: 1000, height: 900 });
   await rec.click('#view-notes .note button');
-  await rec.waitForFunction(async () => !(await chrome.storage.local.get('recMeetings')).recMeetings.find((m) => m.id === 'm2').notes);
+  await waitFor(rec, async () => !(await chrome.storage.local.get('recMeetings')).recMeetings.find((m) => m.id === 'm2').notes);
   await sw.evaluate(async () => { const { recMeetings } = await chrome.storage.local.get('recMeetings'); const m = recMeetings.find((x) => x.id === 'm2'); m.notes = [{ text: 'VENUE_DU_CHAT', at: Date.now() }]; m.updatedAt = Date.now() + 1000; await chrome.storage.local.set({ recMeetings }); });
   await rec.waitForSelector('#view-notes .note', { timeout: 5000 }).catch(() => {});
   verify('précisions : supprimée', true, '| ajoutée depuis le chat affichée', await rec.$eval('#view-notes .note .note-text', (e) => e.value === 'VENUE_DU_CHAT').catch(() => false));
@@ -147,7 +149,7 @@ const server = http.createServer((req, res) => {
   await optPage.waitForFunction(() => document.getElementById('publish-after').value);
   verify('réglages : « Me demander » par défaut', await optPage.$eval('#publish-after', (s) => s.value === 'ask'));
   await optPage.$eval('#publish-after', (e) => { e.value = 'none'; e.dispatchEvent(new Event('change')); });
-  await optPage.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.publish.after === 'none');
+  await waitFor(optPage, async () => (await chrome.storage.local.get('settings')).settings.publish.after === 'none');
   verify('réglages : « Ne rien faire » enregistré', true); await optPage.close();
   verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();

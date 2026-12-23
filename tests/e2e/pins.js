@@ -1,6 +1,6 @@
 // Réponses épinglées : épingler, y aller et revenir, continuer le fil, avancement des cases, historique, désépingler.
 const { chromium } = require('playwright');
-const { EXT, tmp, shot } = require('../lib');
+const { EXT, tmp, shot, waitFor } = require('../lib');
 const http = require('http');
 
 const LIST = "Voici les tests **iOS** de la page de suivi.\n\n**Tests de l'application, à faire avant la fin de la semaine**\n- [ ] Login\n- [x] Notifications\n- [ ] Réglages";
@@ -108,7 +108,9 @@ const check = (label, ok) => { console.log(label, !!ok); if (!ok) { console.erro
   await p.screenshot({ path: shot('pins-list-470.png') });
   await p.locator('.pin-list .pin-go').first().click();
   check('   choix : la liste se replie', !(await p.locator('.pin-list').count()));
-  await q.bringToFront(); await pinOf(2, q).click(); await q.close(); await p.bringToFront();
+  await q.bringToFront(); await pinOf(2, q).click();
+  await waitFor(q, async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'a').messages.filter((m) => m.pinned).length === 1);
+  await q.close(); await p.bringToFront();
   await p.waitForFunction(() => document.querySelectorAll('#pins .pin-state').length === 1);
   await p.fill('#input', 'Encore'); await p.press('#input', 'Enter');
   await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 4);

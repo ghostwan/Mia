@@ -1,7 +1,7 @@
 // Connecteur MCP du site visité (expérimental) : rien par défaut ; case cochée, puce sur un site Atlassian dont
 // le connecteur n'est pas dans la CLI ; absente si le connecteur y est ; « Ne plus proposer » l'écarte.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, waitFor } = require('../lib');
 
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('mcp-suggest'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 380, height: 700 } });
@@ -40,7 +40,7 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await site.goto('https://acme.atlassian.net/');
   await panel.waitForSelector('#mcp-suggest .mcp-chip');
   await panel.click('#mcp-suggest .mcp-hide');
-  await panel.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.mcpSuggestHidden?.includes('atlassian'));
+  await waitFor(panel, async () => (await chrome.storage.local.get('settings')).settings.mcpSuggestHidden?.includes('atlassian'));
   await site.reload();
   await panel.waitForTimeout(400);
   check('ne plus proposer : écarté :', !(await panel.$('#mcp-suggest .chip')));

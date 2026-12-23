@@ -3,7 +3,7 @@
 // voix ambiguë à rattacher à la main ; nom affiché modifiable ; ajout ; oubli et retrait confirmés.
 // Enregistreur : autocomplétion des participants (annuaire, voix, agenda), identité retenue à l'ajout.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, verify } = require('../lib');
+const { EXT, ID, tmp, shot, verify, waitFor } = require('../lib');
 
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('people'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 900, height: 1000 } });
@@ -95,7 +95,7 @@ const { EXT, ID, tmp, shot, verify } = require('../lib');
   await r.press('.people-add', 'Enter');
   await r.waitForFunction(() => [...document.querySelectorAll('#people-chips .chip')].some((c) => c.textContent.includes('Thomas D.')));
   verify('   ajout au clavier : nom affiché distinct de l’autre Thomas', true);
-  await r.waitForFunction(async () => true);
+  await r.waitForTimeout(300);
   for (let i = 0; i < 20 && !(await store()).dir.includes('Thomas Dubois = Thomas D.'); i++) await r.waitForTimeout(150);
   verify('   identité retenue dans l’annuaire', (await store()).dir.includes('Thomas Dubois = Thomas D.'));
   await r.screenshot({ path: shot('people-autocomplete.png') });

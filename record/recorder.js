@@ -8,6 +8,7 @@ import { mountPeople, firstNames, splitPeople, unique, parseNicknames, withNickn
 import { knownFullNames, autoLink, rememberPerson } from '../lib/directory.js';
 import { getSettings, getConversations, saveSettings as saveMiaSettings } from '../lib/storage.js';
 import { askPanel, openSidePanel } from '../lib/panel.js';
+import { exclusive, withTombstones, stampOf } from '../lib/lock.js';
 import { icon } from '../sidepanel/icons.js';
 import { convFirst, openContext, meetingContext } from '../lib/convcontext.js';
 import { recStamp } from '../lib/sync.js';
@@ -77,31 +78,63 @@ async function load() {
 }
 async function saveSettings(patch) {
   state.settings = { ...state.settings, ...patch };
-  await chrome.storage.local.set({ recSettings: state.settings });
+  // Seul ce qui change ici est écrit : l'annuaire et les réglages modifiés ailleurs entre-temps sont gardés.
+  await exclusive(async () => {
+    const { recSettings = {} } = await chrome.storage.local.get('recSettings');
+    await chrome.storage.local.set({ recSettings: { ...recSettings, ...patch } });
+  });
 }
 // Les écritures se suivent : une correction pendant une transcription n'écrase rien.
 let writes = Promise.resolve();
 // Date de dernière modification (champ facultatif updatedAt) : c'est elle qui départage deux copies d'une réunion
 // lors de la synchronisation (lib/sync.js, recToSync). Posée à chaque enregistrement qui change la réunion.
 const lastJson = new Map();
+const jsonOf = ({ updatedAt, ...rest }) => JSON.stringify(rest);
+/** Date les réunions modifiées ici depuis la dernière écriture ; rend ce que cette page doit écrire : { dirty, removed } (ids). */
 function stampChanged() {
+  const dirty = new Set(); const removed = new Set(lastJson.keys());
   for (const m of state.meetings) {
-    const { updatedAt, ...rest } = m;
-    const json = JSON.stringify(rest);
-    if (lastJson.has(m.id) && lastJson.get(m.id) !== json) m.updatedAt = Date.now();
+    removed.delete(m.id);
+    const json = jsonOf(m);
+    if (lastJson.get(m.id) === json) continue;
+    if (lastJson.has(m.id)) m.updatedAt = Math.max(Date.now(), (m.updatedAt || 0) + 1);
+    dirty.add(m.id);
     lastJson.set(m.id, json);
   }
+  for (const id of removed) lastJson.delete(id);
+  return { dirty, removed };
 }
+// Posés ailleurs (chat, notification) sur une réunion occupée ici : repris au lieu d'être écrasés.
+const OUTSIDE = ['convId', 'chatId', 'crUrl', 'todoScanned'];
+function takeOutside(mine, theirs) {
+  for (const k of OUTSIDE) if (theirs[k] && !mine[k]) mine[k] = theirs[k];
+  const have = new Set((mine.notes || []).map((n) => n.at));
+  const more = (theirs.notes || []).filter((n) => !have.has(n.at));
+  if (more.length) mine.notes = [...(mine.notes || []), ...more].sort((a, b) => a.at - b.at);
+}
+const busyHere = (m) => m === rec?.meeting || transcribing.has(m.id);
 /** Réunions supprimées : une trace dans les tombstones, pour que la synchronisation ne les ramène pas. */
 async function tombstoneMeetings(ids) {
-  const { tombstones = {} } = await chrome.storage.local.get('tombstones');
-  const now = Date.now();
-  for (const id of ids) tombstones[id] = now;
-  await chrome.storage.local.set({ tombstones });
+  await exclusive(async () => chrome.storage.local.set({ tombstones: await withTombstones(ids.map((id) => ({ id, stamp: stampOf(state.meetings.find((m) => m.id === id)) }))) }));
 }
+/**
+ * Enregistre les réunions modifiées ou supprimées dans cette page, et elles seules : la liste est relue sous le verrou, une autre
+ * page (enregistreur, conversation, synchronisation) a pu l'écrire entre-temps.
+ */
 function persist() {
-  stampChanged();
-  writes = writes.then(() => chrome.storage.local.set({ recMeetings: state.meetings })).catch(() => {});
+  const { dirty, removed } = stampChanged();
+  if (!dirty.size && !removed.size) return writes;
+  writes = writes.then(() => exclusive(async () => {
+    const { recMeetings = [] } = await chrome.storage.local.get('recMeetings');
+    const mine = new Map(state.meetings.filter((m) => dirty.has(m.id)).map((m) => [m.id, m]));
+    for (const old of recMeetings) { const m = mine.get(old.id); if (m && busyHere(m)) { takeOutside(m, old); lastJson.set(m.id, jsonOf(m)); } }
+    const next = [...mine.values(), ...recMeetings.filter((m) => !mine.has(m.id) && !removed.has(m.id))].sort((a, b) => b.startedAt - a.startedAt);
+    await chrome.storage.local.set({ recMeetings: next });
+  })).catch((e) => {
+    // Écriture refusée (disque plein…) : gardées à écrire, et dites.
+    for (const id of dirty) lastJson.set(id, '');
+    storageFailed(e);
+  });
   return writes;
 }
 
@@ -150,11 +183,14 @@ const audioDb = new Promise((resolve, reject) => {
   open.onerror = () => reject(open.error);
 });
 async function chunks(mode, run) {
-  const store = (await audioDb).transaction('chunks', mode).objectStore('chunks');
+  const tx = (await audioDb).transaction('chunks', mode);
   return new Promise((resolve, reject) => {
-    const request = run(store);
-    request.onsuccess = () => resolve(request.result);
+    const request = run(tx.objectStore('chunks'));
     request.onerror = () => reject(request.error);
+    tx.onabort = () => reject(tx.error || request.error || new Error('écriture annulée'));
+    // Une écriture n'est acquise qu'à la fin de la transaction : un disque plein l'annule après coup.
+    if (mode === 'readonly') request.onsuccess = () => resolve(request.result);
+    else tx.oncomplete = () => resolve(request.result);
   });
 }
 const chunkKeys = (meetingId) => chunks('readonly', (s) => s.index('meeting').getAllKeys(IDBKeyRange.only(meetingId)));
@@ -558,6 +594,7 @@ chrome.windows?.getCurrent().then((w) => { windowId = w.id; }).catch(() => {});
 
 async function renderPublish(meeting) {
   const box = $('view-publish');
+  const field = box.querySelector('.cr-url');
   const mia = await getSettings().catch(() => null);
   if (state.shownId !== meeting.id) return;
   const ready = meeting.status === 'done' && meeting.segments.length;
@@ -566,6 +603,8 @@ async function renderPublish(meeting) {
   const convs = await getConversations().catch(() => []);
   const conv = meetingConv(meeting, convs);
   if (state.shownId !== meeting.id) return;
+  const editing = box.querySelector('.cr-url');
+  if (editing && editing !== field) return; // adresse en cours de saisie, ouverte entre-temps
   // Page publiée relevée dans cette conversation (champ facultatif crUrl, absent des réunions plus anciennes).
   const found = !meeting.crUrl && conv && publishedUrl(meetingMessages(conv, meeting.id), mia || {});
   if (found) { meeting.crUrl = found; persist(); }
@@ -1091,6 +1130,28 @@ $('rec-teams-on').addEventListener('change', (e) => {
   if (e.target.checked) startTeamsWatch(rec); else stopTeamsWatch(rec);
 });
 
+/** L'ordinateur refuse d'enregistrer (disque plein, base en erreur) : dit tout de suite, dans la page et par une notification. */
+let storageWarned = 0;
+function storageFailed(error) {
+  const full = error?.name === 'QuotaExceededError';
+  const text = `${full ? 'Plus de place sur le disque' : `Écriture impossible (${error?.message || error})`} : ${rec ? 'ce qui se dit n’est plus enregistré. Libérez de l’espace, Mia réessaie toute seule.' : 'la dernière modification n’est pas enregistrée.'}`;
+  showError(text);
+  if (rec) $('rec-status').textContent = text;
+  if (Date.now() - storageWarned < 60000) return;
+  storageWarned = Date.now();
+  alertUser('Enregistrement en danger', text);
+}
+const alertUser = (title, message) => chrome.notifications?.create(`rec-alert:${Date.now()}`, { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), requireInteraction: true, title, message }, () => void chrome.runtime.lastError);
+/** Range une prise de parole ; en échec, elle reste en mémoire et repart avec la suivante. Rend vrai si tout est rangé. */
+async function storeChunks(session) {
+  while (session.unsaved.length) {
+    try { await chunks('readwrite', (s) => s.add(session.unsaved[0])); } catch (e) { storageFailed(e); return false; }
+    session.unsaved.shift();
+    if (storageWarned && !session.unsaved.length) { storageWarned = 0; showError(''); if (rec === session) $('rec-status').textContent = 'Son de nouveau enregistré.'; }
+  }
+  return true;
+}
+
 /** Le moteur a lâché en cours de réunion : on continue d'enregistrer, la transcription se fera après. */
 function degrade(session, error) {
   if (!session.transcriber) return;
@@ -1113,14 +1174,14 @@ function flushChunk() {
   for (const f of frames) { samples.set(f, offset); offset += f.length; }
   const session = rec;
   const { meeting } = session;
-  const stored = chunks('readwrite', (s) => s.add({ meetingId: meeting.id, t: Math.round(chunkT), speaker, clicked, ...(teams && speaker ? { teams: true } : {}), wav: encodeWav(samples, RATE) }));
+  session.unsaved.push({ meetingId: meeting.id, t: Math.round(chunkT), speaker, clicked, ...(teams && speaker ? { teams: true } : {}), wav: encodeWav(samples, RATE) });
   session.stored++;
   const live = !!session.transcriber;
   if (live) session.waiting++;
   renderLive();
   session.queue = session.queue.then(async () => {
+    if (!await storeChunks(session)) { if (live && session.transcriber) session.waiting--; if (rec === session) renderLive(); return; }
     try {
-      await stored;
       const { transcriber } = session;
       if (!transcriber) return; // différé, ou moteur en panne : le son attend
       await transcriber.ready;
@@ -1169,11 +1230,49 @@ function onFrame(frame) {
 // Bloc intégré à la conversation d'une réunion (?dock=<id de la conversation>) : la réunion enregistrée porte cet identifiant.
 const DOCK = new URLSearchParams(location.search).get('dock') || '';
 const recLock = (id) => `mia-rec:${id}`;
+let starting = false; // un second clic pendant la demande du micro lancerait deux captures mêlées
 async function startRecording() {
+  if (starting || rec) return;
+  starting = true;
+  $('rec-start').disabled = true;
+  try { await openRecording(); } catch (e) { showError(e.message); } finally { starting = false; $('rec-start').disabled = false; }
+}
+const askMic = (withTab) => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: withTab, noiseSuppression: true, autoGainControl: true } });
+/** Micro perdu en pleine réunion (casque débranché, veille) : Mia le dit et reprend avec le micro disponible. */
+function watchMic(session, stream, withTab) {
+  const [track] = stream.getAudioTracks();
+  let quiet = 0;
+  track.addEventListener('mute', () => { quiet = setTimeout(() => { if (rec === session) { $('rec-status').textContent = 'Le micro ne capte plus rien : vérifiez-le.'; alertUser('Micro muet', 'Le micro de la réunion ne capte plus rien depuis 10 secondes.'); } }, 10000); });
+  track.addEventListener('unmute', () => clearTimeout(quiet));
+  track.addEventListener('ended', async () => {
+    clearTimeout(quiet);
+    if (rec !== session || session.stopping) return;
+    try {
+      const again = await askMic(withTab);
+      if (rec !== session || session.stopping) { again.getTracks().forEach((t) => t.stop()); return; }
+      session.ctx.createMediaStreamSource(new MediaStream(again.getAudioTracks())).connect(session.node);
+      session.streams.push(again);
+      watchMic(session, again, withTab);
+      $('rec-status').textContent = 'Micro débranché : l’enregistrement continue avec le micro disponible.';
+      alertUser('Changement de micro', 'Le micro s’est coupé pendant la réunion. L’enregistrement continue avec le micro disponible.');
+    } catch {
+      if (withTab) {
+        $('rec-status').textContent = 'Micro perdu : seul le son de l’onglet est enregistré.';
+        alertUser('Micro perdu', 'Votre voix n’est plus enregistrée, seul le son de l’onglet l’est. Rebranchez un micro, puis relancez l’enregistrement.');
+      } else {
+        alertUser('Enregistrement arrêté', 'Le micro s’est coupé et aucun autre n’est disponible. Ce qui a été dit jusque-là est gardé.');
+        await stopRecording();
+        showError('Le micro s’est coupé pendant la réunion : la suite n’a pas été enregistrée.');
+      }
+    }
+  });
+}
+async function openRecording() {
   showError('');
   const streams = [];
+  let mic;
+  const withTab = state.settings.tab;
   try {
-    const withTab = state.settings.tab;
     if (withTab) {
       // Le navigateur demande quel onglet ou écran partager ; seul son audio est utilisé.
       const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
@@ -1183,7 +1282,8 @@ async function startRecording() {
       }
       streams.push(display);
     }
-    streams.push(await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: withTab, noiseSuppression: true, autoGainControl: true } }));
+    mic = await askMic(withTab);
+    streams.push(mic);
   } catch (e) {
     streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
     showError(e.name === 'NotAllowedError' ? "Micro ou partage refusé : autorisez le micro pour Mia (icône à gauche de la barre d'adresse), puis réessayez." : e.message);
@@ -1201,7 +1301,7 @@ async function startRecording() {
   rec = {
     meeting, ctx, node, streams, speaker: '', speakerSrc: '', pendingClick: '', paused: false, samples: 0, noise: 0.01, preRoll: null,
     chunk: { frames: [], speech: 0, silence: 0, chunkT: 0, speaker: '', teams: false, gap: 0, speechAtGap: 0 },
-    queue: Promise.resolve(), waiting: 0, stored: 0, copied: 0, failed: null, stopping: false,
+    queue: Promise.resolve(), unsaved: [], waiting: 0, stored: 0, copied: 0, failed: null, stopping: false,
     // En différé, le moteur n'est lancé qu'à la fin : rien ne tourne pendant la réunion.
     transcriber: state.settings.deferred ? null : startTranscriber(engineSettings(combo), (status) => { $('rec-status').textContent = status; }),
   };
@@ -1213,7 +1313,8 @@ async function startRecording() {
   );
   node.port.onmessage = (e) => onFrame(e.data);
   // Si le partage d'onglet est arrêté depuis le navigateur, la réunion est terminée.
-  streams[0].getTracks().forEach((t) => t.addEventListener('ended', () => { if (rec === session && !session.stopping) stopRecording(); }));
+  if (withTab) streams[0].getTracks().forEach((t) => t.addEventListener('ended', () => { if (rec === session && !session.stopping) stopRecording(); }));
+  watchMic(session, mic, withTab);
   state.meetings.unshift(meeting);
   // Verrou tenu pendant l'enregistrement : un autre enregistreur qui s'ouvre sait que cette réunion n'est pas interrompue.
   navigator.locks.request(recLock(meeting.id), () => new Promise((done) => { session.unlock = done; }));
@@ -1246,6 +1347,7 @@ async function stopRecording() {
   session.streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
   await session.ctx.close().catch(() => {});
   await session.queue;
+  if (session.unsaved.length) await storeChunks(session);
   session.transcriber?.close();
   const { meeting } = session;
   const remaining = (await pendingKeys(meeting.id).catch(() => [])).length;
@@ -1259,6 +1361,17 @@ async function stopRecording() {
   $('rec-live').hidden = true;
   $('rec-idle').hidden = false;
   $('rec-title').value = '';
+  if (session.unsaved.length) {
+    // Toujours pas de place : le son en mémoire se télécharge, plutôt que d'être perdu avec la page.
+    const lost = session.unsaved;
+    await persist();
+    showError(`${lost.length} prise(s) de parole n'ont pas pu être enregistrées sur cet ordinateur. Ne fermez pas cette page : `);
+    const save = el('button', { type: 'button', className: 'small', textContent: 'Télécharger leur son' });
+    save.addEventListener('click', () => { for (const [i, c] of lost.entries()) { const a = el('a', { href: URL.createObjectURL(new Blob([c.wav], { type: 'audio/wav' })), download: `${meeting.title || 'reunion'}-${i + 1}.wav` }); a.click(); } });
+    $('rec-error').append(save);
+    renderMeetings();
+    return;
+  }
   if (!meeting.segments.length && !remaining) {
     await dropChunks(meeting.id).catch(() => {});
     state.meetings = state.meetings.filter((m) => m.id !== meeting.id);
@@ -1412,18 +1525,21 @@ $('rec-combo').addEventListener('change', async (e) => { state.mia = await saveM
  */
 async function followMeetings(list) {
   const { tombstones = {} } = await chrome.storage.local.get('tombstones');
-  const busy = (m) => m === rec?.meeting || transcribing.has(m.id) || m.status !== 'done';
+  const busy = busyHere;
   const known = new Map(state.meetings.map((m) => [m.id, m]));
   let changed = false;
   for (const m of list) {
     const cur = known.get(m.id);
+    if (cur && busy(cur)) takeOutside(cur, m);
     if (!cur) { state.meetings.push(m); changed = true; } else if (!busy(cur) && (m.updatedAt || 0) > (cur.updatedAt || 0)) { Object.assign(cur, m); changed = true; }
   }
   const gone = state.meetings.filter((m) => !busy(m) && tombstones[m.id] >= (m.updatedAt || m.startedAt || 0) && !list.some((x) => x.id === m.id));
   if (gone.length) { state.meetings = state.meetings.filter((m) => !gone.includes(m)); changed = true; }
   if (!changed) return;
   state.meetings.sort((a, b) => b.startedAt - a.startedAt);
-  for (const m of state.meetings) lastJson.set(m.id, JSON.stringify((({ updatedAt, ...rest }) => rest)(m)));
+  const ids = new Set(state.meetings.map((m) => m.id));
+  for (const id of lastJson.keys()) if (!ids.has(id)) lastJson.delete(id);
+  for (const m of state.meetings) if (!busy(m)) lastJson.set(m.id, jsonOf(m));
   renderMeetings();
   if (state.shownId && !state.meetings.some((m) => m.id === state.shownId)) showMeeting(null);
   // Précision ajoutée depuis le chat : affichée, sauf pendant une saisie dans cette zone.
@@ -1499,7 +1615,11 @@ $('test').addEventListener('click', async () => {
     if (held.has(recLock(m.id))) continue; // en cours dans un autre onglet
     const left = await pendingKeys(m.id).then((k) => k.length, () => -1);
     if (left) { if (m.status === 'recording') m.status = 'pending'; } else if (m.segments.length) m.status = 'done';
-    else if (m.status === 'recording') state.meetings = state.meetings.filter((x) => x !== m);
+    else if (m.status === 'recording') {
+      // Son déjà marqué transcrit mais aucun texte : gardée, « Retranscrire » repart de ce son.
+      if (await chunkList(m.id).then((c) => c.length, () => 1)) m.status = 'done';
+      else state.meetings = state.meetings.filter((x) => x !== m);
+    }
   }
   await persist();
   purgeOldAudio().catch(() => {});

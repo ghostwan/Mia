@@ -3,7 +3,7 @@
 // Puis, dans un second passage : dépôt GitHub (faux) déjà rempli → réglages récupérés, étapes sautées.
 const { chromium } = require('playwright');
 const http = require('http');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, waitFor } = require('../lib');
 (async () => {
   const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
@@ -35,10 +35,10 @@ const { EXT, ID, tmp, shot } = require('../lib');
   check('CLI Copilot proposée par défaut :', await p.isChecked('input[name=provider][value=copilot-cli]'));
   check('copie du dépôt : commande du script :', await p.isVisible('#cli-command') && (await p.textContent('#cli-command')).startsWith('sh native/install.sh '));
   await p.click('label.card:has(input[value=claude-code])');
-  await p.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings?.copilotCli?.engine === 'claude');
+  await waitFor(p, async () => (await chrome.storage.local.get('settings')).settings?.copilotCli?.engine === 'claude');
   check('Claude Code : CLI avec l\'agent Claude :', (await sw.evaluate(() => chrome.storage.local.get('settings'))).settings.provider === 'copilot-cli' && await p.isVisible('#cli-dev .for-claude'));
   await p.click('label.card:has(input[value=copilot-cli])');
-  await p.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings?.copilotCli?.engine === 'copilot');
+  await waitFor(p, async () => (await chrome.storage.local.get('settings')).settings?.copilotCli?.engine === 'copilot');
   check('Claude Code masqué pour Copilot :', !(await p.isVisible('#cli-dev .for-claude')));
   const overflow = () => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   check('380 px : pas de débordement :', !(await overflow()));
@@ -54,7 +54,7 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await p.click('[data-step="model"] [data-next]');
 
   await p.click('label.card:has(#feat-todo)');
-  await p.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.features?.todo === true);
+  await waitFor(p, async () => (await chrome.storage.local.get('settings')).settings.features?.todo === true);
   check('module to-do activé, sprint non :', !(await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.features.sprint)));
   await p.setViewportSize({ width: 470, height: 800 });
   check('470 px : pas de débordement :', !(await overflow()));

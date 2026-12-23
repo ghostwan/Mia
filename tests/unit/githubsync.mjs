@@ -111,7 +111,7 @@ ok('   second appareil : skills dans l\'ordre, contexte et identifiant conservé
 handCommit({ 'skills/cr/SKILL.md': '---\nname: CR\ndescription: Compte rendu\n---\n\nFais le CR en français.\n', 'skills/zeta/SKILL.md': null });
 await githubSync();
 ok('   modifié et supprimé à la main sur GitHub : repris:', B.store.customSkills.find((s) => s.id === 'cr')?.prompt === 'Fais le CR en français.' && !B.store.customSkills.some((s) => s.id === 'zeta'));
-B.store.customSkills = [];
+{ const { getCustomSkills, saveCustomSkills } = await import('../../lib/storage.js'); await getCustomSkills(); await saveCustomSkills([]); } // comme les réglages : le retrait laisse sa trace
 await githubSync();
 globalThis.chrome = A; await githubSync();
 ok('   dernier skill supprimé : propagé:', A.store.customSkills.length === 0 && !Object.keys(trees[commits[refs.main].tree]).some((p) => p.startsWith('skills/')));

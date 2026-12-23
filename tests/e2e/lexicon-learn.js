@@ -1,7 +1,7 @@
 // Apprentissage du lexique : corriger le texte d'une prise de parole dans l'enregistreur propose d'ajouter la correction
 // au lexique ; le texte du moteur reste dans `raw` ; ce qui est déjà dans le lexique n'est pas reproposé.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, withTodayAgo } = require('../lib');
+const { EXT, ID, tmp, shot, withTodayAgo, waitFor } = require('../lib');
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('lexicon-learn'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
@@ -33,7 +33,7 @@ const { EXT, ID, tmp, shot, withTodayAgo } = require('../lib');
   check('la barre ne déborde pas à 470 px :', await p.$eval('.lex-learn', (b) => b.scrollWidth <= b.clientWidth + 1));
 
   await p.click('.lex-learn button:has-text("Ajouter")');
-  await p.waitForFunction(async () => ((await chrome.storage.local.get('settings')).settings?.transcription?.lexicon?.entries || []).length === 1);
+  await waitFor(p, async () => ((await chrome.storage.local.get('settings')).settings?.transcription?.lexicon?.entries || []).length === 1);
   const lex = (await sw.evaluate(() => chrome.storage.local.get('settings'))).settings.transcription.lexicon;
   check('ajouté au lexique :', lex.entries[0].term === 'ZIA' && lex.entries[0].variants.join() === 'ZI' && lex.enabled !== false);
   check('réglages de l\'enregistreur intacts (recSettings non écrasé) :', !(await sw.evaluate(async () => (await chrome.storage.local.get('recSettings')).recSettings?.transcription)));

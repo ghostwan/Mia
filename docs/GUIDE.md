@@ -1385,8 +1385,9 @@ affiche la valeur saisie, pour la vérifier.
 - Les conversations voyagent **sans le contenu brut des pages ni les images** : sur un autre
   ordinateur vous retrouvez les échanges, et la page est relue au message suivant.
 - Synchronisation toutes les 15 minutes, 30 secondes après un changement, ou à la demande.
-- En cas de modification sur deux ordinateurs, la version la plus récente gagne (par conversation,
-  et par bloc pour les réglages, les skills et la mémoire). Les suppressions sont propagées.
+- En cas de modification sur deux ordinateurs, la version la plus récente gagne, élément par élément (conversation,
+  tâche, skill, souvenir…), et en bloc pour les réglages. Les suppressions sont propagées. Ce que vous faites pendant
+  une synchronisation est gardé. Une conversation continuée dans deux panneaux garde les deux suites.
 - **Première synchronisation** d'un ordinateur avec un service (ou, pour GitHub, avec un nouveau dépôt) :
   les réglages déjà présents sur le service l'emportent sur ceux de l'ordinateur, même modifiés à l'instant ;
   skills et mémoire des deux côtés sont réunis. Les réglages remplacés restent récupérables
@@ -1656,6 +1657,7 @@ lib/m365.js            connexion Microsoft 365 (OAuth PKCE) et appels Graph
 lib/skills.js          skills intégrés
 lib/todos.js           to-do list : dédoublonnage, semaines, archivage
 todo/                  page de la to-do list
+lib/lock.js            verrou des écritures du stockage (une à la fois entre toutes les pages)
 lib/sync.js            synchronisation : fusion des états, choix du service (dépôt GitHub)
 lib/githubsync.js      synchronisation avec un dépôt GitHub privé (API git, un commit par synchronisation)
 lib/secretfield.js     bouton œil des champs de jetons et de clés (réglages, accueil)

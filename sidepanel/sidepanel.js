@@ -4,7 +4,7 @@ import { getToolkit, splitSide } from '../lib/tools.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
-  getSettings, saveSettings, addMemories, getConversations, saveConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
+  getSettings, saveSettings, addMemories, getConversations, saveConversation, seenConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
@@ -87,6 +87,11 @@ function rememberConv(conv) {
   if (existing) return existing;
   state.liveConvs.set(conv.id, conv);
   return conv;
+}
+/** Conversation enregistrée, ouverte dans cette page : l'objet déjà en train de répondre s'il y en a un, jamais une seconde copie. */
+function openConv(saved) {
+  const busy = [state.conv, state.globalConv, state.liveConvs.get(saved.id), ...state.tabConvs.values()].find((c) => c?.id === saved.id && (c.live || c.abort));
+  return busy || seenConversation({ ...saved, sent: {} });
 }
 
 // ---------- Rendu des messages ----------
@@ -519,6 +524,14 @@ function adoptEdits({ oldValue = [], newValue = [] }) {
     if (!now) continue;
     let changed = false;
     let rewritten = false;
+    // Échanges ajoutés ailleurs à la suite des nôtres (autre panneau, autre ordinateur) : repris et affichés ici.
+    const same = (a, b) => a?.role === b?.role && a?.text === b?.text;
+    if (!conv.live && !conv.abort && now.messages.length > conv.messages.length && conv.messages.length === was.messages.length && conv.messages.every((m, i) => same(m, was.messages[i]) && same(m, now.messages[i]))) {
+      conv.messages.push(...now.messages.slice(conv.messages.length));
+      seenConversation(conv);
+      if (state.conv === conv) renderConversation();
+      continue;
+    }
     now.messages.forEach((m, i) => {
       const mine = conv.messages[i];
       const prev = was.messages[i];
@@ -1714,7 +1727,7 @@ async function syncConversation() {
       const saved = open.find((c) => c.id === tabConvs[tab.id])
         || open.find((c) => state.splitTabs.some((t) => c.id === tabConvs[t.id]))
         || (key && open.find((c) => c.mode !== 'global' && c.pageKeys?.includes(key)));
-      conv = saved ? rememberConv({ ...saved, sent: {} }) : conv || newConv('page');
+      conv = saved ? rememberConv(openConv(saved)) : conv || newConv('page');
       state.tabConvs.set(tab.id, conv);
     }
     conv = rememberConv(conv);
@@ -2274,8 +2287,8 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
     msg.text = split.text || '_(réponse vide)_';
     memories = split.memories;
     if (memories.length && settings.memoryEnabled) {
-      await addMemories(memories);
-      msg.note = [msg.note, `🧠 Mémorisé : ${memories.join(' · ')}`].filter(Boolean).join(' ');
+      const { added, full } = await addMemories(memories);
+      msg.note = [msg.note, added.length && `🧠 Mémorisé : ${added.join(' · ')}`, full && 'Mémoire pleine : rien de plus n’est retenu. Effacez des souvenirs dans Réglages → Mémoire & skills.'].filter(Boolean).join(' ');
     }
   } catch (e) {
     if (signal.aborted) {
@@ -3323,7 +3336,7 @@ async function resumeCopilotSession(s) {
     acpSessions.set(conv.id, { client, id: s.id });
     await saveConversation(conv);
     $('history').hidden = true;
-    await setMode('global', { conv: { ...conv, sent: {} } });
+    await setMode('global', { conv: openConv(conv) });
   } catch (e) {
     const back = el('button', { className: 'link', textContent: `← Sessions ${cliName(state.settings)}` });
     back.addEventListener('click', openCopilotSessions);
@@ -3335,7 +3348,7 @@ async function resumeCopilotSession(s) {
 async function showConversation(c) {
   // Une conversation rouverte depuis l'historique s'affiche détachée des onglets.
   // Réunion en cours d'enregistrement ici : la même conversation, pas une copie.
-  await setMode('global', { conv: dockLive() && dock.conv.id === c.id ? dock.conv : { ...c, sent: {} } });
+  await setMode('global', { conv: dockLive() && dock.conv.id === c.id ? dock.conv : openConv(c) });
 }
 
 /** Oublie une conversation supprimée ou archivée dans les objets vivants (onglets, pages, conversation affichée). */
@@ -3755,7 +3768,7 @@ async function consumePending(pending) {
   if (pending.convId) {
     // Conversation désignée par une autre page de Mia ou une notification (routine).
     const conv = (await getConversations()).find((c) => c.id === pending.convId);
-    if (conv) await setMode('global', { conv: { ...conv, sent: {} } });
+    if (conv) await setMode('global', { conv: openConv(conv) });
   } else if (pending.mode && !state.fullPage && pending.mode !== state.mode) await setMode(pending.mode);
   // Nouvelle conversation (ex. : publication d'une transcription), pour ne pas la mêler au fil en cours,
   // éventuellement avec un identifiant et un titre imposés (la page d'enregistrement la retrouve ensuite
@@ -3842,7 +3855,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     const shown = state.conv;
     if (changes.conversations && shown.routineId && !shown.live) {
       const fresh = (changes.conversations.newValue || []).find((c) => c.id === shown.id);
-      if (fresh && fresh.messages.length !== shown.messages.length) setMode('global', { conv: { ...fresh, sent: {} } });
+      if (fresh && (fresh.messages.length !== shown.messages.length || fresh.messages.at(-1)?.text !== shown.messages.at(-1)?.text)) setMode('global', { conv: openConv(fresh) });
     }
     if (changes.conversations) adoptEdits(changes.conversations);
     if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {

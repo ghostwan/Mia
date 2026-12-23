@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { EXT, ID, tmp, shot, verify } = require('../lib');
+const { EXT, ID, tmp, shot, verify, waitFor } = require('../lib');
 const launch = (profile, ext) => chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
 const worker = async (ctx) => { let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker'); return sw; };
 const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
@@ -38,7 +38,7 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     verify('   titre', r.title === 'Mia 2.2', '| une section', r.sections === 1, '| cartes', r.cards >= 3, '| chiffres clés', r.stats >= 2, '| fonction à activer en tête', r.hero && r.toggle, '| rien ne déborde', !r.overflow);
     // Interrupteur → réglage enregistré.
     await page.click('.card.hero .toggle');
-    await page.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings?.experimental?.requestView === true, null, { timeout: 5000 }).catch(() => {});
+    await waitFor(page, async () => (await chrome.storage.local.get('settings')).settings?.experimental?.requestView === true, null, { timeout: 5000 }).catch(() => {});
     verify('   « Activer » enregistre le réglage', await page.evaluate(async () => (await chrome.storage.local.get('settings')).settings?.experimental?.requestView === true),
       '| libellé', (await page.textContent('.card.hero .toggle')).trim() === 'Activé');
     await page.setViewportSize({ width: 470, height: 900 });
@@ -46,7 +46,7 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     verify('   étroit (470 px): rien ne déborde', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     // Ne plus l'ouvrir.
     await page.uncheck('#whats-new');
-    await page.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings?.whatsNew === false, null, { timeout: 5000 }).catch(() => {});
+    await waitFor(page, async () => (await chrome.storage.local.get('settings')).settings?.whatsNew === false, null, { timeout: 5000 }).catch(() => {});
     await page.close();
   }
   // Depuis la 2.0.0 (deux versions d'un coup) : une section par version, navigation entre elles.
