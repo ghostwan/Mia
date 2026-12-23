@@ -29,7 +29,7 @@ import { pickVoice, localVoices } from '../lib/meetask.js';
 import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
 import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES } from '../lib/routines.js';
 import { appsDir, listApps, openApp, stopApp, approvalPatch, shortcutPatch } from '../lib/apps.js';
-import { isDevMode, detectSelfDir } from '../lib/selfimprove.js';
+import { isDevMode, detectSelfDir, selfRepo, chosenSelfDir, chooseSelfDir } from '../lib/selfimprove.js';
 import { getWatches, removeWatch, setWatchEvery, watchStatus, everyLabel, WATCH_EVERY } from '../lib/watch.js';
 import { speechSettings, speakText, downloadVoice, installedVoices, PIPER_DEFAULTS, PIPER_CATALOG, KOKORO_VOICES } from '../lib/voice.js';
 import { acpOneShot, cliOptions, cliEngine, listMcpServers, agentLabel } from '../lib/acp.js';
@@ -823,7 +823,7 @@ function paintLabs() {
   $('watch-detail').hidden = !settings.experimental?.watch;
   $('exp-self-improve').checked = !!settings.experimental?.selfImprove;
   $('self-improve-detail').hidden = !settings.experimental?.selfImprove;
-  if (document.activeElement !== $('self-improve-dir')) $('self-improve-dir').value = settings.selfImprove?.dir || '';
+  chosenSelfDir().then((dir) => { if (document.activeElement !== $('self-improve-dir')) $('self-improve-dir').value = dir; });
   $('exp-apps').checked = !!settings.experimental?.apps;
   $('apps-detail').hidden = !settings.experimental?.apps;
   renderApps();
@@ -892,7 +892,7 @@ for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'das
   });
 }
 // Auto-amélioration (expérimental) : proposée seulement en mode développement. Le dossier est vérifié (et rendu
-// absolu) par l'hôte natif ; cocher la case sans dossier lance la détection.
+// absolu) par l'hôte natif ; laissé vide, il est détecté à chaque fois et n'est pas enregistré (lib/selfimprove.js).
 isDevMode().then((dev) => { $('self-improve-block').hidden = !dev; });
 // Mise à jour depuis le dépôt (lib/selfupdate.js) : même condition.
 isDevMode().then((dev) => { $('self-update-block').hidden = !dev; });
@@ -914,23 +914,21 @@ $('self-update-now').addEventListener('click', async (e) => {
 async function checkSelfDir(dir) {
   $('self-improve-result').textContent = 'Vérification…';
   try {
-    const r = await detectSelfDir(dir);
-    settings = await saveSettings({ selfImprove: { dir: r.dir } });
-    $('self-improve-dir').value = r.dir;
-    $('self-improve-result').textContent = `✓ Mia ${r.version}${r.git ? '' : ' — pas de dépôt git dans ce dossier'}`;
+    const given = dir && await detectSelfDir(dir);
+    if (given) await chooseSelfDir(given.dir);
+    const r = given || await selfRepo();
+    $('self-improve-dir').value = given ? r.dir : await chosenSelfDir();
+    $('self-improve-result').textContent = `✓ Mia ${r.version} · ${r.dir}${r.git ? '' : ' — pas de dépôt git dans ce dossier'}`;
   } catch (e) { $('self-improve-result').textContent = `✗ ${e.message}`; }
 }
 $('exp-self-improve').addEventListener('change', async (e) => {
   settings = await saveSettings({ experimental: { selfImprove: e.target.checked } });
   paintLabs();
-  if (e.target.checked) checkSelfDir(settings.selfImprove?.dir || '');
+  if (e.target.checked) checkSelfDir('');
 });
-$('self-improve-dir').addEventListener('change', (e) => {
-  const dir = e.target.value.trim();
-  if (dir) checkSelfDir(dir);
-  else { $('self-improve-result').textContent = ''; saveSettings({ selfImprove: { dir: '' } }).then((s) => { settings = s; }); }
-});
-$('self-improve-detect').addEventListener('click', () => checkSelfDir(''));
+const autoSelfDir = async () => { await chooseSelfDir(''); $('self-improve-dir').value = ''; return checkSelfDir(''); };
+$('self-improve-dir').addEventListener('change', (e) => { const dir = e.target.value.trim(); return dir ? checkSelfDir(dir) : autoSelfDir(); });
+$('self-improve-detect').addEventListener('click', autoSelfDir);
 $('mcp-suggest-reset').addEventListener('click', async () => { settings = await saveSettings({ mcpSuggestHidden: [] }); paintLabs(); });
 // Routines planifiées (expérimental) : liste, activation, lancement immédiat, édition, modèles.
 const DAY_LETTERS = [[1, 'L', 'lundi'], [2, 'M', 'mardi'], [3, 'M', 'mercredi'], [4, 'J', 'jeudi'], [5, 'V', 'vendredi'], [6, 'S', 'samedi'], [0, 'D', 'dimanche']];

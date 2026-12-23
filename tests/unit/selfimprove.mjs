@@ -7,8 +7,14 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-globalThis.chrome = { storage: { local: { get: async () => ({}), set: async () => {} } } };
-const { selfImproveDir, selfImproveOptions, selfImprovePrompt } = await import('../../lib/selfimprove.js');
+// Hôte simulé : `repos` = dossiers qui existent sur cet ordinateur ('' = celui d'où l'hôte est lancé).
+const store = {}; let repos = { '': '/src/mia' }; let asked = 0;
+const event = () => { const l = []; return { addListener: (f) => l.push(f), fire: (m) => l.forEach((f) => f(m)) }; };
+globalThis.chrome = {
+  storage: { local: { get: async (k) => (typeof k === 'string' && k in store ? { [k]: store[k] } : {}), set: async (o) => { Object.assign(store, o); }, remove: async (k) => { delete store[k]; } } },
+  runtime: { connectNative: () => { const onMessage = event(); return { onMessage, onDisconnect: event(), disconnect() {}, postMessage: ({ selfDir }) => { asked++; const dir = repos[selfDir.dir]; setTimeout(() => onMessage.fire({ selfDirResult: dir ? { ok: true, dir } : { ok: false, error: 'introuvable' } })); } }; } },
+};
+const { selfImproveDir, selfImproveOptions, selfImprovePrompt, selfRepo, chooseSelfDir } = await import('../../lib/selfimprove.js');
 const { claudeSessionOptions } = await import('../../lib/acp.js');
 const { buildSystemPrompt } = await import('../../lib/prompt.js');
 const { DEFAULT_SETTINGS } = await import('../../lib/storage.js');
@@ -19,15 +25,25 @@ const HOST = join(REPO, 'native/mia-host.mjs');
 
 // Désactivé par défaut ; ne s'applique qu'en mode développement, avec la CLI et un dossier.
 assert.strictEqual(DEFAULT_SETTINGS.experimental.selfImprove, false);
-assert.strictEqual(DEFAULT_SETTINGS.selfImprove.dir, '');
-const on = { provider: 'copilot-cli', experimental: { selfImprove: true }, selfImprove: { dir: '/src/mia' } };
-assert.strictEqual(selfImproveDir(on, true), '/src/mia');
-assert.strictEqual(selfImproveDir(on, false), '', 'version publiée : jamais');
-assert.strictEqual(selfImproveDir({ ...on, provider: 'anthropic' }, true), '', 'API sans fichiers : rien');
-assert.strictEqual(selfImproveDir({ ...on, experimental: {} }, true), '', 'case décochée (anciens réglages)');
-assert.strictEqual(selfImproveDir({ ...on, selfImprove: undefined }, true), '', 'réglages sans le champ');
-assert.deepStrictEqual(selfImproveOptions(on, true), { addDirs: ['/src/mia'], shellWrite: true });
-assert.deepStrictEqual(selfImproveOptions(on, false), {});
+assert.ok(!('selfImprove' in DEFAULT_SETTINGS), 'aucun chemin dans les réglages');
+const on = { provider: 'copilot-cli', experimental: { selfImprove: true } };
+assert.strictEqual(await selfImproveDir(on, true), '/src/mia');
+assert.strictEqual(await selfImproveDir(on, false), '', 'version publiée : jamais');
+assert.strictEqual(await selfImproveDir({ ...on, provider: 'anthropic' }, true), '', 'API sans fichiers : rien');
+assert.strictEqual(await selfImproveDir({ ...on, experimental: {} }, true), '', 'case décochée (anciens réglages)');
+assert.strictEqual(asked, 1, 'dossier demandé à l’hôte une fois par page');
+assert.deepStrictEqual(store, {}, 'détecté : rien d’enregistré');
+await chooseSelfDir('/ailleurs'); repos = { '/ailleurs': '/ailleurs' };
+assert.strictEqual((await selfRepo()).dir, '/ailleurs', 'indiqué à la main');
+await chooseSelfDir('');
+// Ancien réglage synchronisé, venu d'un autre ordinateur : sans effet s'il n'existe pas ici, utile sinon.
+store.settings = { selfImprove: { dir: '/Users/autre/mia' } }; repos = {};
+assert.strictEqual(await selfImproveDir(on, true), '', 'introuvable ici');
+repos = { '/Users/autre/mia': '/Users/autre/mia' };
+assert.strictEqual(await selfImproveDir(on, true), '/Users/autre/mia');
+delete store.settings; repos = { '': '/src/mia' }; await chooseSelfDir('');
+assert.deepStrictEqual(await selfImproveOptions(on, true), { addDirs: ['/src/mia'], shellWrite: true });
+assert.deepStrictEqual(await selfImproveOptions(on, false), {});
 
 // Consigne : dépôt, CLAUDE.md, rechargement.
 const p = selfImprovePrompt('/src/mia');

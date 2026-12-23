@@ -42,8 +42,8 @@ du script qui laissait l'ancienne entrée (Mia disparaît à la réouverture d'u
 `node native/migrate-id.mjs --remove-old`.
 
 **Mia s'améliore elle-même** (expérimental, mode développement, Copilot CLI ou Claude Code) : Réglages → Modèle,
-cochez « Mia s'améliore elle-même » ; le dossier du dépôt est détecté par l'hôte natif s'il a été installé depuis
-ce dépôt (`sh native/install.sh`), sinon indiquez-le. Demandez ensuite dans n'importe quelle conversation
+cochez « Mia s'améliore elle-même » ; le dossier du dépôt est retrouvé par l'hôte natif sur chaque ordinateur, sans être
+enregistré ni synchronisé. Si l'hôte est installé depuis un autre dossier, indiquez-le : il reste sur cet ordinateur. Demandez ensuite dans n'importe quelle conversation
 « corrige ça sur Mia », « ajoute à Mia… », « supprime ce bouton de Mia » : l'agent reçoit l'accès au dépôt (en
 plus de son dossier de travail), le terminal et l'écriture de fichiers, lit `CLAUDE.md`, modifie le code en
 suivant ses règles (tests, version, changelog, commit), puis propose de recharger Mia. Chaque commande et chaque

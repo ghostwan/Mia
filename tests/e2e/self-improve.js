@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { EXT, ID, FIX, tmp, verify } = require('../lib');
+const { EXT, ID, FIX, tmp, verify, waitFor } = require('../lib');
 
 (async () => {
   const profile = tmp('self-improve');
@@ -39,13 +39,19 @@ const { EXT, ID, FIX, tmp, verify } = require('../lib');
   await opt.check('#exp-self-improve');
   await opt.waitForFunction(() => /^[✓✗]/.test(document.getElementById('self-improve-result').textContent));
   const version = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version;
-  verify('dépôt détecté:', await opt.inputValue('#self-improve-dir') === EXT, '|', (await opt.textContent('#self-improve-result')) === `✓ Mia ${version}`);
-  const stored = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
-  verify('réglages enregistrés:', stored.experimental.selfImprove === true && stored.selfImprove.dir === EXT);
+  verify('dépôt détecté:', (await opt.textContent('#self-improve-result')) === `✓ Mia ${version} · ${EXT}`, '| champ laissé vide', await opt.inputValue('#self-improve-dir') === '');
+  const all = await sw.evaluate(() => chrome.storage.local.get(null));
+  verify('case enregistrée', all.settings.experimental.selfImprove === true, '| chemin du dépôt enregistré nulle part', !JSON.stringify(all).includes(EXT));
   // Dossier qui n'est pas Mia : refusé, l'ancien est gardé.
   await opt.fill('#self-improve-dir', tmp('pas-mia')); await opt.press('#self-improve-dir', 'Tab');
   await opt.waitForFunction(() => /^✗/.test(document.getElementById('self-improve-result').textContent));
-  verify('dossier refusé:', /pas une copie du dépôt/.test(await opt.textContent('#self-improve-result')), '| ancien gardé', (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.selfImprove.dir)) === EXT);
+  verify('dossier refusé:', /pas une copie du dépôt/.test(await opt.textContent('#self-improve-result')), '| pas retenu', (await sw.evaluate(async () => (await chrome.storage.local.get('selfDir')).selfDir)) === undefined);
+  // Dossier indiqué à la main : gardé sur cet ordinateur seulement, hors des réglages synchronisés ; « Détecter » l'oublie.
+  await opt.fill('#self-improve-dir', EXT); await opt.press('#self-improve-dir', 'Tab');
+  await waitFor(sw, async (dir) => (await chrome.storage.local.get('selfDir')).selfDir === dir, EXT);
+  verify('indiqué à la main : clé locale, pas dans les réglages', !(await sw.evaluate(async () => JSON.stringify((await chrome.storage.local.get('settings')).settings))).includes(EXT));
+  await opt.click('#self-improve-detect'); await waitFor(sw, async () => !(await chrome.storage.local.get('selfDir')).selfDir);
+  verify('   « Détecter » : retour à la détection', true);
   await opt.close();
 
   body = await ask('Corrige ça sur Mia');

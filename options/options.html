@@ -116,8 +116,8 @@
             <span class="hint">Seulement pour Mia chargée depuis une copie de son dépôt (mode développement). Demandez dans le chat « corrige ça sur Mia », « ajoute à Mia… », « supprime ce bouton de Mia » : l'agent modifie le dépôt en suivant ses règles (CLAUDE.md : tests, version, changelog, commit), puis propose de recharger Mia. Il reçoit l'accès à ce dossier, ainsi que le terminal et l'écriture de fichiers ; chaque action vous est soumise, sauf si « tout autoriser » est coché.</span></label>
           <div id="self-improve-detail" class="sub-opts">
             <label>Dépôt de Mia
-              <span class="row"><input id="self-improve-dir" spellcheck="false" placeholder="~/workspace/mia"><button id="self-improve-detect" type="button">Détecter</button></span>
-              <span class="hint">Dossier de la copie du dépôt chargée dans Chrome. « Détecter » le retrouve quand l'hôte natif a été installé depuis ce dépôt (sh native/install.sh).</span>
+              <span class="row"><input id="self-improve-dir" spellcheck="false" placeholder="Détecté automatiquement"><button id="self-improve-detect" type="button">Détecter</button></span>
+              <span class="hint">Laissez vide : Mia retrouve toute seule la copie du dépôt sur chaque ordinateur, à partir de ses outils locaux. À remplir seulement s'ils ont été installés depuis un autre dossier ; ce chemin reste alors sur cet ordinateur, il n'est jamais synchronisé. « Détecter » revient à la détection automatique.</span>
               <span id="self-improve-result" class="hint keep"></span>
             </label>
           </div>

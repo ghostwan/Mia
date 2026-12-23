@@ -2263,7 +2263,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
     // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv) });
-    const selfDir = selfImproveDir(settings, await devMode);
+    const selfDir = await selfImproveDir(settings, await devMode);
     const system = await buildSystemPrompt(settings, {
       selfImprove: selfImprovePrompt(selfDir),
       global: conv.mode === 'global',
@@ -2499,7 +2499,7 @@ async function skillEnvOptions() {
   const envNames = [...new Set((await getAllSkills().catch(() => [])).flatMap((s) => s.env || []))];
   return { ...(envNames.length ? { envNames } : {}), ...(Object.keys(env).length ? { env } : {}) };
 }
-const acpOptions = async (model) => ({ ...cliOptions(state.settings, model), ...selfImproveOptions(state.settings, await devMode), ...await skillEnvOptions() });
+const acpOptions = async (model) => ({ ...cliOptions(state.settings, model), ...await selfImproveOptions(state.settings, await devMode), ...await skillEnvOptions() });
 
 function closeAcp(client) {
   client.close();

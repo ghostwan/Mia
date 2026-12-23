@@ -113,3 +113,11 @@ await on(N, async () => {
   for (const m of [[a, 'user', 'Q1'], [b, 'user', 'Q2'], [a, 'assistant', 'A1'], [b, 'assistant', 'A2']]) { m[0].messages.push({ role: m[1], text: m[2] }); await st.saveConversation(m[0]); }
   same('deux réponses en parallèle : questions et réponses ensemble', (await open()).messages.map((m) => m.text), ['q', 'r', 'Q1', 'A1', 'Q2', 'A2']);
 });
+
+// 9. Dossier du dépôt de Mia (ancien réglage) : propre à chaque ordinateur, il ne part plus et celui d'un autre n'arrive plus.
+const M1 = device({}, {}), M2 = device({}, {});
+M1.store.settings.selfImprove = { dir: '/Users/un/mia' }; M2.store.settings.selfImprove = { dir: '/home/deux/mia' };
+await on(M1, async () => { await githubSync(); await wait(); await st.saveSettings({ userName: 'Un' }); await githubSync(); });
+verify('chemin du dépôt absent du dépôt de synchronisation', !JSON.stringify(file('state.json')).includes('/Users/un'));
+await wait(); await on(M2, githubSync);
+verify('   réglages reçus, sans le chemin de l’autre', M2.store.settings.userName === 'Un' && M2.store.settings.selfImprove.dir === '/home/deux/mia');
