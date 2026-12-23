@@ -52,6 +52,10 @@ function startServer() {
     const open = async (p) => { const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message)); await page.goto(`${base}${p}`); return page; };
     const phone = await open(`/?k=${key}`);
     same('la clé quitte l’adresse', phone.url(), `${base}/sidepanel/sidepanel.html`);
+    // Le chat servi par défaut est l'affichage de la page tenue par le Chrome distant (scénario plus bas) ;
+    // ?direct=1 garde la page qui tourne sur le téléphone, avec ses appels chrome.* relayés.
+    const DIRECT = '/sidepanel/sidepanel.html?direct=1';
+    await phone.goto(base + DIRECT);
     same('outillage non servi', (await phone.request.get(`${base}/native/remote/server.mjs`)).status(), 404);
     same('une autre page web ne pilote pas Mia', (await phone.request.post(`${base}/__mia/ops`, { data: {} })).status(), 403);
 
@@ -77,7 +81,7 @@ function startServer() {
     same('étape de l’outil', await phone.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Onglets ouverts']);
 
     // --- Un second téléphone voit la conversation enregistrée et les changements du premier.
-    const second = await open('/sidepanel/sidepanel.html');
+    const second = await open(DIRECT);
     await second.waitForSelector('#model option', { state: 'attached' });
     same('conversation enregistrée dans Mia', await second.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations?.[0]?.messages?.[0]?.text), 'Combien ai-je d’onglets ?');
     await second.evaluate(() => { window.seen = []; chrome.storage.onChanged.addListener((ch, area) => { if (ch.sonde) window.seen.push([area, ch.sonde.newValue]); }); });
@@ -92,6 +96,7 @@ function startServer() {
     await new Promise((r) => setTimeout(r, 1500));
     const elsewhere = await browser.newContext(); const third = await elsewhere.newPage();
     await third.goto(`${base}/?k=${key}`);
+    await third.goto(base + DIRECT);
     await third.evaluate(() => chrome.storage.local.set({ sonde: 2 }));
     await ctx.setOffline(false);
     await pendingWrite;
@@ -170,7 +175,7 @@ function startServer() {
       window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.heard = this; } stop() { this.onend(); }
         say(text) { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: true })] }); } };
     });
-    await talk.goto(`${base}/sidepanel/sidepanel.html`);
+    await talk.goto(base + DIRECT);
     await talk.waitForSelector('#model option', { state: 'attached' });
     await talk.click('#btn-dictate');
     await talk.waitForFunction(() => window.heard && document.getElementById('btn-dictate').classList.contains('on'));
@@ -209,13 +214,55 @@ function startServer() {
     await phone.click('#list li .icon');
     await phone.waitForSelector('#empty:not([hidden])');
     same('onglet distant fermé', (await tabs()).length, 0);
-    await phone.goto(`${base}/sidepanel/sidepanel.html`);
+    // --- Chat tenu par le Chrome distant : la réponse arrive même si le téléphone ferme la page entre-temps.
+    let chat = await ctx.newPage();
+    chat.on('pageerror', (e) => errors.push(e.message));
+    await chat.addInitScript(() => {
+      window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.heard = this; } stop() { this.onend(); }
+        say(text) { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: true })] }); } };
+    });
+    await chat.goto(`${base}/sidepanel/sidepanel.html`);
+    await chat.waitForSelector('#input');
+    verify('chat distant : aucun appel chrome.* sur le téléphone', await chat.evaluate(() => !window.chrome?.storage));
+    same('chat distant : mise en page de Mia', await chat.$eval('#btn-send', (b) => getComputedStyle(b).borderRadius !== '0px' && b.getBoundingClientRect().width > 20), true);
+    verify('chat distant : pastille et onglets distants', await chat.evaluate(() => document.documentElement.classList.contains('mia-remote') && !!document.getElementById('btn-remote')));
+    await chat.click('#btn-dictate');
+    await chat.waitForFunction(() => window.heard);
+    await chat.evaluate(() => window.heard.say('Question dictée'));
+    same('chat distant : dictée dans la saisie', await chat.inputValue('#input'), 'Question dictée');
+    await chat.click('#btn-dictate');
+    await chat.fill('#input', 'Reste-t-il du café ?');
+    await chat.press('#input', 'Enter');
+    await chat.waitForSelector('.msg.user');
+    await chat.close(); // le téléphone s'en va pendant la réponse
+    await second.waitForFunction(async () => (await chrome.storage.local.get('conversations')).conversations?.some((c) => c.messages?.[0]?.text === 'Reste-t-il du café ?' && c.messages.length > 1), null, { timeout: 20000 });
+    chat = await ctx.newPage();
+    chat.on('pageerror', (e) => errors.push(e.message));
+    await chat.goto(`${base}/sidepanel/sidepanel.html`);
+    await chat.waitForSelector('.msg.assistant .body');
+    await chat.waitForFunction(() => /^Tour \d+\./.test([...document.querySelectorAll('.msg.assistant:not(.live) .body')].at(-1)?.textContent || ''), null, { timeout: 20000 });
+    same('chat distant : question et réponse retrouvées au retour', [await chat.$$eval('.msg.user', (e) => e.at(-1).textContent.trim()), await chat.$$eval('.msg.assistant .body', (e) => /^Tour \d+\./.test(e.at(-1).textContent))], ['Reste-t-il du café ?', true]);
+    same('chat distant : saisie vidée après l’envoi', await chat.inputValue('#input'), '');
+    // Un bouton qui ouvre une page de Mia l'ouvre sur le téléphone.
+    await Promise.all([chat.waitForURL(/options\/options\.html/), chat.click('#btn-settings')]);
+    verify('chat distant : réglages ouverts sur le téléphone', /options\/options\.html/.test(chat.url()));
+    await chat.goto(`${base}/sidepanel/sidepanel.html`);
+    await chat.waitForSelector('.msg.assistant .body');
+    await chat.screenshot({ path: shot('remote-chat.png') });
+
+    await phone.goto(base + DIRECT);
     await phone.waitForSelector('#model option', { state: 'attached' });
 
     // --- Mia rechargée (mise à jour) : le pont se rouvre, le téléphone recharge sa page et reprend.
     await phone.evaluate(() => { window.mark = 'avant'; chrome.runtime.reload(); });
     await phone.waitForFunction(() => window.mark === undefined && document.querySelector('#model option'), null, { timeout: 30000 });
     same('reprise après rechargement de Mia', await phone.evaluate(async () => (await chrome.storage.local.get('autre')).autre), 'gardé');
+    // Le chat distant aussi : sa page est rouverte dans le Chromium relancé.
+    await chat.waitForFunction(() => document.querySelector('#model option') && !document.querySelector('.msg'), null, { timeout: 30000 });
+    await chat.fill('#input', 'Encore là ?');
+    await chat.press('#input', 'Enter');
+    await chat.waitForSelector('.msg.assistant .body', { timeout: 20000 });
+    verify('chat distant : reprise après rechargement de Mia', true);
     verify('aucune erreur de page', !errors.length, errors);
   } finally {
     await browser.close();

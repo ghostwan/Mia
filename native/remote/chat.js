@@ -1,0 +1,282 @@
+// Mia à distance — affichage, sur le téléphone, du chat tenu par le Chrome distant (native/remote/mirror.mjs).
+// Cette page ne fait tourner aucune conversation : elle dessine la page du chat décrite par le serveur et lui
+// renvoie les gestes. Elle peut dormir, se couper ou se recharger sans rien interrompre.
+(() => {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const EXT = /chrome-extension:\/\/[a-p]{32}\//g;
+  const here = (v) => String(v).replace(EXT, '/'); // adresse dans l'extension → adresse servie ici
+  const URLS = new Set(['src', 'href', 'style', 'srcset', 'poster', 'action']);
+  const nodes = new Map(); // identifiant → élément
+  const idOf = (n) => { for (let el = n?.nodeType === 1 ? n : n?.parentElement; el; el = el.parentElement) if (el.miaId) return el; return null; };
+
+  // ---------- Taille du texte de cet appareil (même réglage que les autres pages de Mia) ----------
+  const textSize = () => { try { const v = Number(localStorage.getItem('mia-remote-text')); return [1, 1.1, 1.2, 1.35, 1.5].includes(v) ? v : 1; } catch { return 1; } };
+  function applyTextSize() {
+    const size = textSize();
+    const content = size === 1 ? 'width=device-width, initial-scale=1' : `width=${Math.round(screen.width / size)}`;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (meta.content !== content) meta.content = content;
+  }
+  applyTextSize();
+  window.addEventListener('storage', (e) => { if (e.key === 'mia-remote-text') applyTextSize(); });
+
+  // ---------- État : bandeau du bas ----------
+  const status = document.createElement('div');
+  status.id = 'mia-status'; status.hidden = true;
+  function note(text, link) {
+    status.replaceChildren(document.createTextNode(text || ''));
+    if (link) { const a = document.createElement('a'); a.href = link.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = link.label; a.addEventListener('click', () => note('')); status.append(a); }
+    status.hidden = !text;
+    if (!status.isConnected) document.documentElement.append(status);
+  }
+
+  // ---------- Envoi des gestes : file ordonnée, un lot à la fois ----------
+  let queue = []; let sending = false; let me = '';
+  const size = () => ({ w: window.innerWidth, h: window.innerHeight, dark: matchMedia('(prefers-color-scheme: dark)').matches });
+  async function post(body) {
+    for (let wait = 300; ; wait = Math.min(wait * 2, 4000)) {
+      try {
+        const r = await fetch('/__mia/mirror/input', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: JSON.stringify(body) });
+        if (r.status === 401) { location.href = '/'; return; }
+        if (r.ok || r.status === 400) return; // 400 : geste refusé, inutile de le renvoyer
+      } catch { /* réseau coupé : nouvel essai */ }
+      await new Promise((ok) => setTimeout(ok, wait));
+    }
+  }
+  async function flush() {
+    if (sending || !queue.length) return;
+    sending = true;
+    const events = queue.splice(0);
+    await post({ events });
+    sending = false;
+    flush();
+  }
+  function send(e) {
+    // Saisie : seule la dernière valeur d'un champ compte.
+    const last = queue[queue.length - 1];
+    if (e.t === 'input' && !e.change && last?.t === 'input' && last.id === e.id && !last.change) queue[queue.length - 1] = e; else queue.push(e);
+    queueMicrotask(flush);
+  }
+
+  // ---------- Dessin de la page décrite par le serveur ----------
+  function setAttr(el, name, value) {
+    if (/^on/i.test(name)) return;
+    if (name === 'data-mia-top') { el.miaTop = Number(value) || 0; return; }
+    if (name === 'data-mia-canvas' && el.localName === 'canvas' && value) { const img = new Image(); img.onload = () => { el.width = img.width; el.height = img.height; el.getContext('2d').drawImage(img, 0, 0); }; img.src = value; return; }
+    if (value === null) {
+      el.removeAttribute(name);
+      if (name === 'checked') el.checked = false; else if (name === 'selected') el.selected = false;
+      if (name === 'open' && el.localName === 'dialog' && el.open) el.close();
+      return;
+    }
+    // Fenêtre modale : ouverte par showModal(), pour retrouver son voile et sa place.
+    if (name === 'open' && el.localName === 'dialog') { el.miaModal = true; if (el.isConnected && !el.open) el.showModal(); return; }
+    try { el.setAttribute(name, URLS.has(name) ? here(value) : value); } catch { return; }
+    if (name === 'value' && 'value' in el && document.activeElement !== el) el.value = value;
+    else if (name === 'checked') el.checked = true;
+    else if (name === 'selected') el.selected = true;
+    else if (name === 'target' && el.localName === 'a') el.rel = 'noopener';
+  }
+  function build(d) {
+    if (typeof d === 'string') return document.createTextNode(d);
+    const [tag, id, attrs, kids, svg] = d;
+    const el = svg ? document.createElementNS(SVG, tag) : document.createElement(tag);
+    el.miaId = id; nodes.set(id, el);
+    for (const [name, value] of Object.entries(attrs)) setAttr(el, name, value);
+    if (tag === 'textarea') el.value = kids[0] || '';
+    else for (const k of kids) el.append(build(k));
+    return el;
+  }
+  /** Après l'insertion : fenêtres modales et positions de défilement. */
+  function settle(root) {
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (el.miaModal && !el.open) { try { el.showModal(); } catch { el.setAttribute('open', ''); } }
+      if (el.miaTop) { el.scrollTop = el.miaTop; el.miaTop = 0; }
+    }
+  }
+  function full(m) {
+    nodes.clear();
+    document.title = m.title || 'Mia';
+    for (const [name, value] of Object.entries(m.html || {})) if (name !== 'style') document.documentElement.setAttribute(name, value);
+    // Feuilles de style du chat : les mêmes fichiers, servis ici.
+    for (const old of document.head.querySelectorAll('[data-mia-style]')) old.remove();
+    for (const s of m.head || []) {
+      const n = s.href ? Object.assign(document.createElement('link'), { rel: 'stylesheet', href: here(s.href) }) : Object.assign(document.createElement('style'), { textContent: here(s.css) });
+      n.dataset.miaStyle = '1';
+      document.head.append(n);
+    }
+    const body = build(m.body);
+    document.body.replaceWith(body);
+    settle(body);
+    const list = document.getElementById('messages');
+    if (list) list.scrollTop = list.scrollHeight;
+    note('');
+  }
+  let resync = false;
+  function apply(ops) {
+    // Listes défilantes collées en bas (réponse en cours d'écriture) : elles le restent.
+    const stuck = new Set();
+    for (const op of ops) {
+      for (let el = nodes.get(op[1]), i = 0; el && i < 14; el = el.parentElement, i++) {
+        if (el.scrollHeight - el.clientHeight > 4 && el.scrollHeight - el.scrollTop - el.clientHeight < 80) stuck.add(el);
+      }
+    }
+    for (const [kind, id, a, b] of ops) {
+      const el = nodes.get(id);
+      if (!el) { resync = true; continue; }
+      if (kind === 'a') setAttr(el, a, b);
+      else if (kind === 'p') { if (el[a] !== b) el[a] = b; } else if (kind === 'c') {
+        if (el.localName === 'textarea') { if (el.value !== a[0]) el.value = a[0] || ''; continue; }
+        const kids = [];
+        for (const k of a) { const n = typeof k === 'number' ? nodes.get(k) : build(k); if (n) kids.push(n); else resync = true; }
+        let cur = el.firstChild;
+        for (const k of kids) { if (k === cur) cur = cur.nextSibling; else el.insertBefore(k, cur); }
+        while (cur) { const next = cur.nextSibling; cur.remove(); cur = next; }
+        for (const k of kids) if (k.nodeType === 1 && typeof a[kids.indexOf(k)] !== 'number') settle(k);
+      }
+    }
+    for (const el of stuck) el.scrollTop = el.scrollHeight;
+    if (nodes.size > 20000) for (const [id, el] of nodes) if (!el.isConnected) nodes.delete(id);
+    // Élément inconnu d'ici (page redessinée entre-temps) : on redemande l'arbre complet.
+    if (resync) { resync = false; connect(); }
+  }
+
+  // ---------- Ce qui se fait sur le téléphone ----------
+  function openHere(url) {
+    const u = here(url);
+    if (u.startsWith('/')) { location.assign(u); return; }
+    if (!window.open(u, '_blank', 'noopener')) note('Lien prêt :', { url: u, label: 'Ouvrir' });
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); } catch {
+      const t = Object.assign(document.createElement('textarea'), { value: text }); document.documentElement.append(t); t.select();
+      try { document.execCommand('copy'); } catch { /* copie refusée */ } t.remove();
+    }
+  }
+  async function sendFiles(input) {
+    const files = [];
+    for (const f of [...input.files].slice(0, 10)) {
+      if (f.size > 15e6) { note(`« ${f.name} » dépasse 15 Mo : non envoyé.`); continue; }
+      const bytes = new Uint8Array(await f.arrayBuffer()); let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      files.push({ name: f.name, type: f.type, data: btoa(bin) });
+    }
+    if (files.length) send({ t: 'files', id: input.miaId, files });
+    input.value = '';
+  }
+  // Dictée : la reconnaissance vocale du téléphone écrit dans la saisie (le micro est ici, pas sur le serveur).
+  let speech = null; let speechFailed = false;
+  function dictate(button) {
+    const Speech = !speechFailed && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    const input = document.getElementById('input');
+    if (!Speech || !input) return false;
+    if (speech) { speech.stop(); return true; }
+    const s = new Speech();
+    s.lang = navigator.language || 'fr-FR'; s.continuous = true; s.interimResults = false;
+    s.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const text = e.results[i].isFinal ? e.results[i][0].transcript.trim() : '';
+        if (!text) continue;
+        input.value += (input.value && !/\s$/.test(input.value) ? ' ' : '') + text;
+        send({ t: 'input', id: input.miaId, value: input.value });
+      }
+    };
+    s.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      if (e.error !== 'not-allowed') speechFailed = true;
+      note(e.error === 'not-allowed' ? 'Micro refusé : autorisez-le pour ce site, puis réessayez.' : 'Dictée du navigateur indisponible ici : utilisez la touche micro du clavier.');
+      setTimeout(() => note(''), 5000);
+    };
+    s.onend = () => { speech = null; button.classList.remove('on'); };
+    try { s.start(); } catch { speechFailed = true; return false; }
+    speech = s; button.classList.add('on');
+    return true;
+  }
+
+  // ---------- Gestes de l'utilisateur ----------
+  const field = (el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+  document.addEventListener('click', (e) => {
+    const el = idOf(e.target);
+    if (!el) return;
+    const open = el.closest('[data-mia-open]');
+    if (open) { e.preventDefault(); location.assign(open.dataset.miaOpen); return; }
+    const link = el.closest('a[href]');
+    if (link) {
+      const href = link.getAttribute('href');
+      if (/^(https?:|mailto:|tel:)/i.test(href)) { link.target = '_blank'; link.rel = 'noopener'; return; } // s'ouvre ici, dans le navigateur du téléphone
+      if (href.startsWith('/')) return; // page de Mia servie ici
+      e.preventDefault();
+    }
+    const dict = el.closest('#btn-dictate');
+    if (dict && dictate(dict)) { e.preventDefault(); return; }
+    // Champs : leur état part par « input » et « change » ; un appui sur un libellé produit de lui-même celui de son champ.
+    if (field(el)) return;
+    if (el.closest('label') && !el.closest('button, a')) return;
+    send({ t: 'click', id: el.miaId });
+  }, true);
+  document.addEventListener('dblclick', (e) => { const el = idOf(e.target); if (el && !field(el)) send({ t: 'dblclick', id: el.miaId }); }, true);
+  document.addEventListener('input', (e) => {
+    const el = idOf(e.target);
+    if (!el) return;
+    if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file')) return;
+    if (field(el)) send({ t: 'input', id: el.miaId, value: el.value });
+    else { const host = el.closest('[contenteditable]'); if (host?.miaId) send({ t: 'text', id: host.miaId, value: host.textContent }); }
+  }, true);
+  document.addEventListener('change', (e) => {
+    const el = idOf(e.target);
+    if (!el || !field(el)) return;
+    if (el.type === 'file') { sendFiles(el); return; }
+    send(el.type === 'checkbox' || el.type === 'radio' ? { t: 'input', id: el.miaId, checked: el.checked, change: true } : { t: 'input', id: el.miaId, value: el.value, change: true });
+  }, true);
+  const KEYS = new Set(['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  document.addEventListener('keydown', (e) => {
+    const el = idOf(e.target);
+    if (!el || e.isComposing) return;
+    const empty = e.key === 'Backspace' && 'value' in el && !el.value; // retour arrière dans un champ vide : retire une puce
+    if (!KEYS.has(e.key) && !empty && !(e.ctrlKey || e.metaKey)) return;
+    if ((e.ctrlKey || e.metaKey) && /^[acvxz]$/i.test(e.key)) return; // copier, coller… : affaire du téléphone
+    // Entrée et Tabulation : c'est la page distante qui décide (envoyer, valider un choix, ou aller à la ligne).
+    if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el.isContentEditable))) e.preventDefault();
+    if (e.key === 'Enter' && e.shiftKey) return; // à la ligne : fait ici, la valeur suit par « input »
+    send({ t: 'key', id: el.miaId, key: e.key, code: e.code, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey });
+  }, true);
+  document.addEventListener('focusin', (e) => { const el = idOf(e.target); if (el && (field(el) || el.isContentEditable)) send({ t: 'focus', id: el.miaId }); }, true);
+  document.addEventListener('focusout', (e) => { const el = idOf(e.target); if (el && (field(el) || el.isContentEditable)) send({ t: 'blur', id: el.miaId }); }, true);
+  document.addEventListener('submit', (e) => e.preventDefault(), true);
+  // Défilement : la page distante le suit de loin (elle charge la suite d'une liste quand on approche du bout).
+  let scrolling = 0;
+  document.addEventListener('scroll', (e) => {
+    const el = e.target;
+    if (!el?.miaId || scrolling) return;
+    scrolling = setTimeout(() => { scrolling = 0; if (el.isConnected && el.scrollHeight) send({ t: 'scroll', id: el.miaId, at: el.scrollTop / el.scrollHeight }); }, 400);
+  }, true);
+
+  // ---------- Flux du serveur ----------
+  let source; let resized = 0;
+  function connect() {
+    source?.close();
+    const s = size();
+    const q = location.search.replace(/[?&]direct=[01]/, '').replace(/^&/, '?');
+    source = new EventSource(`/__mia/mirror/watch?w=${s.w}&h=${s.h}&dark=${s.dark ? 1 : 0}&q=${encodeURIComponent(q)}`);
+    source.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.t === 'ops') apply(m.ops);
+      else if (m.t === 'full') full(m);
+      else if (m.t === 'you') { me = m.id; if (q) history.replaceState(null, '', location.pathname); } else if (m.t === 'title') document.title = m.title;
+      else if (m.t === 'open') openHere(m.url);
+      else if (m.t === 'copy') copy(m.text);
+      else if (m.t === 'pick') nodes.get(m.id)?.click();
+      else if (m.t === 'dialog') {
+        const value = m.kind === 'prompt' ? prompt(m.message, m.value) : m.kind === 'confirm' ? confirm(m.message) : (alert(m.message), true);
+        post({ dialog: { accept: value !== null && value !== false, value: typeof value === 'string' ? value : '' } });
+      } else if (m.t === 'gone') { note('Mia redémarre…'); setTimeout(() => location.reload(), 1500); }
+    };
+    source.onerror = () => { if (source.readyState === EventSource.CLOSED) setTimeout(connect, 1500); else note('Reconnexion…'); };
+  }
+  connect();
+  window.addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => post({ size: size() }), 200); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => post({ size: size() }));
+  // Retour au premier plan après une longue absence : le flux a pu être coupé sans que le navigateur le voie.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && source.readyState !== EventSource.OPEN) connect(); });
+  window.miaMirror = { get id() { return me; } };
+})();

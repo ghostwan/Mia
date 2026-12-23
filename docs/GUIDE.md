@@ -1334,6 +1334,13 @@ Titres, horaires et lieux des réunions trouvées sont envoyés au modèle.
 serveur lance un Chromium sans écran avec Mia sur une machine Linux (un Codespace GitHub, un mini-serveur), et le navigateur du
 téléphone ouvre le chat, la to-do et les réglages. Copilot CLI, les connecteurs MCP et les skills tournent sur cette machine.
 
+**Le chat ne dépend pas du téléphone.** La page du chat tourne dans le Chromium de la machine ; le téléphone n'en montre que
+l'affichage et y renvoie vos gestes. Téléphone verrouillé, navigateur en arrière-plan ou page fermée pendant une réponse : Mia
+continue (outils et connecteurs compris), et vous retrouvez la conversation où elle en est en rouvrant la page, sur le téléphone ou sur
+un autre appareil (tous voient le même chat). Le micro de la saisie dicte par la reconnaissance vocale du téléphone ; une pièce
+jointe est choisie sur le téléphone puis envoyée à la machine. Limites : l'enregistrement d'une réunion (micro en haut du chat)
+n'a pas de micro sur la machine ; `…/sidepanel/sidepanel.html?direct=1` rouvre l'ancien chat, qui tourne sur le téléphone.
+
 À faire une fois sur la machine (Node 20 ou plus) :
 
 ```sh

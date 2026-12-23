@@ -4,6 +4,17 @@
 // distant. window.__MIA_REMOTE (identifiant, manifeste, onglet du pont) est posé par le serveur.
 (() => {
   const R = window.__MIA_REMOTE;
+  // Chat ouvert en direct (?direct=1) : le paramètre reste dans l'adresse quand la page la réécrit, sinon un
+  // rechargement servirait l'affichage du chat distant.
+  if (/[?&]direct=1\b/.test(location.search)) {
+    for (const k of ['replaceState', 'pushState']) {
+      const f = history[k].bind(history);
+      history[k] = (state, title, url) => {
+        if (url != null) { const n = new URL(url, location.href); if (n.pathname === location.pathname) n.searchParams.set('direct', '1'); url = n.href; }
+        return f(state, title, url);
+      };
+    }
+  }
   const EXT = `chrome-extension://${R.id}`;
   const HERE = location.origin;
   // Identifiant de cette page : donné par le serveur avec la copie des réglages (R.snap), sinon tiré ici.

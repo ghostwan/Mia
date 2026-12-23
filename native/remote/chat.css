@@ -1,0 +1,9 @@
+/* Mia à distance — affichage du chat tenu par le Chrome distant (chat.html). Le reste vient des feuilles de Mia. */
+#mia-wait { margin: 0; padding: 40vh 24px 0; text-align: center; color: #6f6b7d; font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+/* Bandeau d'état (reconnexion, lien à ouvrir) : au-dessus de la page, sans la décaler. */
+#mia-status { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 2147483647; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: #1c1b22; color: #fff; font: 14px/1.35 Inter, system-ui, sans-serif; box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
+#mia-status[hidden] { display: none; }
+#mia-status a { color: #c9b8ff; font-weight: 600; margin-left: auto; white-space: nowrap; }
+/* Repère de session à distance : pastille verte au coin du logo. */
+html.mia-remote .brand .logo { position: relative; overflow: visible; }
+html.mia-remote .brand .logo::after { content: ""; position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #12b886; box-shadow: 0 0 0 2px var(--panel, #fff); }
