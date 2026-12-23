@@ -59,6 +59,9 @@ const { learnFixes, removeFromLexicon } = await import('../../lib/lexicon.js');
 const l1 = (a, b, o) => learnFixes(a, b, o).map((f) => `${f.variant}>${f.term}`).join();
 for (const [a, b, want, o] of [
   ['pour OmniPlus Next, bêta', 'pour OmniPlay Next, bêta', 'OmniPlus>OmniPlay'],
+  ['pour OmniPlus Next, bêta', 'pour Home + Next, bêta', 'OmniPlus>Home +'],
+  ['pour OmniPlus Next, bêta', 'pour Home + Next, bêta', 'OmniPlus Next>Home + Next', { whole: { variant: 'OmniPlus Next', term: 'Home + Next' } }],
+  ['sur Canal plus hier', 'sur Canal+ hier', 'Canal plus>Canal+'],
   ['vu avec Joff demain', 'vu avec Jofre demain', 'Joff>Jofre'],
   ['Joff a dit', 'Jofre a dit', 'Joff>Jofre'],
   ['l’Orion est', 'l’Oryon est', 'Orion>Oryon'],
@@ -72,6 +75,7 @@ for (const [a, b, want, o] of [
   ['sur ZIA hier', 'sur Kube hier', '', { lexicon: { entries: [{ term: 'ZIA', variants: ['ZI'] }] } }],
   ['vu avec Joff hier', 'vu avec Jofre hier', '', { lexicon: { entries: [{ term: 'Jofre', variants: ['Joff'] }] } }],
 ]) assert.strictEqual(l1(a, b, o), want, `${a} → ${b}`);
+assert.strictEqual(applyLexicon('pour OmniPlus Next, bêta', addToLexicon({ entries: [{ term: 'Home', variants: ['OmniPlus'] }] }, { variant: 'OmniPlus Next', term: 'Home + Next' })), 'pour Home + Next, bêta', 'signe gardé, expression avant le mot seul');
 // La dernière correction l'emporte, les variantes suivent.
 eq(addToLexicon({ entries: [{ term: 'Jof', variants: ['Joff'] }] }, { variant: 'Jof', term: 'Jofre' }).entries, [{ term: 'Jofre', variants: ['Jof', 'Joff'] }]);
 eq(addToLexicon({ entries: [{ term: 'A1', variants: ['x1'] }] }, { variant: 'x1', term: 'B1' }).entries, [{ term: 'A1', variants: [] }, { term: 'B1', variants: ['x1'] }]);

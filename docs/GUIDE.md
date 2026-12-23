@@ -205,7 +205,7 @@ remplacer. Entrée ou un clic ailleurs garde, Échap annule, `⌘Z` / `Ctrl+Z` a
 (tant que le chat reste ouvert). La mise en forme et les liens ne bougent pas ; le code ne se modifie pas, et les cellules
 de tableau ont leur propre saisie (ci-dessous). La correction est gardée avec la conversation (et synchronisée), reprise par **Copier**, et signalée à Mia avec
 votre message suivant. **Un nom, un sigle ou un terme mal écrit** (« Joff » → « Jofre ») entre en plus dans le *lexique de
-transcription*, sans question : une ligne au-dessus de la saisie le dit (« Retenu : … »), et `⌘Z` l'en retire aussi. Le lexique
+transcription*, sans question (une expression sélectionnée puis réécrite est retenue en entier : « OmniPlus Next » → « Home + Next ») : une ligne au-dessus de la saisie le dit (« Retenu : … »), et `⌘Z` l'en retire aussi. Le lexique
 remplaçant partout, une date, un nombre, un mot courant, un accord, ou une personne connue remplacée par une autre ne changent que le texte.
 
 **Répondre sur un passage** : sélectionnez du texte dans une réponse de Mia (un compte rendu à relire, par

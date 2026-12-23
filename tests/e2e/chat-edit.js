@@ -77,6 +77,16 @@ const server = http.createServer((req, res) => {
   await p.keyboard.type('Rien'); await p.keyboard.press('Escape');
   verify('Échap : rien ne change', (await text()) === REPLY, (await p.textContent('.msg.assistant p')).includes('OmniPlus Next'));
 
+  // Expression sélectionnée en entier : retenue en entier, signe compris.
+  await click('OmniPlus');
+  await p.evaluate(() => {
+    const n = [...document.querySelector('.text-edit').childNodes].find((x) => x.data?.includes('OmniPlus Next'));
+    const i = n.data.indexOf('OmniPlus Next'); window.getSelection().setBaseAndExtent(n, i, n, i + 13);
+  });
+  await p.keyboard.type('Home + Next'); await p.keyboard.press('Enter');
+  verify('expression entière : texte et lexique', await becomes(REPLY.replace('OmniPlus Next', 'Home + Next')), await learned('Home + Next<OmniPlus Next'));
+  await p.keyboard.press('Control+z'); await becomes(REPLY); await learned('');
+
   // Une date : seul le texte change. Un clic ailleurs garde.
   await dbl('lundi'); await p.keyboard.type('mardi'); await p.click('#input');
   const DAY = REPLY.replace('lundi', 'mardi');

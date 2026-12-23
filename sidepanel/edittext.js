@@ -8,7 +8,7 @@ const TRIES = 40;
 const BLOCKS = '.task-text, p, li, h1, h2, h3, h4, h5, h6';
 const SKIP = '.table-report, .copy-code, textarea'; // ajouts du panneau, absents du texte de la réponse
 
-let active = null; // édition ouverte : { block, body, text, commit }
+let active = null; // édition ouverte : { block, body, text, commit, picked (passage sélectionné puis réécrit : [début, fin]) }
 
 function textOf(root, until) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -82,7 +82,8 @@ export function changes(before, after) {
   return out;
 }
 
-/** Branche l'édition sur une réponse affichée. `commit({ start, before, after })` : texte du bloc et sa place dans la réponse. */
+/** Branche l'édition sur une réponse affichée. `commit({ start, before, after, whole })` : texte du bloc et sa place dans la réponse ;
+ *  `whole` : { variant, term }, l'expression sélectionnée puis réécrite. */
 export function enableText(body, { commit }) {
   body.addEventListener('click', (e) => {
     if (e.target.closest('a, button, input, textarea, img, summary, td, th, pre')) return;
@@ -105,9 +106,10 @@ function openText(block, body, commit) {
     block.dataset.editable = '1';
     block.addEventListener('blur', () => { if (active?.block === block) finishText(true); });
     block.addEventListener('mousedown', (e) => { if (e.target.closest('a')) finishText(true); }); // le lien s'ouvre au clic
-    block.addEventListener('beforeinput', (e) => { if (/^insert(Paragraph|LineBreak)$|^format/.test(e.inputType)) e.preventDefault(); });
+    block.addEventListener('beforeinput', (e) => { if (/^insert(Paragraph|LineBreak)$|^format/.test(e.inputType)) { e.preventDefault(); return; } notePicked(); });
     block.addEventListener('paste', (e) => {
       e.preventDefault();
+      notePicked();
       document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s*\n\s*/g, ' '));
     });
     block.addEventListener('drop', (e) => e.preventDefault());
@@ -120,20 +122,43 @@ function openText(block, body, commit) {
   if (anchorNode?.isConnected && block.contains(anchorNode)) sel.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
 }
 
+/** Première frappe sur un passage sélectionné : c'est lui que l'utilisateur corrige, en entier. */
+function notePicked() {
+  if (!active || textTouched()) return;
+  active.picked = null;
+  const sel = window.getSelection();
+  const { block } = active;
+  if (sel.isCollapsed || !block.contains(sel.anchorNode) || !block.contains(sel.focusNode)) return;
+  const range = sel.getRangeAt(0);
+  const upTo = (node, offset) => {
+    const r = document.createRange(); r.setStart(block, 0); r.setEnd(node, offset);
+    const box = document.createElement('div'); box.append(r.cloneContents());
+    return blockText(box).length;
+  };
+  active.picked = [upTo(range.startContainer, range.startOffset), upTo(range.endContainer, range.endOffset)];
+}
+/** L'expression réécrite, si rien d'autre n'a changé dans le bloc ; undefined sinon. */
+function wholeOf(before, after, picked) {
+  if (!picked) return undefined;
+  const head = before.slice(0, picked[0]), tail = before.slice(picked[1]);
+  if (after.length < head.length + tail.length || !after.startsWith(head) || !after.endsWith(tail)) return undefined;
+  return { variant: readable(before.slice(...picked)), term: readable(after.slice(head.length, after.length - tail.length)) };
+}
+
 /** Des frappes pas encore gardées : ⌘Z / Ctrl+Z les annule d'abord, comme dans tout champ de saisie. */
 export const textTouched = () => !!active && blockText(active.block) !== active.text;
 
 /** Ferme l'édition ouverte, en gardant ou non ce qui est écrit. */
 export function finishText(save) {
   if (!active) return;
-  const { block, body, text, commit } = active;
+  const { block, body, text, commit, picked } = active;
   active = null;
   const after = blockText(block);
   const start = textOf(body, block).length;
   block.removeAttribute('contenteditable');
   block.classList.remove('text-edit');
   if (block.contains(document.activeElement)) document.activeElement.blur();
-  if (after !== text) commit({ start, before: text, after: save ? after : text });
+  if (after !== text) commit({ start, before: text, after: save ? after : text, whole: wholeOf(text, after, picked) });
 }
 
 /** Le fil va être redessiné : met de côté l'édition ouverte (le bloc lui-même), à rouvrir par resumeText. */
@@ -149,11 +174,11 @@ export function suspendText() {
 export function resumeText(saved, body) {
   const fresh = body?.querySelectorAll(BLOCKS)[saved.at];
   if (!fresh || blockText(fresh) !== saved.text) {
-    if (saved.after !== saved.text) saved.commit({ start: saved.start, before: saved.text, after: saved.after });
+    if (saved.after !== saved.text) saved.commit({ start: saved.start, before: saved.text, after: saved.after, whole: wholeOf(saved.text, saved.after, saved.picked) });
     return;
   }
   fresh.replaceWith(saved.block);
-  active = { block: saved.block, body, text: saved.text, commit: saved.commit };
+  active = { block: saved.block, body, text: saved.text, commit: saved.commit, picked: saved.picked };
   saved.block.focus({ preventScroll: true });
   if (saved.sel[0] && saved.block.contains(saved.sel[0])) window.getSelection().setBaseAndExtent(...saved.sel);
 }

@@ -359,7 +359,7 @@ let typedAt = 0; // dernière frappe dans la saisie : ⌘Z annule ce qui a été
 
 function enableTexts(body, conv, msg) {
   if (msg.compact || msg.error) return;
-  enableText(body, { commit: ({ start, before, after }) => {
+  enableText(body, { commit: ({ start, before, after, whole }) => {
     // Échap : le texte affiché redevient celui de la réponse.
     if (after === before) { if (state.conv === conv) renderConversation({ stay: true }); return; }
     const was = msg.text;
@@ -373,7 +373,7 @@ function enableTexts(body, conv, msg) {
     const tick = { index: conv.messages.indexOf(msg), fix: true, label: fixLabel(before, list) };
     conv.ticks = [...(conv.ticks || []), tick];
     saveText(conv, msg, was, now);
-    edits.push({ conv, msg, at: Date.now(), start, before, after, was, now, tick, memory: rememberFixes(lineText(before), lineText(after)).catch((e) => { showBanner(`Correction non retenue : ${e.message || e}`); return null; }) });
+    edits.push({ conv, msg, at: Date.now(), start, before, after, was, now, tick, memory: rememberFixes(lineText(before), lineText(after), whole).catch((e) => { showBanner(`Correction non retenue : ${e.message || e}`); return null; }) });
   } });
 }
 
@@ -400,10 +400,10 @@ function fixLabel(before, list) {
 }
 
 /** Ajoute au lexique ce que la correction apprend ; rend { before, after } (lexique) pour l'annuler, ou null. */
-async function rememberFixes(before, after) {
+async function rememberFixes(before, after, whole) {
   const names = (await getDirectory()).flatMap((p) => [p.full, p.nick]);
   const lexicon = (await getSettings()).transcription?.lexicon;
-  const learned = learnFixes(before, after, { lexicon, names });
+  const learned = learnFixes(before, after, { lexicon, names, whole });
   const next = learned.reduce(addToLexicon, lexicon);
   const kept = learned.filter((f) => applyLexicon(f.variant, { ...next, enabled: true }) === f.term); // lexique plein : non retenu
   if (!kept.length) return null;
