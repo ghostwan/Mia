@@ -6,7 +6,8 @@
   const R = window.__MIA_REMOTE;
   const EXT = `chrome-extension://${R.id}`;
   const HERE = location.origin;
-  const client = (crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`).replace(/[^\w-]/g, '');
+  // Identifiant de cette page : donné par le serveur avec la copie des réglages (R.snap), sinon tiré ici.
+  const client = R.client || (crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`).replace(/[^\w-]/g, '');
   const nativeFetch = window.fetch.bind(window);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -48,6 +49,8 @@
   for (const name of ['local', 'session']) {
     let ready; const whenReady = new Promise((r) => { ready = r; });
     areas[name] = { data: null, ready, whenReady, writing: new Map(), listeners: new Set() };
+    // Copie arrivée avec la page : les réglages se lisent tout de suite, sans attendre le flux d'événements.
+    if (R.snap) { areas[name].data = R.snap[name] || {}; ready(); }
   }
   const allStorageListeners = new Set();
   const hold = (a, keys, d) => { for (const k of keys) { const n = (a.writing.get(k) || 0) + d; if (n > 0) a.writing.set(k, n); else a.writing.delete(k); } };
@@ -186,7 +189,8 @@
   source.onmessage = (e) => { lastEvent = Number(e.lastEventId) || lastEvent; try { receive(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   source.addEventListener('reset', restart); // événements perdus (longue absence, serveur redémarré) : on repart de l'état enregistré
   setInterval(() => { if (!queue.length && !sending) nativeFetch('/__mia/ops', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: `{"c":"${client}","n":0,"a":${lastEvent},"ops":[]}` }).then((r) => { if (r.status === 410) restart(); }, () => {}); }, 15000);
-  push({ k: 'snapshot' });
+  if (!R.snap) push({ k: 'snapshot' });
+  delete R.snap;
 
   // ---------- Ce qui se fait sur le téléphone plutôt que dans le Chrome distant ----------
   let lastError; let lastClick = 0;
@@ -262,6 +266,44 @@
   mark.textContent = 'html.mia-remote .brand .logo { position: relative; overflow: visible; }'
     + ' html.mia-remote .brand .logo::after { content: ""; position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #12b886; box-shadow: 0 0 0 2px var(--panel, #fff); }';
   document.head.append(mark);
+  // ---------- Taille du texte, propre à cet appareil (localStorage : ni partagée, ni synchronisée) ----------
+  // La page entière est agrandie par la largeur de la zone d'affichage : la mise en page de Mia se replie
+  // comme dans un panneau plus étroit. Sans effet sur un ordinateur, où le zoom du navigateur fait ce travail.
+  const SIZES = [1, 1.1, 1.2, 1.35, 1.5];
+  const TEXT_KEY = 'mia-remote-text';
+  const textSize = () => { try { const v = Number(localStorage.getItem(TEXT_KEY)); return SIZES.includes(v) ? v : 1; } catch { return 1; } };
+  function applyTextSize() {
+    const size = textSize();
+    let meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.append(meta); }
+    const content = size === 1 ? 'width=device-width, initial-scale=1' : `width=${Math.round(screen.width / size)}`;
+    if (meta.content !== content) meta.content = content;
+    const label = document.getElementById('mia-remote-text-value');
+    if (label) label.textContent = `${Math.round(size * 100)} %`;
+  }
+  function setTextSize(step) {
+    const next = SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(textSize()) + step))];
+    try { localStorage.setItem(TEXT_KEY, String(next)); } catch { /* stockage refusé : réglage non gardé */ }
+    applyTextSize();
+  }
+  applyTextSize();
+  window.addEventListener('storage', (e) => { if (e.key === TEXT_KEY) applyTextSize(); }); // changé dans une autre page de Mia
+  window.addEventListener('orientationchange', () => setTimeout(applyTextSize, 300));
+  document.addEventListener('DOMContentLoaded', () => {
+    applyTextSize(); // la page peut déclarer sa propre zone d'affichage après ce script
+    // Réglages, onglet Personnalisation : le choix de la taille, en tête.
+    const title = document.querySelector('.tabpane[data-tab="perso"] h2');
+    if (!title) return;
+    const box = document.createElement('div');
+    box.className = 'row'; box.id = 'mia-remote-text';
+    box.innerHTML = '<span style="flex:1">Texte de cet appareil</span><button type="button" class="small" data-step="-1" aria-label="Réduire le texte">A−</button>'
+      + '<strong id="mia-remote-text-value" style="min-width:3.2em;text-align:center"></strong><button type="button" class="small" data-step="1" aria-label="Agrandir le texte">A+</button>';
+    box.style.cssText = 'margin:0 0 14px;flex-wrap:nowrap';
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) setTextSize(Number(b.dataset.step)); });
+    title.after(box);
+    applyTextSize();
+  });
+
   // Même repère sur l'icône de l'onglet : l'icône de la page est redessinée avec la pastille, et de nouveau
   // chaque fois que Mia la change (couleur ou icône de la conversation).
   const badged = new WeakMap(); // <link> → adresse de l'icône déjà marquée

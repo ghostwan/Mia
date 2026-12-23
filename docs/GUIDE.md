@@ -1348,6 +1348,10 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   (Tailscale…) et donnez son adresse avec `--url https://…` pour avoir le QR code. L'adresse se termine par `?k=…` : cette clé passe
   dans un cookie à la première visite, puis l'adresse `/` suffit. Sans la clé, la page propose de la coller
   (`cat ~/.mia-remote/cle`).
+- **Installer comme une application** : dans le menu du navigateur du téléphone, « Installer l'application » (ou « Ajouter à
+  l'écran d'accueil ») : Mia s'ouvre alors en plein écran, sans barre d'adresse, avec son icône.
+- **Taille du texte** : Réglages → Personnalisation → « Texte de cet appareil » (A− / A+, de 100 à 150 %). Le choix reste sur
+  l'appareil : il ne change ni les autres téléphones ni Mia sur l'ordinateur. Sur un ordinateur, utilisez le zoom du navigateur.
 - **Repère** : une pastille verte au coin du logo de Mia, et de l'icône de l'onglet, rappelle que la session est à distance.
 - **Vos données** : ce Chromium est un nouvel ordinateur pour Mia. Réglages → Synchronisation, avec votre dépôt GitHub privé, y
   ramène réglages, skills, to-do et comptes rendus.

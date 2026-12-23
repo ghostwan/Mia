@@ -273,7 +273,26 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=
 const HIDDEN = /^(tests|native|release|node_modules|dist)(\/|$)|(^|\/)\./; // rien de l'outillage ni des fichiers cachés
 const SANDBOXED = new Set(manifest.sandbox?.pages || []);
 const PAGE_CSP = "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'";
-const shimSource = () => `window.__MIA_REMOTE=${JSON.stringify({ id: ID, tabId: bridge.tabId, manifest }).replace(/</g, '\\u003c')};\n${readFileSync(path.join(HERE, 'shim.js'), 'utf8')}`;
+const inline = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, (c) => (c === '\u2028' ? '\\u2028' : '\\u2029'));
+/**
+ * shim.js d'une page : précédé de l'identifiant de sa session et d'une copie de chrome.storage. La session est
+ * créée avant la lecture de la copie : tout changement survenu depuis l'attend dans son flux d'événements.
+ */
+async function shimSource(req) {
+  const boot = { id: ID, tabId: bridge.tabId, manifest };
+  try {
+    const c = newClient(randomBytes(12).toString('hex'), req);
+    boot.snap = JSON.parse(await evaluate('__miaBridge.snapshots()'));
+    boot.client = c.id;
+  } catch { /* pont indisponible : la page demandera sa copie par le flux */ }
+  return `window.__MIA_REMOTE=${inline(boot)};\n${readFileSync(path.join(HERE, 'shim.js'), 'utf8')}`;
+}
+/** Application web installable (« Installer l'application » du navigateur du téléphone). */
+const webManifest = () => JSON.stringify({
+  id: '/', name: 'Mia à distance', short_name: 'Mia', lang: 'fr', start_url: '/sidepanel/sidepanel.html', scope: '/', display: 'standalone',
+  background_color: '#fbfaff', theme_color: '#6d3df5',
+  icons: [192, 512].map((n) => ({ src: `/__mia/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })),
+});
 
 function send(res, code, body, headers = {}) {
   // Accept-CH : Chrome donne alors le modèle du téléphone, pour le journal des sessions.
@@ -316,7 +335,7 @@ async function serveFile(req, res, rel) {
     let html = readFileSync(file, 'utf8');
     if (SANDBOXED.has(rel)) return sendText(req, res, type, html, { etag: stamp, 'content-security-policy': manifest.content_security_policy?.sandbox || 'sandbox allow-scripts' });
     // Pages prévues pour un onglet d'ordinateur : sans cette balise, le téléphone les affiche en miniature.
-    const tag = `${/<meta[^>]+name=["']viewport/i.test(html) ? '' : '<meta name="viewport" content="width=device-width, initial-scale=1">\n  '}<script src="/__mia/shim.js"></script>`;
+    const tag = `${/<meta[^>]+name=["']viewport/i.test(html) ? '' : '<meta name="viewport" content="width=device-width, initial-scale=1">\n  '}<link rel="manifest" href="/__mia/app.webmanifest" crossorigin="use-credentials">\n  <meta name="theme-color" content="#6d3df5">\n  <script src="/__mia/shim.js"></script>`;
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => `${h}\n  ${tag}`) : tag + html;
     return sendText(req, res, type, html, { 'content-security-policy': PAGE_CSP });
   }
@@ -393,7 +412,9 @@ const server = createServer(async (req, res) => {
       return send(res, 405, 'Méthode refusée');
     }
     if (url.pathname === '/') return send(res, 302, null, { location: '/sidepanel/sidepanel.html' });
-    if (url.pathname === '/__mia/shim.js') return sendText(req, res, TYPES.js, shimSource());
+    if (url.pathname === '/__mia/shim.js') return sendText(req, res, TYPES.js, await shimSource(req), { 'cache-control': 'no-store' });
+    if (url.pathname === '/__mia/app.webmanifest') return sendText(req, res, 'application/manifest+json; charset=utf-8', webManifest());
+    if (/^\/__mia\/icon-(192|512)\.png$/.test(url.pathname)) return send(res, 200, readFileSync(path.join(HERE, url.pathname.slice(7))), { 'content-type': 'image/png', 'cache-control': 'max-age=86400' });
     if (url.pathname === '/__mia/events') return events(req, res, url);
     if (url.pathname === '/__mia/screen.html') return sendText(req, res, TYPES.html, readFileSync(path.join(HERE, 'screen.html'), 'utf8'), { 'content-security-policy': PAGE_CSP });
     if (url.pathname === '/__mia/screen.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'screen.js'), 'utf8'));

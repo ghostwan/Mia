@@ -104,6 +104,8 @@
   }
 
   globalThis.__miaBridge = {
+    /** Copie des deux espaces de chrome.storage, jointe à la page servie (elle n'a pas à l'attendre du flux). */
+    snapshots: async () => JSON.stringify({ local: withoutPrivate(await chrome.storage.local.get(null)), session: await chrome.storage.session.get(null) }),
     /** Lance les opérations d'un téléphone, dans l'ordre reçu (sans attendre la fin de chacune). */
     ops(c, list) { for (const op of list) start(c, op); return list.length; },
     /** Téléphone parti : ses ports, écouteurs et requêtes sont libérés. */

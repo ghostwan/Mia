@@ -134,6 +134,26 @@ function startServer() {
     await phone.bringToFront();
     await phone.screenshot({ path: shot('remote-telephone.png') });
 
+    // --- Réglages lisibles dès le chargement (copie jointe à la page), application installable, taille du texte.
+    const opts = await ctx.newPage();
+    await opts.goto(`${base}/options/options.html#perso`);
+    same('copie des réglages jointe à la page', await opts.evaluate(() => [typeof window.__MIA_REMOTE.client, 'snap' in window.__MIA_REMOTE]), ['string', false]);
+    same('application web installable', await opts.evaluate(async () => { const m = await (await fetch(document.querySelector('link[rel="manifest"]').href)).json(); const icon = await fetch(m.icons[1].src); return [m.name, m.display, m.start_url, m.icons.map((i) => i.sizes).join(), icon.headers.get('content-type')]; }), ['Mia à distance', 'standalone', '/sidepanel/sidepanel.html', '192x192,512x512', 'image/png']);
+    await opts.waitForSelector('#mia-remote-text');
+    const width = () => opts.evaluate(() => [window.innerWidth, document.getElementById('mia-remote-text-value').textContent, localStorage.getItem('mia-remote-text')]);
+    same('taille du texte par défaut', await width(), [412, '100 %', null]);
+    await opts.click('#mia-remote-text [data-step="1"]'); await opts.click('#mia-remote-text [data-step="1"]');
+    await opts.waitForFunction(() => window.innerWidth < 400);
+    same('texte agrandi : page plus étroite, donc plus grosse', await width(), [343, '120 %', '1.2']);
+    await opts.reload(); await opts.waitForSelector('#mia-remote-text');
+    same('taille gardée sur cet appareil', await width(), [343, '120 %', '1.2']);
+    await phone.waitForFunction(() => window.innerWidth === 343); // le chat déjà ouvert suit
+    same('rien d’écrit dans les réglages partagés', await opts.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)).includes('mia-remote-text')), false);
+    await opts.screenshot({ path: shot('remote-texte.png') });
+    await opts.click('#mia-remote-text [data-step="-1"]'); await opts.click('#mia-remote-text [data-step="-1"]'); await opts.click('#mia-remote-text [data-step="-1"]');
+    same('retour à la taille normale', await width(), [412, '100 %', '1']);
+    await opts.close();
+
     // --- Onglets distants : un onglet du Chromium distant affiché sur le téléphone, pour s'y connecter.
     await phone.reload();
     await phone.click('#btn-remote');
