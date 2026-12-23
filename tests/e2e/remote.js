@@ -213,6 +213,13 @@ function startServer() {
     await phone.screenshot({ path: shot('remote-onglet.png') });
     same('adresse non web refusée', (await phone.request.post(`${base}/__mia/screen/open`, { headers: { 'x-mia-remote': '1' }, data: { url: 'file:///etc/passwd' } })).status(), 400);
     await phone.click('#tabs');
+    // La flèche de la barre revient à la page précédente de l'onglet, pas à la liste.
+    await phone.fill('#url', `${other}/`);
+    await phone.press('#url', 'Enter');
+    await phone.waitForFunction(async (u) => (await (await fetch(u)).json()).some((t) => t.title === 'Page distante'), `${base}/__mia/screen/tabs`);
+    await phone.click('#back');
+    await phone.waitForFunction(async (u) => (await (await fetch(u)).json()).some((t) => /\/login$/.test(t.url)), `${base}/__mia/screen/tabs`);
+    verify('flèche : page précédente de l’onglet distant', /screen\.html\?t=/.test(phone.url()));
     // Fenêtre ouverte par la page affichée : l'écran la suit, puis revient à la page quand elle se referme.
     await phone.fill('#url', `${other}/ouvre`);
     await phone.press('#url', 'Enter');

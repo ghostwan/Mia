@@ -119,6 +119,9 @@
     $('mask').addEventListener('click', () => { const on = text.type !== 'password'; text.type = on ? 'password' : 'text'; $('mask').setAttribute('aria-pressed', String(on)); text.focus(); });
 
     $('go').addEventListener('submit', (e) => { e.preventDefault(); send({ k: 'nav', to: $('url').value }); $('url').blur(); });
+    // Devant un onglet, la flèche est celle d'un navigateur : page précédente (les onglets et Mia sont à droite).
+    $('back').title = 'Page précédente'; $('back').setAttribute('aria-label', 'Page précédente');
+    $('back').addEventListener('click', (e) => { e.preventDefault(); send({ k: 'nav', to: 'back' }); });
     $('reload').addEventListener('click', () => send({ k: 'nav', to: 'reload' }));
     $('tabs').addEventListener('click', () => { location.href = '/__mia/screen.html'; });
     $('desktop').addEventListener('click', () => { desktop = !desktop; $('desktop').setAttribute('aria-pressed', String(desktop)); params.set('d', desktop ? '1' : '0'); history.replaceState(null, '', `?${params}`); connect(); });
