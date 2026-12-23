@@ -1,0 +1,6 @@
+{
+  // Codespace : Mia à distance redémarre d'elle-même au réveil de la machine, une fois lancée une première
+  // fois à la main (voir docs/GUIDE.md, « Mia sur le téléphone »). Sans cela, cette commande ne fait rien.
+  "postStartCommand": "sh native/remote/autostart.sh",
+  "portsAttributes": { "8377": { "label": "Mia à distance", "onAutoForward": "silent" } }
+}

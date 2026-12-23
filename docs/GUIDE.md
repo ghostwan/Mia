@@ -1360,6 +1360,12 @@ npm i -g @github/copilot && copilot              # puis /login, et vos connecteu
 node native/remote/server.mjs                    # affiche l'adresse à ouvrir et son QR code, clé comprise
 ```
 
+- **Redémarrage automatique** (Codespace) : une fois Mia à distance lancée une première fois à la main, elle repart seule à
+  chaque réveil du Codespace (`.devcontainer/devcontainer.json` appelle `native/remote/autostart.sh`). Depuis le téléphone :
+  ouvrez le Codespace sur `github.com/codespaces` pour le réveiller, attendez une minute, puis ouvrez Mia. Même adresse, même clé.
+  Journal : `~/.mia-remote/serveur.log` ; arrêt : `kill $(cat ~/.mia-remote/serveur.pid)`. Sur un Codespace créé avant ce
+  fichier, ajoutez plutôt `sh /workspaces/Mia/native/remote/autostart.sh` à la fin de `~/.bashrc` (un « Rebuild » appliquerait
+  le fichier mais efface l'installation et les connexions).
 - **Ouvrir** : dans un Codespace, scannez le QR code affiché au démarrage, ou ouvrez l'adresse « Depuis le téléphone » (port 8377,
   à laisser en visibilité « Private » : GitHub demande alors votre compte). Ailleurs, exposez le port par un réseau privé
   (Tailscale…) et donnez son adresse avec `--url https://…` pour avoir le QR code. L'adresse se termine par `?k=…` : cette clé passe
