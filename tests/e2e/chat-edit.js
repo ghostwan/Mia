@@ -162,6 +162,14 @@ const server = http.createServer((req, res) => {
   verdict = () => null;
   await dbl('Android'); await p.keyboard.type('iOS'); await p.keyboard.press('Enter');
   verify('modèle en échec : dit, rien de retenu', await until(async () => /pas répondu/.test(await p.textContent('#fix-note'))), (await lexicon()) === lex, (await notes()) === '');
+  // Pleine page : la note garde la largeur de la saisie, sans traverser l'écran.
+  await p.setViewportSize({ width: 1400, height: 700 });
+  verify('pleine page : note alignée sur la saisie', await p.evaluate(() => {
+    const [note, foot] = ['#fix-note', 'footer'].map((s) => document.querySelector(s).getBoundingClientRect());
+    return note.width > 0 && Math.abs(note.left - foot.left) <= 4 && Math.abs(note.right - foot.right) <= 4;
+  }));
+  await p.screenshot({ path: shot('chat-edit-large.png') });
+  await p.setViewportSize({ width: 380, height: 700 });
   await p.keyboard.press('Control+z'); await back();
   // Ctrl+Z pendant le tri : rien n'est retenu ensuite.
   let answer; verdict = () => new Promise((r) => { answer = () => r('{"lexique":[1]}'); });
