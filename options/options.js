@@ -1379,7 +1379,7 @@ const combosUi = mountComboManager({ list: 'asr-combos', catalogue: 'asr-catalog
   (s) => { settings = s; });
 
 function showAsrEngine() {
-  $('asr-local').hidden = $('asr-engine').value !== 'local';
+  $('asr-local').hidden = false; // toujours utile : l'enregistreur transcrit avec le modèle local, quel que soit le moteur de la dictée
   $('asr-api').hidden = $('asr-engine').value !== 'api';
 }
 $('asr-engine').addEventListener('change', showAsrEngine);

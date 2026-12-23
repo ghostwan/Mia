@@ -3,7 +3,7 @@
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { getVoices, identify, learnVoice, renameVoice } from '../lib/voices.js';
 import { transcriptText, fullText as fullTextOf, dateFr } from './text.js';
-import { toolsInstaller, versionLabel } from '../lib/config.js';
+import { toolsInstaller, versionLabel, devInstallCommand } from '../lib/config.js';
 import { mountPeople, firstNames, splitPeople, unique, parseNicknames, withNicknames, parseDirectory, voiceKey, voiceCandidates, displayOfKey, findPerson, sameName } from '../lib/people.js';
 import { knownFullNames, autoLink, rememberPerson } from '../lib/directory.js';
 import { getSettings, getConversations, saveSettings as saveMiaSettings } from '../lib/storage.js';
@@ -1598,7 +1598,7 @@ $('test').addEventListener('click', async () => {
   $('version').title = 'Voir les nouveautés';
   $('version').classList.add('version-link');
   $('version').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('changelog/changelog.html') }));
-  $('install').textContent = `sh native/install.sh ${chrome.runtime.id} --transcription  # depuis le dossier de Mia`;
+  $('install').textContent = devInstallCommand(chrome.runtime.id, { transcription: true });
   // Version distribuée : la transcription s'installe avec les outils de Mia (installateur macOS / Linux).
   if (toolsInstaller()) {
     $('install-intro').textContent = "À installer une fois avec les outils de Mia : lancez l'installateur et acceptez la transcription locale (environ 1 Go). Déjà installés : relancez-le.";

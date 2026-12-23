@@ -31,7 +31,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${path.join(FIX, 'daily.wav')}`] });
   try {
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-    await sw.evaluate((b) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: `${b}/v1` }, model: { custom: 'mock' }, experimental: { meetingAsk: true }, meetingAsk: { mode: 'voice' } } }), base);
+    await sw.evaluate((b) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: `${b}/v1` }, model: { custom: 'mock' }, experimental: { meetingAsk: true }, meetingAsk: { mode: 'voice' }, todoTriggers: 'Mia, Jean-Michel' } }), base);
     // Synthèse vocale simulée : une voix française locale, et une voix en ligne qui ne doit jamais servir.
     await ctx.addInitScript(() => {
       if (!location.pathname.endsWith('recorder.html')) return;

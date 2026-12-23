@@ -150,6 +150,13 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   await day.click('#refresh');
   await day.waitForFunction(() => !document.querySelector('#source .loading') && !document.getElementById('refresh').disabled);
   verify('actualisation en échec: réunions gardées', await day.$$eval('#events .event', (e) => e.length) === 3, '| pas de message', await day.$eval('#day-note', (n) => n.hidden));
+  // Agenda illisible et cache périmé : le modèle n'est pas rappelé à chaque réveil.
+  const reads = () => calls.filter((c) => JSON.stringify(c).includes('<calendrier>')).length;
+  await sw.evaluate(async () => { const { dashboardAgenda } = await chrome.storage.local.get('dashboardAgenda'); await chrome.storage.local.set({ dashboardAgenda: { ...dashboardAgenda, at: Date.now() - 3600000 } }); });
+  const asked = reads();
+  const again = () => ext.evaluate(async () => (await (await import('/lib/dashboard.js')).todayEvents()).events.length);
+  const counts = [await again(), await again(), await again()];
+  verify('agenda en panne : pas relu à chaque vérification', reads() === asked, '| réunions connues gardées', counts.every((n) => n === 3), counts);
   failAgenda = false;
 
   // Semaine de travail : cinq jours dans la barre.

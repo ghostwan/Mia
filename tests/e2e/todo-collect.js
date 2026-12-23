@@ -57,7 +57,7 @@ const server = http.createServer((req, res) => {
   const todoPage = await pagePromise; todoPage.on('pageerror', (e) => errors.push('todo ' + e.message));
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 1);
   same('2. /todo', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^3 tâche\(s\) ajoutée\(s\) : « Corriger le crash au démarrage », « Envoyer le budget à Paul », « Relancer Léa sur le planning »\. 0 ignorée/);
-  verify('   prompt système (mots d’appel):', /Mots d'appel[^.]*« Erwan »[^.]*« Mia » ou « Jean-Michel »/.test(requests[0].messages[0].content));
+  verify('   prompt système (mots d’appel):', /Mots d'appel[^.]*« Erwan »[^.]*« Mia »/.test(requests[0].messages[0].content));
   await todoPage.bringToFront(); await todoPage.setViewportSize({ width: 900, height: 900 }); await todoPage.waitForSelector('.todo');
   const dump = async (count, rows) => { same('   page', await todoPage.$eval('#count', (e) => e.textContent), count); same('   sections et tâches', await todoPage.$$eval('#list > *', (e) => e.map((x) => x.tagName === 'H2' ? `[${x.textContent}]` : (x.classList.contains('done') ? '✓ ' : '') + x.querySelector('.title').textContent)), rows); };
   await dump('4 à faire', ['[En retard · 1]', 'Corriger le crash au démarrage', '[Sans échéance · 3]', 'Relancer Léa sur le planning', 'Envoyer le budget à Paul', 'Valider la spec avec le design']);

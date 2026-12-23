@@ -266,7 +266,7 @@ function startAgent(options = {}) {
     join(homedir(), '.copilot/.uv-cache'), join(homedir(), '.copilot/.uv-tools'), join(homedir(), '.local/share/uv'),
     process.env.UV_CACHE_DIR, process.env.UV_TOOL_DIR, process.env.UV_PYTHON_INSTALL_DIR,
   ]);
-  runAgent(copilotPath, args, env, 'CLI Copilot', `CLI Copilot introuvable (« ${copilotPath} »). Installez-la, puis relancez native/install.sh.`);
+  runAgent(copilotPath, args, env, 'CLI Copilot', `CLI Copilot introuvable (« ${copilotPath} »). Installez-la, puis relancez l'installateur des outils de Mia.`);
 }
 
 // Claude Code : ses permissions, ses MCP et son modèle sont réglés par session (session/new), côté extension.
@@ -839,7 +839,7 @@ async function catalogOp(req) {
 
 function startTranscriber(options = {}) {
   if (!pythonPath) {
-    send({ transcribeFatal: 'Transcription locale non installée : lancez « sh native/install.sh <identifiant> --transcription » depuis le dossier de Mia.' });
+    send({ transcribeFatal: "Transcription locale non installée. Relancez l'installateur des outils de Mia en acceptant la transcription locale (la commande est dans Réglages → Transcription)." });
     return;
   }
   let fatal = false;
@@ -847,7 +847,7 @@ function startTranscriber(options = {}) {
   const venv = isAbsolute(pythonPath) ? dirname(dirname(pythonPath)) : '';
   if (venv && existsSync(join(venv, 'pyvenv.cfg'))) clearQuarantine([venv]);
   worker = spawn(pythonPath, [workerPath, options.model || ''], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-  worker.on('error', (e) => fail(`Impossible de lancer la transcription locale : ${e.message}. Relancez native/install.sh avec --transcription.`));
+  worker.on('error', (e) => fail(`Impossible de lancer la transcription locale : ${e.message}. Relancez l'installateur des outils de Mia en acceptant la transcription locale (la commande est dans Réglages → Transcription).`));
   let errTail = '';
   worker.stderr.setEncoding('utf8').on('data', (d) => { errTail = (errTail + d).slice(-1500); });
   let out = '';

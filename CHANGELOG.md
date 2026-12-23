@@ -28,6 +28,10 @@
 - Plusieurs conversations à la fois avec Copilot CLI ou Claude Code : chacune garde ses outils et ses cartes de validation, qui s'affichent l'une après l'autre. Rouvrir une conversation pendant sa réponse montre la réponse en cours.
 - Validations plus sûres : la carte Tempo liste les saisies réelles, jour par jour. Un clic validé n'est fait que si la page et le bouton sont toujours ceux montrés. Un skill, une page ou une app de catalogue ne s'installe que dans la version affichée. Si une carte ne peut pas s'afficher, l'action est refusée.
 - « Tout autoriser » (Copilot CLI, Claude Code) ne vaut plus que dans le chat : routines, tableau de bord et autres tâches de fond se limitent à la lecture.
+- Tâches de fond plus sobres : quand l'agenda est illisible, Mia n'interroge plus le modèle toutes les cinq minutes (« Actualiser » réessaie tout de suite). Les sujets suivis qui n'ont pas pu être mis à jour le matin sont repris dans l'heure, et un échec qui dure vous est signalé.
+- Recharger Mia pendant l'enregistrement d'une réunion ne la coupe plus : Mia attend que vous l'ayez arrêtée.
+- Mot d'appel en réunion : par défaut, Mia répond à « Mia » (Réglages → Personnalisation pour lui donner un autre nom). « Jean-Michel » n'est plus proposé d'office ; si vous l'utilisez, vérifiez qu'il figure bien dans la liste.
+- Réglages → Transcription : le serveur compatible OpenAI est présenté pour ce qu'il fait, la dictée ; les réunions sont toujours transcrites sur votre ordinateur.
 
 ## 2.2.0 — 21/12/2026
 - « Quoi de neuf » : après le passage à une nouvelle version, une page présente en grand tout ce qui est arrivé depuis la vôtre (une section par version, chiffres clés, illustrations) et permet d'activer sur place une fonction présentée, même expérimentale. Elle se revoit à tout moment, avec tout ce qui est arrivé depuis la 2.0, par le lien « Quoi de neuf » de l'onglet Mia (à côté de la version) ou de la page des nouveautés ; une case la désactive (aussi dans Réglages → Personnalisation).

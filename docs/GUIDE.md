@@ -10,8 +10,8 @@ Aucune étape de build, aucune dépendance : JavaScript natif, Manifest V3.
 
 1. Ouvrir `chrome://extensions`, activer le **mode développeur**.
 2. **Charger l'extension non empaquetée** → choisir ce dossier.
-3. La page de réglages s'ouvre sur **Copilot CLI** : installer l'hôte natif avec la commande affichée
-   (voir *Copilot CLI* plus bas), ou choisir un autre fournisseur.
+3. L'accueil de Mia s'ouvre : il guide le choix du modèle (**Copilot CLI**, Claude Code ou un autre fournisseur)
+   et donne la commande qui installe l'hôte natif (voir *Copilot CLI* plus bas).
 4. Ouvrir Mia avec l'icône de la barre d'outils ou `Alt+M` (`⌘E` sur Mac, modifiable dans
    `chrome://extensions/shortcuts`).
 
@@ -634,7 +634,7 @@ Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quat
   `/tache` seul demande à Mia de relever les actions de la page ou des fichiers joints.
 - **En langage naturel** — « ajoute à ma to-do… », « rappelle-moi de… ».
 - **Mots d'appel en réunion** — quand une transcription passe par Mia (fichier joint, collecte `/todo`)
-  et que vous y dites « Mia, rappelle-moi de… » ou « Jean-Michel, ajoute une tâche… », la tâche est
+  et que vous y dites « Mia, rappelle-moi de… » ou « Mia, ajoute une tâche… », la tâche est
   ajoutée avec la phrase prononcée. Les mots d'appel et votre nom dans les transcriptions se règlent
   dans *Personnalisation*.
 
@@ -1056,7 +1056,7 @@ Cochez **Répondre quand on s'adresse à Mia** dans l'enregistreur, au lancement
 transcription différée ; le choix est gardé pour les enregistrements suivants). Le panneau de Mia s'ouvre avec
 l'enregistrement. Le mode de réponse par défaut (voix ou chat) reste dans l'onglet *Transcription*. Pendant un
 enregistrement transcrit en direct, une phrase qui commence par un mot d'appel (*Personnalisation*, par défaut
-« Mia » et « Jean-Michel ») part au chat de Mia comme une question tapée, avec la transcription des
+« Mia ») part au chat de Mia comme une question tapée, avec la transcription des
 10 dernières minutes : Mia peut chercher dans vos onglets, services et connecteurs. « Mia, rappelle-moi de… »
 reste une tâche dictée (Mia répond seulement « C'est noté »). Le nom dit seul, puis la question, fonctionne
 aussi.

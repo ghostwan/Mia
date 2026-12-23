@@ -90,7 +90,6 @@ Sans rien cocher, Mia reste un assistant de navigation simple. Selon vos besoins
 
 - **Liste de tâches** : to-do alimentée depuis le chat, vos mails, Teams et vos réunions (« Mia, rappelle-moi
   de… » dicté pendant une réunion), avec priorités, tâches en cours et « Traiter avec Mia ».
-- **Suivi de sprint** : brief du matin, fiches avant les réunions, capacité de l'équipe, notes de sprint.
 - **Services** : Jira (création de tickets validée), Confluence, Outlook et Teams, GitLab, Tempo, BigQuery,
   Datadog.
 - **Connecteurs MCP** avec la CLI Copilot ou Claude Code : Work IQ (Microsoft 365), Atlassian, Notion,

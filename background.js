@@ -487,7 +487,7 @@ chrome.alarms.clear('mia-brief'); chrome.alarms.clear('mia-agenda');
 
 const DASHBOARD = 'mia-dashboard';
 async function scheduleDashboard() {
-  if (dashboardEnabled(await getSettings())) chrome.alarms.create(DASHBOARD, { periodInMinutes: 5, delayInMinutes: 0.2 }); else chrome.alarms.clear(DASHBOARD);
+  if (dashboardEnabled(await getSettings())) { if (!(await chrome.alarms.get(DASHBOARD))) chrome.alarms.create(DASHBOARD, { periodInMinutes: 5, delayInMinutes: 0.2 }); } else chrome.alarms.clear(DASHBOARD);
 }
 scheduleDashboard().catch(() => {});
 chrome.alarms.onAlarm.addListener(async (alarm) => {
@@ -629,11 +629,11 @@ scheduleTopics().catch(() => {});
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.settings) scheduleTopics().catch(() => {}); });
 async function runTopics() {
   try {
-    const { done, moved, errors } = await refreshDue();
-    if (!done) return;
+    const { done, moved, errors, retry } = await refreshDue();
+    if (!done && (!errors.length || retry)) return; // tout a échoué : nouvel essai dans une heure, dit s'il échoue encore
     chrome.notifications.create(`topics:${Date.now()}`, {
       type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-      title: moved.length ? `Sujets suivis : ${moved.length} ont bougé` : 'Sujets suivis à jour',
+      title: moved.length ? `Sujets suivis : ${moved.length} ont bougé` : !done ? 'Sujets suivis : mise à jour impossible' : errors.length ? `Sujets suivis : ${errors.length} non mis à jour` : 'Sujets suivis à jour',
       message: (moved.length ? moved.slice(0, 4).join(' · ') : errors[0] || 'Rien de nouveau.').slice(0, 300),
     });
   } catch (e) {

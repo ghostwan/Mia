@@ -371,15 +371,16 @@
 
     <section class="tabpane" data-tab="transcription">
       <h2>Réunions et transcription</h2>
-      <p class="hint">Mia enregistre vos réunions depuis son enregistreur (bouton 🎙 du panneau) et les transcrit au fil de l'eau.
+      <p class="hint">Mia enregistre vos réunions depuis son enregistreur (bouton micro du panneau) et les transcrit au fil de l'eau.
         Seul le texte est conservé. Le compte rendu est ensuite rédigé par le modèle d'IA choisi plus haut.</p>
       <label class="check"><input id="nts-record" type="checkbox"> Raccourci sur le chat du nouvel onglet
         <span class="hint">Un bouton en haut du chat pleine page (nouvel onglet) ouvre directement la page d'enregistrement des réunions.</span></label>
       <label>Moteur de transcription
         <select id="asr-engine">
           <option value="local">Modèle local sur cet ordinateur (recommandé : rien ne sort de la machine)</option>
-          <option value="api">Serveur compatible OpenAI (/audio/transcriptions)</option>
+          <option value="api">Serveur compatible OpenAI (/audio/transcriptions), pour la dictée seulement</option>
         </select>
+        <span class="hint">Le serveur compatible OpenAI ne sert qu'à la dictée dans le chat. Les réunions sont toujours transcrites sur cet ordinateur, avec le modèle local.</span>
       </label>
       <div id="asr-local">
         <p class="hint keep">Modèle par défaut : Parakeet TDT v3 de NVIDIA (25 langues européennes, langue détectée automatiquement), exécuté sur le processeur.
@@ -387,7 +388,7 @@
         <p id="asr-install-row"><code id="asr-install"></code> <button id="asr-copy" class="small">Copier</button></p>
         <p class="hint keep">Après l'installation : <a href="#" data-open="chrome-extensions">recharger Mia dans la page des extensions ↗</a>. Raccourci d'ouverture du panneau : <a href="#" data-open="chrome-shortcuts">raccourcis des extensions ↗</a>.</p>
         <h3>Modèles et langues</h3>
-        <p class="hint">Enregistrez les combinaisons modèle + langue que vous utilisez. Celle cochée sert par défaut ; vous pouvez en choisir une autre avant chaque enregistrement ou pour transcrire une réunion en attente (page Sprint et enregistreur 🎙).</p>
+        <p class="hint">Enregistrez les combinaisons modèle + langue que vous utilisez. Celle cochée sert par défaut ; vous pouvez en choisir une autre avant chaque enregistrement ou pour transcrire une réunion en attente (enregistreur).</p>
         <div id="asr-combos"></div>
         <div class="row combo-form">
           <input id="asr-combo-name" placeholder="Nom (ex. : Réunions en anglais)">
@@ -543,8 +544,8 @@
         <span class="hint">Tel qu'il apparaît dans les transcriptions Teams, pour reconnaître ce que vous dites.</span>
       </label>
       <label>Mots d'appel pour dicter une tâche en réunion
-        <input id="todo-triggers" placeholder="Mia, Jean-Michel">
-        <span class="hint">Quand une transcription contient « Mia, rappelle-moi de… » ou « Jean-Michel, ajoute une tâche… », la tâche est ajoutée à votre to-do. Séparez les noms par des virgules.</span>
+        <input id="todo-triggers" placeholder="Mia">
+        <span class="hint">Quand une transcription contient « Mia, rappelle-moi de… » ou « Mia, ajoute une tâche… », la tâche est ajoutée à votre to-do. Vous pouvez lui donner un autre nom, ou plusieurs, séparés par des virgules.</span>
       </label>
       <label>Langue des réponses
         <input id="language" placeholder="Automatique (langue de la question)">
