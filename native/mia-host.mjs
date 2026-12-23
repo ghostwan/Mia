@@ -548,12 +548,14 @@ async function catalogSync(req) {
   if (!existsSync(join(dir, '.git'))) {
     mkdirSync(CATALOGS_ROOT, { recursive: true });
     rmSync(dir, { recursive: true, force: true });
-    const r = await git(CATALOGS_ROOT, ['clone', '-q', '--', url, dir]);
+    const r = await git(CATALOGS_ROOT, ['clone', '-q', '-c', 'core.symlinks=false', '--', url, dir]);
     if (r.code !== 0) throw new Error(`Clonage impossible : ${r.out || 'raison inconnue'}. Vérifiez l'adresse et vos accès git (identifiants ou clé SSH).`);
   } else {
     const r = await git(dir, ['fetch', '-q', '--prune', 'origin']);
     if (r.code !== 0) throw new Error(`Mise à jour impossible (git fetch) : ${r.out}`);
   }
+  // Lien symbolique d'un catalogue : écrit comme un simple texte, il ne peut pas faire lire un fichier de l'ordinateur.
+  await git(dir, ['config', 'core.symlinks', 'false']);
   const branch = await defaultBranch(dir);
   if (branch) {
     const r = await git(dir, ['checkout', '-q', '-f', '-B', branch, `origin/${branch}`]);
@@ -1245,7 +1247,10 @@ function serveSandbox(file, port = SANDBOX_PORT) {
 
 function serveStatic(root, port) {
   const base = resolve(root);
+  // Un site ouvert dans le navigateur peut faire pointer son propre nom vers 127.0.0.1 : seules les adresses de l'app répondent.
+  const own = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
   createServer((req, res) => {
+    if (!own.has(req.headers.host || '')) { res.writeHead(403); res.end(); return; }
     if (req.method === 'PUT' || req.method === 'DELETE') {
       let path;
       try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); res.end(); return; }

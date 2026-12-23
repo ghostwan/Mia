@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
   // 2. Remplissage : carte de validation, puis écriture
   await panel.fill('#input', 'Remplis ma feuille de temps'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.confirm');
-  verify('2. carte', (await panel.$eval('.confirm strong', (e) => e.textContent)) === 'Saisir ce temps dans Tempo ?', '| récapitulatif', /^25\/11 : 7 h sur PROJ-1\n26\/11 :/.test(await panel.$eval('.confirm textarea', (e) => e.value)), '| rien écrit avant validation', writes.length === 0);
+  verify('2. carte', (await panel.$eval('.confirm strong', (e) => e.textContent)) === 'Saisir 14 h dans Tempo, sur 2 jours ?', '| récapitulatif', /^2026-11-25 : 7 h sur PROJ-1 — Dev\n2026-11-26 :/.test(await panel.$eval('.confirm textarea', (e) => e.value)), '| rien écrit avant validation', writes.length === 0);
   await panel.screenshot({ path: shot('tempo-confirm.png') });
   await panel.click('.confirm .primary');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);

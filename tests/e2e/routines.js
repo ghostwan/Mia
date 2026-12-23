@@ -33,7 +33,7 @@ const server = http.createServer((req, res) => {
   await page.goto(`chrome-extension://${ID}/options/options.html`);
   const tool = (name, args) => page.evaluate(async ([name, args]) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); const kit = await getToolkit(await getSettings(), {}); return name ? kit.run(name, args) : kit.names.filter((n) => /routine/.test(n)).join(); }, [name, args]);
   verify('désactivé: aucun outil', (await tool()) === '');
-  await sw.evaluate((s) => chrome.storage.local.set({ settings: { ...s, experimental: { routines: true } } }), settings);
+  await page.evaluate(async () => (await import('/lib/storage.js')).saveSettings({ experimental: { routines: true } })); // comme les réglages, sous le verrou
   same('activé: outils', await tool(), 'list_routines,save_routine,delete_routine');
 
   const out = await tool('save_routine', { name: 'PR en attente', prompt: 'Liste mes PR en attente', days: [1], time: '09:00' });

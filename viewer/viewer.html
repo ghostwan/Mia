@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!-- Une page générée ne peut pas emmener son cadre vers un site (ses données partiraient dans l'adresse). -->
+  <meta http-equiv="Content-Security-Policy" content="frame-src 'self' http://127.0.0.1:4790">
   <title>Mia</title>
   <link rel="icon" type="image/svg+xml" href="../icons/pages/pages.svg">
   <link rel="stylesheet" href="viewer.css">

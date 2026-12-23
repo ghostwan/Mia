@@ -1541,7 +1541,7 @@ sont soumises** par une carte de validation dans le chat. **« Autoriser pour ce
 ensuite passer le même type de demande sans carte jusqu'à la fin de la conversation (ou la fermeture du panneau) :
 le même outil d'un connecteur, les mêmes commandes, tout accès aux fichiers hors du dossier de travail, toute
 écriture de fichier, ou le même site. Une pastille au-dessus de la saisie le rappelle, sa croix rétablit la
-validation ; à partir de deux, une seule pastille « N autorisations » déplie leur liste (croix par ligne, « Tout retirer »). « Tout autoriser » (onglet Modèle → « Copilot CLI »)
+validation ; à partir de deux, une seule pastille « N autorisations » déplie leur liste (croix par ligne, « Tout retirer »). « Tout autoriser » ne vaut que dans le chat : routines, tableau de bord et tâches de fond se limitent toujours à la lecture. « Tout autoriser » (onglet Modèle → « Copilot CLI »)
 approuve aussi les écritures ; un serveur se coupe pour Mia dans la liste « Serveurs MCP utilisés par Mia ».
 
 Techniquement, Mia lance la CLI avec `--allow-tool=mia` (ses propres outils), `--disable-mcp-server=<nom>` pour
