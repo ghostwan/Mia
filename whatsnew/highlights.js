@@ -1,7 +1,7 @@
 // Points forts de chaque version, présentés par la page « Quoi de neuf » (whatsnew.html) qui s'ouvre une fois
 // après le passage à une nouvelle version (pas à un simple build) : tout ce qui est arrivé depuis la version
-// précédente, une section par version. Moins d'éléments, mieux choisis (3 à 6 par version) ; le détail complet
-// reste dans CHANGELOG.md.
+// précédente, une section par version. Tout ce qui compte pour l'utilisateur y est, sans
+// nombre maximal ; les retouches et corrections restent dans CHANGELOG.md.
 //
 // version : 'next' tant que la version n'est pas publiée. La release officielle revoit ce groupe (choix des points
 // forts, textes, vignettes : voir CLAUDE.md, « Release officielle ») et lui donne son numéro (x.y.z).
@@ -38,12 +38,24 @@ export const HIGHLIGHTS = [
         settings: 'model/images-sec',
       },
       {
-        icon: 'pushpin', art: 'pins', tint: '#0b8a9e',
+        icon: 'mic', art: 'meeting', tint: '#e8710a', size: 'half',
+        title: 'Mia participe à la réunion',
+        text: 'Dites « Mia, cherche… », même au milieu d’une phrase : elle cherche pendant que la discussion continue. Elle peut aussi suggérer un ou deux sujets à creuser ; un clic lance la recherche. Deux options à cocher pour chaque transcription, avant ou pendant.',
+      },
+      {
+        icon: 'reply', art: 'discuss', tint: '#6d3df5', size: 'half',
+        title: 'Suivre une discussion Teams',
+        text: 'Des points à éclaircir avec quelqu’un ? Suivez votre discussion en haut du chat : dès que la personne a répondu, Mia dit ce qui est tranché et ce qu’il vous reste à demander. Elle lit seulement, c’est vous qui écrivez dans Teams.',
+        setting: { path: 'experimental.teamsDiscuss', experimental: true },
+        settings: 'perso/exp-teams-discuss',
+      },
+      {
+        icon: 'pushpin', art: 'pins', tint: '#0b8a9e', size: 'half',
         title: 'Une réponse à garder ? Épinglez-la',
         text: 'Elle reste en haut du fil pendant que la conversation continue, avec l’avancement de ses cases à cocher. Un clic y mène, un autre vous ramène où vous en étiez.',
       },
       {
-        icon: 'chart', art: 'tokens', tint: '#257de0',
+        icon: 'chart', art: 'tokens', tint: '#257de0', size: 'half',
         title: 'Où partent vos tokens',
         text: 'Par jour, mois ou trimestre : quelle fonction, quel modèle et quelle conversation consomment, avec des pistes concrètes pour réduire. Des nombres seulement, jamais le contenu de vos échanges.',
         settings: 'perso/usage-history',
@@ -54,6 +66,34 @@ export const HIGHLIGHTS = [
         text: 'Un site à consulter avec votre session, un outil à activer : elle vous le propose dans le chat, avec la raison. Vous autorisez ou refusez, et chaque clic reste à valider.',
         setting: { path: 'experimental.proposeAccess', experimental: true },
         settings: 'perso/exp-propose-access',
+      },
+      {
+        icon: 'rocket', art: 'tabicons', tint: '#e8710a',
+        title: 'L’icône que vous décrivez',
+        text: '« Une fusée qui décolle » : Mia la dessine, la relit et la corrige au besoin. Pour une conversation (menu ⋯), ou pour n’importe quel onglet (clic droit), sur tous vos ordinateurs.',
+      },
+      {
+        icon: 'scale', art: 'defmodel', tint: '#6d3df5',
+        title: 'Un modèle par défaut',
+        text: 'Celui des nouvelles conversations et des tâches de fond. Un gros modèle choisi pour une question difficile ne s’impose plus aux routines ni aux comptes rendus.',
+        settings: 'model/task-model-default',
+      },
+      {
+        icon: 'refresh', art: 'reload', tint: '#0f9d76',
+        title: 'Recharger sans rien perdre',
+        text: 'Conversations, to-do, tableau de bord se rouvrent au même endroit, et une réponse en cours est gardée.',
+      },
+      {
+        icon: 'pages', art: 'launch', tint: '#d6336c',
+        title: 'Vos apps sur l’accueil',
+        text: 'Une application locale gagne son raccourci à côté de la to-do et du tableau de bord.',
+        setting: { path: 'experimental.apps', experimental: true },
+        settings: 'services/exp-apps',
+      },
+      {
+        icon: 'pen', art: 'rename', tint: '#0b8a9e',
+        title: 'Renommer depuis le chat',
+        text: '« Appelle cette conversation Projet Lune », « renomme cet onglet Budget » : c’est fait, sur tous vos ordinateurs.',
       },
     ],
   },

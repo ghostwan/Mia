@@ -100,13 +100,13 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
   s'il y a une fonctionnalité, correctif sinon, sans build ; l'action refuse une version à quatre nombres) et
   `## Prochaine version` devient `## x.y.z — JJ/MM/AAAA`, dans un commit poussé avant de lancer l'action.
   **Dans ce même commit, mettre à jour le « Quoi de neuf » de la release** (`whatsnew/highlights.js`, groupe
-  `version: 'next'`, qui prend le numéro x.y.z) : relire toute la section du CHANGELOG qui part, garder les 3 à 6
-  points forts qui comptent le plus pour l'utilisateur (une carte `size: 'hero'` en tête), réécrire `tagline` et
+  `version: 'next'`, qui prend le numéro x.y.z) : relire toute la section du CHANGELOG qui part, garder tous les
+  points forts qui comptent pour l'utilisateur, sans nombre maximal (jamais en sacrifier un pour faire de la place ; une carte `size: 'hero'` en tête), réécrire `tagline` et
   textes pour la version finale, `setting` sur ce qui s'active dans les réglages (expérimental compris), vignette
   `art` pour chaque carte (en ajouter une à `ART` de `whatsnew/whatsnew.js` au besoin) ; retirer ce qui a été
   abandonné. Vérifier la page par capture (`tests/e2e/whatsnew.js`, ~1180 et 380 px) avant de pousser.
 - **Points forts « Quoi de neuf »** : entre deux releases, une fonctionnalité marquante s'ajoute aussi au groupe
-  `'next'` de `whatsnew/highlights.js` (avec `setting` si elle s'active dans les réglages) ; la release fait le tri.
+  `'next'` de `whatsnew/highlights.js` (avec `setting` si elle s'active dans les réglages) ; la release relit l'ensemble.
 - Tâches : issues GitHub étiquetées `copilot` (modèle « Tâche pour Copilot »). « Traite les issues » = les
   coder une par une sur `master` (un commit par issue, `Closes #n` dans le message).
 - Agent cloud (pas de dialogue en direct) : en cas de doute, prendre l'option la plus prudente (désactivée par

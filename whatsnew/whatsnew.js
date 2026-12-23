@@ -33,6 +33,10 @@ const ART = {
   talk: () => div('talk', div('from', ...[['#257de0', 'link', 'Spec paiement'], ['#e8710a', 'todo', 'Relire le contrat'], ['#0f9d76', 'calendar', 'Point projet']]
     .map(([c, ic, label], i) => styled(div('tabchip', styled(div('ticon', icon(ic)), `--c:${c}`), label), `--c:${c};animation-delay:${0.1 + i * 0.12}s`))),
   span('arrow'), div('mock', span('said', 'J’ai lu la spec : deux points restent à trancher.'), span('ask', 'Lesquels ?'), div('line'), styled(div('line'), 'width:62%'))),
+  meeting: () => div('mock', div('tabchip', styled(div('ticon', icon('mic')), '--c:var(--tint)'), span('', 'Point projet, en cours')),
+    span('ask', 'Mia, cherche la date de la recette'), span('', 'Le 14 janvier, d’après la spec.')),
+  discuss: () => div('mock', el('strong', { textContent: 'Discussion avec Alice' }), div('draft', ...[['Budget', 'ok', 'validé'], ['Date de livraison', 'todo', 'à demander']]
+    .flatMap(([name, st, note]) => [span('', name), span(`st ${st}`, st === 'ok' ? 'OK' : ''), span('note', note)]))),
   pins: () => div('mock', div('tabchip', styled(div('ticon', icon('pushpin')), '--c:var(--tint)'), span('', 'Tests de l’application'), span('pill', '4 sur 13')),
     div('line'), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%')),
   access: () => div('mock', el('strong', { textContent: 'Accéder à boutique.fr ?' }), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%'), span('btn', 'Autoriser')),

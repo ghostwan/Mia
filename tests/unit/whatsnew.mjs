@@ -31,7 +31,7 @@ assert.deepEqual(highlightsFor('2.1.0', '2.1.0', L), []);
 const icons = fs.readFileSync(new URL('../../sidepanel/icons.js', import.meta.url), 'utf8');
 for (const g of HIGHLIGHTS) {
   assert.ok(g.version === 'next' || /^\d+\.\d+\.\d+$/.test(g.version), g.version);
-  assert.ok(g.items.length >= 1 && g.items.length <= 6, 'de 1 à 6 points forts par version');
+  assert.ok(g.items.length >= 1, 'au moins un point fort par version');
   assert.ok(g.tagline, `phrase de la version ${g.version}`);
   assert.ok(g.items.filter((it) => it.size === 'hero').length <= 1, 'une seule carte en tête par version');
   for (const it of g.items) {

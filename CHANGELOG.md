@@ -41,6 +41,7 @@
 - Réglages → Transcription : le serveur compatible OpenAI est présenté pour ce qu'il fait, la dictée ; les réunions sont toujours transcrites sur votre ordinateur.
 - Mia chargée depuis son dépôt se met à jour presque seule : elle vérifie s'il y a du nouveau, vous prévient, et un clic l'installe puis affiche ce qu'il y a à tester. Une copie que vous êtes en train de modifier n'est jamais touchée. Se coupe dans Réglages → Personnalisation.
 - Dossiers propres à chaque ordinateur : le dossier de travail de l'agent, celui des applications locales et l'emplacement du dépôt de Mia ne sont plus synchronisés. Celui d'un ordinateur ne remplace plus celui d'un autre, et les réglages les signalent par « Local, non synchronisé ».
+- « Quoi de neuf » présente toutes les nouveautés importantes d'une version, sans se limiter à six.
 
 ## 2.2.0 — 21/12/2026
 - « Quoi de neuf » : après le passage à une nouvelle version, une page présente en grand tout ce qui est arrivé depuis la vôtre (une section par version, chiffres clés, illustrations) et permet d'activer sur place une fonction présentée, même expérimentale. Elle se revoit à tout moment, avec tout ce qui est arrivé depuis la 2.0, par le lien « Quoi de neuf » de l'onglet Mia (à côté de la version) ou de la page des nouveautés ; une case la désactive (aussi dans Réglages → Personnalisation).
