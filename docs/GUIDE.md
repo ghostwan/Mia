@@ -1396,6 +1396,9 @@ affiche la valeur saisie, pour la vérifier.
   ordinateur se connecte lui-même à ces services.
 - Les conversations voyagent **sans le contenu brut des pages ni les images** : sur un autre
   ordinateur vous retrouvez les échanges, et la page est relue au message suivant.
+- **Propres à chaque ordinateur**, jamais synchronisés : le dossier de travail de l'agent, le dossier des applications
+  locales (leur contenu, lui, est synchronisé) et l'emplacement du dépôt de Mia. Les réglages les signalent par
+  « Local, non synchronisé ».
 - Synchronisation toutes les 15 minutes, 30 secondes après un changement, ou à la demande.
 - En cas de modification sur deux ordinateurs, la version la plus récente gagne, élément par élément (conversation,
   tâche, skill, souvenir…), et en bloc pour les réglages. Les suppressions sont propagées. Ce que vous faites pendant

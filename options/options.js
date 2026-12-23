@@ -1673,6 +1673,12 @@ async function reloadFromStorage() {
 addRevealButtons(); // avant les ⓘ : ils se placent avant le champ (.secret-field)
 
 // ---------- Explications repliées derrière une icône ⓘ ----------
+// Dossiers propres à cet ordinateur (LOCAL_PATHS de lib/sync.js, lib/selfimprove.js) : dit à côté de leur nom.
+for (const b of document.querySelectorAll('.badge.local-only')) {
+  b.title = 'Ce dossier ne vaut que pour cet ordinateur : il n’est ni envoyé aux autres, ni remplacé par le leur.';
+  b.append(icon('laptop'), 'Local, non synchronisé');
+}
+
 // Les textes d'aide (.hint) sont masqués ; un clic sur ⓘ, à côté du titre ou du libellé concerné, les affiche.
 // Restent visibles : messages dynamiques (avec id), avertissements, liens d'action seuls, aides marquées
 // .keep, et celles d'un bloc déjà replié (<details>). Les aides des blocs masqués au chargement (détails d'une

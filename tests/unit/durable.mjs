@@ -1,6 +1,6 @@
 // Rien ne se perd : gestes faits pendant une synchronisation, deux ordinateurs, écritures simultanées, conversation continuée
 // ailleurs. Chaque cas a réellement perdu des données avant le verrou du stockage (lib/lock.js) et la fusion par élément.
-import { hook, device, on, wait, file, stat } from '../fixtures/fake-github.mjs';
+import { hook, device, on, wait, file, raw, stat } from '../fixtures/fake-github.mjs';
 import lib from '../lib.js';
 const { verify, same } = lib;
 const A = device(); globalThis.chrome = A;
@@ -121,3 +121,17 @@ await on(M1, async () => { await githubSync(); await wait(); await st.saveSettin
 verify('chemin du dépôt absent du dépôt de synchronisation', !JSON.stringify(file('state.json')).includes('/Users/un'));
 await wait(); await on(M2, githubSync);
 verify('   réglages reçus, sans le chemin de l’autre', M2.store.settings.userName === 'Un' && M2.store.settings.selfImprove.dir === '/home/deux/mia');
+
+// 10. Dossiers de travail et des applications : propres à chaque ordinateur ; une version d'avant garde les siens.
+const L1 = device(), L2 = device(), L3 = device();
+await on(L1, async () => { await githubSync(); await wait(); await st.saveSettings({ copilotCli: { workdir: '/un/projets' }, apps: { dir: '/un/apps' }, userName: 'Local' }); await githubSync(); });
+verify('dossiers absents du dépôt', !raw('state.json').includes('/un/'));
+await on(L2, async () => { await st.saveSettings({ copilotCli: { workdir: '/deux/projets' } }); await wait(); await githubSync(); });
+same('   autres réglages reçus, dossiers gardés', [L2.store.settings.userName, L2.store.settings.copilotCli.workdir, L2.store.settings.apps?.dir || ''], ['Local', '/deux/projets', '']);
+await on(L3, githubSync); same('   nouvel ordinateur : dossiers par défaut', [L3.store.settings.userName, L3.store.settings.copilotCli.workdir, L3.store.settings.apps.dir], ['Local', '', '']);
+// Dossier déposé par une version d'avant : laissé dans le dépôt (elle le relira), jamais repris ici.
+const { mergeState } = await import('../../lib/sync.js');
+const old = mergeState({ settings: { copilotCli: { workdir: '/ici' }, a: 2 }, syncStamps: { settings: 9 } }, { settings: { copilotCli: { workdir: '/ancien' }, a: 1 }, stamps: { settings: 5 } });
+same('dossier d’une version d’avant : laissé au dépôt', [old.remote.settings.copilotCli.workdir, old.remote.settings.a], ['/ancien', 2]);
+const got = mergeState({ settings: { copilotCli: { workdir: '/ici' } }, syncStamps: { settings: 5 } }, { settings: { copilotCli: { workdir: '/ancien' }, a: 3 }, stamps: { settings: 9 } });
+same('   et ignoré à la réception', [got.local.settings.copilotCli.workdir, got.local.settings.a], ['/ici', 3]);
