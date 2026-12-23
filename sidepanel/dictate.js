@@ -2,6 +2,7 @@
 // (local par défaut : le son ne quitte pas la machine). Le texte s'insère au fil des pauses, sans envoyer.
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { withCombo } from '../lib/asrcombos.js';
+import { applyLexicon } from '../lib/lexicon.js';
 
 const RATE = 16000;     // trames de 100 ms (record/pcm-worklet.js)
 const MAX_FRAMES = 250; // 25 s : un morceau plus long est transcrit même sans pause
@@ -12,7 +13,7 @@ const IDLE_MS = 5 * 60 * 1000; // moteur gardé chargé entre deux dictées (le 
 // réglages de transcription ne changent pas, arrêté après IDLE_MS sans dictée.
 let warm = null; // { key, transcriber, timer }
 function transcriberFor(settings) {
-  const key = JSON.stringify(settings.transcription || {});
+  const key = JSON.stringify({ ...settings.transcription, lexicon: undefined }); // le lexique s'applique après le moteur
   if (warm && warm.key === key) { clearTimeout(warm.timer); return warm.transcriber; }
   warm?.transcriber.close();
   const transcriber = createTranscriber(settings);
@@ -103,7 +104,7 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
     const wav = encodeWav(samples, RATE);
     session.queue = session.queue
       .then(() => (session.failed ? '' : session.transcriber.transcribe(wav)))
-      .then((text) => { if (text?.trim()) onText(text.trim()); })
+      .then(async (text) => { if (text?.trim()) onText(applyLexicon(text.trim(), (await getSettings()).transcription?.lexicon)); })
       .catch((err) => fail(session, err));
   }
 

@@ -1,0 +1,121 @@
+// Corriger directement le texte d'une réponse : clic et frappe, mise en forme et liens gardés, lexique appris sans rien
+// demander, Ctrl+Z (texte et lexique), signalé à Mia au message suivant, édition qui survit à la fin d'une réponse.
+const { chromium } = require('playwright');
+const { EXT, tmp, shot, verify, same } = require('../lib');
+const http = require('http');
+
+const REPLY = '## Daily de Joff\n\nVu avec **Joff**, estimations pour OmniPlus Next, voir [Joff](https://doc.test/Joff) lundi\nSuite.\n\n- Un point\n- [ ] Relancer Joff\n\n| Qui | Quoi |\n|---|---|\n| Joff | MR |';
+const requests = [];
+let gate = Promise.resolve();
+const server = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => { body += d; });
+  req.on('end', async () => {
+    if (req.url === '/v1/models') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ data: [{ id: 'mock' }] })); }
+    requests.push(JSON.parse(body));
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Noté.' } }] })}\n\n`);
+    await gate;
+    res.end('data: [DONE]\n\n');
+  });
+});
+
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ctx = await chromium.launchPersistentContext(tmp('chat-edit'), {
+    channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 380, height: 700 },
+  });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  const id = sw.url().split('/')[2];
+  await sw.evaluate(([s, conversations]) => chrome.storage.local.set({ settings: s, conversations }), [
+    { provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${server.address().port}/v1` }, model: { custom: 'mock' } },
+    [{ id: 'a', mode: 'global', title: 'Daily', pageKeys: [], updatedAt: Date.now(), messages: [{ role: 'user', text: 'Daily ?' }, { role: 'assistant', text: REPLY }] }]]);
+  const errors = [];
+  const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(`chrome-extension://${id}/sidepanel/sidepanel.html`);
+  await p.waitForSelector('#model option', { state: 'attached' });
+  await p.click('#btn-history'); await p.click('#history-list .conv:not(.conv-pin):has-text("Daily")'); await p.waitForSelector('.msg.assistant h2');
+  const until = async (fn) => { for (let i = 0; i < 100; i++) { if (await fn()) return true; await p.waitForTimeout(30); } return false; };
+  const text = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'a').messages[1].text);
+  const becomes = (want) => until(async () => (await text()) === want);
+  const lexicon = () => sw.evaluate(async () => ((await chrome.storage.local.get('settings')).settings.transcription?.lexicon?.entries || []).map((e) => `${e.term}<${e.variants}`).join());
+  const learned = (want) => until(async () => (await lexicon()) === want);
+  // Rectangle d'un mot affiché (n-ième occurrence), pour cliquer dedans comme à la souris.
+  const at = (word, n = 0) => p.evaluate(([w, k]) => {
+    const walker = document.createTreeWalker(document.querySelector('.msg.assistant .body'), NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) for (let i = node.data.indexOf(w); i >= 0; i = node.data.indexOf(w, i + 1)) {
+      if (k--) continue;
+      const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + w.length);
+      node.parentElement.scrollIntoView({ block: 'center' });
+      const b = r.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    }
+    return null;
+  }, [word, n]);
+  const dbl = async (word, n) => { const { x, y } = await at(word, n); await p.mouse.dblclick(x, y); await p.waitForSelector('.text-edit'); };
+  const click = async (word, n) => { const { x, y } = await at(word, n); await p.mouse.click(x, y); await p.waitForSelector('.text-edit'); };
+
+  // Mot en gras : double-clic, frappe, Entrée ; l'adresse du lien et les autres « Joff » ne bougent pas.
+  await dbl('Joff', 1);
+  await p.waitForSelector('#quote-bar:not([hidden])');
+  same('sélection : « Citer » seul', await p.$$eval('#quote-bar:not([hidden]) button', (b) => b.map((x) => x.textContent).join()), 'Citer');
+  await p.keyboard.type('Jofre');
+  await p.screenshot({ path: shot('chat-edit-380.png') });
+  await p.keyboard.press('Enter');
+  const FIXED = REPLY.replace('**Joff**', '**Jofre**');
+  verify('mot en gras corrigé, lui seul', await becomes(FIXED));
+  verify('lexique appris sans rien demander', await learned('Jofre<Joff'), /Retenu : « Joff » → « Jofre »/.test(await p.textContent('#fix-note')), !(await p.locator('#fix-note button').count()));
+  verify('380 px : rien ne déborde', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.screenshot({ path: shot('chat-edit-note-380.png') });
+
+  // Ctrl+Z : le texte et le lexique.
+  await p.keyboard.press('Control+z');
+  verify('Ctrl+Z : texte rendu', await becomes(REPLY)); verify('   et lexique oublié', await learned(''));
+
+  // Pendant la frappe, Ctrl+Z annule la frappe ; Échap annule tout.
+  await dbl('OmniPlus'); await p.keyboard.type('Zut'); await p.keyboard.press('Control+z');
+  verify('Ctrl+Z en cours de frappe : la frappe seule', (await p.textContent('.text-edit')).includes('OmniPlus') || (await p.textContent('.text-edit')).includes('Zu'));
+  await p.keyboard.type('Rien'); await p.keyboard.press('Escape');
+  verify('Échap : rien ne change', (await text()) === REPLY, (await p.textContent('.msg.assistant p')).includes('OmniPlus Next'));
+
+  // Une date : seul le texte change. Un clic ailleurs garde.
+  await dbl('lundi'); await p.keyboard.type('mardi'); await p.click('#input');
+  const DAY = REPLY.replace('lundi', 'mardi');
+  verify('date : texte changé, clic ailleurs garde', await becomes(DAY)); await p.waitForTimeout(100); same('   lexique intact', await lexicon(), '');
+  await p.keyboard.type('brouillon'); await p.keyboard.press('Control+z');
+  verify('Ctrl+Z dans la saisie après y avoir tapé : la saisie d’abord', (await text()) === DAY); await p.fill('#input', '');
+
+  // Curseur dans un mot, espaces, tâche d'une liste, texte collé sur plusieurs lignes.
+  await click('Un point'); await p.keyboard.press('End'); await p.keyboard.type(' de plus | ici'); await p.keyboard.press('Enter');
+  const LIST = DAY.replace('- Un point', '- Un point de plus | ici');
+  verify('ajout en fin de ligne', await becomes(LIST), JSON.stringify((await text()).split('\n').slice(5, 7)));
+  await dbl('Relancer'); await p.keyboard.type('Appeler'); await p.keyboard.press('Enter');
+  const TASK = LIST.replace('Relancer', 'Appeler');
+  verify('élément à cocher', await becomes(TASK));
+  await p.locator('li.task input').click();
+  verify('   sa case marche toujours', await becomes(TASK.replace('[ ]', '[x]')));
+  await p.click('.msg.assistant h2'); await p.keyboard.press('Control+z');
+  verify('Ctrl+Z après une case cochée : le texte seul', await becomes(LIST.replace('[ ]', '[x]')));
+  await p.keyboard.press('Escape');
+  const NOW = LIST.replace('[ ]', '[x]');
+
+  // Mise en forme cassée : refusée, texte rendu.
+  await dbl('OmniPlus'); await p.keyboard.type('**gras**'); await p.keyboard.press('Enter');
+  verify('mise en forme changée : refusé et dit', await until(() => p.isVisible('#banner')), (await text()) === NOW, (await p.textContent('.msg.assistant p')).includes('OmniPlus Next'));
+
+  // Lien : il s'ouvre toujours.
+  const [tab] = await Promise.all([ctx.waitForEvent('page'), p.locator('.msg.assistant a').click()]); await tab.close();
+  verify('un lien s’ouvre, sans édition', !(await p.locator('.text-edit').count()));
+
+  // La correction part avec le message suivant ; une réponse qui finit n'interrompt pas l'édition.
+  let open; gate = new Promise((r) => { open = r; });
+  await p.fill('#input', 'Suite ?'); await p.press('#input', 'Enter');
+  await until(() => requests.length === 1);
+  const sent = JSON.stringify(requests[0].messages.at(-1).content);
+  verify('signalé à Mia', sent.includes('« lundi » corrigé en « mardi »'), !sent.includes('Appeler'), !sent.includes('Jofre'));
+  await dbl('OmniPlus'); await p.keyboard.type('Omni');
+  open(); await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
+  await p.keyboard.type('Play'); await p.keyboard.press('Enter');
+  verify('édition gardée quand une réponse se termine', await becomes(NOW.replace('OmniPlus', 'OmniPlay')), await learned('OmniPlay<OmniPlus'));
+  verify('aucune erreur de page', !errors.length, errors.join());
+  await ctx.close(); server.close();
+})().catch((e) => { console.error('ECHEC', e); process.exit(1); });

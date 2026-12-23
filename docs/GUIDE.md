@@ -200,11 +200,18 @@ Les outils de recherche sont aussi disponibles dans le chat « Cette page » qua
 forme pour Teams et Outlook (titres, gras, listes, tableaux, liens ; Markdown en texte brut pour les autres
 éditeurs), ou en Markdown si vous le précisez, et le confirme en une phrase.
 
+**Corriger une réponse** : cliquez dans son texte (paragraphe, titre, élément de liste) et tapez, ou double-cliquez sur un mot pour le
+remplacer. Entrée ou un clic ailleurs garde, Échap annule, `⌘Z` / `Ctrl+Z` annule la dernière correction, même une fois gardée
+(tant que le chat reste ouvert). La mise en forme et les liens ne bougent pas ; le code ne se modifie pas, et les cellules
+de tableau ont leur propre saisie (ci-dessous). La correction est gardée avec la conversation (et synchronisée), reprise par **Copier**, et signalée à Mia avec
+votre message suivant. **Un nom, un sigle ou un terme mal écrit** (« Joff » → « Jofre ») entre en plus dans le *lexique de
+transcription*, sans question : une ligne au-dessus de la saisie le dit (« Retenu : … »), et `⌘Z` l'en retire aussi. Le lexique
+remplaçant partout, une date, un nombre, un mot courant, un accord, ou une personne connue remplacée par une autre ne changent que le texte.
+
 **Répondre sur un passage** : sélectionnez du texte dans une réponse de Mia (un compte rendu à relire, par
-exemple) ; une barre propose **Citer**, **Supprimer** ou **Corriger…**. Le passage devient une puce au-dessus de
-la saisie, rien n'est encore envoyé : citez-en d'autres, écrivez vos corrections (« Corriger… » prépare `[n] `
-quand il y a plusieurs passages), puis envoyez. Mia reçoit votre texte suivi des passages numérotés et de ce
-qu'il faut en faire. Désactivable dans Réglages → Personnalisation.
+exemple) ; **Citer** apparaît. Le passage devient une puce au-dessus de
+la saisie, rien n'est encore envoyé : citez-en d'autres, écrivez votre demande, puis envoyez. Mia reçoit votre texte suivi des passages, numérotés s'il y en a
+plusieurs. Désactivable dans Réglages → Personnalisation.
 
 **Cocher les cases d'une réponse** : une liste de contrôle ou des étapes données par Mia se cochent dans la
 conversation. L'état est gardé avec elle (et synchronisé), repris par **Copier**, et rien n'est envoyé au clic : Mia
@@ -232,7 +239,7 @@ réouverture, « Relancer » la reprend. Une réponse interrompue garde ce qui �
 
 **Dicter** : le micro de la barre de saisie transcrit ce que vous dites avec le moteur de transcription de Mia
 (local par défaut : le son ne quitte pas l'ordinateur, voir *Transcription locale*). Le texte s'insère au fil
-de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez.
+de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez. Votre lexique de transcription s'y applique.
 Le moteur se prépare dès le survol du micro et reste prêt entre deux dictées. La première fois, un onglet demande l'accès au micro.
 
 **Copier une réponse** : le bouton Copier garde la mise en forme (titres, gras, listes, tableaux, liens, code).
@@ -557,8 +564,8 @@ renvoie que des **passages** (la prise de parole trouvée et son contexte, avec 
 mails, avec la provenance et la date de chaque information. Mia ne garde un compte rendu (`cr_save`) que si vous le demandez ;
 elle en supprime un à votre demande (`cr_delete`, après confirmation, aussi dans le dépôt).
 
-**Corriger ce que Mia a compris d'une réunion** : sélectionnez le passage de sa réponse, *Corriger…*, et écrivez la correction.
-Un nom ou un terme mal transcrit (« Joff » → « Jofre ») entre dans le **lexique de transcription** (`transcript_fix`) : toutes les
+**Corriger ce que Mia a compris d'une réunion** : corrigez un nom ou un terme directement dans sa réponse, ou dites à
+Mia ce qui est faux (*Citer* joint le passage). Un nom ou un terme mal transcrit (« Joff » → « Jofre ») entre dans le **lexique de transcription** (`transcript_fix`) : toutes les
 transcriptions, passées et futures, sont lues corrigées. Un contresens (« ce n'est pas le live stream qui est abandonné ») devient une
 **précision** gardée avec la réunion (`meeting_note`, synchronisée) : elle accompagne désormais chaque lecture de sa transcription
 (questions, recherche, comptes rendus) et prime sur elle. Les précisions s'affichent aussi dans la réunion, sur la page d'enregistrement

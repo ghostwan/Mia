@@ -22,7 +22,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'table', art: 'draft', tint: '#6d3df5', size: 'hero',
         title: 'Remplissez le tableau, Mia le met au propre',
-        text: 'Un clic passe un statut à OK ou KO, un autre ouvre une cellule pour y noter ce que vous voulez, comme ça vient. C’est votre brouillon, dans la conversation. Puis « Reporter… » : Mia reformule, traduit et complète la page Confluence ou le ticket, après votre accord.',
+        text: 'Un clic passe un statut à OK ou KO, un autre ouvre une cellule pour y noter ce que vous voulez, comme ça vient. C’est votre brouillon, dans la conversation. Puis « Reporter… » : Mia reformule, traduit et complète la page Confluence ou le ticket, après votre accord. Un nom mal écrit dans une réponse ? Corrigez-le dans le texte : Mia le retient pour vos transcriptions.',
       },
       {
         icon: 'pushpin', art: 'pins', tint: '#0b8a9e', size: 'half',

@@ -53,3 +53,27 @@ eq(lx.entries[1], { term: 'Jira', variants: [] }, 'casse seule : le terme suffit
 assert.strictEqual(applyLexicon('le ZI du jira', lx), 'le ZIA du Jira', 'le lexique appris s\'applique');
 assert.strictEqual(occurrences(['ZI ici', 'zi a là', 'zip', 'rien'], 'ZI'), 2, 'mot entier (« zip » exclu), casse libre');
 console.log('lexicon (apprentissage) : OK');
+
+// ---------- Corrections faites dans une réponse : seules les vraies erreurs entrent au lexique ----------
+const { learnFixes, removeFromLexicon } = await import('../../lib/lexicon.js');
+const l1 = (a, b, o) => learnFixes(a, b, o).map((f) => `${f.variant}>${f.term}`).join();
+for (const [a, b, want, o] of [
+  ['pour OmniPlus Next, bêta', 'pour OmniPlay Next, bêta', 'OmniPlus>OmniPlay'],
+  ['vu avec Joff demain', 'vu avec Jofre demain', 'Joff>Jofre'],
+  ['Joff a dit', 'Jofre a dit', 'Joff>Jofre'],
+  ['l’Orion est', 'l’Oryon est', 'Orion>Oryon'],
+  ['le the eye est', 'le ZIA est', 'the eye>ZIA'],
+  ['un ticket jira', 'un ticket Jira', 'jira>Jira'],
+  ['une fautte ici', 'une faute ici', 'fautte>faute'],
+  ['prévu lundi', 'prévu mardi', ''], ['il en reste 12', 'il en reste 13', ''], ['Mia sont là', 'Mia ont là', ''],
+  ['c’est valide', 'c’est validé', ''], ['le jour', 'les jours', ''], ['il est optimiste', 'il est pessimiste', ''],
+  ['reste à voir', 'Reste à voir', ''], ['', 'ajout', ''],
+  ['dit par Kevin hier', 'dit par Paul hier', '', { names: ['Kevin Durand'] }],
+  ['sur ZIA hier', 'sur Kube hier', '', { lexicon: { entries: [{ term: 'ZIA', variants: ['ZI'] }] } }],
+  ['vu avec Joff hier', 'vu avec Jofre hier', '', { lexicon: { entries: [{ term: 'Jofre', variants: ['Joff'] }] } }],
+]) assert.strictEqual(l1(a, b, o), want, `${a} → ${b}`);
+// La dernière correction l'emporte, les variantes suivent.
+eq(addToLexicon({ entries: [{ term: 'Jof', variants: ['Joff'] }] }, { variant: 'Jof', term: 'Jofre' }).entries, [{ term: 'Jofre', variants: ['Jof', 'Joff'] }]);
+eq(addToLexicon({ entries: [{ term: 'A1', variants: ['x1'] }] }, { variant: 'x1', term: 'B1' }).entries, [{ term: 'A1', variants: [] }, { term: 'B1', variants: ['x1'] }]);
+eq(removeFromLexicon({ entries: [{ term: 'Jofre', variants: ['Joff'] }] }, { variant: 'Joff', term: 'Jofre', created: true }).entries, []);
+console.log('lexicon (corrections dans une réponse) : OK');

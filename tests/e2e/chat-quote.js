@@ -1,4 +1,4 @@
-// Citer un passage d'une réponse de Mia : barre à la sélection (Citer, Supprimer, Corriger…), puces au-dessus
+// Citer un passage d'une réponse de Mia : « Citer » à la sélection, puces au-dessus
 // de la saisie, passages joints au message envoyé (numérotés s'il y en a plusieurs) ; rien n'est envoyé au clic.
 const { chromium } = require('playwright');
 const { EXT, tmp, shot } = require('../lib');
@@ -58,24 +58,24 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   }));
   await select('Les noms sont approximatifs');
   await p.waitForSelector('#quote-bar:not([hidden])');
-  check('barre affichée : Citer, Supprimer, Corriger… :', (await p.$$eval('#quote-bar button', (b) => b.map((x) => x.textContent))).join() === 'Citer,Supprimer,Corriger…');
+  check('barre affichée : Citer seul :', (await p.$$eval('#quote-bar button', (b) => b.map((x) => x.textContent))).join() === 'Citer');
   check('380 px : barre dans la fenêtre :', await p.$eval('#quote-bar', (b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
   await p.screenshot({ path: shot('chat-quote-bar.png') });
-  await p.click('#quote-bar button:has-text("Supprimer")');
-  check('Supprimer : puce, barre masquée, rien envoyé :', (await p.textContent('#chips')).includes('Supprimer · « Les noms sont approximatifs »') && await p.isHidden('#quote-bar') && requests.length === 1);
+  await p.click('#quote-bar button:has-text("Citer")');
+  check('Citer : puce, barre masquée, rien envoyé :', (await p.textContent('#chips')).includes('Citer · « Les noms sont approximatifs »') && await p.isHidden('#quote-bar') && requests.length === 1);
 
   await select('Nadiya');
   await p.waitForSelector('#quote-bar:not([hidden])');
-  await p.click('#quote-bar button:has-text("Corriger")');
-  check('Corriger… : 2e passage numéroté, saisie préparée :', (await p.inputValue('#input')) === '[2] ' && (await p.textContent('#chips')).includes('[2] Corriger · « Nadiya »'));
+  await p.click('#quote-bar button:has-text("Citer")');
+  check('2e passage numéroté :', (await p.textContent('#chips')).includes('[2] Citer · « Nadiya »'));
   await p.screenshot({ path: shot('chat-quote-chips.png') });
-  await p.type('#input', 'Nadia');
+  await p.type('#input', 'Qui est-ce ?');
   await p.press('#input', 'Enter');
   await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
   const sent = requests.at(-1).messages.filter((m) => m.role === 'user').at(-1).content;
   const text = typeof sent === 'string' ? sent : sent.map((x) => x.text || '').join('');
-  check('envoyé : correction puis passages numérotés :', /\[2\] Nadia\s+Passages de ta réponse :\n\[1\] « Les noms sont approximatifs » → à supprimer\n\[2\] « Nadiya » → à corriger/.test(text));
-  check('puces retirées après l’envoi :', !(await p.textContent('#chips')).includes('Corriger'));
+  check('envoyé : texte puis passages numérotés :', /Qui est-ce \?\s+Passages de ta réponse :\n\[1\] « Les noms sont approximatifs »\n\[2\] « Nadiya »/.test(text));
+  check('puces retirées après l’envoi :', !(await p.textContent('#chips')).includes('Citer'));
   // Désactivée dans les réglages : plus de barre.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, quoteBar: false } }); });
   await p.waitForFunction(() => true); await p.waitForTimeout(300);

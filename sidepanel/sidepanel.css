@@ -417,6 +417,13 @@ footer { position: relative; }
 #quote-bar button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--text); font: inherit; font-size: 12.5px; padding: 4px 8px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 #quote-bar button:hover { background: var(--accent-soft); }
 #quote-bar svg.i { width: 15px; height: 15px; color: var(--muted); }
+/* Texte corrigé sur place (le curseur suffit, le bloc est à peine teinté), et ce que Mia en retient, au-dessus de la saisie. */
+.body .text-edit { white-space: pre-wrap; outline: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 6%, transparent); caret-color: var(--accent); }
+.body .text-edit ul, .body .text-edit ol { white-space: normal; }
+#fix-note { display: flex; align-items: center; gap: 7px; margin: 0 12px 6px; padding: 5px 10px; border-radius: 9px; background: var(--accent-soft); font-size: 12.5px; }
+#fix-note[hidden] { display: none; }
+#fix-note svg.i { width: 15px; height: 15px; flex: none; color: var(--accent); }
+#fix-note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Suggestions : croix de suppression (au survol ou sur la suggestion choisie) et ligne de confirmation. */
 .popup .item .del { display: none; flex: none; border: 0; background: none; color: var(--muted); padding: 2px; border-radius: 6px; cursor: pointer; }

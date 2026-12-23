@@ -23,6 +23,9 @@ import { favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchCo
 import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
 import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from '../lib/selfimprove.js';
 import { enableCells, suspendCell, resumeCell, finishCell } from './cells.js';
+import { enableText, changes, readable as lineText, plain, replaceShown, suspendText, resumeText, finishText, textTouched } from './edittext.js';
+import { getDirectory } from '../lib/directory.js';
+import { learnFixes, addToLexicon, removeFromLexicon, applyLexicon } from '../lib/lexicon.js';
 import { renderMarkdown, setTask, setCell, tableAt, tableRow, enableImagePreviews } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
 import { copyText } from '../lib/clipboard.js';
@@ -71,7 +74,7 @@ const state = {
   splitTabs: [],         // autres onglets affichés à côté de l'onglet actif (vue scindée de Chrome)
   excluded: new Set(),   // onglets de la vue scindée retirés du contexte par l'utilisateur
   selection: '',
-  quotes: [],        // passages cités d'une réponse de Mia : { convId, text, action: 'cite'|'remove'|'fix' } ; tableau à reporter : { convId, action: 'report', msg, line, text (titre) }
+  quotes: [],        // passages cités d'une réponse de Mia : { convId, text, action: 'cite'|'fix' } ; tableau à reporter : { convId, action: 'report', msg, line, text (titre) }
   mentions: [],      // { tabId, title, url, favIconUrl } | { history: true } | { convId, title }
   attachments: [],   // { kind: 'image', name, dataUrl } | { kind: 'text', name, text }
   popup: null,       // { kind, items, index }
@@ -348,6 +351,108 @@ function enableTables(body, conv, msg) {
   paintReports(body, conv, msg);
 }
 
+// ---------- Texte des réponses, corrigé sur place ----------
+// Même principe : la correction change le texte de la réponse, et Mia l'apprend au message suivant. Un nom ou un terme mal
+// écrit entre en plus dans le lexique de transcription, sans rien demander (learnFixes). ⌘Z / Ctrl+Z annule les deux.
+const edits = []; // corrections de cette session, à annuler : { conv, msg, at, start, before, after, was, now, tick, memory }
+let typedAt = 0; // dernière frappe dans la saisie : ⌘Z annule ce qui a été fait en dernier
+
+function enableTexts(body, conv, msg) {
+  if (msg.compact || msg.error) return;
+  enableText(body, { commit: ({ start, before, after }) => {
+    // Échap : le texte affiché redevient celui de la réponse.
+    if (after === before) { if (state.conv === conv) renderConversation({ stay: true }); return; }
+    const was = msg.text;
+    const list = changes(before, after);
+    const now = rewrite(msg, start, list);
+    if (!now) {
+      if (state.conv === conv) renderConversation({ stay: true });
+      showBanner('Correction non gardée : elle changerait la mise en forme de la réponse. Demandez-la à Mia.');
+      return;
+    }
+    const tick = { index: conv.messages.indexOf(msg), fix: true, label: fixLabel(before, list) };
+    conv.ticks = [...(conv.ticks || []), tick];
+    saveText(conv, msg, was, now);
+    edits.push({ conv, msg, at: Date.now(), start, before, after, was, now, tick, memory: rememberFixes(lineText(before), lineText(after)).catch((e) => { showBanner(`Correction non retenue : ${e.message || e}`); return null; }) });
+  } });
+}
+
+/** Le Markdown de la réponse avec ces mots changés dans le bloc qui commence à `start` ; null si c'est impossible. */
+const rewrite = (msg, start, list) => [...list].reverse().reduce((text, c) => text && replaceShown(text, { ...c, start: start + c.start }), msg.text);
+
+function saveText(conv, msg, was, now) {
+  msg.text = now;
+  tickConversation(conv.id, { index: conv.messages.indexOf(msg), before: was, after: now, ticks: conv.ticks }).catch((e) => showBanner(`Correction non enregistrée : ${e.message || e}`));
+  if (msg.pinned) renderPins();
+}
+
+/** « Omni Plus » → « OmniPlus » : ce qui a changé, les mots voisins réunis. */
+function fixLabel(before, list) {
+  const joined = [];
+  const shownBefore = plain(before);
+  for (const c of list) {
+    const last = joined.at(-1);
+    const gap = last && shownBefore.slice(last.start + last.old.length, c.start);
+    if (last && !gap.trim()) { last.old += gap + c.old; last.value += gap + c.value; } else joined.push({ ...c });
+  }
+  const clip = (t) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > 200 ? `${x.slice(0, 200)}…` : x; };
+  return joined.map(({ old, value }) => (value.trim() ? `« ${clip(old)} » corrigé en « ${clip(value)} »` : `« ${clip(old)} » retiré`)).join(' ; ');
+}
+
+/** Ajoute au lexique ce que la correction apprend ; rend { before, after } (lexique) pour l'annuler, ou null. */
+async function rememberFixes(before, after) {
+  const names = (await getDirectory()).flatMap((p) => [p.full, p.nick]);
+  const lexicon = (await getSettings()).transcription?.lexicon;
+  const learned = learnFixes(before, after, { lexicon, names });
+  const next = learned.reduce(addToLexicon, lexicon);
+  const kept = learned.filter((f) => applyLexicon(f.variant, { ...next, enabled: true }) === f.term); // lexique plein : non retenu
+  if (!kept.length) return null;
+  state.settings = await saveSettings({ transcription: { lexicon: next } });
+  fixNote(`Retenu${next.enabled ? '' : ' (lexique désactivé)'} : ${kept.map((f) => `« ${f.variant} » → « ${f.term} »`).join(', ')}`);
+  return { before: lexicon || { enabled: true, entries: [] }, after: next, kept };
+}
+
+let fixNoteTimer = 0;
+/** Ligne au-dessus de la saisie, quelques secondes : ce que Mia vient de retenir, ou d'oublier. */
+function fixNote(text) {
+  clearTimeout(fixNoteTimer);
+  $('fix-note').replaceChildren(icon('book', 'i'), el('span', { textContent: text, title: text }));
+  $('fix-note').hidden = false;
+  fixNoteTimer = setTimeout(() => { $('fix-note').hidden = true; }, 5000);
+}
+
+/** Annule la dernière correction de la conversation affichée : le texte, et ce que Mia en avait retenu. */
+async function undoEdit(edit) {
+  const { conv, msg, start, before, after, was, now, tick, memory } = edit;
+  edits.splice(edits.indexOf(edit), 1);
+  finishText(false);
+  const current = msg.text;
+  const text = current === now ? was : rewrite(msg, start, changes(after, before));
+  if (!text) { showBanner('Annulation impossible : ce passage a changé depuis.'); return; }
+  // Mia n'en savait encore rien : plus rien à signaler. Sinon, elle apprend le retour en arrière.
+  if (conv.ticks?.includes(tick)) conv.ticks = conv.ticks.filter((t) => t !== tick);
+  else conv.ticks = [...(conv.ticks || []), { index: tick.index, fix: true, label: fixLabel(after, changes(after, before)) }];
+  saveText(conv, msg, current, text);
+  if (state.conv === conv) renderConversation({ stay: true });
+  const learned = await memory;
+  if (!learned) return;
+  const lexicon = (await getSettings()).transcription?.lexicon;
+  const intact = JSON.stringify(lexicon?.entries) === JSON.stringify(learned.after.entries);
+  const known = (term) => learned.before.entries.some((e) => e.term.toLowerCase() === term.toLowerCase());
+  const entries = intact ? learned.before.entries : learned.kept.reduce((l, f) => removeFromLexicon(l, { ...f, created: !known(f.term) }), lexicon).entries;
+  state.settings = await saveSettings({ transcription: { lexicon: { enabled: lexicon?.enabled !== false, entries } } });
+  fixNote(`Oublié : ${learned.kept.map((f) => `« ${f.variant} » → « ${f.term} »`).join(', ')}`);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || textTouched()) return;
+  const edit = edits.findLast((x) => x.conv === state.conv && x.conv.messages.includes(x.msg));
+  const field = e.target.closest?.('input, textarea');
+  if (!edit || (field && (field !== input || typedAt > edit.at))) return;
+  e.preventDefault();
+  undoEdit(edit).catch((err) => showBanner(`Annulation incomplète : ${err.message || err}`));
+});
+
 /** Bouton « Reporter… » sous chaque tableau rempli : prépare la demande dans la saisie, sans rien envoyer. */
 function paintReports(body, conv, msg) {
   for (const wrap of body.querySelectorAll('.table-wrap')) {
@@ -399,13 +504,18 @@ function cellsNote(conv, ticks) {
 
 /** Cases et cellules changées depuis le dernier message, à joindre au suivant ('' si aucune) ; signalées une seule fois. */
 function ticksNote(conv) {
-  finishCell(true);
-  const all = conv.ticks || [];
+  finishCell(true); finishText(true);
+  const fixes = (conv.ticks || []).filter((t) => t.fix);
+  return [fixes.length && `[Corrections que l'utilisateur a faites lui-même dans tes réponses depuis son dernier message ; ne les commente pas, et reprends cette écriture partout où tu réutilises ce texte, publication comprise]\n${fixes.map((t) => `- ${t.label}`).join('\n')}`,
+    tasksNote(conv)].filter(Boolean).join('\n\n');
+}
+function tasksNote(conv) {
+  const all = (conv.ticks || []).filter((t) => !t.fix);
   delete conv.ticks;
   const ticks = all.filter((t) => t.col === undefined);
   const cells = cellsNote(conv, all.filter((t) => t.col !== undefined));
   if (!ticks.length) return cells;
-  return `${cells ? `${cells}\n\n` : ''}[Cases que l'utilisateur a changées dans tes réponses depuis son dernier message ; pour information, n'agis dessus que s'il le demande]\n${ticks.map((t) => `- [${t.done ? 'x' : ' '}] ${t.label}`).join('\n')}`;
+  return `${cells ? `${cells}\n\n` : ''}[Cases que l'utilisateur a changées dans tes réponses depuis son dernier message ; pour information, n'agis dessus que s'il le demande]\n${ticks.map((t) => `- [${t.done ? 'x' : ' '}] ${setTask(conv.messages[t.index]?.text || '', t.line, t.done)?.label ?? t.label}`).join('\n')}`;
 }
 
 // ---------- Réponses épinglées ----------
@@ -562,7 +672,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   // Cases actives une fois la réponse terminée et gardée (ni en cours d'écriture, ni message d'erreur).
   const tasks = !streaming && state.conv.messages.includes(msg);
   body.innerHTML = renderMarkdown(msg.text || '', { tasks });
-  if (tasks) { enableTasks(body, state.conv, msg); enableTables(body, state.conv, msg); }
+  if (tasks) { enableTasks(body, state.conv, msg); enableTables(body, state.conv, msg); enableTexts(body, state.conv, msg); }
   const node = el('div', { className: `msg assistant${msg.error ? ' error' : ''}${streaming ? ' live' : ''}` });
   const steps = stepNodes(msg);
   if (steps.length === 1) node.append(el('div', { className: 'steps' }, ...steps));
@@ -1379,12 +1489,14 @@ const heldTurns = new Map();
 
 /** `stay` : redessine sans bouger la lecture. */
 function renderConversation({ stay = false } = {}) {
-  const editing = suspendCell();
+  const cell = suspendCell();
+  const editing = cell || suspendText();
+  const resume = cell ? resumeCell : resumeText;
   const editedAt = editing ? [...messagesEl.children].indexOf(editing.body?.closest('.msg')) : -1;
   const editedConv = editing && shownConv === state.conv;
   shownConv = state.conv;
   // Saisie ouverte dans une autre conversation : ce qui est écrit est gardé.
-  if (editing && !editedConv) resumeCell(editing);
+  if (editing && !editedConv) resume(editing);
   syncModelPicker();
   renderTrust();
   renderMeter();
@@ -1430,7 +1542,7 @@ function renderConversation({ stay = false } = {}) {
   }
   if (drafts.has(conv.id) && !input.value.trim()) { input.value = drafts.get(conv.id); drafts.delete(conv.id); autosize(); }
   if (reading === null) scrollToEnd(true); else messagesEl.scrollTop = reading;
-  if (editedConv) resumeCell(editing, messagesEl.children[editedAt]?.querySelector('.body'));
+  if (editedConv) resume(editing, messagesEl.children[editedAt]?.querySelector('.body'));
 }
 
 /** Question sans réponse (panneau fermé, coupure) : Mia le dit et propose de reprendre, sauf si un autre panneau y répond. */
@@ -1487,12 +1599,12 @@ function chip({ label, title, icon: favicon, svg, thumb, off, onRemove, onToggle
 }
 
 // ---------- Citer un passage d'une réponse de Mia ----------
-// Sélectionner du texte dans une réponse affiche une barre : Citer, Supprimer, Corriger…. Le passage devient une
-// puce au-dessus de la saisie ; à l'envoi, les passages sont joints à la suite du message, numérotés s'il y en a
-// plusieurs. Rien n'est envoyé au moment du choix (on peut citer plusieurs passages, puis écrire).
-const QUOTE_LABELS = { cite: 'Citer', remove: 'Supprimer', fix: 'Corriger', report: 'Tableau à reporter' };
-const QUOTE_ICONS = { cite: 'quote', remove: 'trash', fix: 'pen', report: 'table' };
-const QUOTE_NOTES = { cite: '', remove: ' → à supprimer', fix: ' → à corriger' };
+// Sélectionner du texte dans une réponse propose « Citer » : le passage devient une puce au-dessus de la saisie ; à l'envoi,
+// les passages sont joints à la suite du message, numérotés s'il y en a plusieurs. Corriger ou retirer un passage se fait
+// directement dans le texte (enableTexts). 'fix' : tâche citée depuis la page to-do.
+const QUOTE_LABELS = { cite: 'Citer', fix: 'Corriger', report: 'Tableau à reporter' };
+const QUOTE_ICONS = { cite: 'quote', fix: 'pen', report: 'table' };
+const QUOTE_NOTES = { cite: '', fix: ' → à corriger' };
 const currentQuotes = () => state.quotes.filter((q) => q.convId === state.conv.id && q.action !== 'report');
 const currentReports = () => state.quotes.filter((q) => q.convId === state.conv.id && q.action === 'report');
 
@@ -1508,27 +1620,20 @@ function quotesBlock(quotes) {
 }
 
 const quoteBar = el('div', { id: 'quote-bar', hidden: true, role: 'toolbar', ariaLabel: 'Passage sélectionné' });
-for (const action of ['cite', 'remove', 'fix']) {
-  const b = el('button', { title: { cite: 'Citer ce passage dans votre message', remove: 'Demander à Mia de retirer ce passage', fix: 'Citer ce passage et écrire la correction' }[action] },
-    icon(QUOTE_ICONS[action], 'i'), el('span', { textContent: action === 'fix' ? 'Corriger…' : QUOTE_LABELS[action] }));
-  b.addEventListener('mousedown', (e) => e.preventDefault()); // la sélection reste en place
-  b.addEventListener('click', () => {
-    const text = quoteBar.dataset.text;
-    if (!text) return;
-    state.quotes.push({ convId: state.conv.id, text: text.slice(0, 4000), action });
-    window.getSelection()?.removeAllRanges();
-    quoteBar.hidden = true;
-    renderChips();
-    if (action === 'fix') {
-      // Plusieurs passages : la correction commence par son numéro, pour que Mia sache à quoi elle s'applique.
-      const n = currentQuotes().length;
-      if (n > 1) { input.value = `${input.value.replace(/\s*$/, input.value.trim() ? '\n' : '')}[${n}] `; autosize(); }
-    }
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-  });
-  quoteBar.append(b);
-}
+const citeButton = el('button', { title: 'Citer ce passage dans votre message' }, icon(QUOTE_ICONS.cite, 'i'), el('span', { textContent: QUOTE_LABELS.cite }));
+citeButton.addEventListener('mousedown', (e) => e.preventDefault()); // la sélection reste en place
+citeButton.addEventListener('click', () => {
+  const text = quoteBar.dataset.text;
+  if (!text) return;
+  finishText(true);
+  state.quotes.push({ convId: state.conv.id, text: text.slice(0, 4000), action: 'cite' });
+  window.getSelection()?.removeAllRanges();
+  quoteBar.hidden = true;
+  renderChips();
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+});
+quoteBar.append(citeButton);
 document.body.append(quoteBar);
 
 /** Passage sélectionné dans une seule réponse de Mia (affichée, terminée), sinon null. */
@@ -3248,6 +3353,7 @@ input.addEventListener('input', () => { autosize(); updatePopupFromInput(); });
   new ResizeObserver(() => { const w = input.clientWidth; if (w !== lastW) { lastW = w; autosize(); } }).observe(input);
   new MutationObserver(autosize).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
 }
+input.addEventListener('input', () => { typedAt = Date.now(); });
 input.addEventListener('keydown', (e) => {
   const p = state.popup;
   // Favoris : aucune suggestion choisie (index -1) → Entrée envoie la question au chat comme d'habitude.
