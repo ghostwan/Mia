@@ -30,7 +30,8 @@
     const body = `{"c":"${client}","n":${++batchNo},"a":${lastEvent},"ops":${encode(queue.splice(0))}}`;
     for (let wait = 300; !dead; wait = Math.min(wait * 2, 5000)) {
       try {
-        const r = await nativeFetch('/__mia/ops', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body });
+        // keepalive : un lot en route arrive même si la page se ferme (limité à 64 ko par le navigateur).
+        const r = await nativeFetch('/__mia/ops', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body, keepalive: body.length < 60000 });
         if (r.ok) break;
         if (r.status === 401) { dead = true; location.href = '/'; return; }
         if (r.status === 410) return restart(); // le serveur ne connaît plus ce téléphone (redémarré)
@@ -54,12 +55,15 @@
   }
   const allStorageListeners = new Set();
   const hold = (a, keys, d) => { for (const k of keys) { const n = (a.writing.get(k) || 0) + d; if (n > 0) a.writing.set(k, n); else a.writing.delete(k); } };
-  /** Écriture : appliquée tout de suite à la copie, puis envoyée ; les changements reçus entre-temps sur ces clés sont ignorés. */
+  /**
+   * Écriture : appliquée tout de suite à la copie, puis envoyée dans la file ordonnée, sans faire attendre la
+   * page (un aller-retour de moins par enregistrement) ; les changements reçus entre-temps sur ces clés sont ignorés.
+   */
   async function write(a, name, method, arg, keys, apply) {
     await a.whenReady;
     apply();
     hold(a, keys, 1);
-    try { await call(`storage.${name}.${method}`, arg === undefined ? [] : [arg]); } finally { hold(a, keys, -1); }
+    call(`storage.${name}.${method}`, arg === undefined ? [] : [arg]).catch((e) => console.error(`Mia à distance : écriture refusée (${method}) :`, e.message)).finally(() => hold(a, keys, -1));
   }
   function storageArea(name) {
     const a = areas[name];
@@ -215,7 +219,9 @@
     'runtime.openOptionsPage': async () => { openHere(`${HERE}/${R.manifest.options_ui?.page || 'options/options.html'}`); },
     'runtime.reload': () => call('runtime.reload', []).catch(() => {}),
     'i18n.getUILanguage': () => navigator.language,
-    'tabs.create': (o = {}, cb) => { if (openHere(o.url)) { const tab = { id: -1, url: o.url, active: true }; cb?.(tab); return Promise.resolve(tab); } return invoke('tabs.create', cb ? [o, cb] : [o]); },
+    // Un onglet d'arrière-plan (active: false) est un onglet de travail de Mia (agenda à lire, recherche…) : il
+    // s'ouvre dans le Chrome distant, même juste après un appui ; seul un onglet à montrer vient sur le téléphone.
+    'tabs.create': (o = {}, cb) => { if ((o.active !== false || own(o.url)) && openHere(o.url)) { const tab = { id: -1, url: o.url, active: true }; cb?.(tab); return Promise.resolve(tab); } return invoke('tabs.create', cb ? [o, cb] : [o]); },
     'tabs.update': (...args) => {
       // L'onglet « de Mia » est celui du pont : y naviguer, c'est naviguer sur le téléphone.
       const [id, o] = typeof args[0] === 'object' ? [R.tabId, args[0]] : args;

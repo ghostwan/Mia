@@ -282,6 +282,7 @@ async function shimSource(req) {
   const boot = { id: ID, tabId: bridge.tabId, manifest };
   try {
     const c = newClient(randomBytes(12).toString('hex'), req);
+    await ensureBridge();
     boot.snap = JSON.parse(await evaluate('__miaBridge.snapshots()'));
     boot.client = c.id;
   } catch { /* pont indisponible : la page demandera sa copie par le flux */ }
@@ -322,7 +323,62 @@ function refused(req, why) {
 }
 const cookieOf = (req) => /(?:^|;\s*)mia_remote=([^;]+)/.exec(req.headers.cookie || '')?.[1];
 
+// ---------- Fichiers de Mia : servis sous /v/<empreinte>/…, gardés par le navigateur tant que rien ne change ----------
+// Les pages (HTML) gardent leur adresse et sont relues à chaque fois ; leurs scripts, styles et images sont
+// réécrits vers /v/<empreinte>/, et les imports relatifs des modules suivent : aucune requête à la visite suivante.
+let treeStamp = { at: 0, value: '' };
+function stampOfTree() {
+  if (Date.now() - treeStamp.at < 3000) return treeStamp.value;
+  const h = createHash('sha1');
+  const walk = (dir, rel) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (HIDDEN.test(r)) continue;
+      if (e.isDirectory()) walk(path.join(dir, e.name), r);
+      else if (e.isFile()) { const st = statSync(path.join(dir, e.name)); h.update(`${r}:${st.size}:${Math.round(st.mtimeMs)};`); }
+    }
+  };
+  walk(EXT, '');
+  treeStamp = { at: Date.now(), value: h.digest('hex').slice(0, 12) };
+  moduleGraphs.clear();
+  return treeStamp.value;
+}
+const local = (u) => u && !/^([a-z][a-z0-9+.-]*:|\/|#)/i.test(u);
+/** Modules importés (imports statiques, en cascade) par les scripts d'une page : chemins relatifs à l'extension. */
+const moduleGraphs = new Map();
+function moduleGraph(roots) {
+  const key = roots.join('|');
+  if (moduleGraphs.has(key)) return moduleGraphs.get(key);
+  const seen = new Set(); const todo = [...roots];
+  while (todo.length && seen.size < 400) {
+    const rel = todo.pop();
+    if (seen.has(rel) || HIDDEN.test(rel)) continue;
+    let src; try { src = readFileSync(path.join(EXT, rel), 'utf8'); } catch { continue; }
+    seen.add(rel);
+    for (const m of src.matchAll(/(?:^|[\n;])\s*(?:import|export)\s*(?:[^'"()]*?\sfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]/g)) todo.push(path.posix.join(path.posix.dirname(rel), m[1]));
+  }
+  for (const r of roots) seen.delete(r);
+  moduleGraphs.set(key, [...seen]);
+  return moduleGraphs.get(key);
+}
+/** Adresses relatives des scripts, styles et images d'une page → /v/<empreinte>/… ; modules annoncés d'avance. */
+function versioned(html, rel) {
+  const stamp = stampOfTree(); const dir = path.posix.dirname(rel); const roots = [];
+  html = html.replace(/<(script|link|img)\b[^>]*>/gi, (tag, name) => tag.replace(/\b(src|href)=(["'])([^"']+)\2/i, (attr, a, q, u) => {
+    if (!local(u) || (name.toLowerCase() === 'link' && /rel=["']?manifest/i.test(tag))) return attr;
+    const target = path.posix.join(dir, u.split(/[?#]/)[0]);
+    if (name.toLowerCase() === 'script' && /type=["']?module/i.test(tag)) roots.push(target);
+    return `${a}=${q}/v/${stamp}/${target}${u.slice(u.split(/[?#]/)[0].length)}${q}`;
+  }));
+  const preload = moduleGraph(roots).map((m) => `<link rel="modulepreload" href="/v/${stamp}/${m}">`).join('');
+  return preload ? html.replace(/<\/head>/i, `${preload}</head>`) : html;
+}
+
 async function serveFile(req, res, rel) {
+  // Adresse à empreinte : gardée un an si l'empreinte est celle du jour, sinon servie sans être gardée.
+  const v = /^v\/([0-9a-f]{12})\/(.+)$/.exec(rel || '');
+  if (v) rel = v[2];
+  const keep = v ? (v[1] === stampOfTree() ? 'public, max-age=31536000, immutable' : 'no-store') : 'no-cache';
   if (!rel || HIDDEN.test(rel)) return send(res, 404, 'Introuvable');
   let file;
   try { file = realpathSync(path.join(EXT, rel)); } catch { return send(res, 404, 'Introuvable'); }
@@ -330,17 +386,17 @@ async function serveFile(req, res, rel) {
   const type = TYPES[path.extname(file).slice(1).toLowerCase()] || 'application/octet-stream';
   const stat = statSync(file);
   const stamp = `"${stat.size}-${Math.round(stat.mtimeMs)}"`;
-  if (req.headers['if-none-match'] === stamp) return send(res, 304, null, { etag: stamp, 'cache-control': 'no-cache' });
+  if (req.headers['if-none-match'] === stamp) return send(res, 304, null, { etag: stamp, 'cache-control': keep });
   if (type.startsWith('text/html')) {
     let html = readFileSync(file, 'utf8');
     if (SANDBOXED.has(rel)) return sendText(req, res, type, html, { etag: stamp, 'content-security-policy': manifest.content_security_policy?.sandbox || 'sandbox allow-scripts' });
     // Pages prévues pour un onglet d'ordinateur : sans cette balise, le téléphone les affiche en miniature.
     const tag = `${/<meta[^>]+name=["']viewport/i.test(html) ? '' : '<meta name="viewport" content="width=device-width, initial-scale=1">\n  '}<link rel="manifest" href="/__mia/app.webmanifest" crossorigin="use-credentials">\n  <meta name="theme-color" content="#6d3df5">\n  <script src="/__mia/shim.js"></script>`;
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => `${h}\n  ${tag}`) : tag + html;
-    return sendText(req, res, type, html, { 'content-security-policy': PAGE_CSP });
+    return sendText(req, res, type, versioned(html, rel), { 'content-security-policy': PAGE_CSP });
   }
-  if (/^text\/|json|svg/.test(type)) return sendText(req, res, type, readFileSync(file, 'utf8'), { etag: stamp });
-  res.writeHead(200, { 'content-type': type, 'content-length': stat.size, etag: stamp, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+  if (/^text\/|json|svg/.test(type)) return sendText(req, res, type, readFileSync(file, 'utf8'), { etag: stamp, 'cache-control': keep });
+  res.writeHead(200, { 'content-type': type, 'content-length': stat.size, etag: stamp, 'cache-control': keep, 'x-content-type-options': 'nosniff' });
   return createReadStream(file).pipe(res);
 }
 

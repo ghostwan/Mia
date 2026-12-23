@@ -1358,9 +1358,10 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
 - **Ce qui se passe où** : les liens que vous touchez et les pages de Mia s'ouvrent sur le téléphone ; les pages que Mia ouvre
   pour les lire s'ouvrent dans le Chromium distant, avec ses connexions à lui.
 - **Onglets distants** (icône des deux carrés, en haut du chat) : affiche sur le téléphone un onglet du navigateur distant, pour
-  s'y connecter à Outlook ou à Teams. Touchez la page comme sur un écran tactile ; pour écrire, touchez d'abord le champ dans la
+  s'y connecter à Outlook ou à Teams (raccourcis Outlook, Agenda, Teams). Touchez la page comme sur un écran tactile ; pour écrire, touchez d'abord le champ dans la
   page, puis le champ du bas (l'œil masque un mot de passe). Une fois connecté, laissez l'onglet ouvert : Mia y relit votre session
-  ([Microsoft 365 sans configuration](#microsoft-365-outlook-teams-sans-configuration)). « Vue ordinateur » montre la page entière.
+  ([Microsoft 365 sans configuration](#microsoft-365-outlook-teams-sans-configuration)). « Vue ordinateur » montre la page entière. Pour le tableau de bord : ouvrez « Agenda », connectez-vous, laissez l'onglet
+  sur le calendrier, puis « Actualiser » dans le tableau de bord.
 - **Écran verrouillé** : ce qui arrive pendant une coupure est rattrapé au retour. Si le téléphone a fermé la page entre-temps, la
   réponse en cours est perdue, la conversation enregistrée reste.
 - **Sécurité** : qui a l'adresse et la clé pilote Mia, ses connecteurs et ses jetons. Ne rendez jamais le port public. Le terminal du

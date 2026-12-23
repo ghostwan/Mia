@@ -12,7 +12,7 @@ const site = http.createServer((req, res) => {
   if (req.url === '/lent') { res.writeHead(200, { 'content-type': 'text/plain' }); res.write('un '); setTimeout(() => res.end('deux'), 400); return; }
   if (req.url === '/echo') { let b = ''; req.on('data', (c) => b += c); req.on('end', () => { res.writeHead(201, { 'content-type': 'application/json', 'x-recu': req.headers['x-test'] || '' }); res.end(JSON.stringify({ method: req.method, body: b })); }); return; }
   // Faux formulaire de connexion, pour l'écran d'un onglet distant.
-  if (req.url === '/login') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<meta name=viewport content="width=device-width"><title>Connexion</title><body style="margin:0;height:2000px"><form onsubmit="event.preventDefault();document.title=\'Bonjour \'+this.q.value"><input name=q style="position:absolute;left:20px;top:80px;width:260px;height:44px"></form><script>document.title = \'Connexion \' + (/Headless/.test(navigator.userAgent) ? \'sans écran\' : \'ordinaire\')</script>'); }
+  if (req.url === '/login') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<meta name=viewport content="width=device-width"><title>Connexion</title><body style="margin:0;height:2000px"><form onsubmit="event.preventDefault();document.title=\'Bonjour \'+this.q.value"><input name=q onfocus="if(/^Connexion/.test(document.title))document.title=\'Champ actif\'" style="position:absolute;left:20px;top:80px;width:260px;height:44px"></form><script>document.title = \'Connexion \' + (/Headless/.test(navigator.userAgent) ? \'sans écran\' : \'ordinaire\')</script>'); }
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end('<title>Page distante</title><p>contenu</p>');
 });
 
@@ -139,6 +139,13 @@ function startServer() {
     await opts.goto(`${base}/options/options.html#perso`);
     same('copie des réglages jointe à la page', await opts.evaluate(() => [typeof window.__MIA_REMOTE.client, 'snap' in window.__MIA_REMOTE]), ['string', false]);
     same('application web installable', await opts.evaluate(async () => { const m = await (await fetch(document.querySelector('link[rel="manifest"]').href)).json(); const icon = await fetch(m.icons[1].src); return [m.name, m.display, m.start_url, m.icons.map((i) => i.sizes).join(), icon.headers.get('content-type')]; }), ['Mia à distance', 'standalone', '/sidepanel/sidepanel.html', '192x192,512x512', 'image/png']);
+    // Fichiers de Mia sous une adresse à empreinte, gardés par le navigateur : rien à redemander à la visite suivante.
+    same('scripts et styles gardés par le navigateur', await opts.evaluate(async () => {
+      const src = document.querySelector('script[type="module"]').src; const stale = src.replace(/\/v\/[0-9a-f]{12}\//, '/v/000000000000/');
+      const head = async (u) => { const r = await fetch(u, { cache: 'no-store' }); return r.status === 200 ? r.headers.get('cache-control') : r.status; };
+      return [/\/v\/[0-9a-f]{12}\/options\/options\.js$/.test(src), /\/v\/[0-9a-f]{12}\//.test(document.querySelector('link[rel="stylesheet"]').href), document.querySelectorAll('link[rel="modulepreload"]').length > 5,
+        await head(src), await head(stale), await head(src.replace('options/options.js', 'native/mia-host.mjs'))];
+    }), [true, true, true, 'public, max-age=31536000, immutable', 'no-store', 404]);
     await opts.waitForSelector('#mia-remote-text');
     const width = () => opts.evaluate(() => [window.innerWidth, document.getElementById('mia-remote-text-value').textContent, localStorage.getItem('mia-remote-text')]);
     same('taille du texte par défaut', await width(), [412, '100 %', null]);
@@ -154,6 +161,9 @@ function startServer() {
     same('retour à la taille normale', await width(), [412, '100 %', '1']);
     await opts.close();
 
+    // Onglet de travail (arrière-plan) ouvert juste après un appui : dans le Chrome distant, pas sur le téléphone.
+    same('onglet de travail ouvert à distance', await phone.evaluate(async (url) => { document.body.click(); const t = await chrome.tabs.create({ url, active: false }); const real = t.id > 0; if (real) await chrome.tabs.remove(t.id); return real; }, `${other}/travail`), true);
+
     // --- Onglets distants : un onglet du Chromium distant affiché sur le téléphone, pour s'y connecter.
     await phone.reload();
     await phone.click('#btn-remote');
@@ -164,7 +174,12 @@ function startServer() {
     const tabs = async () => (await (await phone.request.get(`${base}/__mia/screen/tabs`)).json()).filter((t) => t.url.endsWith('/login'));
     same('le site voit un navigateur ordinaire', (await tabs())[0]?.title, 'Connexion ordinaire');
     const box = await phone.locator('#view').boundingBox();
-    await phone.touchscreen.tap(box.x + 100, box.y + 100); // le champ du formulaire, dans l'image
+    // Le champ du formulaire, dans l'image. Chrome ignore les touchers reçus juste après le chargement d'une page : nouvel essai tant que le champ n'est pas actif.
+    for (let i = 0; i < 8 && (await tabs())[0]?.title !== 'Champ actif'; i++) {
+      await phone.touchscreen.tap(box.x + 100, box.y + 100);
+      await phone.waitForFunction(async (u) => (await (await fetch(u)).json()).some((t) => t.title === 'Champ actif'), `${base}/__mia/screen/tabs`, { timeout: 1500 }).catch(() => {});
+    }
+    same('toucher rejoué : champ actif', (await tabs())[0]?.title, 'Champ actif');
     await phone.fill('#text', 'alixe@exemple.fr');
     await phone.fill('#text', 'alice@exemple.fr'); // correction du clavier : seule la différence part
     await phone.click('#enter');
