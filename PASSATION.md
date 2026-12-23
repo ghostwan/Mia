@@ -90,7 +90,7 @@ se lit dans le code (`grep` du nom cité).
 - **Visuels des réponses** (23/12/2026) : qualité des graphiques et dessins produits par Copilot et Claude, et leur fréquence (consigne
   `visualLines` de `lib/prompt.js`, à ajuster s'il y en a trop ou pas assez) ; capture dans Jira, Confluence, Teams (conteneurs défilants,
   zoom) ; génération d'images avec une vraie clé Gemini et OpenAI (format des requêtes repris de leurs SDK officiels, jamais appelé).
-- **Discussion Teams suivie** (23/12/2026, `lib/teamschat.js`) : repères supposés de Teams web v2 (`chat-title`, `chat-pane-message`, `data-mid`,
+- **Discussion Teams suivie** (23/12/2026, `lib/teamschat.js`) : premier essai réel en échec, cause inconnue (attente du démarrage allongée à 40 s, `chatDiag` à demander à l'utilisateur) ; repères supposés de Teams web v2 (`chat-title`, `chat-pane-message`, `data-mid`,
   `message-author-name`, classe `ChatMyMessage`) ; affichage des nouveaux messages dans un onglet resté en arrière-plan ; conversation marquée
   comme lue ou non ; notifications en double avec un second onglet Teams ; avec la CLI Copilot, session repartie de l'historique après chaque point.
 - **Copie d'une sélection** (23/12/2026, `cleanSelectionCopy` de `lib/clipboard.js`, chat et fiche de préparation) : collage dans le vrai Teams

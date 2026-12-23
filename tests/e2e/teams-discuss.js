@@ -8,9 +8,9 @@ const { EXT, tmp, certs, shot, verify } = require('../lib');
 const TEAMS = `<title>Conversation | Microsoft Teams</title><style>body{display:flex;margin:0;height:100vh}nav{width:60px}#left{width:320px}#right{flex:1}</style>
 <nav><button id="app-bar-86fcd49b-61a2-4701-b771-54728cd291fb" aria-label="Conversation">c</button></nav>
 <div id="left"><div role="tree"></div></div><div id="right" role="main"></div><script>
+const boot = () => {
 const day = new Date(); day.setHours(0, 0, 0, 0); const base = Math.max(+day + 1000, Date.now() - 600000);
-const CHATS = { 'Équipe Orion': [['Zoé MARTIN', base, 'bonjour à tous']], 'Zoé MARTIN': [['Zoé MARTIN', base - 90000000, 'vieux message'], ['', base + 1000, 'Un invité peut-il modifier les scènes ?']], 'Paul': [['Paul', base, 'privé']] };
-let current = '';
+window.current = ''; const CHATS = { 'Équipe Orion': [['Zoé MARTIN', base, 'bonjour à tous']], 'Zoé MARTIN': [['Zoé MARTIN', base - 90000000, 'vieux message'], ['', base + 1000, 'Un invité peut-il modifier les scènes ?']], 'Paul': [['Paul', base, 'privé']] };
 const draw = () => { document.title = 'Conversation | ' + current + ' | Microsoft Teams';
   for (const el of document.querySelectorAll('[role=treeitem]')) el.setAttribute('aria-selected', el.dataset.n === current);
   let last = null;
@@ -20,6 +20,9 @@ document.querySelector('[role=tree]').innerHTML = Object.keys(CHATS).map((n) => 
 for (const el of document.querySelectorAll('[role=treeitem]')) el.onclick = () => { current = el.dataset.n; setTimeout(draw, 100); };
 window.say = (who, text) => { CHATS['Zoé MARTIN'].push([who, Date.now(), text]); if (current) draw(); };
 window.go = (n) => { current = n; draw(); };
+window.booted = true; document.querySelector('nav').hidden = false; };
+document.querySelector('nav').hidden = true; const navHtml = document.querySelector('nav').innerHTML; document.querySelector('nav').innerHTML = '';
+setTimeout(() => { document.querySelector('nav').innerHTML = navHtml; boot(); }, 9000);
 </script>`;
 
 const requests = []; let fail = false;
@@ -54,7 +57,7 @@ const teamsSrv = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'con
   await p.waitForTimeout(400); await p.reload(); await open();
 
   // L'utilisateur a son propre onglet Teams, sur une autre conversation.
-  const mine = await ctx.newPage(); await mine.goto('https://teams.microsoft.com/v2/'); await mine.evaluate(() => window.go('Paul'));
+  const mine = await ctx.newPage(); await mine.goto('https://teams.microsoft.com/v2/'); await mine.waitForFunction(() => window.booted); await mine.evaluate(() => window.go('Paul'));
   await p.bringToFront();
   await p.locator('.actions .follow').click();
   verify('nom deviné d’après la question', await p.inputValue('#discuss input') === 'Zoé');
@@ -111,6 +114,8 @@ const teamsSrv = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'con
   // Nom inconnu : dit clairement.
   await p.locator('.actions .follow').click(); await p.fill('#discuss input', 'Inconnu'); await p.press('#discuss input', 'Enter');
   await p.waitForSelector('.discuss-error', { timeout: 25000 });
+  const diag = await p.evaluate(async () => { let t = ''; navigator.clipboard.writeText = async (x) => { t = x; }; document.querySelector('.discuss-error .link').click(); await 0; return t; });
+  verify('diagnostic sans nom ni message', /chat-pane-message/.test(diag) && !/Zoé|MARTIN|Paul|privé|config|Inconnu/.test(diag));
   verify('introuvable : dit et réessayable', /pas dans vos conversations/.test(await p.textContent('.discuss-error')) && await p.locator('#discuss .pin-text:has-text("Réessayer")').count() === 1);
   await p.screenshot({ path: shot('teams-discuss-introuvable.png') });
   verify('aucune erreur de page', errors.length === 0, errors.join(' ; '));

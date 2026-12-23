@@ -2400,10 +2400,10 @@ async function locate(f, known = null) {
   // L'utilisateur navigue dans l'onglet ouvert par Mia : il lui revient, Mia en prend un autre.
   if (f.own && (await chrome.tabs.get(f.tabId).catch(() => null))?.active) Object.assign(f, { own: false, tabId: null });
   let r = known && !(await readDiscussion(known.tabId, conv.discussion.name)).gone ? known : null;
-  r ||= await openDiscussion(conv.discussion.name, { ownTab: f.own ? f.tabId : known?.own ? known.tabId : null }).catch((e) => ({ error: e.message || String(e) }));
+  r ||= await openDiscussion(conv.discussion.name, { ownTab: f.own ? f.tabId : known?.own ? known.tabId : null, onStep: (text) => { f.step = text; if (state.conv === conv && follows.get(conv.id) === f) renderDiscuss(); } }).catch((e) => ({ error: e.message || String(e) }));
   if (follows.get(conv.id) !== f) { if (r.own || r.ownTab != null) dropDiscussTab(r.own ? r.tabId : r.ownTab); return 'Suivi arrêté.'; }
   if (r.error) {
-    f.state = 'error'; f.error = r.error;
+    f.state = 'error'; f.error = r.error; f.diag = r.diag || '';
     if (r.ownTab != null) { Object.assign(f, { tabId: r.ownTab, own: true }); await noteDiscussTab(conv.id, { tabId: f.tabId, own: true }); }
     if (state.conv === conv) renderDiscuss();
     return r.error;
@@ -2544,6 +2544,12 @@ async function discussTurn(f) {
 }
 const nearEnd = () => messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 120;
 
+/** Repères techniques vus dans Teams (ni nom ni message), à transmettre si la lecture échoue. */
+function copyDiag(f) {
+  const b = el('button', { className: 'link', textContent: 'Copier le diagnostic', title: 'Ce que Mia reconnaît dans la page Teams, sans aucun nom ni message' });
+  b.addEventListener('click', async () => { await navigator.clipboard.writeText(f.diag); b.textContent = 'Copié'; });
+  return b;
+}
 function renderDiscuss() {
   const box = $('discuss');
   const conv = state.conv;
@@ -2572,7 +2578,7 @@ function renderDiscuss() {
   }
   const f = follows.get(conv.id);
   const waiting = pendingMessages(d).some((m) => !m.mine);
-  const status = !f ? 'En pause' : f.state === 'opening' ? 'Recherche dans Teams…' : f.state === 'error' ? 'Non lue' : conv.live && waiting ? 'Mia fait le point…' : waiting ? '' : 'En direct'; // le bouton « Faire le point » dit déjà qu'une réponse est là
+  const status = !f ? 'En pause' : f.state === 'opening' ? f.step || 'Recherche dans Teams…' : f.state === 'error' ? 'Non lue' : conv.live && waiting ? 'Mia fait le point…' : waiting ? '' : 'En direct'; // le bouton « Faire le point » dit déjà qu'une réponse est là
   const head = el('button', { className: 'pin-go', ariaExpanded: String(discussOpen), title: `Discussion Teams avec ${d.name}` }, icon('chat'), el('span', { className: 't', textContent: d.name }),
     ...(status ? [el('small', { className: `pin-state${f?.state === 'live' ? ' done' : ''}`, textContent: status })] : []), icon('next', 'i chev'));
   head.addEventListener('click', () => { discussOpen = !discussOpen; renderDiscuss(); });
@@ -2593,7 +2599,7 @@ function renderDiscuss() {
     return el('div', { className: `discuss-msg${m.mine ? ' mine' : ''}` },
       ...(again ? [] : [el('small', { textContent: [m.mine ? 'Vous' : m.author, discussTime(m.t)].filter(Boolean).join(' · ') })]), el('p', { textContent: m.text }));
   }), ...(!d.messages.length && f?.state === 'live' ? [el('p', { className: 'note', textContent: 'Aucun message aujourd’hui. Écrivez dans Teams, Mia suit la suite.' })] : []));
-  box.replaceChildren(row, ...(f?.error ? [el('p', { className: 'discuss-error', role: 'alert', textContent: f.error })] : []), ...(discussOpen && list.childElementCount ? [list] : []));
+  box.replaceChildren(row, ...(f?.error ? [el('p', { className: 'discuss-error', role: 'alert', textContent: f.error }, ...(f.diag && f.state === 'error' ? [copyDiag(f)] : []))] : []), ...(discussOpen && list.childElementCount ? [list] : []));
   if (discussOpen) list.scrollTop = at ?? list.scrollHeight;
 }
 

@@ -551,6 +551,7 @@ footer { position: relative; }
 .discuss-msg.mine p { margin-left: auto; background: var(--accent-soft); }
 .discuss-list .note { margin: 2px 0; }
 .discuss-error { margin: 2px 8px 6px; color: var(--danger); font-size: 12px; line-height: 1.4; }
+.discuss-error .link { margin-left: 6px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .msg.user.from-teams { align-items: flex-start; align-self: flex-start; }
 .msg.user.from-teams .bubble { border-radius: 14px 14px 14px 4px; background: color-mix(in srgb, var(--muted) 12%, transparent); color: inherit; font-size: 13px; }
 .teams-tag { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; color: var(--muted); font-size: 11.5px; font-weight: 600; }

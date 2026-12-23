@@ -1301,6 +1301,7 @@ que vous devez demander à un collègue : plus besoin de recopier ses réponses.
 Mia lit Teams dans un onglet de Chrome, avec votre session : le vôtre s'il affiche déjà cette conversation, sinon un onglet à elle,
 en arrière-plan (groupe « Mia · Discussion »), refermé à la fin. Vous pouvez donc écrire depuis l'application de bureau. Ouvrir la
 conversation peut la marquer comme lue. Elle doit être parmi vos conversations récentes, ou affichée dans un onglet.
+Si la lecture échoue, la carte dit pourquoi ; « Copier le diagnostic » donne ce que Mia reconnaît dans la page, sans nom ni message.
 
 Le suivi demande que la page ou le panneau de Mia reste ouvert. Il se met en pause après deux heures sans message et au
 redémarrage de Chrome ; « Reprendre » le relance. Les messages lus sont envoyés au modèle et gardés (et synchronisés) avec la
