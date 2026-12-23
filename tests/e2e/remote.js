@@ -11,6 +11,9 @@ const path = require('path');
 const site = http.createServer((req, res) => {
   if (req.url === '/lent') { res.writeHead(200, { 'content-type': 'text/plain' }); res.write('un '); setTimeout(() => res.end('deux'), 400); return; }
   if (req.url === '/echo') { let b = ''; req.on('data', (c) => b += c); req.on('end', () => { res.writeHead(201, { 'content-type': 'application/json', 'x-recu': req.headers['x-test'] || '' }); res.end(JSON.stringify({ method: req.method, body: b })); }); return; }
+  // Page qui ouvre une fenêtre au toucher, puis fenêtre qui se referme au toucher (connexion en plusieurs fenêtres).
+  if (req.url === '/ouvre') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<title>Départ</title><body style="margin:0;height:100vh" onclick="window.open(\'/fenetre\')">'); }
+  if (req.url === '/fenetre') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<title>Fenêtre</title><body style="margin:0;height:100vh" onclick="window.close()">'); }
   // Faux formulaire de connexion, pour l'écran d'un onglet distant.
   if (req.url === '/login') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<meta name=viewport content="width=device-width"><title>Connexion</title><body style="margin:0;height:2000px"><form onsubmit="event.preventDefault();document.title=\'Bonjour \'+this.q.value"><input name=q onfocus="if(/^Connexion/.test(document.title))document.title=\'Champ actif\'" style="position:absolute;left:20px;top:80px;width:260px;height:44px"></form><script>document.title = \'Connexion \' + (/Headless/.test(navigator.userAgent) ? \'sans écran\' : \'ordinaire\')</script>'); }
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end('<title>Page distante</title><p>contenu</p>');
@@ -210,8 +213,22 @@ function startServer() {
     await phone.screenshot({ path: shot('remote-onglet.png') });
     same('adresse non web refusée', (await phone.request.post(`${base}/__mia/screen/open`, { headers: { 'x-mia-remote': '1' }, data: { url: 'file:///etc/passwd' } })).status(), 400);
     await phone.click('#tabs');
+    // Fenêtre ouverte par la page affichée : l'écran la suit, puis revient à la page quand elle se referme.
+    await phone.fill('#url', `${other}/ouvre`);
+    await phone.press('#url', 'Enter');
+    await phone.waitForFunction(() => document.getElementById('view')?.src.length > 500);
+    const start = new URL(phone.url()).searchParams.get('t');
+    const tapView = async () => { const b = await phone.locator('#view').boundingBox(); await phone.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+    const shown = async (title) => { for (let i = 0; i < 40; i++) { const id = new URL(phone.url()).searchParams.get('t'); if ((await (await phone.request.get(`${base}/__mia/screen/tabs`)).json()).find((t) => t.id === id)?.title === title) return id; if (i % 8 === 7) await tapView(); await phone.waitForTimeout(250); } return null; };
+    await tapView();
+    const popup = await shown('Fenêtre');
+    verify('fenêtre ouverte par la page : l’écran la suit', !!popup && popup !== start);
+    await phone.waitForFunction(() => document.getElementById('view')?.src.length > 500);
+    await tapView();
+    same('fenêtre refermée : retour à la page', await shown('Départ'), start);
+    await phone.goto(`${base}/__mia/screen.html`);
     await phone.waitForSelector('#list li');
-    await phone.click('#list li .icon');
+    for (let i = 0; i < 6 && await phone.$('#list li .icon'); i++) { await phone.click('#list li .icon'); await phone.waitForTimeout(400); } // une fenêtre a pu s'ouvrir en double
     await phone.waitForSelector('#empty:not([hidden])');
     same('onglet distant fermé', (await tabs()).length, 0);
     // --- Chat tenu par le Chrome distant : la réponse arrive même si le téléphone ferme la page entre-temps.

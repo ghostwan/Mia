@@ -66,7 +66,9 @@
       source = new EventSource(`/__mia/screen/watch?t=${encodeURIComponent(id)}&w=${Math.round(stage.width)}&h=${Math.round(stage.height)}&s=${window.devicePixelRatio || 1}&d=${desktop ? 1 : 0}`);
       source.addEventListener('frame', (e) => { view.src = `data:image/jpeg;base64,${e.data}`; });
       source.addEventListener('page', (e) => { const p = JSON.parse(e.data); if (p.width) remote = p; if (p.url && document.activeElement !== $('url')) $('url').value = p.url; });
-      source.addEventListener('closed', () => { location.href = '/__mia/screen.html'; });
+      const go = (t) => { const q = new URLSearchParams(location.search); q.set('t', t); location.replace(`/__mia/screen.html?${q}`); };
+      source.addEventListener('opened', (e) => go(JSON.parse(e.data).id));
+      source.addEventListener('closed', (e) => { const back = JSON.parse(e.data || '{}').back; if (back) go(back); else location.href = '/__mia/screen.html'; });
       source.onerror = () => { if (source.readyState === EventSource.CLOSED) location.href = '/__mia/screen.html'; };
     }
     connect();

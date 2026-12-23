@@ -25,6 +25,7 @@ export function webUrl(text) {
  */
 export function createScreens({ cdp, handlers, hidden }) {
   const views = new Map(); // targetId → { session, res }
+  const openers = new Map(); // fenêtre → page qui l'a ouverte
   const bySession = (sessionId) => [...views.values()].find((v) => v.session === sessionId);
   const say = (v, event, data) => v.res?.write(`event: ${event}\ndata: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`);
 
@@ -37,9 +38,20 @@ export function createScreens({ cdp, handlers, hidden }) {
     } else if (msg.method === 'Page.frameNavigated' && !msg.params.frame.parentId) {
       const v = bySession(msg.sessionId);
       if (v) say(v, 'page', { url: msg.params.frame.url });
+    } else if (msg.method === 'Target.targetCreated') {
+      // Fenêtre ouverte par la page affichée (connexion, choix d'un compte) : l'écran la suit.
+      const t = msg.params.targetInfo;
+      if (t.type !== 'page' || !t.openerId || hidden(t.targetId)) return;
+      openers.set(t.targetId, t.openerId);
+      const v = views.get(t.openerId);
+      if (v) say(v, 'opened', { id: t.targetId });
     } else if (msg.method === 'Target.targetDestroyed') {
-      const v = views.get(msg.params.targetId);
-      if (v) { say(v, 'closed', {}); v.res?.end(); views.delete(msg.params.targetId); }
+      const id = msg.params.targetId;
+      const back = openers.get(id);
+      openers.delete(id);
+      const v = views.get(id);
+      // Fenêtre refermée (connexion terminée) : retour à la page qui l'avait ouverte.
+      if (v) { say(v, 'closed', back ? { back } : {}); v.res?.end(); views.delete(id); }
     }
   });
 
