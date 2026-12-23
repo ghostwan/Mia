@@ -135,6 +135,39 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   await p.setViewportSize({ width: 380, height: 700 }); await p.waitForTimeout(400);
   check('accueil 380 px : conversations à reprendre, sans défiler :', await p.evaluate(() => { const m = document.getElementById('messages'); return m.scrollHeight <= m.clientHeight + 1 && document.querySelector('.nt-talk').textContent.includes('à reprendre'); }));
   await p.screenshot({ path: shot('conv-first-accueil-380.png') });
+
+  // En-tête : retour au mode Normal, puis au mode Conversation ; les autres pages de Mia suivent.
+  const head = () => p.$$eval('#talk-mode button.on', (l) => l.map((b) => b.dataset.talk).join());
+  const fits = () => p.evaluate(() => { const t = document.querySelector('header.topbar'); return t.scrollWidth <= t.clientWidth; });
+  check('en-tête : mode Conversation affiché, « Global » seul masqué :', await head() === 'on' && await p.isHidden('#mode') && await fits());
+  const meet = await ctx.newPage(); watch(meet, 'réunions'); await meet.goto(`chrome-extension://${ID}/meetings/meetings.html`); await meet.waitForSelector('#record', { state: 'visible' });
+  await todo.waitForSelector('.title.talk');
+  await p.bringToFront(); await p.click('#talk-mode [data-talk="off"]');
+  await p.waitForFunction(() => document.querySelector('.empty h2')?.textContent === 'Que cherchez-vous ?');
+  check('mode Normal : en-tête et accueil habituels :', await head() === 'off' && !(await p.$('.nt-talk')) && await fits());
+  await todo.waitForFunction(() => document.querySelector('.todo') && !document.querySelector('.title.talk'));
+  await meet.waitForSelector('#off', { state: 'visible' });
+  await send(p, `${base}/normal`); await answered(p, 1);
+  check('mode Normal : adresse envoyée telle quelle :', !last().includes('MARQUEUR_SPEC'));
+  await p.click('#btn-new'); await p.click('#talk-mode [data-talk="on"]'); await p.waitForSelector('.nt-talk .nt-todo');
+  await todo.waitForSelector('.title.talk'); await meet.waitForSelector('#record', { state: 'visible' });
+  check('retour au mode Conversation :', await head() === 'on');
+  for (const w of [380, 470, 1100]) { await p.setViewportSize({ width: w, height: 700 }); await p.waitForTimeout(200); check(`en-tête ${w} px :`, await fits()); await p.screenshot({ path: shot(`conv-first-mode-${w}.png`) }); }
+
+  // Panneau latéral : une icône à bascule.
+  const win = await sw.evaluate(async () => (await chrome.windows.getCurrent()).id);
+  const side = await ctx.newPage(); watch(side, 'panneau'); await side.setViewportSize({ width: 380, height: 700 });
+  await side.goto(`${chat}?for=${win}`); await side.waitForSelector('#talk-mode [data-talk="on"].on');
+  check('panneau : une seule icône, en-tête qui tient :', await side.isHidden('#talk-mode [data-talk="off"]') && await side.isVisible('#mode') && await side.evaluate(() => { const t = document.querySelector('header.topbar'); return t.scrollWidth <= t.clientWidth; }));
+  await side.screenshot({ path: shot('conv-first-panneau-on.png') });
+  await side.click('#talk-mode button.on'); await side.waitForFunction(() => document.querySelector('#talk-mode [data-talk="on"]').getAttribute('aria-pressed') === 'false');
+  await side.screenshot({ path: shot('conv-first-panneau-off.png') });
+
+  // Réglages : décoché, plus de choix dans l'en-tête ; recoché, mode Conversation.
+  const o2 = await ctx.newPage(); watch(o2, 'réglages'); await o2.goto(`chrome-extension://${ID}/options/options.html#services`); await o2.waitForSelector('#conv-links', { state: 'visible' });
+  await o2.uncheck('#exp-conv-first'); await side.waitForSelector('#talk-mode', { state: 'hidden' });
+  await o2.check('#exp-conv-first'); await side.waitForSelector('#talk-mode [data-talk="on"].on');
+
   check('erreurs de page :', errors.length === 0 || console.log(errors));
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

@@ -131,6 +131,10 @@ const local = async () => {
 };
 (async () => {
   settings = await getSettings();
+  // Mode Normal ou Conversation choisi dans une autre page de Mia : la page suit.
+  chrome.storage.onChanged.addListener(async (ch, area) => {
+    if (area === 'local' && ch.settings && convFirst(await getSettings(), 'meetings') !== convFirst(settings, 'meetings')) location.reload();
+  });
   if (!convFirst(settings, 'meetings')) { $('off').hidden = false; for (const n of document.querySelectorAll('.line-tools, .more, .top button')) n.hidden = true; return; }
   await local();
   render();

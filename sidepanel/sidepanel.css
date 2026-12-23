@@ -264,6 +264,13 @@ header.topbar .spacer { flex: 1 1 0; min-width: 0; }
   .mode button svg.i { display: block; }
 }
 body.full .mode button[data-mode="page"], body.full #btn-full { display: none; }
+/* Tout en conversation : « Normal / Conversation » à la place du seul « Global » en pleine page ; dans le panneau, une icône à bascule. */
+body.full:has(#talk-mode:not([hidden])) #mode { display: none; }
+body:not(.full) #talk-mode { background: none; padding: 0; }
+body:not(.full) #talk-mode :is([data-talk="off"], span) { display: none; }
+body:not(.full) #talk-mode button { min-width: 32px; height: 32px; padding: 0 7px; }
+body:not(.full) #talk-mode button svg.i { display: block; width: 18px; height: 18px; }
+body:not(.full) #talk-mode button.on { background: var(--accent-soft); box-shadow: none; }
 .bg-command { font-size: 12.5px; color: var(--muted); margin: 2px 0 10px; display: flex; align-items: center; gap: 8px; }
 .bg-command svg { width: 15px; height: 15px; flex: none; }
 .live-status { font-size: 12.5px; color: var(--muted); margin: 2px 0 6px; display: flex; align-items: center; gap: 8px; min-width: 0; }

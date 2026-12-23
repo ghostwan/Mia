@@ -22,7 +22,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'chat', art: 'talk', tint: '#6d3df5', size: 'hero',
         title: 'Tout en conversation : Mia change de fonctionnement',
-        text: 'Un clic n’ouvre plus le lien, la tâche ou la réunion : il ouvre une conversation à son sujet. Mia lit le contenu, vous dit ce qu’elle en a compris, et vous avancez ensemble. Chaque élément garde sa conversation ; pour une réunion, c’est la même avant, pendant et après.',
+        text: 'Un clic n’ouvre plus le lien, la tâche ou la réunion : il ouvre une conversation à son sujet. Mia lit le contenu, vous dit ce qu’elle en a compris, et vous avancez ensemble. Chaque élément garde sa conversation ; pour une réunion, c’est la même avant, pendant et après. L’en-tête de Mia ramène au mode normal, et inversement, d’un clic.',
         setting: { path: 'experimental.convFirst', experimental: true },
         settings: 'services/exp-conv-first',
       },

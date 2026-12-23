@@ -21,6 +21,13 @@ assert.equal(convFirst(s), false); assert.equal(convFirst(s, 'links'), false);
 store.settings.experimental.convFirst = true;
 s = await getSettings();
 assert.deepEqual(['links', 'todos', 'meetings', 'replies'].map((k) => convFirst(s, k)), [true, true, true, false]);
+// Mode Normal choisi dans l'en-tête ; réglages enregistrés avant ce choix (sans `on`) : mode Conversation.
+store.settings.convFirst = { links: true };
+assert.equal(convFirst(await getSettings(), 'links'), true);
+store.settings.convFirst = { on: false };
+s = await getSettings();
+assert.deepEqual([convFirst(s), convFirst(s, 'links'), s.convFirst.links], [false, false, true]);
+delete store.settings.convFirst;
 
 // Adresses.
 assert.equal(cleanLink('https://a.test/spec/?utm_source=mail&v=2#titre'), 'https://a.test/spec/?v=2');

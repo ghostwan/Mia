@@ -1232,6 +1232,9 @@ qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrase
 | **Réunion enregistrée** | « Mes réunions » ; la notification de fin de transcription ; « Discuter de cette réunion » dans l'enregistreur ; l'accueil (deux jours) | La transcription |
 | **Lien d'une réponse de Mia** | Cliquer dessus (option décochée au départ) | La page |
 
+- **Normal ou Conversation, en un clic** : une fois la fonction activée, l'en-tête de Mia en pleine page affiche « Normal / Conversation » ;
+  dans le panneau, c'est la bulle à côté de « Global », colorée quand le mode est actif. En mode Normal, liens, tâches et réunions
+  s'ouvrent comme d'habitude ; vos conversations restent. Le choix vaut pour toutes les pages de Mia et reste jusqu'au prochain clic.
 - **Un élément, une conversation** : le même lien, la même tâche ou la même réunion reprend la conversation déjà menée, aussi sur
   vos autres ordinateurs. L'accueil du nouvel onglet propose les dernières à reprendre.
 - **Une réunion, du début à la fin** : sa conversation s'ouvre avant l'heure et Mia se renseigne sur le sujet. Un bloc

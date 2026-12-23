@@ -1213,7 +1213,8 @@ let dock = null; // { conv, frame, people, heard }
 const dockLive = () => dock?.frame.contentDocument?.getElementById('rec-live')?.hidden === false;
 /** Réunion de cette conversation à enregistrer maintenant (d'une heure avant à trois heures après), sinon null. */
 function toRecord(conv) {
-  if (!state.fullPage || !conv.messages.length || !convFirst(state.settings, 'meetings') || conv.contexts?.some((c) => c.kind === 'meeting')) return null;
+  // Retour au mode Normal : un bloc déjà affiché reste (il finit peut-être d'enregistrer).
+  if (!state.fullPage || !conv.messages.length || (!convFirst(state.settings, 'meetings') && dock?.conv.id !== conv.id) || conv.contexts?.some((c) => c.kind === 'meeting')) return null;
   const now = Date.now();
   return conv.contexts?.find((c) => c.kind === 'event' && now > c.start - 3600000 && now < Math.max(c.end, c.start) + 3 * 3600000) || null;
 }
@@ -4457,6 +4458,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {
       state.settings = fresh;
       applyConvMarks(); paintFavStar(); paintMcpSuggest(); applyDiaMode(); renderMeter();
+      if (state.conv && state.started) renderDock();
       if (state.fullPage && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
     }).catch(() => {});
     if (changes.favorites) paintFavStar();
@@ -4595,7 +4597,29 @@ chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' &
   lift.addEventListener('dblclick', async () => { apply(10); state.settings = await saveSettings({ fullPageBottom: 10 }); });
 }
 
+// Tout en conversation, activé dans les réglages : l'en-tête passe du mode Normal au mode Conversation, dans toutes les pages
+// de Mia. Le panneau n'a que l'icône Conversation, qui bascule.
+function paintTalkMode() {
+  const talk = convFirst(state.settings);
+  $('talk-mode').hidden = !state.settings?.experimental?.convFirst;
+  for (const b of $('talk-mode').querySelectorAll('button')) {
+    const on = (b.dataset.talk === 'on') === talk;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  }
+  $('talk-mode').querySelector('[data-talk="on"]').title = `Mode conversation${state.fullPage ? '' : talk ? ' activé (cliquer pour revenir au mode normal)' : ' désactivé (cliquer pour l’activer)'} : un clic sur un lien, une tâche ou une réunion ouvre une conversation à son sujet`;
+}
+$('talk-mode').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const talk = convFirst(state.settings);
+  const on = state.fullPage ? b.dataset.talk === 'on' : !talk;
+  // Le reste (accueil, en-tête, bloc d'enregistrement) suit storage.onChanged, comme dans les autres onglets de Mia.
+  if (on !== talk) await saveSettings({ convFirst: { on } });
+});
+
 function applyDiaMode() {
+  paintTalkMode();
   const on = (f) => feature(state.settings, f);
   const line = convFirst(state.settings, 'meetings');
   $('btn-dash').hidden = !state.settings?.experimental?.dashboard && !line;
