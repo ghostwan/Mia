@@ -78,6 +78,8 @@ export function createMirror({ cdp, handlers, extensionId, log, onNotify }) {
   async function fit(size) {
     if (!driver || !(size?.w >= 200 && size?.h >= 200)) return;
     await cdp('Emulation.setDeviceMetricsOverride', { width: Math.round(size.w), height: Math.round(size.h), deviceScaleFactor: 1, mobile: false }, driver.session).catch(() => {});
+    // Heures affichées et calculées par Mia : celles du téléphone, pas celles de la machine (souvent en UTC).
+    if (/^[\w+\-/]{1,64}$/.test(size.tz || '')) await cdp('Emulation.setTimezoneOverride', { timezoneId: size.tz }, driver.session).catch(() => {});
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: size.dark ? 'dark' : 'light' }] }, driver.session).catch(() => {});
   }
 

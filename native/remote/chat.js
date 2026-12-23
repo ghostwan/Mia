@@ -32,7 +32,8 @@
 
   // ---------- Envoi des gestes : file ordonnée, un lot à la fois ----------
   let queue = []; let sending = false; let me = '';
-  const size = () => ({ w: window.innerWidth, h: window.innerHeight, dark: matchMedia('(prefers-color-scheme: dark)').matches });
+  const zone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
+  const size = () => ({ w: window.innerWidth, h: window.innerHeight, dark: matchMedia('(prefers-color-scheme: dark)').matches, tz: zone });
   async function post(body) {
     for (let wait = 300; ; wait = Math.min(wait * 2, 4000)) {
       try {
@@ -264,7 +265,7 @@
     source?.close();
     const s = size();
     const q = location.search.replace(/[?&]direct=[01]/, '').replace(/^&/, '?');
-    source = new EventSource(`/__mia/mirror/watch?w=${s.w}&h=${s.h}&dark=${s.dark ? 1 : 0}&q=${encodeURIComponent(q)}`);
+    source = new EventSource(`/__mia/mirror/watch?w=${s.w}&h=${s.h}&dark=${s.dark ? 1 : 0}&tz=${encodeURIComponent(zone)}&q=${encodeURIComponent(q)}`);
     source.onmessage = (e) => {
       const m = JSON.parse(e.data);
       if (m.t === 'ops') apply(m.ops);

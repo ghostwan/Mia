@@ -710,7 +710,9 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
       await chrome.storage.local.set({ syncStamps });
     });
   }
-  if (edited.length || changes.conversations || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.tabMarks || changes.voices) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.5 });
+  if (edited.length || changes.conversations || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.tabMarks || changes.voices
+    // Agenda et fiches du tableau de bord : seulement si l'option de synchronisation est cochée.
+    || ((changes.dashboardAgenda || changes.dashboardAgendaDays || changes.dashboardPreps) && (await getSettings()).sync?.github?.agenda)) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.5 });
 });
 
 // ---------- Fin de transcription : notification « Publier le compte rendu ? » (posée par l'enregistreur) ----------

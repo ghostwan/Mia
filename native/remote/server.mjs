@@ -501,7 +501,7 @@ const server = createServer(async (req, res) => {
       await ensureBridge();
       const n = (k) => Number(url.searchParams.get(k)) || 0;
       const q = url.searchParams.get('q') || '';
-      return await mirror.watch(req, res, { search: /^\?[\w=&%.~+-]*$/.test(q) ? q : '', size: { w: n('w'), h: n('h'), dark: url.searchParams.get('dark') === '1' } });
+      return await mirror.watch(req, res, { search: /^\?[\w=&%.~+-]*$/.test(q) ? q : '', size: { w: n('w'), h: n('h'), dark: url.searchParams.get('dark') === '1', tz: url.searchParams.get('tz') || '' } });
     }
     if (url.pathname === '/__mia/screen.html') return sendText(req, res, TYPES.html, readFileSync(path.join(HERE, 'screen.html'), 'utf8'), { 'content-security-policy': PAGE_CSP });
     if (url.pathname === '/__mia/screen.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'screen.js'), 'utf8'));

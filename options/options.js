@@ -331,7 +331,7 @@ $('tabbar-side').addEventListener('change', async (e) => { settings = await save
 
 $('sync-restore').addEventListener('click', async () => { await restoreSettings(); await reloadFromStorage(); refreshSync(); });
 // ---------- Synchronisation avec un dépôt GitHub privé ----------
-const GH_CHECKS = ['full', 'private', 'voices', 'secrets'];
+const GH_CHECKS = ['full', 'private', 'agenda', 'voices', 'secrets'];
 async function refreshGithubSync(message) {
   const gh = settings.sync.github || {};
   for (const k of GH_CHECKS) $(`gh-${k}`).checked = !!gh[k];

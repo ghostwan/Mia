@@ -1348,6 +1348,13 @@ serveur, derrière la clé, et rien de la conversation ne passe par le service d
 « Utiliser les services Google pour la messagerie push » (Paramètres → confidentialité). Pour les couper, retirez l'autorisation
 du site dans le navigateur.
 
+**Préparer ses réunions sans accès à l'agenda.** Une entreprise peut refuser la connexion à Outlook depuis la machine distante
+(« You cannot access this right now », appareil non enregistré) : cela ne se contourne pas. À la place, cochez « Agenda de la
+semaine et fiches de préparation » dans la synchronisation GitHub, sur l'ordinateur qui lit l'agenda et dans Mia à distance.
+L'ordinateur dépose la semaine à chaque lecture du tableau de bord ; sur le téléphone, demandez « prépare ma réunion de 14 h » :
+Mia lit l'agenda synchronisé (elle dit de quand il date), complète avec ses autres outils et enregistre la fiche, qui revient
+sur l'ordinateur. Une réunion ajoutée depuis la dernière lecture n'y figure pas.
+
 Limites : l'enregistrement d'une réunion (micro en haut du chat)
 n'a pas de micro sur la machine ; `…/sidepanel/sidepanel.html?direct=1` rouvre l'ancien chat, qui tourne sur le téléphone.
 
@@ -1605,6 +1612,10 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
   comptes rendus et sujets ne sont jamais concernés.
 - **Taille dans le dépôt** : après chaque synchronisation, les réglages affichent la taille des données de Mia par type
   (chats, transcriptions, pages…) et celle du dépôt chez GitHub, historique compris (en rouge au-delà de 500 Mo).
+- **Agenda de la semaine et fiches de préparation**, décochée par défaut : l'agenda lu par le tableau de bord (titres, horaires,
+  participants, descriptions) et les fiches de préparation sont déposés dans `agenda.json`. Sert à préparer ses réunions depuis un
+  appareil qui n'a pas accès à l'agenda : cochez la case sur l'ordinateur qui lit l'agenda et sur celui qui le reçoit. Pour chaque
+  jour, la lecture la plus récente l'emporte ; l'autre appareil affiche l'agenda tel qu'il était à cette lecture.
 - **Transcriptions des réunions enregistrées**, cochée par défaut : le texte de chaque transcription terminée est déposé dans
   `meetings/<id>.json` (jamais le son), repris sur les autres ordinateurs ; une correction ou une suppression se propage.
   Décochée, ce qui est déjà dans le dépôt y reste.
