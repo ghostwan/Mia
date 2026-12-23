@@ -84,7 +84,7 @@ function same(label, value, expected) {
 async function waitFor(page, fn, arg, { timeout = 15000 } = {}) {
   const end = Date.now() + timeout;
   for (;;) {
-    const value = await page.evaluate(fn, arg);
+    const value = await page.evaluate(fn, arg).catch(() => null); // donnée pas encore écrite : on réessaie
     if (value) return value;
     if (Date.now() > end) throw new Error(`Délai dépassé (${timeout} ms) : ${String(fn).slice(0, 200)}`);
     await new Promise((r) => setTimeout(r, 40));

@@ -2,7 +2,7 @@
 // réglages d'avant les interrupteurs. Fonctions expérimentales réparties (tableau de bord, favoris) : désactivées par
 // défaut, réglages du tableau de bord, liste des favoris.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, verify } = require('../lib');
+const { EXT, ID, tmp, shot, verify, waitFor } = require('../lib');
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('labs'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 1000, height: 1100 } });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
@@ -52,6 +52,7 @@ const { EXT, ID, tmp, shot, verify } = require('../lib');
   await o.waitForSelector('#favorites li');
   verify('sources par défaut: Mia et Google cochés', await o.isChecked('#fav-mia') && await o.isChecked('#fav-google') && !(await o.isChecked('#fav-chrome')) && !(await o.isChecked('#fav-history')));
   await o.uncheck('#fav-google');
+  await waitFor(sw, async () => (await chrome.storage.local.get('settings')).settings.favorites.google === false);
   verify('   Google décoché enregistré', (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.favorites.google)) === false);
   verify('   dossiers de Chrome masqués tant que l\'option est décochée', await o.isHidden('#fav-chrome-folders'));
   await o.check('#fav-chrome');

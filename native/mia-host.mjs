@@ -57,8 +57,21 @@ function clearQuarantine(dirs) {
 
 // ---------- Native messaging : trames « longueur sur 4 octets + JSON » ----------
 
+// Chrome coupe la liaison au-delà de 1 Mo par message : ce que l'agent montre de son travail (résultat d'outil…) est alors raccourci.
+const MESSAGE_MAX = 950000;
+const clipStrings = (v, max) => (typeof v === 'string' ? (v.length > max ? `${v.slice(0, max)}… [raccourci]` : v)
+  : Array.isArray(v) ? v.map((x) => clipStrings(x, max))
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clipStrings(x, max)])) : v);
+function encodeMessage(message) {
+  let body = Buffer.from(JSON.stringify(message));
+  for (const max of [100000, 20000, 2000]) {
+    if (body.length <= MESSAGE_MAX || !message.acp) break;
+    body = Buffer.from(JSON.stringify({ ...message, acp: { ...message.acp, params: clipStrings(message.acp.params, max), ...(message.acp.result ? { result: clipStrings(message.acp.result, max) } : {}) } }));
+  }
+  return body;
+}
 function send(message) {
-  const body = Buffer.from(JSON.stringify(message));
+  const body = encodeMessage(message);
   const head = Buffer.alloc(4);
   head.writeUInt32LE(body.length);
   process.stdout.write(Buffer.concat([head, body]));
@@ -113,6 +126,8 @@ async function mcp(rpc, conn = {}) {
     case 'tools/list':
       return reply({ tools });
     case 'tools/call': {
+      // Trop gros pour Chrome : refusé avec la marche à suivre, plutôt que raccourci (contenu abîmé) ou liaison coupée.
+      if (Buffer.byteLength(JSON.stringify(rpc.params || {})) > MESSAGE_MAX) return reply({ content: [{ type: 'text', text: 'Erreur : contenu trop volumineux (plus de 900 Ko). Découpe-le en plusieurs appels.' }], isError: true });
       const id = randomBytes(8).toString('hex');
       const key = String(rpc.id);
       mcpPending.set(key, id);
@@ -133,7 +148,7 @@ const server = createServer((req, res) => {
   if (req.url !== `/mcp/${token}`) { res.writeHead(404).end(); return; }
   if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }).end(); return; }
   let body = '';
-  req.on('data', (c) => { body += c; });
+  req.setEncoding('utf8').on('data', (c) => { body += c; });
   req.on('end', async () => {
     try {
       const parsed = JSON.parse(body);
@@ -292,8 +307,8 @@ function claudeMcpList(req = {}) {
     const p = spawn(spec.command, spec.args, { cwd: dir, env, shell: spec.shell, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     const timer = setTimeout(() => { p.kill(); reject(new Error('« claude mcp list » ne répond pas (60 s).')); }, 60000);
-    p.stdout.on('data', (d) => { out += d; });
-    p.stderr.on('data', (d) => { out += d; });
+    p.stdout.setEncoding('utf8').on('data', (d) => { out += d; });
+    p.stderr.setEncoding('utf8').on('data', (d) => { out += d; });
     p.on('error', (e) => { clearTimeout(timer); reject(e); });
     p.on('exit', (code) => {
       clearTimeout(timer);
@@ -310,9 +325,9 @@ function runAgent(command, args, env, name, notFound) {
     send({ fatal: e.code === 'ENOENT' ? notFound : `Impossible de lancer ${name} : ${e.message}` });
     shutdown();
   });
-  agent.stderr.on('data', (d) => { stderrTail = (stderrTail + d).slice(-1500); });
+  agent.stderr.setEncoding('utf8').on('data', (d) => { stderrTail = (stderrTail + d).slice(-1500); });
   let out = '';
-  agent.stdout.on('data', (d) => {
+  agent.stdout.setEncoding('utf8').on('data', (d) => {
     out += d;
     let i;
     while ((i = out.indexOf('\n')) >= 0) {
@@ -425,8 +440,8 @@ function git(repo, args, { full = false } = {}) {
   return new Promise((resolve) => {
     const p = spawn('git', ['-C', repo, ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
     let out = '';
-    p.stdout.on('data', (d) => { out += d; });
-    p.stderr.on('data', (d) => { out += d; });
+    p.stdout.setEncoding('utf8').on('data', (d) => { out += d; });
+    p.stderr.setEncoding('utf8').on('data', (d) => { out += d; });
     p.on('error', (e) => resolve({ code: -1, out: e.message }));
     // « close » et non « exit » : exit peut arriver avant la fin de la lecture de la sortie (résultat vide sous charge).
     p.on('close', (code) => resolve({ code, out: full ? out : out.trim().slice(-800) }));
@@ -832,9 +847,9 @@ function startTranscriber(options = {}) {
   worker = spawn(pythonPath, [workerPath, options.model || ''], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   worker.on('error', (e) => fail(`Impossible de lancer la transcription locale : ${e.message}. Relancez native/install.sh avec --transcription.`));
   let errTail = '';
-  worker.stderr.on('data', (d) => { errTail = (errTail + d).slice(-1500); });
+  worker.stderr.setEncoding('utf8').on('data', (d) => { errTail = (errTail + d).slice(-1500); });
   let out = '';
-  worker.stdout.on('data', (d) => {
+  worker.stdout.setEncoding('utf8').on('data', (d) => {
     out += d;
     let i;
     while ((i = out.indexOf('\n')) >= 0) {
@@ -864,14 +879,14 @@ function startSpeaker() {
   if (venv && existsSync(join(venv, 'pyvenv.cfg'))) clearQuarantine([venv]);
   speaker = spawn(pythonPath, [speakPath], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   let errTail = '';
-  speaker.stderr.on('data', (d) => { errTail = (errTail + d).slice(-1500); });
+  speaker.stderr.setEncoding('utf8').on('data', (d) => { errTail = (errTail + d).slice(-1500); });
   speaker.on('error', (e) => { send({ speakFatal: `Synthèse vocale impossible à lancer : ${e.message}` }); speaker = null; });
   speaker.on('exit', (code) => {
     if (!stopping) send({ speakFatal: `La synthèse vocale s'est arrêtée (code ${code}). ${errTail.trim().split('\n').pop() || ''}`.trim() });
     speaker = null;
   });
   let out = '';
-  speaker.stdout.on('data', (d) => {
+  speaker.stdout.setEncoding('utf8').on('data', (d) => {
     out += d;
     let i;
     while ((i = out.indexOf('\n')) >= 0) {

@@ -521,3 +521,7 @@ footer { position: relative; }
 .dock-where { display: none; }
 .rec-dock.away .dock-where { display: block; max-width: 100%; padding: 0; margin-bottom: 4px; border: 0; background: none; font-size: 12px; font-weight: 600; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #context .pin-state { flex: none; }
+.unanswered { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.unanswered button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.unanswered button svg.i { width: 14px; height: 14px; }
+.unanswered button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }

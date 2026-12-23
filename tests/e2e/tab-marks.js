@@ -75,6 +75,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.setViewportSize({ width: 380, height: 760 });
   await p.click(button('Adopter'));
   check('adoptée : posée dans l\'onglet, en vert', await fav('/a?x=1', rocket) && /1e8e3e/.test(decodeURIComponent((await tabOf('/a?x=1')).fav)));
+  await p.waitForSelector('.tab-icon', { state: 'detached' });
   check('   autre page du site : inchangée', /site\.png/.test((await tabOf('/b')).fav) && !(await p.$('.tab-icon')));
 
   await site.evaluate(() => { const l = document.createElement('link'); l.rel = 'icon'; l.href = '/compteur.png'; document.head.append(l); });

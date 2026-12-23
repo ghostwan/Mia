@@ -51,7 +51,8 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   const due = () => ext.evaluate(async () => (await (await import('/lib/dashboard.js')).openDueMeetings()).map((d) => `${d.event.id}${d.opened ? '' : ':fermé'}`));
 
   verify('désactivé: aucun onglet', (await due()).length === 0, '| aucun appel au modèle', calls.length === 0);
-  await sw.evaluate((s) => chrome.storage.local.set({ settings: { ...s, experimental: { dashboard: true } } }), settings);
+  // Par saveSettings, comme les réglages : la page des options, à peine ouverte, écrit encore ses combinaisons de transcription.
+  await ext.evaluate(async () => (await import('/lib/storage.js')).saveSettings({ experimental: { dashboard: true } }));
   const pageOpened = ctx.waitForEvent('page');
   const first = await due();
   // Échec : l'état de l'agenda, sinon rien ne dit pourquoi aucun onglet ne s'ouvre.

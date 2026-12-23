@@ -85,7 +85,7 @@ const check = (label, ok) => { console.log(label, !!ok); if (!ok) { console.erro
   // Une réponse qui se termine n'interrompt pas la saisie.
   let open; gate = new Promise((r) => { open = r; });
   await p.fill('#input', 'Que reste-t-il ?'); await p.press('#input', 'Enter');
-  await p.waitForSelector('.msg.live');
+  await p.waitForSelector('.msg.live'); await until(async () => requests.length === 1);
   const note = lastUser();
   check('message suivant : lignes changées, en entier', note.includes('Colonnes : # | Test | iOS | Statut | Remarques') && note.includes('- 2 | Geofencing | > 27 | ☒ | marche pas \\| bg (changé : Statut, Remarques)') && note.includes('- 3 | ') && note.includes('27.1'));
   await cell(3, 4).click(); await p.keyboard.type(' ou NSD');

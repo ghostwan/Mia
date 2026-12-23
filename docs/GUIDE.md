@@ -218,6 +218,9 @@ ligne indique « Terminé » et propose de désépingler. Avec plusieurs épingl
 montre en tête les réponses épinglées de toutes vos conversations (sauf archivées) ; chacune s'ouvre au bon endroit. Les
 épingles sont synchronisées avec les conversations. Régénérer une réponse épinglée la remplace, et retire son épingle.
 
+**Question sans réponse** : une question est enregistrée dès son envoi. Panneau fermé ou coupure avant la réponse : à la
+réouverture, « Relancer » la reprend. Une réponse interrompue garde ce qui était écrit et dit pourquoi.
+
 **Dicter** : le micro de la barre de saisie transcrit ce que vous dites avec le moteur de transcription de Mia
 (local par défaut : le son ne quitte pas l'ordinateur, voir *Transcription locale*). Le texte s'insère au fil
 de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez.
