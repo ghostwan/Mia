@@ -17,10 +17,17 @@
 export const HIGHLIGHTS = [
   {
     version: 'next',
-    tagline: 'La réponse devient votre espace de travail : remplissez, cochez, épinglez, puis Mia reporte au propre.',
+    tagline: 'Un lien, une tâche, une réunion : tout peut devenir une conversation, et la réponse, votre espace de travail.',
     items: [
       {
-        icon: 'table', art: 'draft', tint: '#6d3df5', size: 'hero',
+        icon: 'chat', art: 'talk', tint: '#6d3df5', size: 'hero',
+        title: 'Tout en conversation : Mia change de fonctionnement',
+        text: 'Un clic n’ouvre plus le lien, la tâche ou la réunion : il ouvre une conversation à son sujet. Mia lit le contenu, vous dit ce qu’elle en a compris, et vous avancez ensemble. Chaque élément garde sa conversation ; pour une réunion, c’est la même avant, pendant et après.',
+        setting: { path: 'experimental.convFirst', experimental: true },
+        settings: 'services/exp-conv-first',
+      },
+      {
+        icon: 'table', art: 'draft', tint: '#0f9d76', size: 'half',
         title: 'Remplissez le tableau, Mia le met au propre',
         text: 'Un clic passe un statut à OK ou KO, un autre ouvre une cellule pour y noter ce que vous voulez, comme ça vient. C’est votre brouillon, dans la conversation. Puis « Reporter… » : Mia reformule, traduit et complète la page Confluence ou le ticket, après votre accord. Un nom mal écrit dans une réponse ? Corrigez-le dans le texte : Mia le retient pour vos transcriptions.',
       },
@@ -30,7 +37,7 @@ export const HIGHLIGHTS = [
         text: 'Elle reste en haut du fil pendant que la conversation continue, avec l’avancement de ses cases à cocher. Un clic y mène, un autre vous ramène où vous en étiez.',
       },
       {
-        icon: 'chart', art: 'tokens', tint: '#257de0', size: 'half',
+        icon: 'chart', art: 'tokens', tint: '#257de0',
         title: 'Où partent vos tokens',
         text: 'Par jour, mois ou trimestre : quelle fonction, quel modèle et quelle conversation consomment, avec des pistes concrètes pour réduire. Des nombres seulement, jamais le contenu de vos échanges.',
         settings: 'perso/usage-history',
@@ -46,13 +53,6 @@ export const HIGHLIGHTS = [
         icon: 'rocket', art: 'tabicons', tint: '#e8710a',
         title: 'L’icône que vous décrivez',
         text: '« Une fusée qui décolle » : Mia la dessine et la corrige au besoin, pour une conversation (menu ⋯) ou n’importe quel onglet (clic droit).',
-      },
-      {
-        icon: 'pages', art: 'launch', tint: '#0f9d76',
-        title: 'Vos apps sur l’accueil',
-        text: 'Une application locale gagne son bouton à côté de la to-do et du tableau de bord : un clic la démarre et l’ouvre. Case « Raccourci » sous chaque app.',
-        setting: { path: 'experimental.apps', experimental: true },
-        settings: 'services/exp-apps',
       },
     ],
   },

@@ -152,6 +152,14 @@ main { position: relative; max-width: 1040px; margin: 0 auto; padding: 8px 24px 
 .tr .src { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--tint) 60%, transparent); }
 .tr .dst { font-weight: 600; animation: rise .6s .4s both; }
 .tr .arrow { align-self: center; color: var(--tint); font-size: 18px; display: flex; transform: rotate(90deg); }
+/* Tout en conversation : des éléments à gauche, la conversation qu'ils ouvrent à droite (dessous si étroit). */
+.talk { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; width: 100%; }
+.talk .from { display: flex; flex-direction: column; gap: 8px; }
+.talk .tabchip { white-space: nowrap; }
+.talk .arrow { display: flex; color: var(--tint); font-size: 22px; }
+.talk .mock { width: 190px; animation: rise .6s .5s both; }
+.talk .said { line-height: 1.45; }
+@media (max-width: 640px) { .talk { flex-direction: column; padding-top: 24px; } .talk .arrow { transform: rotate(90deg); } }
 /* Page entière */
 .long { position: relative; width: 150px; height: 160px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); overflow: hidden;
   box-shadow: 0 12px 30px color-mix(in srgb, var(--tint) 20%, transparent); padding: 10px; display: flex; flex-direction: column; gap: 7px; }

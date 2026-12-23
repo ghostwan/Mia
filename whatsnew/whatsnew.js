@@ -28,6 +28,9 @@ const ART = {
     div('tabchip renamed', styled(div('ticon', icon('mia')), '--c:var(--tint)'), span('', 'Projet Lune'))),
   draft: () => div('mock', div('draft', ...[['Login', 'ok', 'nickel'], ['Géofencing', 'ko', 'marche pas en arrière-plan'], ['Timeline', 'todo', '']]
     .flatMap(([name, st, note], i) => [span('', name), styled(span(`st ${st}`, { ok: 'OK', ko: 'KO', todo: '' }[st]), `animation-delay:${0.2 + i * 0.2}s`), span('note', note)])), span('btn', 'Reporter…')),
+  talk: () => div('talk', div('from', ...[['#257de0', 'link', 'Spec paiement'], ['#e8710a', 'todo', 'Relire le contrat'], ['#0f9d76', 'calendar', 'Point projet']]
+    .map(([c, ic, label], i) => styled(div('tabchip', styled(div('ticon', icon(ic)), `--c:${c}`), label), `--c:${c};animation-delay:${0.1 + i * 0.12}s`))),
+  span('arrow'), div('mock', span('said', 'J’ai lu la spec : deux points restent à trancher.'), span('ask', 'Lesquels ?'), div('line'), styled(div('line'), 'width:62%'))),
   pins: () => div('mock', div('tabchip', styled(div('ticon', icon('pushpin')), '--c:var(--tint)'), span('', 'Tests de l’application'), span('pill', '4 sur 13')),
     div('line'), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%')),
   access: () => div('mock', el('strong', { textContent: 'Accéder à boutique.fr ?' }), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%'), span('btn', 'Autoriser')),
@@ -63,7 +66,7 @@ const openSettings = (where) => chrome.tabs.create({ url: chrome.runtime.getURL(
 
 function card(item, settings) {
   const art = div('art', ART[item.art]?.() || icon(item.icon, 'i big'), item.setting?.experimental ? span('badge', 'Expérimental') : null);
-  art.querySelector('.tr .arrow')?.append(icon('next'));
+  art.querySelector('.tr .arrow, .talk .arrow')?.append(icon('next'));
   const row = div('row');
   if (item.setting) {
     const box = el('input', { type: 'checkbox', checked: !!read(settings, item.setting.path) });
