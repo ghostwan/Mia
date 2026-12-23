@@ -6,13 +6,23 @@ const http = require('http');
 
 const REPLY = '## Daily de Joff\n\nVu avec **Joff**, estimations pour OmniPlus Next, voir [Joff](https://doc.test/Joff) lundi\nSuite.\n\n- Un point\n- [ ] Relancer Joff\n\n| Qui | Quoi |\n|---|---|\n| Joff | MR |';
 const requests = [];
+const sorts = []; // appels de tri d'une correction
+let verdict = () => '{"lexique":[1]}'; // ce que le modèle répond au tri (null : erreur)
 let gate = Promise.resolve();
 const server = http.createServer((req, res) => {
   let body = '';
   req.on('data', (d) => { body += d; });
   req.on('end', async () => {
     if (req.url === '/v1/models') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ data: [{ id: 'mock' }] })); }
-    requests.push(JSON.parse(body));
+    const sort = JSON.parse(body);
+    if (String(sort.messages[0].content).includes('a corrigé à la main')) {
+      sorts.push(sort.messages[1].content);
+      const content = await verdict();
+      if (content === null) { res.writeHead(400); return res.end('{}'); }
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      return res.end(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`);
+    }
+    requests.push(sort);
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Noté.' } }] })}\n\n`);
     await gate;
@@ -63,7 +73,7 @@ const server = http.createServer((req, res) => {
   await p.keyboard.press('Enter');
   const FIXED = REPLY.replace('**Joff**', '**Jofre**');
   verify('mot en gras corrigé, lui seul', await becomes(FIXED));
-  verify('lexique appris sans rien demander', await learned('Jofre<Joff'), /Retenu : « Joff » → « Jofre »/.test(await p.textContent('#fix-note')), !(await p.locator('#fix-note button').count()));
+  verify('lexique appris sans rien demander', await learned('Jofre<Joff'), /Retenu pour vos transcriptions : « Joff » → « Jofre »/.test(await p.textContent('#fix-note')), !(await p.locator('#fix-note button').count()));
   verify('380 px : rien ne déborde', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.screenshot({ path: shot('chat-edit-note-380.png') });
 
@@ -127,6 +137,43 @@ const server = http.createServer((req, res) => {
   open(); await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
   await p.keyboard.type('Play'); await p.keyboard.press('Enter');
   verify('édition gardée quand une réponse se termine', await becomes(NOW.replace('OmniPlus', 'OmniPlay')), await learned('OmniPlay<OmniPlus'), (await text()).split('\n')[2]);
+
+  // Tri par le modèle, réunion à l'appui : contresens → précision de la réunion, pas le lexique ; Ctrl+Z la retire.
+  await sw.evaluate(async () => {
+    const { conversations } = await chrome.storage.local.get('conversations');
+    conversations.push({ id: 'b', mode: 'global', title: 'Rétro', pageKeys: [], updatedAt: Date.now() + 1000, contexts: [{ kind: 'meeting', ref: 'mtg-7', title: 'Rétro' }],
+      messages: [{ role: 'user', text: 'Parlons-en' }, { role: 'assistant', text: 'Le bug est sur Android selon Lina.' }] });
+    await chrome.storage.local.set({ conversations, recMeetings: [{ id: 'mtg-7', title: 'Rétro', startedAt: Date.now(), status: 'done', segments: [{ t: 0, speaker: 'Lina', text: 'Sur Android ça marche, le bug est ailleurs.' }] }] });
+  });
+  const notes = () => sw.evaluate(async () => ((await chrome.storage.local.get('recMeetings')).recMeetings[0].notes || []).map((n) => n.text).join());
+  const back = async () => { await p.locator('.msg.assistant p').first().waitFor(); await p.waitForFunction(() => document.querySelector('.msg.assistant p').textContent.includes('Android')); };
+  await p.click('#btn-history'); await p.click('#history-list .conv:not(.conv-pin):has-text("Rétro")'); await back();
+  const lex = await lexicon();
+  verdict = () => '{"lexique":[],"precision":"Le bug est sur iOS, pas sur Android.","reunion":"mtg-7"}';
+  await dbl('Android'); await p.keyboard.type('iOS'); await p.keyboard.press('Enter');
+  verify('contresens : précision de la réunion, lexique intact', await until(async () => (await notes()) === 'Le bug est sur iOS, pas sur Android.'), (await lexicon()) === lex, sorts.at(-1).includes('le bug est ailleurs'));
+  verify('   ancien refus effacé', await p.isHidden('#banner'));
+  await until(async () => /Précision ajoutée à « Rétro »/.test(await p.textContent('#fix-note')));
+  verify('380 px : rien ne déborde', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.screenshot({ path: shot('chat-edit-precision-380.png') });
+  await p.keyboard.press('Control+z'); await back();
+  verify('   Ctrl+Z la retire', await until(async () => (await notes()) === ''));
+  // Modèle en échec : rien de retenu, la correction reste.
+  verdict = () => null;
+  await dbl('Android'); await p.keyboard.type('iOS'); await p.keyboard.press('Enter');
+  verify('modèle en échec : dit, rien de retenu', await until(async () => /pas répondu/.test(await p.textContent('#fix-note'))), (await lexicon()) === lex, (await notes()) === '');
+  await p.keyboard.press('Control+z'); await back();
+  // Ctrl+Z pendant le tri : rien n'est retenu ensuite.
+  let answer; verdict = () => new Promise((r) => { answer = () => r('{"lexique":[1]}'); });
+  await dbl('Android'); await p.keyboard.type('iOS'); await p.keyboard.press('Enter');
+  await until(() => !!answer); await p.keyboard.press('Control+z'); await back(); answer(); await p.waitForTimeout(300);
+  verify('Ctrl+Z pendant le tri : rien de retenu', (await lexicon()) === lex, await p.isHidden('#fix-note'));
+  // Faute évidente : sans appel. Réglage décoché : jamais d'appel.
+  const n = sorts.length;
+  await dbl('selon'); await p.keyboard.type('selon'); await p.keyboard.press('Enter');
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, sortFixes: false } }); });
+  await dbl('Lina'); await p.keyboard.type('Linaya'); await p.keyboard.press('Enter');
+  verify('réglage décoché : d’après la forme, sans appel', await until(async () => (await lexicon()).includes('Linaya<Lina')), sorts.length === n);
   verify('aucune erreur de page', !errors.length, errors.join());
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

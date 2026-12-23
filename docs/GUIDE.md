@@ -204,9 +204,18 @@ forme pour Teams et Outlook (titres, gras, listes, tableaux, liens ; Markdown en
 remplacer. Entrée ou un clic ailleurs garde, Échap annule, `⌘Z` / `Ctrl+Z` annule la dernière correction, même une fois gardée
 (tant que le chat reste ouvert). La mise en forme et les liens ne bougent pas ; le code ne se modifie pas, et les cellules
 de tableau ont leur propre saisie (ci-dessous). La correction est gardée avec la conversation (et synchronisée), reprise par **Copier**, et signalée à Mia avec
-votre message suivant. **Un nom, un sigle ou un terme mal écrit** (« Joff » → « Jofre ») entre en plus dans le *lexique de
-transcription*, sans question (une expression sélectionnée puis réécrite est retenue en entier : « OmniPlus Next » → « Home + Next ») : une ligne au-dessus de la saisie le dit (« Retenu : … »), et `⌘Z` l'en retire aussi. Le lexique
-remplaçant partout, une date, un nombre, un mot courant, un accord, ou une personne connue remplacée par une autre ne changent que le texte.
+votre message suivant.
+
+Mia en tire aussi ce qu'il faut pour ne pas refaire l'erreur, sans question ; une ligne au-dessus de la saisie le dit, et `⌘Z` l'annule avec la
+correction. Un court appel au modèle tranche, avec la phrase et le passage de la transcription :
+- **mal écrit ou mal entendu** (« Joff » → « Jofre ») : ajouté au *lexique de transcription*, donc corrigé dans toutes les transcriptions. Une
+  expression sélectionnée puis réécrite est retenue en entier (« OmniPlus Next » → « Home + Next ») ;
+- **mal compris** (« Android » → « iOS », un autre responsable, une autre date) : **précision** gardée avec la réunion dont parle la conversation, relue
+  à chaque fois. Sans réunion, ou dans une conversation privée, la correction reste dans la réponse ;
+- **reformulé** : la réponse seulement.
+
+Une faute de frappe, un accent ou une casse rétablie n'ont pas besoin du modèle. S'il ne répond pas, rien d'autre n'est retenu. Pour s'en passer : *Réglages →
+Personnalisation → Trier avec le modèle ce que Mia retient de mes corrections* (coché par défaut) ; décoché, Mia se fie à la forme du mot et n'ajoute pas de précision.
 
 **Répondre sur un passage** : sélectionnez du texte dans une réponse de Mia (un compte rendu à relire, par
 exemple) ; **Citer** apparaît. Le passage devient une puce au-dessus de

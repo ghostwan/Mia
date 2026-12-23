@@ -25,7 +25,9 @@ import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from
 import { enableCells, suspendCell, resumeCell, finishCell } from './cells.js';
 import { enableText, changes, readable as lineText, plain, replaceShown, suspendText, resumeText, finishText, textTouched } from './edittext.js';
 import { getDirectory } from '../lib/directory.js';
-import { learnFixes, addToLexicon, removeFromLexicon, applyLexicon } from '../lib/lexicon.js';
+import { readOnlyAsk } from '../lib/routines.js';
+import { sortFix, meetingsOf, addMeetingNote, removeMeetingNote } from '../lib/fixsort.js';
+import { learnFixes, inflected, addToLexicon, removeFromLexicon, applyLexicon } from '../lib/lexicon.js';
 import { renderMarkdown, setTask, setCell, tableAt, tableRow, enableImagePreviews } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
 import { copyText } from '../lib/clipboard.js';
@@ -353,7 +355,8 @@ function enableTables(body, conv, msg) {
 
 // ---------- Texte des réponses, corrigé sur place ----------
 // Même principe : la correction change le texte de la réponse, et Mia l'apprend au message suivant. Un nom ou un terme mal
-// écrit entre en plus dans le lexique de transcription, sans rien demander (learnFixes). ⌘Z / Ctrl+Z annule les deux.
+// écrit entre en plus dans le lexique, un contresens devient une précision de la réunion, sans rien demander (rememberFixes).
+// ⌘Z / Ctrl+Z annule tout.
 const edits = []; // corrections de cette session, à annuler : { conv, msg, at, start, before, after, was, now, tick, memory }
 let typedAt = 0; // dernière frappe dans la saisie : ⌘Z annule ce qui a été fait en dernier
 
@@ -370,10 +373,12 @@ function enableTexts(body, conv, msg) {
       showBanner('Correction non gardée : elle changerait la mise en forme de la réponse. Demandez-la à Mia.');
       return;
     }
+    if ($('banner').textContent.startsWith('Correction non gardée')) showBanner('');
     const tick = { index: conv.messages.indexOf(msg), fix: true, label: fixLabel(before, list) };
     conv.ticks = [...(conv.ticks || []), tick];
     saveText(conv, msg, was, now);
-    edits.push({ conv, msg, at: Date.now(), start, before, after, was, now, tick, memory: rememberFixes(lineText(before), lineText(after), whole).catch((e) => { showBanner(`Correction non retenue : ${e.message || e}`); return null; }) });
+    const stop = new AbortController();
+    edits.push({ stop, conv, msg, at: Date.now(), start, before, after, was, now, tick, memory: rememberFixes({ conv, index: tick.index, before: lineText(before), after: lineText(after), whole, signal: stop.signal }).catch((e) => { showBanner(`Correction non retenue : ${e.message || e}`); return null; }) });
   } });
 }
 
@@ -399,31 +404,64 @@ function fixLabel(before, list) {
   return joined.map(({ old, value }) => (value.trim() ? `« ${clip(old)} » corrigé en « ${clip(value)} »` : `« ${clip(old)} » retiré`)).join(' ; ');
 }
 
-/** Ajoute au lexique ce que la correction apprend ; rend { before, after } (lexique) pour l'annuler, ou null. */
-async function rememberFixes(before, after, whole) {
+/**
+ * Retient ce que la correction apprend : au lexique (mot mal écrit ou mal entendu), en précision de la réunion (contresens), ou
+ * rien (reformulation). Rend { lexicon, note } pour l'annuler, ou null.
+ */
+async function rememberFixes({ conv, index, before, after, whole, signal }) {
+  const settings = await getSettings();
   const names = (await getDirectory()).flatMap((p) => [p.full, p.nick]);
-  const lexicon = (await getSettings()).transcription?.lexicon;
-  const learned = learnFixes(before, after, { lexicon, names, whole });
+  const found = learnFixes(before, after, { lexicon: settings.transcription?.lexicon, names, whole });
+  let learned = found, note = null;
+  if (settings.sortFixes !== false) {
+    learned = found.filter((f) => f.clear);
+    const candidates = found.filter((f) => !f.clear);
+    // Conversation privée (1 to 1) : rien ne part vers la réunion, qui est synchronisée.
+    const meetings = conv.private ? [] : meetingsOf(conv, index, (await chrome.storage.local.get('recMeetings')).recMeetings);
+    const rest = applyLexicon(before, { enabled: true, entries: learned.map((f) => ({ term: f.term, variants: [f.variant] })) });
+    if (candidates.length || (meetings.length && !inflected(rest, after))) {
+      fixNote('Correction gardée, Mia regarde ce qu’il faut en retenir…', 'sparkles', 0);
+      try {
+        const limit = AbortSignal.any([signal, AbortSignal.timeout(60000)]);
+        const sorted = await sortFix({ before, after, candidates, meetings, ask: (system, user) => Promise.race([
+          readOnlyAsk(settings, system, user, { noTools: true, use: 'fix', signal: limit }),
+          new Promise((_, no) => limit.addEventListener('abort', () => no(limit.reason))),
+        ]) });
+        learned = [...learned, ...sorted.learned]; note = sorted.note;
+        if (!signal.aborted && !learned.length && !note) fixNote('Correction gardée dans cette réponse', 'check');
+      } catch (e) {
+        if (signal.aborted) return null;
+        console.warn('Tri de la correction', e);
+        if (!learned.length) fixNote('Correction gardée dans cette réponse seulement : le modèle n’a pas répondu', 'info');
+      }
+    }
+  }
+  if (signal.aborted) return null;
+  const lexicon = (await getSettings()).transcription?.lexicon; // relu : le modèle a pu prendre son temps
   const next = learned.reduce(addToLexicon, lexicon);
   const kept = learned.filter((f) => applyLexicon(f.variant, { ...next, enabled: true }) === f.term); // lexique plein : non retenu
-  if (!kept.length) return null;
-  state.settings = await saveSettings({ transcription: { lexicon: next } });
-  fixNote(`Retenu${next.enabled ? '' : ' (lexique désactivé)'} : ${kept.map((f) => `« ${f.variant} » → « ${f.term} »`).join(', ')}`);
-  return { before: lexicon || { enabled: true, entries: [] }, after: next, kept };
+  if (kept.length) state.settings = await saveSettings({ transcription: { lexicon: next } });
+  const added = note && await addMeetingNote(note.meeting, note.text);
+  const said = [kept.length && `Retenu pour vos transcriptions${next.enabled ? '' : ' (lexique désactivé)'} : ${pairs(kept)}`,
+    added && `Précision ajoutée à « ${added.title} » : ${note.text}`].filter(Boolean);
+  if (!said.length) return null;
+  fixNote(said.join(' · '), kept.length ? 'book' : 'note', added ? 9000 : 5000);
+  return { lexicon: kept.length ? { before: lexicon || { enabled: true, entries: [] }, after: next, kept } : null, note: added && { meeting: note.meeting, at: added.at } };
 }
+const pairs = (list) => list.map((f) => `« ${f.variant} » → « ${f.term} »`).join(', ');
 
 let fixNoteTimer = 0;
-/** Ligne au-dessus de la saisie, quelques secondes : ce que Mia vient de retenir, ou d'oublier. */
-function fixNote(text) {
+/** Ligne au-dessus de la saisie, quelques secondes (`ms` 0 : jusqu'à la suivante) : ce que Mia vient de retenir, ou d'oublier. */
+function fixNote(text, mark = 'book', ms = 5000) {
   clearTimeout(fixNoteTimer);
-  $('fix-note').replaceChildren(icon('book', 'i'), el('span', { textContent: text, title: text }));
+  $('fix-note').replaceChildren(icon(mark, 'i'), el('span', { textContent: text, title: text }));
   $('fix-note').hidden = false;
-  fixNoteTimer = setTimeout(() => { $('fix-note').hidden = true; }, 5000);
+  if (ms) fixNoteTimer = setTimeout(() => { $('fix-note').hidden = true; }, ms);
 }
 
 /** Annule la dernière correction de la conversation affichée : le texte, et ce que Mia en avait retenu. */
 async function undoEdit(edit) {
-  const { conv, msg, start, before, after, was, now, tick, memory } = edit;
+  const { conv, msg, start, before, after, was, now, tick, memory, stop } = edit;
   edits.splice(edits.indexOf(edit), 1);
   finishText(false);
   const current = msg.text;
@@ -432,16 +470,20 @@ async function undoEdit(edit) {
   // Mia n'en savait encore rien : plus rien à signaler. Sinon, elle apprend le retour en arrière.
   if (conv.ticks?.includes(tick)) conv.ticks = conv.ticks.filter((t) => t !== tick);
   else conv.ticks = [...(conv.ticks || []), { index: tick.index, fix: true, label: fixLabel(after, changes(after, before)) }];
+  stop.abort(); // tri encore en cours : rien ne sera retenu
   saveText(conv, msg, current, text);
   if (state.conv === conv) renderConversation({ stay: true });
-  const learned = await memory;
-  if (!learned) return;
+  const made = await memory;
+  if (!made) { $('fix-note').hidden = true; return; }
+  if (made.note) await removeMeetingNote(made.note.meeting, made.note.at);
+  const learned = made.lexicon;
+  if (!learned) { fixNote('Précision retirée de la réunion', 'note'); return; }
   const lexicon = (await getSettings()).transcription?.lexicon;
   const intact = JSON.stringify(lexicon?.entries) === JSON.stringify(learned.after.entries);
   const known = (term) => learned.before.entries.some((e) => e.term.toLowerCase() === term.toLowerCase());
   const entries = intact ? learned.before.entries : learned.kept.reduce((l, f) => removeFromLexicon(l, { ...f, created: !known(f.term) }), lexicon).entries;
   state.settings = await saveSettings({ transcription: { lexicon: { enabled: lexicon?.enabled !== false, entries } } });
-  fixNote(`Oublié : ${learned.kept.map((f) => `« ${f.variant} » → « ${f.term} »`).join(', ')}`);
+  fixNote(`Oublié : ${pairs(learned.kept)}${made.note ? ' · Précision retirée de la réunion' : ''}`);
 }
 
 document.addEventListener('keydown', (e) => {
@@ -506,7 +548,7 @@ function cellsNote(conv, ticks) {
 function ticksNote(conv) {
   finishCell(true); finishText(true);
   const fixes = (conv.ticks || []).filter((t) => t.fix);
-  return [fixes.length && `[Corrections que l'utilisateur a faites lui-même dans tes réponses depuis son dernier message ; ne les commente pas, et reprends cette écriture partout où tu réutilises ce texte, publication comprise]\n${fixes.map((t) => `- ${t.label}`).join('\n')}`,
+  return [fixes.length && `[Corrections que l'utilisateur a faites lui-même dans tes réponses depuis son dernier message ; ne les commente pas, et reprends cette écriture partout où tu réutilises ce texte, publication comprise. Ce qu'il fallait en retenir l'est déjà : n'appelle ni transcript_fix ni meeting_note pour elles]\n${fixes.map((t) => `- ${t.label}`).join('\n')}`,
     tasksNote(conv)].filter(Boolean).join('\n\n');
 }
 function tasksNote(conv) {

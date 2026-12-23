@@ -423,7 +423,7 @@ footer { position: relative; }
 #fix-note { display: flex; align-items: center; gap: 7px; margin: 0 12px 6px; padding: 5px 10px; border-radius: 9px; background: var(--accent-soft); font-size: 12.5px; }
 #fix-note[hidden] { display: none; }
 #fix-note svg.i { width: 15px; height: 15px; flex: none; color: var(--accent); }
-#fix-note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fix-note span { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 
 /* Suggestions : croix de suppression (au survol ou sur la suggestion choisie) et ligne de confirmation. */
 .popup .item .del { display: none; flex: none; border: 0; background: none; color: var(--muted); padding: 2px; border-radius: 6px; cursor: pointer; }

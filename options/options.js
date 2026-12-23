@@ -137,6 +137,7 @@ const CHECKS = [
   ['web-search', 'webSearch'],
   ['bubble', 'selectionBubble'],
   ['quote-bar', 'quoteBar'],
+  ['sort-fixes', 'sortFixes'],
   ['notify-ask', 'notifyAsk'],
   ['reply-time', 'replyTime'],
   ['reply-tokens', 'replyTokens'],
