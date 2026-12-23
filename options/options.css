@@ -123,6 +123,13 @@ h4 { font-size: 13px; margin: 14px 0 2px; }
 .svc:has(> .svc-head input:checked) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 label.check.svc-head { margin: 0; padding: 11px 0; font-weight: 600; flex-wrap: wrap; row-gap: 2px; cursor: pointer; }
 .svc-head .hint { flex-basis: 100%; margin: 2px 0 0 42px; }
+/* Mode de fonctionnement : change ce que fait un clic partout dans Mia, d'où une carte teintée, avant les fonctions. */
+.svc-mode { background: var(--soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.svc-mode:has(> .svc-head input:checked) { border-color: var(--accent); }
+.svc-mode .badge { background: var(--panel); }
+.svc-mode input.switch:not(:checked) { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.svc-mode .svc-body { border-top-color: color-mix(in srgb, var(--accent) 25%, var(--line)); }
+.mode-what { margin: -4px 0 12px 42px; font-size: 13px; }
 .svc-body { border-top: 1px solid var(--line); padding: 2px 0 10px; }
 .svc-body > label:first-child, .svc-body > p:first-child { margin-top: 10px; }
 .sub-opts { margin-left: 26px; }

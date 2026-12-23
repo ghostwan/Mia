@@ -1192,7 +1192,8 @@ app y a son sous-dossier avec un `app.json` :
 
 ### Tout en conversation
 
-Activez **Tout en conversation** (*Expérimental*, décochée ; Réglages → Personnalisation → Chat et barre de saisie) : cliquer sur
+Activez **Tout en conversation** (*Expérimental*, décochée ; Réglages → Fonctions & services → Mode de fonctionnement). Ce n'est
+pas une fonction de plus : **Mia change de fonctionnement**, partout où elle affiche un lien, une tâche ou une réunion. Cliquer sur
 un élément ouvre une conversation nourrie de son contenu, au lieu de l'élément. Mia s'en imprègne selon ce
 qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrases ce qu'elle a compris, puis vous menez la conversation. Toute écriture (page, ticket, message) reste soumise à votre validation.
 
