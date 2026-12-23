@@ -9,6 +9,7 @@
 //
 //   node native/remote/server.mjs [--port 8377] [--dir ~/.mia-remote] [--chrome /chemin/chromium]
 //                                 [--host /chemin/lanceur-de-l-hote] [--copilot /chemin/copilot]
+//                                 [--url https://adresse-vue-du-telephone] [--qr | --no-qr]
 //
 // Accès : le serveur n'écoute que sur 127.0.0.1 (à exposer par la redirection de port du Codespace ou un
 // réseau privé) et exige la clé affichée au démarrage (?k=…, gardée ensuite dans un cookie).
@@ -20,6 +21,8 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { createScreens } from './screen.mjs';
+import { qrTerminal } from './qr.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXT = realpathSync(path.resolve(HERE, '..', '..'));
@@ -89,8 +92,14 @@ function startChrome() {
   const bin = findChrome();
   // Conteneur (Codespace, Docker) ou compte root : le bac à sable de Chromium ne peut pas s'y installer.
   const noSandbox = process.getuid?.() === 0 || process.env.CODESPACES || existsSync('/.dockerenv') || process.env.MIA_REMOTE_NO_SANDBOX;
+  // Les sites (connexion Microsoft…) voient un Chrome ordinaire, pas « HeadlessChrome ».
+  let agent = [];
+  try {
+    const major = /(\d+)\./.exec(execFileSync(bin, ['--version'], { encoding: 'utf8' }))?.[1];
+    if (major) agent = [`--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`];
+  } catch { /* version illisible : agent par défaut */ }
   const args = [
-    '--headless=new', `--user-data-dir=${PROFILE}`, '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', ...agent, `--user-data-dir=${PROFILE}`, '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
     `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch',
     '--window-size=1280,900', ...(noSandbox ? ['--no-sandbox'] : []), 'about:blank',
   ];
@@ -150,6 +159,7 @@ async function restartChrome() {
   await exited;
   for (const w of cdpWaiting.values()) w.reject(new Error('Chromium relancé'));
   cdpWaiting.clear();
+  screens.reset();
   startChrome();
   await cdp('Target.setDiscoverTargets', { discover: true });
 }
@@ -178,6 +188,9 @@ cdpHandlers.push((msg) => {
   }
   return undefined;
 });
+
+// Onglets du Chromium distant montrés sur le téléphone (connexion à Outlook, Teams…).
+const screens = createScreens({ cdp, handlers: cdpHandlers, hidden: (id) => id === bridge.targetId });
 
 /** Valeur JSON → expression JavaScript ; { __miaFn: source } redevient une fonction (chrome.scripting.executeScript). */
 function literal(v) {
@@ -347,16 +360,33 @@ const server = createServer(async (req, res) => {
       url.searchParams.delete('k');
       return send(res, 302, null, { location: (url.pathname === '/' ? '/sidepanel/sidepanel.html' : url.pathname) + url.search, 'set-cookie': `mia_remote=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? '; Secure' : ''}` });
     }
-    if (!sameKey(cookieOf(req))) return send(res, 401, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mia</title><body style="font:16px system-ui;margin:2rem"><h1>Mia à distance</h1><p>Ouvrez l\'adresse complète affichée au démarrage du serveur (elle se termine par <code>?k=…</code>).</p>', { 'content-type': 'text/html; charset=utf-8' });
+    if (!sameKey(cookieOf(req))) return send(res, 401, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mia</title><body style="font:16px system-ui;margin:2rem"><h1>Mia à distance</h1><p>Ouvrez l\'adresse complète affichée au démarrage du serveur (elle se termine par <code>?k=…</code>), ou collez ici la clé (<code>cat ~/.mia-remote/cle</code> sur la machine) :</p><form><input name="k" type="password" autocomplete="off" aria-label="Clé" placeholder="Clé" style="font:inherit;padding:.5rem;width:16rem;max-width:100%"> <button style="font:inherit;padding:.5rem 1rem">Ouvrir</button></form>', { 'content-type': 'text/html; charset=utf-8' });
     // Une autre page web ne peut pas piloter Mia : elle ne peut pas poser cet en-tête (ni lire le cookie).
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       if (req.headers['x-mia-remote'] !== '1') return send(res, 403, 'Requête refusée');
       if (req.method === 'POST' && url.pathname === '/__mia/ops') return await ops(req, res);
+      if (req.method === 'POST' && url.pathname.startsWith('/__mia/screen/')) {
+        let body;
+        try { body = JSON.parse(await readBody(req, 1024 * 1024)); } catch { return send(res, 400, 'Requête illisible'); }
+        try {
+          if (url.pathname === '/__mia/screen/open') return send(res, 200, JSON.stringify({ id: await screens.open(body.url) }), { 'content-type': TYPES.json });
+          if (url.pathname === '/__mia/screen/input') { await screens.input(String(body.id), Array.isArray(body.events) ? body.events : []); return send(res, 200, 'ok'); }
+          if (url.pathname === '/__mia/screen/close') { await screens.input(String(body.id), [{ k: 'close' }]).catch(() => cdp('Target.closeTarget', { targetId: String(body.id) })); return send(res, 200, 'ok'); }
+        } catch (e) { return send(res, 400, e.message.split('\n')[0]); }
+      }
       return send(res, 405, 'Méthode refusée');
     }
     if (url.pathname === '/') return send(res, 302, null, { location: '/sidepanel/sidepanel.html' });
     if (url.pathname === '/__mia/shim.js') return sendText(req, res, TYPES.js, shimSource());
     if (url.pathname === '/__mia/events') return events(req, res, url);
+    if (url.pathname === '/__mia/screen.html') return sendText(req, res, TYPES.html, readFileSync(path.join(HERE, 'screen.html'), 'utf8'), { 'content-security-policy': PAGE_CSP });
+    if (url.pathname === '/__mia/screen.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'screen.js'), 'utf8'));
+    if (url.pathname === '/__mia/screen.css') return sendText(req, res, TYPES.css, readFileSync(path.join(HERE, 'screen.css'), 'utf8'));
+    if (url.pathname === '/__mia/screen/tabs') return send(res, 200, JSON.stringify(await screens.list()), { 'content-type': TYPES.json });
+    if (url.pathname === '/__mia/screen/watch') {
+      const n = (k, d) => Math.max(1, Number(url.searchParams.get(k)) || d);
+      return await screens.watch(req, res, { id: url.searchParams.get('t'), width: Math.min(n('w', 400), 2000), height: Math.min(n('h', 700), 3000), scale: n('s', 1), desktop: url.searchParams.get('d') === '1' });
+    }
     if (url.pathname.startsWith('/_favicon/')) {
       const { head, body } = await bridgeFetch(`chrome-extension://${ID}${url.pathname}${url.search}`);
       return send(res, head?.status || 502, body, { 'content-type': Object.fromEntries(head?.headers || [])['content-type'] || 'image/png', 'cache-control': 'max-age=86400' });
@@ -375,11 +405,18 @@ const bin = startChrome();
 await cdp('Target.setDiscoverTargets', { discover: true });
 await ensureBridge();
 server.listen(PORT, '127.0.0.1', () => {
+  // Adresse vue du téléphone : donnée (--url), sinon celle de la redirection de port du Codespace.
+  const port = server.address().port;
   const cs = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
+  const base = (arg('--url') || process.env.MIA_REMOTE_URL || (cs ? `https://${process.env.CODESPACE_NAME}-${port}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}` : '')).replace(/\/+$/, '');
   log(`Mia à distance prête (Mia ${manifest.version}, ${path.basename(path.dirname(bin))}).`);
   log(`  Hôte natif : ${launcher}`);
-  log(`  Sur cette machine : http://127.0.0.1:${server.address().port}/?k=${TOKEN}`);
-  if (cs) log(`  Depuis le téléphone : https://${process.env.CODESPACE_NAME}-${server.address().port}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}/?k=${TOKEN}`);
-  else log('  Depuis le téléphone : exposez ce port par un réseau privé (redirection de port du Codespace, Tailscale…), puis ajoutez ?k=… à l\'adresse.');
+  log(`  Sur cette machine : http://127.0.0.1:${port}/?k=${TOKEN}`);
+  if (!base) { log('  Depuis le téléphone : exposez ce port par un réseau privé (redirection de port du Codespace, Tailscale…), puis ajoutez ?k=… à l\'adresse. Avec --url https://…, un QR code s\'affiche ici.'); return; }
+  log(`  Depuis le téléphone : ${base}/?k=${TOKEN}`);
+  // QR code de cette adresse, à scanner (terminal seulement : il n'a rien à faire dans un journal).
+  if (process.argv.includes('--qr') || (process.stdout.isTTY && !process.argv.includes('--no-qr'))) {
+    try { console.log(`\n${qrTerminal(`${base}/?k=${TOKEN}`)}\n\n  Scannez ce code avec le téléphone. Il contient la clé : ne le montrez à personne.\n`); } catch (e) { log('  QR code non affiché :', e.message); }
+  }
 });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { chrome.removeAllListeners('exit'); chrome.kill(); process.exit(0); });

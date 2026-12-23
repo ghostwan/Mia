@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content">
+  <title>Onglets distants — Mia</title>
+  <link rel="icon" href="/icons/icon48.png">
+  <link rel="stylesheet" href="/__mia/screen.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="icon" href="/sidepanel/sidepanel.html" title="Revenir à Mia" aria-label="Revenir à Mia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></a>
+    <form id="go" class="address"><input id="url" type="text" inputmode="url" enterkeyhint="go" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Adresse à ouvrir dans le navigateur distant" aria-label="Adresse"></form>
+    <button id="reload" class="icon view-only" title="Recharger la page" aria-label="Recharger"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1L20.5 8.5"/><path d="M20.5 3.5v5h-5"/></svg></button>
+    <button id="desktop" class="icon view-only" title="Vue ordinateur : la page entière, en plus petit" aria-label="Vue ordinateur" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/></svg></button>
+    <button id="tabs" class="icon view-only" title="Onglets ouverts dans le navigateur distant" aria-label="Onglets distants"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="13" height="13" rx="2.5"/><path d="M7.5 7.5v-2a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/></svg></button>
+  </header>
+
+  <main id="home" hidden>
+    <h1>Onglets distants</h1>
+    <p class="lead">Ces pages sont ouvertes dans le navigateur où tourne Mia, pas sur ce téléphone. Connectez-vous-y à Outlook ou à Teams : Mia lit ensuite vos réunions et vos messages par cet onglet.</p>
+    <div class="quick">
+      <button data-open="https://outlook.office.com/mail/">Outlook</button>
+      <button data-open="https://teams.microsoft.com/v2/">Teams</button>
+    </div>
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="muted" hidden>Aucun onglet ouvert pour l'instant.</p>
+  </main>
+
+  <main id="stage" hidden>
+    <img id="view" alt="Page ouverte dans le navigateur distant" draggable="false">
+    <p id="wait" class="muted">Ouverture de la page…</p>
+  </main>
+
+  <footer id="keys" class="bar" hidden>
+    <input id="text" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Touchez ici pour écrire dans la page" aria-label="Texte à écrire dans la page">
+    <button id="mask" class="icon" title="Masquer ce que j'écris (mot de passe)" aria-label="Masquer la saisie" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+    <button id="tab" class="icon" title="Champ suivant" aria-label="Champ suivant"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12h13M12 7l5 5-5 5M20.5 6v12"/></svg></button>
+    <button id="enter" class="icon" title="Valider (Entrée)" aria-label="Entrée"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 5.5v6a3 3 0 0 1-3 3h-12M8.5 10.5l-4 4 4 4"/></svg></button>
+  </footer>
+  <script src="/__mia/screen.js"></script>
+</body>
+</html>

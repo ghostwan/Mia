@@ -257,4 +257,17 @@
   }
   window.chrome = new Proxy({}, { get: (_, prop) => (typeof prop === 'string' ? node([prop]) : undefined), has: () => true });
   document.documentElement.classList.add('mia-remote');
+
+  // ---------- Dans le chat : accès aux onglets du Chromium distant (s'y connecter à Outlook, Teams…) ----------
+  document.addEventListener('DOMContentLoaded', () => {
+    const before = document.getElementById('btn-history');
+    if (!before || !before.closest('.topactions')) return;
+    const b = document.createElement('button');
+    b.id = 'btn-remote'; b.className = 'icon'; b.title = 'Onglets distants : les pages ouvertes dans le navigateur où tourne Mia (pour s’y connecter à Outlook, Teams…)';
+    b.setAttribute('aria-label', 'Onglets distants');
+    b.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="13" height="13" rx="2.5"/><path d="M7.5 7.5v-2a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/></svg>';
+    b.addEventListener('click', () => { location.href = '/__mia/screen.html'; });
+    before.before(b);
+    window.dispatchEvent(new Event('resize')); // l'en-tête replie ses icônes s'il manque de place
+  });
 })();

@@ -1,0 +1,40 @@
+/* Mia à distance — page « Onglets distants » (couleurs du panneau de Mia). */
+:root {
+  --bg: #fbfaff; --panel: #fff; --text: #1c1b22; --muted: #6f6b7d; --line: #e6e2f0; --accent: #6d3df5; --accent-soft: #f1ecfe;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17161c; --panel: #201f27; --text: #ece9f5; --muted: #9c97ad; --line: #34313f; --accent: #a585ff; --accent-soft: #2d2842; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; overscroll-behavior: none; }
+.bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+footer.bar { border-bottom: 0; border-top: 1px solid var(--line); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+.icon { display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+.icon:active, .icon[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+svg.i { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.address { flex: 1; min-width: 0; margin: 0; }
+input { width: 100%; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; }
+input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#text { flex: 1; }
+body:not(.viewing) .view-only { display: none; }
+
+#home { flex: 1; overflow: auto; padding: 20px 16px; }
+h1 { margin: 0 0 6px; font-size: 20px; }
+.lead, .muted { color: var(--muted); margin: 0 0 16px; }
+.quick { display: flex; gap: 8px; margin-bottom: 18px; }
+.quick button, .list button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.quick button { padding: 9px 16px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list li { display: flex; gap: 6px; }
+.list .open { flex: 1; min-width: 0; padding: 10px 14px; text-align: left; }
+.list .open span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list .open small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.list .icon { border: 1px solid var(--line); border-radius: 12px; height: auto; }
+
+#stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--panel); }
+#view { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#wait { position: absolute; inset: 40% 0 auto; text-align: center; }
+#view[src] + #wait { display: none; }

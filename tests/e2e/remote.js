@@ -11,6 +11,8 @@ const path = require('path');
 const site = http.createServer((req, res) => {
   if (req.url === '/lent') { res.writeHead(200, { 'content-type': 'text/plain' }); res.write('un '); setTimeout(() => res.end('deux'), 400); return; }
   if (req.url === '/echo') { let b = ''; req.on('data', (c) => b += c); req.on('end', () => { res.writeHead(201, { 'content-type': 'application/json', 'x-recu': req.headers['x-test'] || '' }); res.end(JSON.stringify({ method: req.method, body: b })); }); return; }
+  // Faux formulaire de connexion, pour l'écran d'un onglet distant.
+  if (req.url === '/login') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<meta name=viewport content="width=device-width"><title>Connexion</title><body style="margin:0;height:2000px"><form onsubmit="event.preventDefault();document.title=\'Bonjour \'+this.q.value"><input name=q style="position:absolute;left:20px;top:80px;width:260px;height:44px"></form><script>document.title = \'Connexion \' + (/Headless/.test(navigator.userAgent) ? \'sans écran\' : \'ordinaire\')</script>'); }
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end('<title>Page distante</title><p>contenu</p>');
 });
 
@@ -123,6 +125,32 @@ function startServer() {
 
     await phone.bringToFront();
     await phone.screenshot({ path: shot('remote-telephone.png') });
+
+    // --- Onglets distants : un onglet du Chromium distant affiché sur le téléphone, pour s'y connecter.
+    await phone.reload();
+    await phone.click('#btn-remote');
+    await phone.waitForSelector('#home:not([hidden])');
+    verify('accueil des onglets distants', await phone.isVisible('[data-open*="outlook"]'), '| clavier masqué', !(await phone.isVisible('#keys')));
+    await phone.fill('#url', `${other}/login`); await phone.press('#url', 'Enter');
+    await phone.waitForFunction(() => document.getElementById('view')?.src.length > 1000, null, { timeout: 20000 });
+    const tabs = async () => (await (await phone.request.get(`${base}/__mia/screen/tabs`)).json()).filter((t) => t.url.endsWith('/login'));
+    same('le site voit un navigateur ordinaire', (await tabs())[0]?.title, 'Connexion ordinaire');
+    const box = await phone.locator('#view').boundingBox();
+    await phone.touchscreen.tap(box.x + 100, box.y + 100); // le champ du formulaire, dans l'image
+    await phone.fill('#text', 'alixe@exemple.fr');
+    await phone.fill('#text', 'alice@exemple.fr'); // correction du clavier : seule la différence part
+    await phone.click('#enter');
+    await phone.waitForFunction(async (u) => (await (await fetch(u)).json()).some((t) => t.title.startsWith('Bonjour')), `${base}/__mia/screen/tabs`, { timeout: 15000 }).catch(() => {});
+    same('toucher et saisie rejoués dans l’onglet distant', (await tabs())[0]?.title, 'Bonjour alice@exemple.fr');
+    await phone.screenshot({ path: shot('remote-onglet.png') });
+    same('adresse non web refusée', (await phone.request.post(`${base}/__mia/screen/open`, { headers: { 'x-mia-remote': '1' }, data: { url: 'file:///etc/passwd' } })).status(), 400);
+    await phone.click('#tabs');
+    await phone.waitForSelector('#list li');
+    await phone.click('#list li .icon');
+    await phone.waitForSelector('#empty:not([hidden])');
+    same('onglet distant fermé', (await tabs()).length, 0);
+    await phone.goto(`${base}/sidepanel/sidepanel.html`);
+    await phone.waitForSelector('#model option', { state: 'attached' });
 
     // --- Mia rechargée (mise à jour) : le pont se rouvre, le téléphone recharge sa page et reprend.
     await phone.evaluate(() => { window.mark = 'avant'; chrome.runtime.reload(); });

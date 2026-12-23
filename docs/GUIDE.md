@@ -1340,16 +1340,22 @@ téléphone ouvre le chat, la to-do et les réglages. Copilot CLI, les connecteu
 git clone https://github.com/ghostwan/Mia && cd Mia
 npx -y playwright install --with-deps chromium   # Chromium (Google Chrome ne charge plus d'extension en ligne de commande)
 npm i -g @github/copilot && copilot              # puis /login, et vos connecteurs MCP
-node native/remote/server.mjs                    # affiche l'adresse à ouvrir, clé comprise
+node native/remote/server.mjs                    # affiche l'adresse à ouvrir et son QR code, clé comprise
 ```
 
-- **Ouvrir** : dans un Codespace, l'adresse « Depuis le téléphone » s'affiche au démarrage (port 8377, à laisser en visibilité
-  « Private » : GitHub demande alors votre compte). Ailleurs, exposez le port par un réseau privé (Tailscale…). L'adresse se termine
-  par `?k=…` : cette clé passe dans un cookie à la première visite, puis l'adresse `/` suffit.
+- **Ouvrir** : dans un Codespace, scannez le QR code affiché au démarrage, ou ouvrez l'adresse « Depuis le téléphone » (port 8377,
+  à laisser en visibilité « Private » : GitHub demande alors votre compte). Ailleurs, exposez le port par un réseau privé
+  (Tailscale…) et donnez son adresse avec `--url https://…` pour avoir le QR code. L'adresse se termine par `?k=…` : cette clé passe
+  dans un cookie à la première visite, puis l'adresse `/` suffit. Sans la clé, la page propose de la coller
+  (`cat ~/.mia-remote/cle`).
 - **Vos données** : ce Chromium est un nouvel ordinateur pour Mia. Réglages → Synchronisation, avec votre dépôt GitHub privé, y
   ramène réglages, skills, to-do et comptes rendus.
 - **Ce qui se passe où** : les liens que vous touchez et les pages de Mia s'ouvrent sur le téléphone ; les pages que Mia ouvre
   pour les lire s'ouvrent dans le Chromium distant, avec ses connexions à lui.
+- **Onglets distants** (icône des deux carrés, en haut du chat) : affiche sur le téléphone un onglet du navigateur distant, pour
+  s'y connecter à Outlook ou à Teams. Touchez la page comme sur un écran tactile ; pour écrire, touchez d'abord le champ dans la
+  page, puis le champ du bas (l'œil masque un mot de passe). Une fois connecté, laissez l'onglet ouvert : Mia y relit votre session
+  ([Microsoft 365 sans configuration](#microsoft-365-outlook-teams-sans-configuration)). « Vue ordinateur » montre la page entière.
 - **Écran verrouillé** : ce qui arrive pendant une coupure est rattrapé au retour. Si le téléphone a fermé la page entre-temps, la
   réponse en cours est perdue, la conversation enregistrée reste.
 - **Sécurité** : qui a l'adresse et la clé pilote Mia, ses connecteurs et ses jetons. Ne rendez jamais le port public. Les
