@@ -42,6 +42,8 @@ aussi par GitHub Copilot). Tapez `@` pour citer un autre onglet, une ancienne co
 
 Un tableau de suivi se remplit dans la conversation (statuts, notes), puis Mia le reporte au propre dans votre page ou votre ticket. Épinglez une réponse (liste à cocher, plan…) pour y revenir d'un clic pendant que la conversation continue.
 
+Des questions à poser à un collègue ? Suivez votre discussion Teams en haut du chat (expérimental, lecture seule) : Mia tient compte de ses réponses et vous dit ce qu'il reste à demander.
+
 Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je travaille sur l'appli Android »).
 
 <br clear="right">

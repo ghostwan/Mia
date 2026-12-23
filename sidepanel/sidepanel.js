@@ -38,6 +38,7 @@ import { pdfToText } from '../lib/pdf.js';
 import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo } from '../lib/todos.js';
 import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, joinUrlOf, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
 import { openBeside } from '../lib/splitview.js';
+import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussTime, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion } from '../lib/teamschat.js';
 import { quickToday } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
@@ -100,7 +101,7 @@ function rememberConv(conv) {
 /** Conversation enregistrée, ouverte dans cette page : l'objet déjà en train de répondre s'il y en a un, jamais une seconde copie. */
 function openConv(saved) {
   const busy = [state.conv, state.globalConv, state.liveConvs.get(saved.id), ...state.tabConvs.values()].find((c) => c?.id === saved.id && (c.live || c.abort));
-  return busy || seenConversation({ ...saved, sent: {} });
+  return busy || follows.get(saved.id)?.conv || seenConversation({ ...saved, sent: {} });
 }
 
 // ---------- Rendu des messages ----------
@@ -236,6 +237,8 @@ function userNode(msg) {
   const node = el('div', { className: 'msg user' });
   if (msg.ctx?.length) node.append(el('div', { className: 'ctx' }, ...msg.ctx.map((c) => el('span', { textContent: c, title: c }))));
   for (const src of msg.images || []) node.append(el('img', { src }));
+  // Réponses d'une discussion Teams suivie : lues par Mia, pas écrites par l'utilisateur.
+  if (msg.teams) { node.classList.add('from-teams'); node.append(el('div', { className: 'teams-tag' }, icon('chat'), el('span', { textContent: `Teams · ${msg.teams}` }))); }
   if (msg.text) node.append(el('div', { className: 'bubble', textContent: msg.text }));
   if (msg.precision) node.classList.add('precision');
   return node;
@@ -678,6 +681,8 @@ function adoptEdits({ oldValue = [], newValue = [] }) {
     const was = old.get(conv?.id);
     const now = was && newValue.find((c) => c.id === conv.id);
     if (!now) continue;
+    // Discussion Teams suivie dans un autre panneau : ce qu'il en a déjà lu.
+    if (!follows.has(conv.id) && JSON.stringify(now.discussion) !== JSON.stringify(was.discussion)) { conv.discussion = now.discussion; if (state.conv === conv) renderDiscuss(); }
     let changed = false;
     let rewritten = false;
     // Échanges ajoutés ailleurs à la suite des nôtres (autre panneau, autre ordinateur) : repris et affichés ici.
@@ -765,6 +770,11 @@ function assistantNode(msg, { streaming = false } = {}) {
       const redo = el('button', { title: 'Régénérer', ariaLabel: 'Régénérer' }, icon('refresh'));
       redo.addEventListener('click', regenerate);
       actions.append(redo);
+      if (discussOn(state.settings) && !msg.error && !state.conv.discussion) {
+        const follow = el('button', { className: 'follow', title: 'Suivre une discussion Teams : Mia tient compte des réponses', ariaLabel: 'Suivre une discussion Teams' }, icon('chat'));
+        follow.addEventListener('click', () => askDiscussion(state.conv));
+        actions.append(follow);
+      }
     }
     if (msg.needsAuth) {
       const open = el('button', { className: 'text' }, icon('settings'), 'Ouvrir les réglages');
@@ -1586,6 +1596,8 @@ function renderConversation({ stay = false } = {}) {
   renderPins();
   renderContext();
   renderDock();
+  renderDiscuss();
+  resumeDiscussion(conv);
   attachMeeting(conv).catch((e) => console.warn('Transcription', e));
   const reading = pinBack || stay || editedConv ? messagesEl.scrollTop : null;
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
@@ -2159,7 +2171,10 @@ async function send(raw, { onQueued, meta } = {}) {
   }
   for (const c of ctx.read || []) conv.sent[c.tabId] = c.url; // pages vraiment envoyées : pas après un arrêt
   const request = skill ? [skillPrompt(skill, state.settings), rest].filter(Boolean).join('\n\n') : rest;
-  const full = [ctx.blocks, ticksNote(conv), report, request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
+  // Messages de la discussion Teams suivie dont Mia n'a pas encore tenu compte.
+  const teams = pendingMessages(conv.discussion);
+  for (const m of teams) m.sent = true;
+  const full = [ctx.blocks, teams.length && discussBlock(conv.discussion.name, teams), ticksNote(conv), report, request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
   const { images } = asked;
   // Tableau blanc Confluence : les auteurs des post-it ne se lisent que sur l'image.
   if (!images.length && tab?.active && boardCapture(state.settings, tab.url)) {
@@ -2169,7 +2184,7 @@ async function send(raw, { onQueued, meta } = {}) {
     ? [{ type: 'text', text: full }, ...images.map((url) => ({ type: 'image_url', image_url: { url } }))]
     : full;
 
-  Object.assign(asked, { api, ctx: [...ctx.labels, ...(report ? ['Tableau à reporter'] : [])] });
+  Object.assign(asked, { api, ctx: [...ctx.labels, ...(teams.length ? [`Teams · ${conv.discussion.name}`] : []), ...(report ? ['Tableau à reporter'] : [])] });
   onQueued?.();
   // Conversation de comptes rendus : elle garde le modèle choisi pour eux dans les réglages.
   if (meta?.crMeeting && !conv.modelProvider && !conv.messages.some((m) => m.role === 'user' && !m.crMeeting)) {
@@ -2319,6 +2334,269 @@ async function compactConversation(conv, skill, focus) {
   await followUpPrecisions(conv, { stopped: !!msg.error });
 }
 
+// ---------- Discussion Teams suivie (expérimental, lib/teamschat.js) ----------
+// Carte en haut du fil : les messages lus dans l'onglet Teams, au fur et à mesure. Une réponse suivie d'un silence fait
+// répondre Mia, sans outils (un message reçu ne doit rien pouvoir déclencher). Le suivi vit avec ce panneau ; la conversation
+// garde `discussion`. Clé de session « miaDiscuss » { id de conversation : { tabId, own } } : de quoi reprendre après un
+// rechargement du panneau, mais pas au redémarrage de Chrome (carte en pause).
+const follows = new Map(); // id de conversation -> { conv, tabId, own, state, error, changedAt, misses, timer, release }
+let discussAsk = null;     // nom en cours de saisie : { conv, value }
+let discussOpen = true;
+const DISCUSS_KEY = 'miaDiscuss';
+const discussTabs = async () => (await chrome.storage.session.get(DISCUSS_KEY))[DISCUSS_KEY] || {};
+async function noteDiscussTab(id, entry) {
+  const all = await discussTabs();
+  if (entry) all[id] = entry; else delete all[id];
+  await chrome.storage.session.set({ [DISCUSS_KEY]: all });
+}
+
+/** Demande avec qui, le nom deviné d'après la conversation. */
+function askDiscussion(conv) {
+  discussAsk = { conv, value: guessName(conv.messages.filter((m) => m.role === 'user' && !m.teams).map((m) => m.text).reverse()) };
+  renderDiscuss();
+  const field = $('discuss').querySelector('input');
+  field?.focus(); field?.select();
+}
+
+/** Commence (ou reprend) le suivi. Renvoie le message d'erreur, ou ''. */
+async function followDiscussion(conv, name, { known } = {}) {
+  const before = follows.get(conv.id);
+  if (before) { stopFollowing(conv.id); await before.freed; }
+  discussAsk = null;
+  const f = { conv, tabId: null, own: false, state: 'opening', error: '', changedAt: Date.now(), readAt: 0, misses: 0, at: Date.now() };
+  // Un seul panneau suit la discussion d'une conversation, sinon Mia répondrait deux fois.
+  const mine = await new Promise((resolve) => {
+    f.freed = navigator.locks.request(`mia-discuss:${conv.id}`, { ifAvailable: true }, (lock) => { resolve(!!lock); return lock ? new Promise((r) => { f.release = r; }) : null; }).catch(() => resolve(false));
+  });
+  if (!mine) return 'Cette discussion est déjà suivie dans une autre fenêtre de Mia.';
+  if (follows.has(conv.id)) { f.release(); return ''; }
+  follows.set(conv.id, f);
+  f.me = (await chrome.storage.local.get('recSettings')).recSettings?.userName || '';
+  await closeOrphans();
+  if (conv.discussion?.name !== name) conv.discussion = newDiscussion(name);
+  if (state.conv === conv) renderConversation({ stay: true });
+  return locate(f, known);
+}
+
+/** Referme un onglet de Mia, sauf si l'utilisateur est dessus : il s'en sert. */
+async function dropDiscussTab(tabId) {
+  if (!(await chrome.tabs.get(tabId).catch(() => null))?.active) await chrome.tabs.remove(tabId).catch(() => {});
+}
+/** Onglets laissés par un panneau fermé en plein suivi. */
+async function closeOrphans() {
+  const { held = [] } = await navigator.locks.query().catch(() => ({}));
+  for (const [id, e] of Object.entries(await discussTabs())) {
+    if (follows.has(id) || held.some((l) => l.name === `mia-discuss:${id}`)) continue;
+    if (e.own) await dropDiscussTab(e.tabId);
+    await noteDiscussTab(id, null);
+  }
+}
+
+/** Trouve la conversation dans Teams, puis lance la lecture. */
+async function locate(f, known = null) {
+  const { conv } = f;
+  f.state = 'opening'; f.error = '';
+  if (state.conv === conv) renderDiscuss();
+  // L'utilisateur navigue dans l'onglet ouvert par Mia : il lui revient, Mia en prend un autre.
+  if (f.own && (await chrome.tabs.get(f.tabId).catch(() => null))?.active) Object.assign(f, { own: false, tabId: null });
+  let r = known && !(await readDiscussion(known.tabId, conv.discussion.name)).gone ? known : null;
+  r ||= await openDiscussion(conv.discussion.name, { ownTab: f.own ? f.tabId : known?.own ? known.tabId : null }).catch((e) => ({ error: e.message || String(e) }));
+  if (follows.get(conv.id) !== f) { if (r.own || r.ownTab != null) dropDiscussTab(r.own ? r.tabId : r.ownTab); return 'Suivi arrêté.'; }
+  if (r.error) {
+    f.state = 'error'; f.error = r.error;
+    if (r.ownTab != null) { Object.assign(f, { tabId: r.ownTab, own: true }); await noteDiscussTab(conv.id, { tabId: f.tabId, own: true }); }
+    if (state.conv === conv) renderDiscuss();
+    return r.error;
+  }
+  // Mia avait son onglet, celui de l'utilisateur suffit désormais.
+  if (f.own && f.tabId !== r.tabId) dropDiscussTab(f.tabId);
+  Object.assign(f, { tabId: r.tabId, own: !!r.own, state: 'live', misses: 0 });
+  if (r.name) conv.discussion.name = r.name;
+  await noteDiscussTab(conv.id, { tabId: f.tabId, own: f.own });
+  await readNow(f);
+  if (state.conv === conv) renderDiscuss();
+  if (!known && conv.messages.length && !conv.abort && !state.deletedConvs.has(conv.id)) await saveConversation(conv).catch((e) => console.warn('Discussion non enregistrée', e));
+  schedule(f);
+  return '';
+}
+
+function schedule(f) {
+  clearTimeout(f.timer);
+  if (follows.get(f.conv.id) === f && f.state === 'live') f.timer = setTimeout(() => tick(f).catch((e) => console.warn('Discussion Teams', e)).finally(() => schedule(f)), DISCUSS_EVERY);
+}
+
+/** Lit l'onglet et range les nouveaux messages. */
+async function readNow(f) {
+  const { conv } = f;
+  const r = await readDiscussion(f.tabId, conv.discussion.name, f.me);
+  if (follows.get(conv.id) !== f) return r;
+  if (r.items?.length) {
+    f.misses = 0; f.readAt = Date.now();
+    if (mergeMessages(conv.discussion, r.items).length) { f.changedAt = Date.now(); f.at = Date.now(); f.error = ''; if (state.conv === conv) renderDiscuss(); }
+  } else f.misses++;
+  return r;
+}
+
+async function tick(f) {
+  const { conv } = f;
+  if (!discussOn(state.settings) || state.deletedConvs.has(conv.id)) return stopFollowing(conv.id);
+  const r = await readNow(f);
+  if (follows.get(conv.id) !== f) return;
+  // Onglet fermé, ou parti sur une autre conversation : Mia la retrouve, au besoin dans un onglet à elle.
+  if (r.gone && f.own) { stopFollowing(conv.id); return; }
+  if (r.gone || f.misses >= 3) { await locate(f); return; }
+  if (Date.now() - f.at > DISCUSS_IDLE) { stopFollowing(conv.id); return; }
+  if (!conv.abort && !conv.live && discussDue(conv.discussion, f.changedAt)) await discussTurn(f);
+}
+
+/** Met en pause : la carte et les messages restent, l'onglet de Mia se referme. */
+function stopFollowing(id) {
+  const f = follows.get(id);
+  if (!f) return;
+  follows.delete(id);
+  clearTimeout(f.timer);
+  f.release?.();
+  if (f.own && f.tabId != null) dropDiscussTab(f.tabId);
+  noteDiscussTab(id, null).catch(() => {});
+  if (state.conv?.id === id) renderDiscuss();
+}
+async function closeDiscussion(conv) {
+  discussAsk = null;
+  stopFollowing(conv.id);
+  delete conv.discussion;
+  if (state.conv === conv) renderConversation({ stay: true });
+  if (conv.messages.length && !conv.abort) await saveConversation(conv);
+}
+/** Panneau rechargé pendant le suivi : il reprend. */
+async function resumeDiscussion(conv) {
+  if (!conv.discussion || !discussOn(state.settings) || follows.has(conv.id) || conv.discussResumed) return;
+  Object.defineProperty(conv, 'discussResumed', { value: true, configurable: true }); // une fois par ouverture ; non enregistré
+  // Le panneau d'avant peut mettre un instant à rendre la main ; un autre, toujours ouvert, la garde.
+  for (let i = 0; i < 4; i++) {
+    const known = (await discussTabs())[conv.id];
+    if (!known || !conv.discussion || follows.has(conv.id)) return;
+    if (!(await followDiscussion(conv, conv.discussion.name, { known })) || follows.has(conv.id)) return;
+    await new Promise((r) => setTimeout(r, 700));
+  }
+}
+
+/** Demandé dans le chat (outil teams_discussion) : ce qui s'est dit aujourd'hui revient au modèle. */
+async function discussFromTool(conv, name) {
+  const error = await followDiscussion(conv, name);
+  if (error) return `Erreur : ${error}`;
+  const list = pendingMessages(conv.discussion);
+  for (const m of list) m.sent = true;
+  return `La discussion avec ${conv.discussion.name} est affichée en haut du chat ; ses prochaines réponses t'arriveront toutes seules. Tu ne peux rien y envoyer : l'utilisateur écrit dans Teams.\n\n${list.length ? discussBlock(conv.discussion.name, list) : "Aucun message aujourd'hui."}`;
+}
+
+/** Les nouvelles réponses entrent dans la conversation et Mia fait le point. */
+async function discussTurn(f) {
+  const { conv } = f;
+  const list = pendingMessages(conv.discussion);
+  if (!list.length || conv.abort || conv.live) return;
+  const { name } = conv.discussion;
+  const started = Date.now();
+  const msg = { role: 'assistant', text: '', steps: [], status: `Lecture des réponses de ${name}…` };
+  conv.live = msg;
+  conv.abort = new AbortController();
+  conv.lastError = null;
+  const { signal } = conv.abort;
+  const ticks = conv.ticks;
+  const asked = { role: 'user', text: discussText(list), teams: name, api: [ticksNote(conv), discussRequest(name, list)].filter(Boolean).join('\n\n') };
+  conv.messages.push(asked);
+  if (state.conv === conv) renderConversation({ stay: !nearEnd() });
+  let release; navigator.locks.request(`mia-conv:${conv.id}`, { ifAvailable: true }, () => new Promise((r) => { release = r; })).catch(() => {});
+  let failed = '';
+  try {
+    await releaseHeld(conv);
+    await orStop(state.providerReady, signal).catch(() => {});
+    const turn = await chatTurn({
+      model: turnModel(conv) || undefined, signal, tools: [], meter: { use: 'discuss', conv: conv.id, ctx: contextTokens(modelMessages(conv)) },
+      messages: [{ role: 'system', content: DISCUSS_SYSTEM }, ...modelMessages(conv).map((m) => ({ role: m.role, content: m.api ?? m.text }))],
+      onDelta: (_, text) => { msg.text = text; msg.status = ''; renderLive(conv); },
+    });
+    msg.text = splitMemories(turn.text).text.trim();
+    addUsage(msg, turn.usage);
+    if (!msg.text) failed = 'le modèle n’a rien répondu';
+  } catch (e) { failed = signal.aborted ? 'arrêté' : e.message || String(e); }
+  release?.();
+  conv.abort = null;
+  conv.live = null;
+  delete msg.status; delete msg.statusSeen; delete msg.statusAt;
+  if (failed) {
+    // Rien n'est perdu : ces messages accompagneront la prochaine question, ou le prochain essai.
+    conv.messages.splice(conv.messages.indexOf(asked), 1);
+    if (ticks) conv.ticks = ticks;
+    f.changedAt = Infinity;
+    f.error = signal.aborted ? '' : `Mia n’a pas pu faire le point : ${failed}`;
+  } else {
+    for (const m of list) m.sent = true;
+    msg.took = Date.now() - started;
+    msg.api = msg.text;
+    conv.messages.push(msg);
+    // CLI Copilot : sa session n'a pas vu cet échange, la suivante repartira de l'historique.
+    acpSessions.delete(conv.id);
+    delete conv.acpSessionId;
+    if (!state.deletedConvs.has(conv.id)) await saveConversation(conv);
+  }
+  if (state.conv === conv) renderConversation({ stay: !nearEnd() });
+  await followUpPrecisions(conv, { stopped: signal.aborted });
+}
+const nearEnd = () => messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 120;
+
+function renderDiscuss() {
+  const box = $('discuss');
+  const conv = state.conv;
+  const d = conv?.discussion;
+  const asking = discussAsk?.conv === conv ? discussAsk : null;
+  box.hidden = !discussOn(state.settings) || !(d || asking);
+  if (box.hidden) { box.replaceChildren(); return; }
+  const button = (label, run, title = '') => { const b = el('button', { className: 'pin-text', textContent: label, title }); b.addEventListener('click', run); return b; };
+  const cross = (title, run) => { const b = el('button', { className: 'icon', title, ariaLabel: title }, icon('x')); b.addEventListener('click', run); return b; };
+  if (asking) {
+    const field = el('input', { type: 'text', value: asking.value, placeholder: 'Nom de la personne ou du groupe', ariaLabel: 'Conversation Teams à suivre' });
+    field.addEventListener('input', () => { asking.value = field.value; });
+    const form = el('form', { className: 'pin-row discuss-ask' }, icon('chat'), field, el('button', { className: 'pin-text', textContent: 'Suivre' }), cross('Annuler', () => { discussAsk = null; renderDiscuss(); }));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = field.value.trim();
+      if (!name) return;
+      const error = await followDiscussion(conv, name);
+      if (error && !follows.has(conv.id)) showBanner(error);
+    });
+    // Redessinée pendant la saisie : le champ et son curseur restent.
+    const had = box.querySelector('.discuss-ask input');
+    if (had && document.activeElement === had) return;
+    box.replaceChildren(form);
+    return;
+  }
+  const f = follows.get(conv.id);
+  const waiting = pendingMessages(d).some((m) => !m.mine);
+  const status = !f ? 'En pause' : f.state === 'opening' ? 'Recherche dans Teams…' : f.state === 'error' ? 'Non lue' : conv.live && waiting ? 'Mia fait le point…' : waiting ? '' : 'En direct'; // le bouton « Faire le point » dit déjà qu'une réponse est là
+  const head = el('button', { className: 'pin-go', ariaExpanded: String(discussOpen), title: `Discussion Teams avec ${d.name}` }, icon('chat'), el('span', { className: 't', textContent: d.name }),
+    ...(status ? [el('small', { className: `pin-state${f?.state === 'live' ? ' done' : ''}`, textContent: status })] : []), icon('next', 'i chev'));
+  head.addEventListener('click', () => { discussOpen = !discussOpen; renderDiscuss(); });
+  const row = el('div', { className: 'pin-row' }, head);
+  if (!f) row.append(button('Reprendre', async () => { const error = await followDiscussion(conv, d.name); if (error && !follows.has(conv.id)) showBanner(error); }));
+  else if (f.state === 'error') row.append(button('Réessayer', () => locate(f)));
+  else if (f.state === 'live') {
+    if (waiting && !conv.abort) row.append(button('Faire le point', () => discussTurn(f), 'Sans attendre la fin de la réponse'));
+    const go = el('button', { className: 'icon', title: 'Écrire dans Teams', ariaLabel: 'Écrire dans Teams' }, icon('external'));
+    go.addEventListener('click', () => showTab(f.tabId));
+    row.append(go);
+  }
+  row.append(cross('Ne plus suivre cette discussion', () => closeDiscussion(conv)));
+  const old = box.querySelector('.discuss-list');
+  const at = old && old.scrollHeight - old.scrollTop - old.clientHeight > 20 ? old.scrollTop : null;
+  const list = el('div', { className: 'discuss-list' }, ...d.messages.slice(-30).map((m, i, all) => {
+    const again = i && all[i - 1].mine === m.mine && all[i - 1].author === m.author;
+    return el('div', { className: `discuss-msg${m.mine ? ' mine' : ''}` },
+      ...(again ? [] : [el('small', { textContent: [m.mine ? 'Vous' : m.author, discussTime(m.t)].filter(Boolean).join(' · ') })]), el('p', { textContent: m.text }));
+  }), ...(!d.messages.length && f?.state === 'live' ? [el('p', { className: 'note', textContent: 'Aucun message aujourd’hui. Écrivez dans Teams, Mia suit la suite.' })] : []));
+  box.replaceChildren(row, ...(f?.error ? [el('p', { className: 'discuss-error', role: 'alert', textContent: f.error })] : []), ...(discussOpen && list.childElementCount ? [list] : []));
+  if (discussOpen) list.scrollTop = at ?? list.scrollHeight;
+}
+
 // ---------- Lecture à voix haute d'une réponse ----------
 // Voix locale de l'ordinateur seulement (jamais une voix en ligne), celle choisie dans les réglages sinon la plus
 // naturelle ; la réponse entière, découpée en phrases. Un second clic (ou une autre lecture) arrête.
@@ -2442,7 +2720,8 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
     // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
-      show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages) });
+      show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
+      discuss: (name) => discussFromTool(conv, name) });
     const selfDir = await selfImproveDir(settings, await devMode);
     const system = await buildSystemPrompt(settings, {
       selfImprove: selfImprovePrompt(selfDir),
@@ -3646,6 +3925,7 @@ async function showConversation(c) {
 
 /** Oublie une conversation supprimée ou archivée dans les objets vivants (onglets, pages, conversation affichée). */
 async function dropConversation(id, { deleted = false } = {}) {
+  stopFollowing(id);
   const live = state.liveConvs.get(id);
   if (deleted) {
     state.deletedConvs.add(id);

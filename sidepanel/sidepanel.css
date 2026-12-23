@@ -536,6 +536,26 @@ footer { position: relative; }
 .conv-pin .conv-ico { color: var(--accent); }
 .conv-sep { padding: 10px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 
+/* Discussion Teams suivie (expérimental) : carte sur le modèle des épingles, ses derniers messages dessous. */
+#discuss .pin-go .t { flex: 0 1 auto; }
+#discuss .pin-go svg.chev { flex: none; }
+.discuss-ask > svg.i { flex: none; width: 15px; height: 15px; margin-left: 8px; color: var(--accent); }
+.discuss-ask input { flex: 1; min-width: 0; height: 28px; margin: 1px 4px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; font-size: 13px; }
+.discuss-ask input:focus { outline: none; border-color: var(--accent); }
+.discuss-list { display: flex; flex-direction: column; gap: 3px; max-height: min(200px, 28vh); overflow-y: auto; padding: 4px 8px 6px; }
+.discuss-msg { max-width: 85%; align-self: flex-start; font-size: 12.5px; line-height: 1.4; }
+.discuss-msg.mine { align-self: flex-end; }
+.discuss-msg small { display: block; margin: 4px 2px 2px; color: var(--muted); font-size: 11px; }
+.discuss-msg.mine small { text-align: right; }
+.discuss-msg p { width: fit-content; max-width: 100%; margin: 0; padding: 5px 9px; border-radius: 9px; background: color-mix(in srgb, var(--muted) 12%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.discuss-msg.mine p { margin-left: auto; background: var(--accent-soft); }
+.discuss-list .note { margin: 2px 0; }
+.discuss-error { margin: 2px 8px 6px; color: var(--danger); font-size: 12px; line-height: 1.4; }
+.msg.user.from-teams { align-items: flex-start; align-self: flex-start; }
+.msg.user.from-teams .bubble { border-radius: 14px 14px 14px 4px; background: color-mix(in srgb, var(--muted) 12%, transparent); color: inherit; font-size: 13px; }
+.teams-tag { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.teams-tag svg.i { width: 13px; height: 13px; }
+
 /* Tableaux à remplir : statut cliquable, cellule ouverte à la saisie au clic, « Reporter… » dessous une fois touchés. */
 .body td[data-col] { cursor: text; }
 .body td[data-col]:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }

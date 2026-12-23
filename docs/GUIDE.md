@@ -1285,6 +1285,28 @@ L'accord pour un site vaut pour ce nom de site exact et pour la conversation en 
 le rappelle et sa croix le retire. Un refus n'arrête pas la réponse : Mia continue avec ce qu'elle a. Exemple : « où en est ma
 commande de chaussures ? ». Ce qui est lu sur le site est envoyé au modèle.
 
+### Suivre une discussion Teams
+
+Réglages → Personnalisation → **Suivre une discussion Teams dans le chat** (*Expérimental*, décochée). Mia vous a préparé ce
+que vous devez demander à un collègue : plus besoin de recopier ses réponses.
+
+- **Commencer** : le bouton bulle sous la dernière réponse de Mia (le nom est deviné d'après votre question, à corriger au
+  besoin), ou « suis ma discussion avec David ».
+- **La carte**, en haut du chat, montre les messages du jour puis les suivants. Vous écrivez dans Teams : le bouton « Écrire dans
+  Teams » y mène. Mia n'envoie rien.
+- **Quand on vous répond**, Mia attend 20 secondes de silence, puis dit ce qui est tranché et ce qu'il reste à demander. « Faire le
+  point » n'attend pas. Si vous écrivez à Mia avant, les réponses accompagnent votre message.
+- **Arrêter** : la croix. Les échanges déjà repris restent dans la conversation.
+
+Mia lit Teams dans un onglet de Chrome, avec votre session : le vôtre s'il affiche déjà cette conversation, sinon un onglet à elle,
+en arrière-plan (groupe « Mia · Discussion »), refermé à la fin. Vous pouvez donc écrire depuis l'application de bureau. Ouvrir la
+conversation peut la marquer comme lue. Elle doit être parmi vos conversations récentes, ou affichée dans un onglet.
+
+Le suivi demande que la page ou le panneau de Mia reste ouvert. Il se met en pause après deux heures sans message et au
+redémarrage de Chrome ; « Reprendre » le relance. Les messages lus sont envoyés au modèle et gardés (et synchronisés) avec la
+conversation. Chaque série de réponses coûte un appel au modèle, compté à part dans « Consommation ». Cet appel se fait sans aucun
+outil de Mia : un message reçu ne peut rien lui faire exécuter.
+
 ### Connecteur MCP du site visité
 
 Activez **Proposer le connecteur MCP du site visité** (mode Copilot CLI) : sur Notion, Jira/Confluence, Outlook
