@@ -1,0 +1,137 @@
+// Mia à distance : le serveur (native/remote/server.mjs) lance Chromium avec Mia, et le panneau s'ouvre
+// dans un autre navigateur, sans extension, en taille téléphone. Ses appels chrome.* passent par le serveur.
+const { chromium, devices } = require('playwright');
+const { EXT, FIX, tmp, shot, verify, same } = require('../lib');
+const { spawn } = require('child_process');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+// Un autre site, sans en-tête CORS : seul le Chrome distant (droits de l'extension) peut le lire.
+const site = http.createServer((req, res) => {
+  if (req.url === '/lent') { res.writeHead(200, { 'content-type': 'text/plain' }); res.write('un '); setTimeout(() => res.end('deux'), 400); return; }
+  if (req.url === '/echo') { let b = ''; req.on('data', (c) => b += c); req.on('end', () => { res.writeHead(201, { 'content-type': 'application/json', 'x-recu': req.headers['x-test'] || '' }); res.end(JSON.stringify({ method: req.method, body: b })); }); return; }
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end('<title>Page distante</title><p>contenu</p>');
+});
+
+/** Lance le serveur sur un port libre ; rend son adresse et sa clé, lues dans ce qu'il affiche. */
+function startServer() {
+  const dir = tmp('remote');
+  const launcher = path.join(tmp('launcher'), 'hote.sh');
+  fs.writeFileSync(launcher, `#!/bin/sh\nexport HOME="${tmp('home')}"\nexec "${process.execPath}" "${EXT}/native/mia-host.mjs" --copilot "${path.join(FIX, 'fake-copilot.mjs')}"\n`, { mode: 0o755 });
+  const child = spawn(process.execPath, [path.join(EXT, 'native/remote/server.mjs'), '--port', '0', '--dir', dir, '--host', launcher], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Le serveur ne démarre pas :\n${out}`)), 40000);
+    const read = (d) => {
+      out += d;
+      const m = /Sur cette machine : (http:\/\/127\.0\.0\.1:\d+)\/\?k=(\S+)/.exec(out);
+      if (m) { clearTimeout(timer); resolve({ child, base: m[1], key: m[2], dir }); }
+    };
+    child.stdout.on('data', read); child.stderr.on('data', read);
+    child.on('exit', (code) => reject(new Error(`Serveur arrêté (code ${code}) :\n${out}`)));
+  });
+}
+
+(async () => {
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  const other = `http://127.0.0.1:${site.address().port}`;
+  const { child, base, key, dir } = await startServer();
+  const browser = await chromium.launch();
+  try {
+    // --- Accès : rien sans la clé, ni les pages, ni les appels.
+    same('sans clé : page refusée', (await fetch(`${base}/sidepanel/sidepanel.html`)).status, 401);
+    same('mauvaise clé refusée', (await fetch(`${base}/?k=nimportequoi`)).status, 401);
+    same('sans clé : appels refusés', (await fetch(`${base}/__mia/ops`, { method: 'POST', body: '{}' })).status, 401);
+    verify('clé gardée dans un fichier privé', (fs.statSync(path.join(dir, 'cle')).mode & 0o077) === 0);
+
+    const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+    const errors = [];
+    const open = async (p) => { const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message)); await page.goto(`${base}${p}`); return page; };
+    const phone = await open(`/?k=${key}`);
+    same('la clé quitte l’adresse', phone.url(), `${base}/sidepanel/sidepanel.html`);
+    same('outillage non servi', (await phone.request.get(`${base}/native/remote/server.mjs`)).status(), 404);
+    same('une autre page web ne pilote pas Mia', (await phone.request.post(`${base}/__mia/ops`, { data: {} })).status(), 403);
+
+    // --- Réglages écrits depuis le téléphone, lus par la vraie Mia.
+    await phone.evaluate(() => chrome.storage.local.set({ settings: { provider: 'copilot-cli' } }));
+    await phone.reload();
+    await phone.waitForSelector('#model option', { state: 'attached' });
+    verify('pleine page sur le téléphone', await phone.evaluate(() => document.body.classList.contains('full')));
+    same('version de Mia', await phone.evaluate(() => chrome.runtime.getManifest().version), JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version);
+
+    // --- Une question : l'agent local (faux Copilot) répond par l'hôte natif du Chrome distant, outil compris.
+    await phone.fill('#input', 'Combien ai-je d’onglets ?'); await phone.press('#input', 'Enter');
+    await phone.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 1, null, { timeout: 30000 });
+    same('réponse de l’agent local', await phone.$eval('.msg.assistant .body', (e) => e.textContent), /^Tour 1\. Outils: \d{2}.*Onglets: \d/);
+    same('étape de l’outil', await phone.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Onglets ouverts']);
+
+    // --- Un second téléphone voit la conversation enregistrée et les changements du premier.
+    const second = await open('/sidepanel/sidepanel.html');
+    await second.waitForSelector('#model option', { state: 'attached' });
+    same('conversation enregistrée dans Mia', await second.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations?.[0]?.messages?.[0]?.text), 'Combien ai-je d’onglets ?');
+    await second.evaluate(() => { window.seen = []; chrome.storage.onChanged.addListener((ch, area) => { if (ch.sonde) window.seen.push([area, ch.sonde.newValue]); }); });
+    await phone.evaluate(() => chrome.storage.local.set({ sonde: 1 }));
+    await second.waitForFunction(() => window.seen.length === 1);
+    same('changement reçu par l’autre téléphone', await second.evaluate(async () => [window.seen, (await chrome.storage.local.get('sonde')).sonde]), [[['local', 1]], 1]);
+
+    // --- Réseau coupé : ce qui s'est passé entre-temps arrive à la reconnexion, sans recharger la page.
+    await second.evaluate(() => { window.mark = 'même page'; });
+    await ctx.setOffline(true);
+    const pendingWrite = second.evaluate(() => chrome.storage.local.set({ horsLigne: 'écrit sans réseau' })); // rejoué au retour du réseau
+    await new Promise((r) => setTimeout(r, 1500));
+    const elsewhere = await browser.newContext(); const third = await elsewhere.newPage();
+    await third.goto(`${base}/?k=${key}`);
+    await third.evaluate(() => chrome.storage.local.set({ sonde: 2 }));
+    await ctx.setOffline(false);
+    await pendingWrite;
+    await second.waitForFunction(() => window.seen.length === 2, null, { timeout: 20000 });
+    same('changement manqué rattrapé', await second.evaluate(async () => [window.seen[1], (await chrome.storage.local.get('sonde')).sonde, window.mark]), [['local', 2], 2, 'même page']);
+    same('écriture faite sans réseau arrivée', await third.evaluate(async () => { for (let i = 0; i < 50; i++) { const v = (await chrome.storage.local.get('horsLigne')).horsLigne; if (v) return v; await new Promise((r) => setTimeout(r, 100)); } return null; }), 'écrit sans réseau');
+    await elsewhere.close();
+
+    // --- Requêtes vers un autre site : faites par le Chrome distant, réponse reçue au fil de l'eau.
+    same('lecture d’un autre site', await phone.evaluate(async (u) => { const r = await fetch(`${u}/echo`, { method: 'POST', headers: { 'x-test': 'oui' }, body: 'bonjour' }); return [r.status, r.ok, r.headers.get('x-recu'), await r.json()]; }, other), [201, true, 'oui', { method: 'POST', body: 'bonjour' }]);
+    const streamed = await phone.evaluate(async (u) => { const r = await fetch(`${u}/lent`); const reader = r.body.getReader(); const dec = new TextDecoder(); const first = dec.decode((await reader.read()).value); let rest = ''; for (;;) { const { done, value } = await reader.read(); if (done) break; rest += dec.decode(value); } return [first, rest]; }, other);
+    same('réponse reçue par morceaux', streamed, ['un ', 'deux']);
+    same('requête interrompue', await phone.evaluate(async (u) => { const c = new AbortController(); const p = fetch(`${u}/lent`, { signal: c.signal }).then((r) => r.text()).catch((e) => e.name); c.abort(); return p; }, other), 'AbortError');
+
+    // --- Onglet ouvert par un outil (pas par un toucher) : il s'ouvre dans le Chrome distant, et Mia le lit.
+    const read = await phone.evaluate(async (u) => {
+      const tab = await chrome.tabs.create({ url: `${u}/page`, active: false });
+      for (let i = 0; i < 100 && (await chrome.tabs.get(tab.id)).status !== 'complete'; i++) await new Promise((r) => setTimeout(r, 50));
+      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: (suffix) => document.title + suffix, args: [' !'] });
+      await chrome.tabs.remove(tab.id);
+      return [tab.id > 0, result];
+    }, other);
+    same('page lue dans le Chrome distant', read, [true, 'Page distante !']);
+    const failed = await phone.evaluate(() => chrome.tabs.get(99999999).then(() => 'trouvé', (e) => e.message));
+    same('erreur de Chrome transmise', failed, /No tab with id/);
+
+    // --- Les autres pages de Mia s'ouvrent sur le téléphone (réglages, to-do).
+    const [options] = await Promise.all([ctx.waitForEvent('page'), phone.evaluate(() => chrome.runtime.openOptionsPage())]);
+    await options.waitForSelector('input[name="provider"], #provider, [data-tab]', { state: 'attached' });
+    same('réglages ouverts sur le téléphone', options.url().replace(/[#?].*/, ''), `${base}/options/options.html`);
+    verify('affichage adapté au téléphone', await options.evaluate(() => document.querySelector('meta[name=viewport]') !== null && document.documentElement.scrollWidth <= window.innerWidth + 1), '| largeur', await options.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]));
+
+    // --- Empreintes vocales : elles restent dans le Chrome distant (ni lues ni écrasées depuis le téléphone).
+    await phone.evaluate(() => chrome.storage.local.set({ voices: { Alice: [1, 2, 3] }, autre: 'gardé' }));
+    same('empreintes vocales non écrites du téléphone', await phone.evaluate(() => chrome.tabs.query({}).then(() => chrome.storage.local.getBytesInUse('voices'))), 0);
+    const fresh = await open('/todo/todo.html');
+    same('ni lues par un téléphone', await fresh.evaluate(() => chrome.storage.local.get(['voices', 'autre'])), { autre: 'gardé' });
+    await fresh.close();
+
+    await phone.bringToFront();
+    await phone.screenshot({ path: shot('remote-telephone.png') });
+
+    // --- Mia rechargée (mise à jour) : le pont se rouvre, le téléphone recharge sa page et reprend.
+    await phone.evaluate(() => { window.mark = 'avant'; chrome.runtime.reload(); });
+    await phone.waitForFunction(() => window.mark === undefined && document.querySelector('#model option'), null, { timeout: 30000 });
+    same('reprise après rechargement de Mia', await phone.evaluate(async () => (await chrome.storage.local.get('autre')).autre), 'gardé');
+    verify('aucune erreur de page', !errors.length, errors);
+  } finally {
+    await browser.close();
+    child.removeAllListeners('exit'); child.kill();
+    site.close();
+  }
+})().catch((e) => { console.error('ECHEC', e); process.exitCode = 1; });

@@ -1,0 +1,385 @@
+#!/usr/bin/env node
+// Mia à distance (expérimental) : Mia tourne dans un Chromium sans écran sur cette machine (Codespace,
+// mini-serveur…), et son panneau s'ouvre dans le navigateur d'un téléphone.
+//
+//   téléphone  <— HTTPS (pages de Mia, flux d'événements) —>  ce serveur  <— protocole de débogage —>  Chromium + Mia
+//
+// Les pages servies sont celles de l'extension, avec shim.js en tête : leurs appels chrome.* sont exécutés
+// par bridge.js dans une page de la vraie extension. Sans dépendance (Node 20 ou plus).
+//
+//   node native/remote/server.mjs [--port 8377] [--dir ~/.mia-remote] [--chrome /chemin/chromium]
+//                                 [--host /chemin/lanceur-de-l-hote] [--copilot /chemin/copilot]
+//
+// Accès : le serveur n'écoute que sur 127.0.0.1 (à exposer par la redirection de port du Codespace ou un
+// réseau privé) et exige la clé affichée au démarrage (?k=…, gardée ensuite dans un cookie).
+import { spawn, execFileSync } from 'node:child_process';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync, createReadStream } from 'node:fs';
+import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const EXT = realpathSync(path.resolve(HERE, '..', '..'));
+const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
+const PORT = Number(arg('--port') || process.env.MIA_REMOTE_PORT || 8377);
+const DIR = path.resolve(arg('--dir') || process.env.MIA_REMOTE_DIR || path.join(homedir(), '.mia-remote'));
+const PROFILE = path.join(DIR, 'profil');
+const manifest = JSON.parse(readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
+// Identifiant de l'extension : dérivé de la « key » du manifeste (comme Chrome), sinon du chemin.
+const ID = [...createHash('sha256').update(manifest.key ? Buffer.from(manifest.key, 'base64') : EXT).digest('hex').slice(0, 32)]
+  .map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+const BRIDGE_URL = `chrome-extension://${ID}/manifest.json`; // ressource brute : une page de l'extension sans script à elle
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+// ---------- Clé d'accès ----------
+mkdirSync(PROFILE, { recursive: true });
+const tokenFile = path.join(DIR, 'cle');
+if (!existsSync(tokenFile)) writeFileSync(tokenFile, randomBytes(24).toString('base64url'), { mode: 0o600 });
+const TOKEN = (process.env.MIA_REMOTE_KEY || readFileSync(tokenFile, 'utf8')).trim();
+const sameKey = (v) => { const a = Buffer.from(String(v || '')); const b = Buffer.from(TOKEN); return a.length === b.length && timingSafeEqual(a, b); };
+
+// ---------- Chromium ----------
+function findChrome() {
+  const asked = arg('--chrome') || process.env.MIA_CHROME;
+  if (asked) return asked;
+  // Chromium installé par Playwright (npx playwright install chromium), puis ceux du système.
+  for (const base of [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(homedir(), '.cache', 'ms-playwright'), '/opt/pw-browsers'].filter(Boolean)) {
+    let dirs = [];
+    try { dirs = readdirSync(base).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse(); } catch { /* absent */ }
+    for (const d of dirs) for (const sub of ['chrome-linux64', 'chrome-linux']) { const p = path.join(base, d, sub, 'chrome'); if (existsSync(p)) return p; }
+  }
+  for (const name of ['chromium', 'chromium-browser', 'google-chrome-for-testing']) {
+    try { return execFileSync('which', [name], { encoding: 'utf8' }).trim(); } catch { /* absent */ }
+  }
+  throw new Error('Chromium introuvable. Installez-le (cd tests && npm install && npx playwright install chromium) ou donnez son chemin avec --chrome. Google Chrome ne charge plus les extensions depuis la ligne de commande : il faut Chromium ou Chrome for Testing.');
+}
+
+/** Déclare l'hôte natif (CLI Copilot, outils de Mia) dans le profil du Chromium distant. */
+function installHost() {
+  let launcher = arg('--host') || process.env.MIA_REMOTE_HOST;
+  if (!launcher) {
+    // Lanceur de l'installateur des outils (sh native/install.sh), sinon un lanceur minimal.
+    const installed = path.join(EXT, 'native', 'mia-host-launcher.sh');
+    if (existsSync(installed)) launcher = installed;
+    else {
+      launcher = path.join(DIR, 'hote.sh');
+      writeFileSync(launcher, `#!/bin/sh\nexec "${process.execPath}" "${path.join(EXT, 'native', 'mia-host.mjs')}" --copilot "${arg('--copilot') || 'copilot'}"\n`);
+      chmodSync(launcher, 0o755);
+    }
+  }
+  const dir = path.join(PROFILE, 'NativeMessagingHosts');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'com.mia.host.json'), JSON.stringify({ name: 'com.mia.host', description: 'Pont entre Mia et les programmes locaux', path: launcher, type: 'stdio', allowed_origins: [`chrome-extension://${ID}/`] }, null, 2));
+  return launcher;
+}
+
+// ---------- Protocole de débogage, par les descripteurs 3 et 4 du navigateur (aucun port ouvert) ----------
+let chrome; let cdpSeq = 0; const cdpWaiting = new Map(); const cdpHandlers = [];
+function cdp(method, params = {}, sessionId) {
+  return new Promise((resolve, reject) => {
+    const id = ++cdpSeq;
+    cdpWaiting.set(id, { resolve, reject, method });
+    chrome.stdio[3].write(`${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`);
+  });
+}
+function startChrome() {
+  const bin = findChrome();
+  // Conteneur (Codespace, Docker) ou compte root : le bac à sable de Chromium ne peut pas s'y installer.
+  const noSandbox = process.getuid?.() === 0 || process.env.CODESPACES || existsSync('/.dockerenv') || process.env.MIA_REMOTE_NO_SANDBOX;
+  const args = [
+    '--headless=new', `--user-data-dir=${PROFILE}`, '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
+    `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch',
+    '--window-size=1280,900', ...(noSandbox ? ['--no-sandbox'] : []), 'about:blank',
+  ];
+  chrome = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  let errors = '';
+  chrome.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
+  chrome.on('exit', (code) => { console.error(`Chromium s'est arrêté (code ${code}).\n${errors}`); process.exit(1); });
+  let buf = Buffer.alloc(0);
+  chrome.stdio[4].on('data', (d) => {
+    buf = Buffer.concat([buf, d]);
+    for (let i; (i = buf.indexOf(0)) >= 0;) {
+      const msg = JSON.parse(buf.subarray(0, i).toString('utf8'));
+      buf = buf.subarray(i + 1);
+      if (msg.id) {
+        const w = cdpWaiting.get(msg.id);
+        cdpWaiting.delete(msg.id);
+        if (msg.error) w?.reject(new Error(`${w.method} : ${msg.error.message}`)); else w?.resolve(msg.result);
+      } else for (const h of cdpHandlers) h(msg);
+    }
+  });
+  return bin;
+}
+
+// ---------- Pont : la page de l'extension qui exécute les appels ----------
+const bridge = { session: null, targetId: null, tabId: null, ready: null };
+const bridgeSource = readFileSync(path.join(HERE, 'bridge.js'), 'utf8');
+async function evaluate(expression) {
+  const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, bridge.session);
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result?.value;
+}
+async function openBridge() {
+  const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
+  await cdp('Runtime.enable', {}, sessionId);
+  await cdp('Runtime.addBinding', { name: '__miaEmit' }, sessionId);
+  Object.assign(bridge, { session: sessionId, targetId });
+  // L'extension met un instant à se charger (au démarrage, après son rechargement) : on y retourne jusqu'à
+  // ce que la page ait chrome.*.
+  const ready = `location.href === ${JSON.stringify(BRIDGE_URL)} && document.readyState === "complete" && typeof chrome?.storage?.local === "object"`;
+  for (let i = 0; ; i++) {
+    await cdp('Page.navigate', { url: BRIDGE_URL }, sessionId).catch(() => {});
+    let ok = false;
+    for (let j = 0; j < 10 && !ok; j++) { await new Promise((r) => setTimeout(r, 100)); ok = await evaluate(ready).catch(() => false); }
+    if (ok) break;
+    if (i > 25) throw new Error('Mia ne s\'est pas chargée dans Chromium (extension refusée ?). Utilisez Chromium ou Chrome for Testing, pas Google Chrome.');
+  }
+  await evaluate(bridgeSource);
+  bridge.tabId = await evaluate('chrome.tabs.getCurrent().then((t) => t?.id ?? null)');
+}
+/** Relance Chromium : une extension chargée en ligne de commande ne revient pas après chrome.runtime.reload(). */
+async function restartChrome() {
+  const old = chrome;
+  old.removeAllListeners('exit');
+  const exited = new Promise((r) => { old.once('exit', r); });
+  old.kill();
+  await exited;
+  for (const w of cdpWaiting.values()) w.reject(new Error('Chromium relancé'));
+  cdpWaiting.clear();
+  startChrome();
+  await cdp('Target.setDiscoverTargets', { discover: true });
+}
+/**
+ * Ouvre le pont. `reset` : il a disparu (Mia rechargée pour une mise à jour, page fermée) ; Chromium est
+ * relancé avec les fichiers à jour et les téléphones rechargent leur page, qui repart de l'état enregistré.
+ */
+function ensureBridge(reset) {
+  if (reset) {
+    for (const c of clients.values()) dropClient(c, true);
+    bridge.ready = restartChrome().then(openBridge);
+  }
+  bridge.ready ||= openBridge();
+  bridge.ready.catch(() => { bridge.ready = null; });
+  return bridge.ready;
+}
+cdpHandlers.push((msg) => {
+  if (msg.method === 'Runtime.bindingCalled' && msg.sessionId === bridge.session && msg.params.name === '__miaEmit') return fromBridge(msg.params.payload);
+  const gone = (msg.method === 'Target.targetDestroyed' && msg.params.targetId === bridge.targetId)
+    || (msg.method === 'Target.detachedFromTarget' && msg.params.sessionId === bridge.session)
+    || (msg.method === 'Inspector.targetCrashed' && msg.sessionId === bridge.session);
+  if (gone && bridge.session) {
+    Object.assign(bridge, { session: null, targetId: null }); // un seul rappel pour les deux signaux de fermeture
+    log('Pont fermé (Mia rechargée ?) : Chromium est relancé.');
+    setTimeout(() => ensureBridge(true).catch((e) => log('Pont :', e.message)), 500);
+  }
+  return undefined;
+});
+
+/** Valeur JSON → expression JavaScript ; { __miaFn: source } redevient une fonction (chrome.scripting.executeScript). */
+function literal(v) {
+  if (Array.isArray(v)) return `[${v.map(literal).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const keys = Object.keys(v);
+    if (keys.length === 1 && typeof v.__miaFn === 'string') {
+      const src = v.__miaFn.trim();
+      // Méthode abrégée (« func() {…} ») : pas une expression telle quelle.
+      if (/^(async\s+)?(function\b|\(|[\w$]+\s*=>)/.test(src)) return `(${src})`;
+      return /^async\s/.test(src) ? `(async function ${src.replace(/^async\s+/, '')})` : `(function ${src})`;
+    }
+    return `{${keys.map((k) => `[${JSON.stringify(k)}]:${literal(v[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'undefined';
+}
+
+// ---------- Téléphones connectés ----------
+const clients = new Map(); // identifiant → { id, seq, buffer, bytes, res, lastBatch, seen }
+const BUFFER_MAX = 64 * 1024 * 1024; // événements gardés pour un téléphone en veille
+const GONE_AFTER = 60 * 60 * 1000; // téléphone sans nouvelle : libéré
+const internal = new Map(); // demandes du serveur lui-même au pont (icônes de sites)
+let internalId = 0;
+
+function fromBridge(payload) {
+  let m;
+  try { m = JSON.parse(payload); } catch { return; }
+  if (m.c === '@serveur') { internal.get(m.id)?.(m); return; }
+  if (m.c) { const c = clients.get(m.c); if (c) deliver(c, payload); return; }
+  for (const c of clients.values()) deliver(c, payload);
+}
+function deliver(c, data) {
+  const id = ++c.seq;
+  c.buffer.push({ id, data });
+  c.bytes += data.length;
+  if (c.bytes > BUFFER_MAX) { dropClient(c, true); return; }
+  c.res?.write(`id: ${id}\ndata: ${data}\n\n`);
+}
+function dropClient(c, reset) {
+  clients.delete(c.id);
+  if (reset) c.res?.write('event: reset\ndata: {}\n\n');
+  c.res?.end();
+  evaluate(`globalThis.__miaBridge?.drop(${JSON.stringify(c.id)})`).catch(() => {});
+}
+function newClient(id) {
+  const c = { id, seq: 0, buffer: [], bytes: 0, res: null, lastBatch: 0, seen: Date.now() };
+  clients.set(id, c);
+  log(`Téléphone ${id.slice(0, 8)} connecté.`);
+  return c;
+}
+const ack = (c, a) => { while (c.buffer.length && c.buffer[0].id <= a) c.bytes -= c.buffer.shift().data.length; };
+setInterval(() => {
+  for (const c of clients.values()) {
+    if (c.res) c.res.write(': .\n\n'); // garde la connexion ouverte à travers les relais
+    else if (Date.now() - c.seen > GONE_AFTER) { log(`Téléphone ${c.id.slice(0, 8)} parti.`); dropClient(c); }
+  }
+}, 20000).unref();
+
+/** Icône d'un site ou ressource interne de l'extension, lue par le pont. */
+function bridgeFetch(url) {
+  return new Promise((resolve, reject) => {
+    const id = ++internalId; const chunks = []; let head;
+    const timer = setTimeout(() => { internal.delete(id); reject(new Error('délai dépassé')); }, 15000);
+    internal.set(id, (m) => {
+      if (m.ev === 'head') head = m;
+      else if (m.ev === 'chunk') chunks.push(Buffer.from(m.b, 'base64'));
+      else { clearTimeout(timer); internal.delete(id); if (m.ev === 'end') resolve({ head, body: Buffer.concat(chunks) }); else reject(new Error(m.e)); }
+    });
+    evaluate(`__miaBridge.ops("@serveur", ${literal([{ k: 'fetch', id, url }])})`).catch(reject);
+  });
+}
+
+// ---------- Serveur HTTP ----------
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', md: 'text/markdown; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', ico: 'image/x-icon', woff2: 'font/woff2', wav: 'audio/wav', mp3: 'audio/mpeg', wasm: 'application/wasm', txt: 'text/plain; charset=utf-8' };
+const HIDDEN = /^(tests|native|release|node_modules|dist)(\/|$)|(^|\/)\./; // rien de l'outillage ni des fichiers cachés
+const SANDBOXED = new Set(manifest.sandbox?.pages || []);
+const PAGE_CSP = "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'";
+const shimSource = () => `window.__MIA_REMOTE=${JSON.stringify({ id: ID, tabId: bridge.tabId, manifest }).replace(/</g, '\\u003c')};\n${readFileSync(path.join(HERE, 'shim.js'), 'utf8')}`;
+
+function send(res, code, body, headers = {}) {
+  res.writeHead(code, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
+  res.end(body);
+}
+function sendText(req, res, type, text, headers = {}) {
+  const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '') && text.length > 1024;
+  send(res, 200, gzip ? gzipSync(text) : text, { 'content-type': type, 'cache-control': 'no-cache', ...(gzip ? { 'content-encoding': 'gzip' } : {}), ...headers });
+}
+function readBody(req, max = 100 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on('data', (d) => { size += d.length; if (size > max) { reject(new Error('trop gros')); req.destroy(); } else chunks.push(d); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+const cookieOf = (req) => /(?:^|;\s*)mia_remote=([^;]+)/.exec(req.headers.cookie || '')?.[1];
+
+async function serveFile(req, res, rel) {
+  if (!rel || HIDDEN.test(rel)) return send(res, 404, 'Introuvable');
+  let file;
+  try { file = realpathSync(path.join(EXT, rel)); } catch { return send(res, 404, 'Introuvable'); }
+  if (!file.startsWith(EXT + path.sep) || !statSync(file).isFile()) return send(res, 404, 'Introuvable');
+  const type = TYPES[path.extname(file).slice(1).toLowerCase()] || 'application/octet-stream';
+  const stat = statSync(file);
+  const stamp = `"${stat.size}-${Math.round(stat.mtimeMs)}"`;
+  if (req.headers['if-none-match'] === stamp) return send(res, 304, null, { etag: stamp, 'cache-control': 'no-cache' });
+  if (type.startsWith('text/html')) {
+    let html = readFileSync(file, 'utf8');
+    if (SANDBOXED.has(rel)) return sendText(req, res, type, html, { etag: stamp, 'content-security-policy': manifest.content_security_policy?.sandbox || 'sandbox allow-scripts' });
+    // Pages prévues pour un onglet d'ordinateur : sans cette balise, le téléphone les affiche en miniature.
+    const tag = `${/<meta[^>]+name=["']viewport/i.test(html) ? '' : '<meta name="viewport" content="width=device-width, initial-scale=1">\n  '}<script src="/__mia/shim.js"></script>`;
+    html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => `${h}\n  ${tag}`) : tag + html;
+    return sendText(req, res, type, html, { 'content-security-policy': PAGE_CSP });
+  }
+  if (/^text\/|json|svg/.test(type)) return sendText(req, res, type, readFileSync(file, 'utf8'), { etag: stamp });
+  res.writeHead(200, { 'content-type': type, 'content-length': stat.size, etag: stamp, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+  return createReadStream(file).pipe(res);
+}
+
+function events(req, res, url) {
+  const id = url.searchParams.get('c');
+  if (!/^[\w-]{8,80}$/.test(id || '')) return send(res, 400, 'Identifiant manquant');
+  const last = Number(req.headers['last-event-id'] || 0);
+  let c = clients.get(id);
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no', connection: 'keep-alive' });
+  res.write('retry: 1000\n\n');
+  // Reprise impossible (serveur redémarré, événements déjà libérés) : le téléphone recharge la page.
+  if ((!c && last) || (c && last && c.buffer.length && c.buffer[0].id > last + 1) || (c && last > c.seq)) { res.write('event: reset\ndata: {}\n\n'); return res.end(); }
+  c ||= newClient(id);
+  c.res?.end();
+  c.res = res;
+  c.seen = Date.now();
+  ack(c, last);
+  for (const e of c.buffer) res.write(`id: ${e.id}\ndata: ${e.data}\n\n`);
+  req.on('close', () => { if (c.res === res) { c.res = null; c.seen = Date.now(); } });
+  return undefined;
+}
+
+async function ops(req, res) {
+  let batch;
+  try { batch = JSON.parse(await readBody(req)); } catch { return send(res, 400, 'Requête illisible'); }
+  // Le premier lot d'une page peut devancer l'ouverture de son flux d'événements.
+  const c = clients.get(batch.c) || (batch.n === 1 && /^[\w-]{8,80}$/.test(batch.c || '') ? newClient(batch.c) : null);
+  if (!c) return send(res, 410, 'Téléphone inconnu');
+  c.seen = Date.now();
+  ack(c, Number(batch.a) || 0);
+  if (batch.n && batch.n > c.lastBatch && Array.isArray(batch.ops) && batch.ops.length) { // un lot rejoué n'est pas réexécuté
+    c.lastBatch = batch.n;
+    try {
+      await ensureBridge();
+      await evaluate(`__miaBridge.ops(${JSON.stringify(c.id)}, ${literal(batch.ops)})`);
+    } catch (e) {
+      log('Appel refusé par le pont :', e.message.split('\n')[0]);
+      return send(res, 500, 'Pont indisponible');
+    }
+  }
+  return send(res, 200, 'ok');
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://mia');
+    const secure = req.headers['x-forwarded-proto'] === 'https';
+    // Première visite avec la clé : elle passe dans un cookie et quitte l'adresse.
+    if (url.searchParams.has('k')) {
+      if (!sameKey(url.searchParams.get('k'))) return send(res, 401, 'Clé refusée.', { 'content-type': 'text/plain; charset=utf-8' });
+      url.searchParams.delete('k');
+      return send(res, 302, null, { location: (url.pathname === '/' ? '/sidepanel/sidepanel.html' : url.pathname) + url.search, 'set-cookie': `mia_remote=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? '; Secure' : ''}` });
+    }
+    if (!sameKey(cookieOf(req))) return send(res, 401, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Mia</title><body style="font:16px system-ui;margin:2rem"><h1>Mia à distance</h1><p>Ouvrez l\'adresse complète affichée au démarrage du serveur (elle se termine par <code>?k=…</code>).</p>', { 'content-type': 'text/html; charset=utf-8' });
+    // Une autre page web ne peut pas piloter Mia : elle ne peut pas poser cet en-tête (ni lire le cookie).
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      if (req.headers['x-mia-remote'] !== '1') return send(res, 403, 'Requête refusée');
+      if (req.method === 'POST' && url.pathname === '/__mia/ops') return await ops(req, res);
+      return send(res, 405, 'Méthode refusée');
+    }
+    if (url.pathname === '/') return send(res, 302, null, { location: '/sidepanel/sidepanel.html' });
+    if (url.pathname === '/__mia/shim.js') return sendText(req, res, TYPES.js, shimSource());
+    if (url.pathname === '/__mia/events') return events(req, res, url);
+    if (url.pathname.startsWith('/_favicon/')) {
+      const { head, body } = await bridgeFetch(`chrome-extension://${ID}${url.pathname}${url.search}`);
+      return send(res, head?.status || 502, body, { 'content-type': Object.fromEntries(head?.headers || [])['content-type'] || 'image/png', 'cache-control': 'max-age=86400' });
+    }
+    return await serveFile(req, res, decodeURIComponent(url.pathname).replace(/^\/+/, ''));
+  } catch (e) {
+    log('Erreur :', e.message);
+    if (!res.headersSent) send(res, 500, 'Erreur du serveur'); else res.end();
+    return undefined;
+  }
+});
+
+// ---------- Démarrage ----------
+const launcher = installHost();
+const bin = startChrome();
+await cdp('Target.setDiscoverTargets', { discover: true });
+await ensureBridge();
+server.listen(PORT, '127.0.0.1', () => {
+  const cs = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
+  log(`Mia à distance prête (Mia ${manifest.version}, ${path.basename(path.dirname(bin))}).`);
+  log(`  Hôte natif : ${launcher}`);
+  log(`  Sur cette machine : http://127.0.0.1:${server.address().port}/?k=${TOKEN}`);
+  if (cs) log(`  Depuis le téléphone : https://${process.env.CODESPACE_NAME}-${server.address().port}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}/?k=${TOKEN}`);
+  else log('  Depuis le téléphone : exposez ce port par un réseau privé (redirection de port du Codespace, Tailscale…), puis ajoutez ?k=… à l\'adresse.');
+});
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { chrome.removeAllListeners('exit'); chrome.kill(); process.exit(0); });

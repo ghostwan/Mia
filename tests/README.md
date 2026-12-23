@@ -56,6 +56,7 @@ Derrière un proxy HTTPS (variable `HTTPS_PROXY`), Chromium y envoie aussi les d
 | Tests | Prérequis |
 | --- | --- |
 | Moteur de transcription réel (`hasPython()`) | Moteur de transcription local : `sh native/install.sh <id> --transcription` (l'id est affiché par `node -e "console.log(require('./lib').ID)"` depuis `tests/`), ou `MIA_PYTHON=/chemin/vers/python`. Ignorés sinon. |
+| `remote` | Lance `native/remote/server.mjs`, qui démarre son propre Chromium (celui de Playwright) sur un port libre. |
 | `copilot-cli` | La partie « vraie CLI » utilise `copilot` dans le PATH, ou `MIA_COPILOT_CLI`. |
 | `m365-session*` | Ils détournent `teams.cloud.microsoft` et `outlook.office.com` vers un faux serveur local (`--host-resolver-rules`) et utilisent `openssl` pour un certificat de test. Ils ne passent pas dans un environnement dont le proxy redirige ces domaines vers le vrai Microsoft (cas du bac à sable cloud où ils ont été écrits). |
 

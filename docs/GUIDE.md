@@ -1328,6 +1328,37 @@ habituelles par site (« Paris : PAR-Room-3. ; Lille : LIL-Room- ») : le début
 La recherche n'enregistre ni n'envoie rien. Une salle introuvable vient souvent de son nom : Mia montre alors ce qu'Outlook propose.
 Titres, horaires et lieux des réunions trouvées sont envoyés au modèle.
 
+### Mia sur le téléphone (Mia à distance)
+
+*Expérimental, à l'essai.* Mia ne s'installe pas sur un téléphone, mais elle peut tourner ailleurs et s'afficher dessus : un petit
+serveur lance un Chromium sans écran avec Mia sur une machine Linux (un Codespace GitHub, un mini-serveur), et le navigateur du
+téléphone ouvre le chat, la to-do et les réglages. Copilot CLI, les connecteurs MCP et les skills tournent sur cette machine.
+
+À faire une fois sur la machine (Node 20 ou plus) :
+
+```sh
+git clone https://github.com/ghostwan/Mia && cd Mia
+npx -y playwright install --with-deps chromium   # Chromium (Google Chrome ne charge plus d'extension en ligne de commande)
+npm i -g @github/copilot && copilot              # puis /login, et vos connecteurs MCP
+node native/remote/server.mjs                    # affiche l'adresse à ouvrir, clé comprise
+```
+
+- **Ouvrir** : dans un Codespace, l'adresse « Depuis le téléphone » s'affiche au démarrage (port 8377, à laisser en visibilité
+  « Private » : GitHub demande alors votre compte). Ailleurs, exposez le port par un réseau privé (Tailscale…). L'adresse se termine
+  par `?k=…` : cette clé passe dans un cookie à la première visite, puis l'adresse `/` suffit.
+- **Vos données** : ce Chromium est un nouvel ordinateur pour Mia. Réglages → Synchronisation, avec votre dépôt GitHub privé, y
+  ramène réglages, skills, to-do et comptes rendus.
+- **Ce qui se passe où** : les liens que vous touchez et les pages de Mia s'ouvrent sur le téléphone ; les pages que Mia ouvre
+  pour les lire s'ouvrent dans le Chromium distant, avec ses connexions à lui.
+- **Écran verrouillé** : ce qui arrive pendant une coupure est rattrapé au retour. Si le téléphone a fermé la page entre-temps, la
+  réponse en cours est perdue, la conversation enregistrée reste.
+- **Sécurité** : qui a l'adresse et la clé pilote Mia, ses connecteurs et ses jetons. Ne rendez jamais le port public. Les
+  réglages, jetons compris, transitent jusqu'au navigateur du téléphone ; les empreintes vocales, jamais.
+- **Usage professionnel** : la machine reçoit vos accès d'entreprise. Utilisez une machine de l'entreprise (un Codespace de son
+  organisation) et faites valider l'usage par votre sécurité.
+
+Pas à distance pour l'instant : « Cette page » (le chat s'ouvre en mode Global), l'enregistrement des réunions. Dictée non essayée.
+
 ### Connecteur MCP du site visité
 
 Activez **Proposer le connecteur MCP du site visité** (mode Copilot CLI) : sur Notion, Jira/Confluence, Outlook
