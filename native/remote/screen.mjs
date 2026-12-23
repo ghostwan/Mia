@@ -74,6 +74,9 @@ export function createScreens({ cdp, handlers, hidden }) {
     v.desktop = desktop; v.scale = scale;
     const { w, h } = await resize(v, width, height);
     await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 }, v.session);
+    // Sans le focus de sa fenêtre, une page ignore les touches (Entrée, retour arrière) : or une seule fenêtre
+    // du navigateur l'a à la fois, et Mia en ouvre d'autres. L'onglet affiché se comporte comme s'il l'avait.
+    await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }, v.session).catch(() => {});
     await cdp('Page.bringToFront', {}, v.session).catch(() => {});
     const { result } = await cdp('Runtime.evaluate', { expression: 'location.href' }, v.session);
     say(v, 'page', { url: result?.value, width: w, height: h });
@@ -99,6 +102,7 @@ export function createScreens({ cdp, handlers, hidden }) {
       const s = v.session;
       cdp('Page.stopScreencast', {}, s).catch(() => {});
       cdp('Emulation.setTouchEmulationEnabled', { enabled: false }, s).catch(() => {});
+      cdp('Emulation.setFocusEmulationEnabled', { enabled: false }, s).catch(() => {});
       cdp('Emulation.clearDeviceMetricsOverride', {}, s).then(() => cdp('Target.detachFromTarget', { sessionId: s })).catch(() => {});
     }
   }

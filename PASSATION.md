@@ -94,9 +94,7 @@ se lit dans le code (`grep` du nom cité).
   des connecteurs MCP sur une machine sans écran ; Work IQ depuis un appareil non géré ; Chrome et Firefox sur un vrai téléphone
   (clavier, ouverture des liens, page fermée en arrière-plan) ; connexion Microsoft dans un onglet distant (refus pour appareil
   non géré, double authentification, en-têtes « sec-ch-ua » qui disent encore HeadlessChrome) puis lecture de la session Outlook
-  ou Teams par Mia ; fluidité de l'image d'un onglet distant sur réseau mobile ; saisie dans un onglet distant juste après son
-  ouverture (`e2e/remote.js` échoue environ une fois sur quatorze sur « toucher et saisie rejoués » : des touches envoyées dans les
-  dizaines de millisecondes qui suivent le premier toucher n'arrivent pas à la page ; cause non trouvée, pas vu avec un délai humain) ; QR code scanné dans le terminal d'un Codespace ; « Installer l'application » de Chrome ou Brave sur Android (manifeste et icônes lus à travers le relais du Codespace, qui exige le cookie GitHub) ; taille du texte sur un vrai téléphone ; dictée par la reconnaissance vocale de Chrome Android (et son refus par Brave) ; délai de démarrage sur réseau mobile (copie complète de
+  ou Teams par Mia ; fluidité de l'image d'un onglet distant sur réseau mobile ; connexion par clé d'accès (« Face, fingerprint, PIN or security key ») : le Chromium distant n'en a pas, il faut choisir une autre méthode ; QR code scanné dans le terminal d'un Codespace ; « Installer l'application » de Chrome ou Brave sur Android (manifeste et icônes lus à travers le relais du Codespace, qui exige le cookie GitHub) ; taille du texte sur un vrai téléphone ; dictée par la reconnaissance vocale de Chrome Android (et son refus par Brave) ; délai de démarrage sur réseau mobile (copie complète de
   `chrome.storage` à chaque ouverture de page) ; dictée et micro. Pistes : écran d'accueil (manifeste d'application web, il faut des
   icônes de 192 et 512 px), mode « Cette page » sur un onglet du Chromium distant (`?for=<fenêtre>`), réglage Expérimental si la
   fonction est gardée. Version et journal des nouveautés à monter à la fusion dans `master`.

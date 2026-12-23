@@ -101,7 +101,10 @@ function startChrome() {
   } catch { /* version illisible : agent par défaut */ }
   const args = [
     '--headless=new', ...agent, `--user-data-dir=${PROFILE}`, '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
-    `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch',
+    `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling',
+    // Aucune fenêtre n'est « au premier plan » ici : sans ces options, Chromium ralentit celles qu'il croit
+    // cachées (minuteries, images, touches rejouées avec plusieurs secondes de retard).
+    '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling',
     '--window-size=1280,900', ...(noSandbox ? ['--no-sandbox'] : []), 'about:blank',
   ];
   chrome = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
