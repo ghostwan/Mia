@@ -1348,6 +1348,7 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   (Tailscale…) et donnez son adresse avec `--url https://…` pour avoir le QR code. L'adresse se termine par `?k=…` : cette clé passe
   dans un cookie à la première visite, puis l'adresse `/` suffit. Sans la clé, la page propose de la coller
   (`cat ~/.mia-remote/cle`).
+- **Repère** : une pastille verte au coin du logo de Mia rappelle que la session est à distance.
 - **Vos données** : ce Chromium est un nouvel ordinateur pour Mia. Réglages → Synchronisation, avec votre dépôt GitHub privé, y
   ramène réglages, skills, to-do et comptes rendus.
 - **Ce qui se passe où** : les liens que vous touchez et les pages de Mia s'ouvrent sur le téléphone ; les pages que Mia ouvre

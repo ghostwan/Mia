@@ -257,9 +257,16 @@
   }
   window.chrome = new Proxy({}, { get: (_, prop) => (typeof prop === 'string' ? node([prop]) : undefined), has: () => true });
   document.documentElement.classList.add('mia-remote');
+  // Repère de session à distance : une pastille verte au coin du logo de Mia (en-tête du chat).
+  const mark = document.createElement('style');
+  mark.textContent = 'html.mia-remote .brand .logo { position: relative; overflow: visible; }'
+    + ' html.mia-remote .brand .logo::after { content: ""; position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #12b886; box-shadow: 0 0 0 2px var(--panel, #fff); }';
+  document.head.append(mark);
 
   // ---------- Dans le chat : accès aux onglets du Chromium distant (s'y connecter à Outlook, Teams…) ----------
   document.addEventListener('DOMContentLoaded', () => {
+    const brand = document.querySelector('.topbar .brand');
+    if (brand) brand.title = 'Mia à distance : elle tourne sur une autre machine, cette page n’en est que l’affichage';
     const before = document.getElementById('btn-history');
     if (!before || !before.closest('.topactions')) return;
     const b = document.createElement('button');

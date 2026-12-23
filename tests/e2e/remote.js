@@ -60,6 +60,7 @@ function startServer() {
     await phone.reload();
     await phone.waitForSelector('#model option', { state: 'attached' });
     verify('pleine page sur le téléphone', await phone.evaluate(() => document.body.classList.contains('full')));
+    same('pastille de session à distance sur le logo', await phone.evaluate(() => { const st = getComputedStyle(document.querySelector('.brand .logo'), '::after'); return [st.backgroundColor, st.width, document.querySelector('.topbar .brand').title.slice(0, 14)]; }), ['rgb(18, 184, 134)', '9px', 'Mia à distance']);
     same('version de Mia', await phone.evaluate(() => chrome.runtime.getManifest().version), JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version);
 
     // --- Une question : l'agent local (faux Copilot) répond par l'hôte natif du Chrome distant, outil compris.
