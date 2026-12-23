@@ -6,7 +6,7 @@ import { renderMarkdown } from '../lib/markdown.js';
 
 const TRIES = 40;
 const BLOCKS = '.task-text, p, li, h1, h2, h3, h4, h5, h6';
-const SKIP = '.table-report, .copy-code, textarea'; // ajouts du panneau, absents du texte de la réponse
+const SKIP = '.visual, .table-report, .copy-code, textarea'; // ajouts du panneau, absents du texte de la réponse
 
 let active = null; // édition ouverte : { block, body, text, commit, picked (passage sélectionné puis réécrit : [début, fin]) }
 
@@ -29,7 +29,7 @@ export const readable = (text) => text.replaceAll(BREAK, ' ');
 /** Texte affiché d'une réponse. Un <template> est inerte : rien n'y est chargé ni exécuté. */
 function shown(src) {
   const t = document.createElement('template');
-  t.innerHTML = renderMarkdown(src, { tasks: true });
+  t.innerHTML = renderMarkdown(src, { tasks: true, visuals: true });
   return textOf(t.content);
 }
 
@@ -86,7 +86,7 @@ export function changes(before, after) {
  *  `whole` : { variant, term }, l'expression sélectionnée puis réécrite. */
 export function enableText(body, { commit }) {
   body.addEventListener('click', (e) => {
-    if (e.target.closest('a, button, input, textarea, img, summary, td, th, pre')) return;
+    if (e.target.closest('a, button, input, textarea, img, summary, td, th, pre, .visual')) return;
     const block = e.target.closest(BLOCKS);
     if (!block || !body.contains(block) || active?.block === block) return;
     const sel = window.getSelection();

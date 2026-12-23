@@ -31,6 +31,8 @@ se lit dans le code (`grep` du nom cité).
 | `lib/confluencewidth.js` | Largeur d'une page Confluence mise à jour par un connecteur MCP (mode CLI) : `widthGuard` lit `content-appearance-published` à l'annonce de l'appel (`UPDATE_PAGE`, `pageIdOf`), la rétablit (publiée et brouillon) une fois l'appel réussi ; service Confluence de Mia requis. Branché dans `completeWithCopilotCli` (sidepanel). Test : `e2e/copilot-cli.js` (`MAJ_PAGE`). |
 | `lib/clipboard.js` | Presse-papiers : `copyText` (bouton Copier, outil) et `cleanSelectionCopy(sélecteur)` (⌘C sur une sélection) : balises seules, sans les styles calculés de la page que Chrome ajouterait ; styles en ligne communs dans `clipboardStyles` (`lib/markdown.js`). |
 | `lib/markdown.js` | Rendu Markdown sûr. Liens internes : liste fermée de pages de Mia dans `inline` (une nouvelle page à citer s'y ajoute) ; l'enregistreur seulement avec `?meeting=`, car `people=` écrit dans les réglages à l'ouverture. |
+| `lib/visuals.js`, `lib/visualtools.js`, `sidepanel/visuals.js` | **Visuels des réponses** (`settings.visuals`, absent = vrai). Écrits par le modèle : blocs ```` ```graphique ```` (JSON, `parseChart` / `drawChart`) et ```` ```svg ```` (affiché en `<img>`, jamais inséré dans la page). Posés par un outil (`show_excerpt`, `show_capture`, `generate_image` ; chat seulement, `getToolkit({ show, docs })`) : contenu dans `msg.visuals[id]` (facultatif, synchronisé), repère `![titre](mia-visuel:id)` dans le texte, ajouté en fin de réponse si le modèle l'oublie (`placeVisuals`). `renderMarkdown(…, { visuals: true })` pose des `<figure>` vides (l'édition sur place compte le texte sans elles), remplies par `showVisuals`. Tout ce qui sort du chat passe par `plainVisuals` (tableau, citation). `findPassage` rend le texte de la source, jamais celui du modèle. Tests `unit/visuals.mjs`, `e2e/visuals.js`. |
+| `lib/imagegen.js` | Génération d'images (`settings.images` { enabled, service gemini/openai, apiKey secret, model }, décochée par défaut) : carte de validation, modèle le plus récent lu chez le service (`pickImageModel`), clé reprise de `custom.apiKey` si même service. |
 | `lib/tools.js` | **Tous les outils du modèle** et leurs garde-fous (`confirm` avec aperçu `show:`, éventuellement fonction des arguments). `getToolkit` filtre selon modules et services. Le plus gros fichier. |
 | `lib/config.js` (version) | `versionLabel` : version du manifeste à trois nombres pour une release, quatre entre deux releases (4ᵉ = build monté à chaque changement) affichée « 2.0.0 · build 3 » (réglages, enregistreur, nouveautés) ou « 2.0.0+3 » (en-tête pleine page) ; la page des nouveautés met alors en avant `## Prochaine version`. |
 | `lib/prompt.js` | Prompt système : socle façon Dia (`buildDiaPrompt`) sans module, sinon consignes selon les outils présents ; `boardCapture` (capture d'un tableau blanc Confluence). |
@@ -84,6 +86,9 @@ se lit dans le code (`grep` du nom cité).
 
 ## Jamais vérifié en réel (testé seulement en simulation)
 
+- **Visuels des réponses** (23/12/2026) : qualité des graphiques et dessins produits par Copilot et Claude, et leur fréquence (consigne
+  `visualLines` de `lib/prompt.js`, à ajuster s'il y en a trop ou pas assez) ; capture dans Jira, Confluence, Teams (conteneurs défilants,
+  zoom) ; génération d'images avec une vraie clé Gemini et OpenAI (format des requêtes repris de leurs SDK officiels, jamais appelé).
 - **Copie d'une sélection** (23/12/2026, `cleanSelectionCopy` de `lib/clipboard.js`, chat et fiche de préparation) : collage dans le vrai Teams
   (titres en gras sans surlignage), Outlook et Word.
 - **Réunions en conversation** (22/12/2026) : enregistrer une vraie réunion depuis le bloc (partage du son d'un onglet dans un cadre,
@@ -288,6 +293,8 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
 
 ## Décisions prises (à ne pas défaire sans l'utilisateur)
 
+- **Visuels** (23/12/2026) : graphiques, dessins, extraits et captures actifs par défaut ; extrait en carte de citation, capture quand la
+  mise en forme compte. Images réalistes : option décochée, par la clé de l'utilisateur, description validée à chaque fois.
 - **Réunions en conversation** (22/12/2026) : Mia se prépare seule avant chaque réunion importante, avec un appel au modèle à chaque
   fois ; elle n'attend pas le premier message de l'utilisateur.
 - **Partage par catalogues** (19/12/2026) : activé par défaut, désactivable ; partager = une pull request

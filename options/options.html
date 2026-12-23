@@ -179,6 +179,18 @@
         <span class="hint">Réponse à /todo (« Mettre à jour ma to-do »), le temps de cette réponse.</span></label>
       <label>Pistes pendant une réunion <select id="task-model-live"></select>
         <span class="hint">« Proposer des recherches », option de l'enregistreur : ce modèle lit la transcription au fil de la réunion, au plus toutes les 3 minutes. Un modèle rapide et peu coûteux suffit ; la recherche, elle, utilise le modèle de la conversation.</span></label>
+
+      <h2 class="sec" id="images-sec">Images</h2>
+      <p class="hint">Copilot, Claude et la plupart des modèles de discussion savent dessiner un schéma, mais pas créer de photo ni d'illustration. Mia peut le demander à un service d'images, avec votre clé.</p>
+      <label class="check"><input id="images-on" type="checkbox"> Générer des images à la demande
+        <span class="hint">« Fais-moi une image de… » : Mia rédige la description, vous la validez ou la corrigez, puis elle seule part au service, qui facture chaque image à votre clé. L'image reste dans la conversation, et la suit si vous synchronisez.</span></label>
+      <div id="images-detail" class="sub-opts">
+        <label>Service <select id="images-service"><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
+        <label>Clé d'API <input id="images-key" type="password" autocomplete="off" spellcheck="false">
+          <span class="hint">Envoyée à ce service seulement. Vide : celle du fournisseur « Compatible OpenAI », s'il s'agit du même service. Changer de service l'efface.</span></label>
+        <label>Modèle <input id="images-model" spellcheck="false" placeholder="Automatique">
+          <span class="hint">Vide : le modèle d'images courant le plus récent du service. Sinon, son identifiant exact.</span></label>
+      </div>
     </section>
 
     <section class="tabpane" data-tab="services">
@@ -583,6 +595,8 @@
       </div>
       <label class="check"><input id="web-search" type="checkbox"> Laisser Mia chercher sur le web
         <span class="hint">Comme Dia : pour une question d'information, Mia cherche dans vos outils connectés quand le sujet touche votre travail, sur le web sinon, et complète avec le web si besoin (sources web citées à part). La recherche se fait avec le moteur choisi pour la barre de recherche, dans un onglet en arrière-plan refermé ensuite. Le texte de la recherche part au moteur : Mia n'y met ni nom interne ni donnée confidentielle.</span></label>
+      <label class="check"><input id="visuals" type="checkbox"> Afficher des graphiques, dessins, extraits et captures dans les réponses
+        <span class="hint">Mia trace un graphique à partir de chiffres, dessine un schéma, montre le passage exact d'une page ou d'un document (vérifié mot pour mot, avec un lien qui y mène) ou capture une zone d'un onglet ouvert. Les captures restent dans la conversation, et la suivent si vous synchronisez ; elles ne sont pas envoyées au modèle. Pour des photos et illustrations : Modèle → Images.</span></label>
       <label class="check"><input id="quote-bar" type="checkbox"> Proposer « Citer » quand je sélectionne du texte dans une réponse de Mia
         <span class="hint">Le passage devient une puce au-dessus de la saisie et part avec votre prochain message. Pour corriger une réponse, cliquez dans son texte et tapez.</span></label>
       <label class="check"><input id="sort-fixes" type="checkbox"> Trier avec le modèle ce que Mia retient de mes corrections

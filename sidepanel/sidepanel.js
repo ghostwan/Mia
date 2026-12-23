@@ -47,6 +47,8 @@ import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
 import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { appShortcuts, openApp } from '../lib/apps.js';
+import { showVisuals } from './visuals.js';
+import { placeVisuals, plainVisuals, docsOf } from '../lib/visuals.js';
 import { captureFullPage } from '../lib/fullshot.js';
 import { messageParts, contextTokens } from '../lib/tokenlog.js';
 import { saveRequestLog, getRequestLog, apiMessages, toolList, clipLog, contentText } from '../lib/requestlog.js';
@@ -710,11 +712,15 @@ async function openPin(c, index) {
   if (msg) jumpToPin(msg);
 }
 
+/** Contenu d'un visuel (lib/visuals.js) : de cette réponse, ou d'une précédente que Mia remontre. */
+const visualOf = (conv, msg, id) => [msg, ...conv.messages].find((m) => m.visuals && Object.hasOwn(m.visuals, id))?.visuals[id];
+
 function assistantNode(msg, { streaming = false } = {}) {
   const body = el('div', { className: `body${streaming ? ' cursor' : ''}` });
   // Cases actives une fois la réponse terminée et gardée (ni en cours d'écriture, ni message d'erreur).
   const tasks = !streaming && state.conv.messages.includes(msg);
-  body.innerHTML = renderMarkdown(msg.text || '', { tasks });
+  body.innerHTML = renderMarkdown(msg.text || '', { tasks, visuals: true });
+  if (!msg.error) showVisuals(body, { find: (id) => visualOf(state.conv, msg, id), writing: streaming });
   if (tasks) { enableTasks(body, state.conv, msg); enableTables(body, state.conv, msg); enableTexts(body, state.conv, msg); }
   const node = el('div', { className: `msg assistant${msg.error ? ' error' : ''}${streaming ? ' live' : ''}` });
   const steps = stepNodes(msg);
@@ -736,7 +742,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   if (!streaming) {
     const copy = el('button', { className: 'copy', title: 'Copier', ariaLabel: 'Copier' }, icon('copy'));
     const copied = async (format) => {
-      await copyReply(msg.text, format);
+      await copyReply(plainVisuals(msg.text, msg.visuals), format);
       copy.replaceChildren(icon('check')); copy.title = 'Copié'; copy.classList.add('done');
       setTimeout(() => { copy.replaceChildren(icon('copy')); copy.title = 'Copier'; copy.classList.remove('done'); }, 1500);
     };
@@ -1975,7 +1981,7 @@ async function mentionedConversations(mentions) {
   const all = await getConversations();
   return ids.map((id) => all.find((c) => c.id === id && !c.private)).filter(Boolean).map((c) => ({
     name: `Conversation Mia « ${c.title || 'sans titre'} » (id ${c.id})`,
-    text: c.messages.map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Mia'} : ${m.text}`).join('\n\n').slice(0, 40000),
+    text: c.messages.map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Mia'} : ${plainVisuals(m.text, m.visuals)}`).join('\n\n').slice(0, 40000),
   }));
 }
 
@@ -2335,7 +2341,7 @@ function readAloud(msg, button) {
   button.title = 'Arrêter la lecture';
   const entry = { button, handle: null };
   reading = entry;
-  entry.handle = speakText(msg.text, state.settings, {
+  entry.handle = speakText(plainVisuals(msg.text, msg.visuals, { speech: true }), state.settings, {
     onEnd: () => { if (reading === entry) { entry.handle = null; stopReading(); } },
     onError: (message) => { if (message) showBanner(message); },
   });
@@ -2435,7 +2441,8 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
   try {
     // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
-    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv) });
+    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
+      show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages) });
     const selfDir = await selfImproveDir(settings, await devMode);
     const system = await buildSystemPrompt(settings, {
       selfImprove: selfImprovePrompt(selfDir),
@@ -2531,14 +2538,14 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
       if (precision) messages.push({ role: 'user', content: `Précision de l'utilisateur, envoyée pendant ta réponse (à prendre en compte pour la suite) : ${precision}` });
     }
     const split = splitMemories(prior + latest);
-    msg.text = split.text || '_(réponse vide)_';
+    msg.text = placeVisuals(split.text, msg.visuals) || '_(réponse vide)_';
     memories = split.memories;
     if (memories.length && settings.memoryEnabled) {
       const { added, full } = await addMemories(memories);
       msg.note = [msg.note, added.length && `🧠 Mémorisé : ${added.join(' · ')}`, full && 'Mémoire pleine : rien de plus n’est retenu. Effacez des souvenirs dans Réglages → Mémoire & skills.'].filter(Boolean).join(' ');
     }
   } catch (e) {
-    const partial = splitMemories(prior + latest).text;
+    const partial = placeVisuals(splitMemories(prior + latest).text, msg.visuals);
     if (signal.aborted) {
       msg.text = partial;
       msg.note = 'Réponse interrompue.';

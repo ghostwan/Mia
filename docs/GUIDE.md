@@ -1293,6 +1293,30 @@ saisie propose le connecteur MCP du service s'il n'est pas déjà installé dans
 fois par jour). Elle mène à sa page du registre MCP de GitHub ; « Ne plus proposer » l'écarte pour de bon
 (« Proposer à nouveau les connecteurs écartés » dans les réglages).
 
+### Graphiques, dessins, extraits et captures
+
+Mia illustre ses réponses quand c'est plus parlant qu'un texte, ou à votre demande (réglage **Afficher des graphiques,
+dessins, extraits et captures dans les réponses**, Personnalisation, coché par défaut) :
+
+- **Graphique** (« fais un graphique de… ») : barres, barres couchées pour un classement, courbe, aire ou secteurs. Le
+  survol donne les valeurs ; **Voir les données** le remplace par son tableau.
+- **Dessin** (« dessine le flux de connexion ») : schéma, plan ou illustration simple, tracé par le modèle de la
+  conversation. Un clic l'agrandit ; **Voir le code SVG** montre sa source.
+- **Extrait** (« montre-moi le passage exact ») : le texte d'une page web ou d'un document joint, tel qu'il y est écrit. Mia
+  le recherche dans la source avant de l'afficher ; introuvable, il n'est pas montré. Le titre ouvre la page à cet endroit.
+- **Capture** (« montre le tableau des tarifs ») : l'image d'une zone d'un onglet ouvert, avec sa mise en forme. Un onglet
+  en arrière-plan passe un instant au premier plan. Une zone plus haute que l'écran est coupée. L'image n'est pas envoyée au modèle.
+
+Chaque visuel se copie ou se télécharge en image. Copiée, la réponse donne un tableau à la place d'un graphique et une citation
+à la place d'un extrait. Les visuels sont gardés avec la conversation et la suivent dans le dépôt de synchronisation.
+
+### Générer des images
+
+Copilot, Claude et la plupart des modèles de discussion ne créent ni photo ni illustration. Dans **Réglages → Modèle →
+Images**, cochez **Générer des images à la demande**, choisissez **Google Gemini** ou **OpenAI** et saisissez une clé
+d'API de ce service, qui facture chaque image. Demandez ensuite « fais-moi une image de… » : une carte montre la description, à
+valider ou à corriger, puis elle seule est envoyée. Le modèle est choisi automatiquement (le plus récent), ou fixé dans les réglages.
+
 ### Images dans les réponses
 
 Une image citée par le modèle (photo, schéma) n'est **jamais chargée d'office** : un bouton **Afficher
@@ -1660,6 +1684,8 @@ si le modèle choisi décline une demande, l'API la rejoue sur un autre modèle 
   LanguageTool choisi — le service public par défaut, ou un serveur installé sur l'ordinateur.
 - Routines planifiées (option expérimentale) : la demande de la routine et ce que ses outils trouvent sont envoyés
   au fournisseur de modèles, comme pour une question posée dans le chat.
+- Générer des images (option) : la description que vous validez part au service choisi (Google Gemini ou OpenAI), avec
+  votre clé. Les captures de pages restent dans la conversation et ne sont pas envoyées au modèle.
 - Traduire la page (option expérimentale) : le texte de la page, son titre et son plan sont envoyés au
   fournisseur de modèles.
 - Surveiller une page (option expérimentale) : les lignes qui ont changé sur une page surveillée sont envoyées

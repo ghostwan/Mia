@@ -82,6 +82,8 @@ const FIELDS = [
   ['models-org', (s) => s.models.org, (v) => ({ models: { org: v.trim() } })],
   ['custom-url', (s) => s.custom.baseUrl, (v) => ({ custom: { baseUrl: v.trim() } })],
   ['custom-key', (s) => s.custom.apiKey, (v) => ({ custom: { apiKey: v.trim() } })],
+  ['images-key', (s) => s.images.apiKey, (v) => ({ images: { apiKey: v.trim() } })],
+  ['images-model', (s) => s.images.model, (v) => ({ images: { model: v.trim() } })],
   ['jira-url', (s) => s.services.jira.baseUrl, (v) => ({ services: { jira: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
   ['confluence-url', (s) => s.services.confluence.baseUrl, (v) => ({ services: { confluence: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
   ['confluence-meetings', (s) => s.services.confluence.meetings, (v) => ({ services: { confluence: { meetings: v.trim() } } })],
@@ -136,6 +138,7 @@ const CHECKS = [
   ['memory', 'memoryEnabled'],
   ['web-search', 'webSearch'],
   ['bubble', 'selectionBubble'],
+  ['visuals', 'visuals'],
   ['quote-bar', 'quoteBar'],
   ['sort-fixes', 'sortFixes'],
   ['notify-ask', 'notifyAsk'],
@@ -1418,6 +1421,14 @@ $('asr-test').addEventListener('click', async () => {
 
 // ---------- Démarrage ----------
 
+// Génération d'images (lib/imagegen.js) : changer de service efface la clé et le modèle, propres à l'ancien.
+function paintImages() {
+  $('images-on').checked = !!settings.images.enabled; $('images-detail').hidden = !settings.images.enabled;
+  $('images-service').value = settings.images.service; $('images-key').value = settings.images.apiKey; $('images-model').value = settings.images.model;
+}
+$('images-on').addEventListener('change', async (e) => { settings = await saveSettings({ images: { enabled: e.target.checked } }); paintImages(); });
+$('images-service').addEventListener('change', async (e) => { settings = await saveSettings({ images: { service: e.target.value, apiKey: '', model: '' } }); paintImages(); });
+
 let paintPreset = () => {}; // liste « Service » du fournisseur compatible OpenAI
 
 // Réaffiche les valeurs après une synchronisation qui a pu modifier les réglages.
@@ -1425,7 +1436,7 @@ async function reloadFromStorage() {
   settings = await getSettings();
   showProvider(settings.provider);
   for (const [id, read] of FIELDS) $(id).value = read(settings);
-  paintPreset();
+  paintPreset(); paintImages();
   for (const [id, key] of CHECKS) $(id).checked = settings[key];
   for (const f of MODULES) $(`feat-${f}`).checked = feature(settings, f);
   paintServices();
@@ -1465,7 +1476,7 @@ async function reloadFromStorage() {
     select: $('custom-preset'), note: $('custom-preset-note'), url: $('custom-url'), key: $('custom-key'),
     get: () => settings, save: async (patch) => { settings = await saveSettings(patch); $('test-result').textContent = ''; },
   });
-  paintPreset();
+  paintPreset(); paintImages();
   for (const [id, key] of CHECKS) {
     $(id).checked = settings[key];
     $(id).addEventListener('change', async (e) => { settings = await saveSettings({ [key]: e.target.checked }); });

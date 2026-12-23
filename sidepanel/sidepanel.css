@@ -136,6 +136,44 @@ main { flex: 1; overflow-y: auto; padding: 14px max(12px, calc((100% - var(--cha
 .code-head button:hover { color: var(--text); }
 .code pre { margin: 0; padding: 10px; overflow-x: auto; background: var(--code); }
 .code pre code { background: none; padding: 0; }
+:root { --viz-surface: #fff; --viz-text: #1c1b22; --viz-muted: #666270; --viz-grid: #e9e6f0; --viz-axis: #c3bfce;
+  --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17; --viz-7: #6a4ce2; --viz-8: #ec4647; }
+@media (prefers-color-scheme: dark) { :root { --viz-surface: #201f27; --viz-text: #ece9f5; --viz-muted: #a19db0; --viz-grid: #33313d; --viz-axis: #4c4958;
+  --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23; --viz-7: #9887ef; --viz-8: #eb6263; } }
+.visual { margin: .8em 0; border: 1px solid var(--line); border-radius: 12px; background: var(--viz-surface); overflow: hidden; max-width: 760px; }
+.visual figcaption { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.visual-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visual-label svg.i { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; }
+.visual-tools { display: flex; flex: none; }
+.visual-tools button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.visual-tools button svg.i { width: 15px; height: 15px; }
+.visual-tools button:hover, .visual-tools button.on { background: var(--accent-soft); color: var(--text); }
+.visual-plot { position: relative; margin: 12px; }
+.visual-plot > svg { display: block; max-width: 100%; height: auto; font-variant-numeric: tabular-nums; }
+.visual-plot .viz-at.on { opacity: 1; }
+.visual-tip { position: absolute; z-index: 2; max-width: 80%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text);
+  box-shadow: 0 4px 16px rgb(0 0 0 / .14); font-size: 12px; line-height: 1.5; pointer-events: none; }
+.visual-tip div { display: flex; align-items: center; gap: 6px; }
+.visual-tip i { flex: none; width: 8px; height: 8px; border-radius: 2.5px; }
+.visual-tip b { margin-left: auto; padding-left: 8px; font-weight: 600; white-space: nowrap; }
+.visual-data { max-height: 340px; overflow: auto; padding: 0 12px; }
+.visual-code { margin: 0; padding: 10px 12px; max-height: 340px; overflow: auto; background: var(--code); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
+.visual-pic { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.visual-pic.paper { padding: 8px; background: #fff; }
+.visual-pic img { display: block; max-width: 100%; max-height: 460px; margin: auto; }
+.visual-source { display: flex; align-items: center; gap: 7px; padding: 9px 12px 0; font-size: 12.5px; font-weight: 600; }
+.visual-source svg.i { flex: none; width: 15px; height: 15px; color: var(--accent); }
+.visual-source a, .visual-source span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visual-quote { margin: 7px 12px 10px; padding-left: 11px; border-left: 3px solid var(--accent); white-space: pre-line; }
+.visual-quote.folded { max-height: 10.5em; overflow: hidden; mask-image: linear-gradient(#000 70%, transparent); }
+.visual-more { margin: -4px 12px 9px 26px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; cursor: pointer; }
+.visual.pending { display: flex; align-items: center; gap: 9px; padding: 16px 14px; color: var(--muted); font-size: 13px; animation: visual-wait 1.6s ease-in-out infinite; }
+.visual.pending svg.i { width: 17px; height: 17px; }
+@keyframes visual-wait { 50% { opacity: .55; } }
+.visual-note { padding: 9px 12px; font-size: 12.5px; color: var(--muted); }
+.visual-zoom { margin: auto; padding: 0; border: 0; border-radius: 10px; background: #fff; max-width: 96vw; max-height: 94vh; overflow: auto; cursor: zoom-out; }
+.visual-zoom::backdrop { background: rgb(0 0 0 / .6); }
+.visual-zoom img { display: block; max-width: 96vw; max-height: 94vh; }
 .table-wrap { overflow-x: auto; margin: .7em 0; }
 table { border-collapse: collapse; font-size: 13px; }
 th, td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }

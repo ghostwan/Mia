@@ -120,6 +120,8 @@ attendez, l'avancement par volet, les décisions et les blocages, chaque ligne a
 Réglages → Expérimental.
 
 ### Et aussi
+- **Réponses en images** : graphiques, schémas, extrait exact d'une page ou d'un document, capture d'un tableau ; et, avec
+  une clé Gemini ou OpenAI, images à la demande.
 - **Dicter** au lieu de taper : le micro de la barre de saisie transcrit sur votre ordinateur.
 - **Favoris et suggestions** façon Dia : quelques lettres dans le champ de Mia ouvrent le bon favori ou le bon
   site, sans appel au modèle.

@@ -32,7 +32,13 @@ export const HIGHLIGHTS = [
         text: 'Un clic passe un statut à OK ou KO, un autre ouvre une cellule pour y noter ce que vous voulez, comme ça vient. C’est votre brouillon, dans la conversation. Puis « Reporter… » : Mia reformule, traduit et complète la page Confluence ou le ticket, après votre accord. Un nom mal écrit dans une réponse ? Corrigez-le dans le texte : Mia le retient pour vos transcriptions.',
       },
       {
-        icon: 'pushpin', art: 'pins', tint: '#0b8a9e', size: 'half',
+        icon: 'chart', art: 'visuals', tint: '#257de0', size: 'half',
+        title: 'Des réponses qui montrent',
+        text: 'Un graphique à partir de vos chiffres, un schéma, l’extrait exact d’une page ou d’un document avec le lien qui y mène, la capture d’un tableau. Et, avec une clé Gemini ou OpenAI, des images sur demande.',
+        settings: 'model/images-sec',
+      },
+      {
+        icon: 'pushpin', art: 'pins', tint: '#0b8a9e',
         title: 'Une réponse à garder ? Épinglez-la',
         text: 'Elle reste en haut du fil pendant que la conversation continue, avec l’avancement de ses cases à cocher. Un clic y mène, un autre vous ramène où vous en étiez.',
       },
@@ -48,11 +54,6 @@ export const HIGHLIGHTS = [
         text: 'Un site à consulter avec votre session, un outil à activer : elle vous le propose dans le chat, avec la raison. Vous autorisez ou refusez, et chaque clic reste à valider.',
         setting: { path: 'experimental.proposeAccess', experimental: true },
         settings: 'perso/exp-propose-access',
-      },
-      {
-        icon: 'rocket', art: 'tabicons', tint: '#e8710a',
-        title: 'L’icône que vous décrivez',
-        text: '« Une fusée qui décolle » : Mia la dessine et la corrige au besoin, pour une conversation (menu ⋯) ou n’importe quel onglet (clic droit).',
       },
     ],
   },

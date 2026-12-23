@@ -28,6 +28,8 @@ const ART = {
     div('tabchip renamed', styled(div('ticon', icon('mia')), '--c:var(--tint)'), span('', 'Projet Lune'))),
   draft: () => div('mock', div('draft', ...[['Login', 'ok', 'nickel'], ['Géofencing', 'ko', 'marche pas en arrière-plan'], ['Timeline', 'todo', '']]
     .flatMap(([name, st, note], i) => [span('', name), styled(span(`st ${st}`, { ok: 'OK', ko: 'KO', todo: '' }[st]), `animation-delay:${0.2 + i * 0.2}s`), span('note', note)])), span('btn', 'Reporter…')),
+  visuals: () => div('mock', el('strong', { textContent: 'Tickets par version' }), div('columns', ...[70, 52, 34, 22].map((h) => styled(div(''), `width:26px;height:${h}px;border-radius:4px 4px 0 0;background:var(--tint)`))),
+    styled(span('', '« Sous réserve d’un préavis de 30 jours »'), 'display:block;padding-left:8px;border-left:3px solid var(--tint)')),
   talk: () => div('talk', div('from', ...[['#257de0', 'link', 'Spec paiement'], ['#e8710a', 'todo', 'Relire le contrat'], ['#0f9d76', 'calendar', 'Point projet']]
     .map(([c, ic, label], i) => styled(div('tabchip', styled(div('ticon', icon(ic)), `--c:${c}`), label), `--c:${c};animation-delay:${0.1 + i * 0.12}s`))),
   span('arrow'), div('mock', span('said', 'J’ai lu la spec : deux points restent à trancher.'), span('ask', 'Lesquels ?'), div('line'), styled(div('line'), 'width:62%'))),
