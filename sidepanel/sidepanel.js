@@ -1087,7 +1087,13 @@ async function attachMeeting(conv, meetings) {
     const list = meetings || (await chrome.storage.local.get('recMeetings')).recMeetings || [];
     const m = list.find((x) => x.convId === conv.id && x.status === 'done' && x.segments?.length && !conv.contexts.some((c) => c.kind === 'meeting' && c.ref === x.id));
     if (!m || conv.abort) return;
-    await contextTurn(conv, meetingContext(m), { ask: CONTEXT_KINDS.meeting.joined });
+    // Conversation affichée dans plusieurs panneaux : un seul y fait entrer la réunion.
+    await navigator.locks.request(`mia-attach:${conv.id}`, { ifAvailable: true }, async (mine) => {
+      if (!mine) return;
+      const saved = (await getConversations()).find((c) => c.id === conv.id);
+      if (conv.abort || saved?.contexts?.some((c) => c.kind === 'meeting' && c.ref === m.id)) return;
+      await contextTurn(conv, meetingContext(m), { ask: CONTEXT_KINDS.meeting.joined });
+    });
   } finally { attaching.delete(conv.id); }
 }
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -1421,7 +1427,7 @@ function renderConversation({ stay = false } = {}) {
     if (conv.lastError) messagesEl.append(assistantNode(conv.lastError));
     else if (conv.messages.at(-1)?.role === 'user') unanswered(conv);
   }
-  if (conv.draft && !input.value.trim()) { input.value = conv.draft; conv.draft = ''; autosize(); }
+  if (drafts.has(conv.id) && !input.value.trim()) { input.value = drafts.get(conv.id); drafts.delete(conv.id); autosize(); }
   if (reading === null) scrollToEnd(true); else messagesEl.scrollTop = reading;
   if (editedConv) resumeCell(editing, messagesEl.children[editedAt]?.querySelector('.body'));
 }
@@ -1437,6 +1443,7 @@ async function unanswered(conv) {
   box.append(el('span', { textContent: 'Cette question est restée sans réponse.' }), redo);
 }
 
+const drafts = new Map(); // id de conversation → texte rendu à l'utilisateur pendant qu'il en regardait une autre
 const msgDone = new WeakMap(); // réponse en cours → actions validées et faites
 let shownConv = null; // conversation dessinée dans le fil
 
@@ -1837,8 +1844,6 @@ async function gatherContext(skill, { conv, mentions, attachments, selection }) 
     const late = new Promise((r) => { setTimeout(r, 20000, { tabId: fresh.id, title: fresh.title, url: fresh.url, error: 'Page non lue : elle ne répond pas.' }); });
     return { ...(await Promise.race([getTabContext(fresh, budget), late])), active: isActive, ...(side ? { side } : {}) };
   }));
-  for (const c of contexts) if (!c.error) conv.sent[c.tabId] = c.url;
-
   const files = [...attachments.filter((a) => a.kind === 'text'), ...await mentionedConversations(mentions), ...await mentionedMeetings(mentions)];
   const labels = [
     ...contexts.map((c) => c.title || c.url),
@@ -1854,7 +1859,7 @@ async function gatherContext(skill, { conv, mentions, attachments, selection }) 
     history: wantHistory ? await getHistoryContext() : '',
     files,
   });
-  return { blocks, labels };
+  return { blocks, labels, read: contexts.filter((c) => !c.error) };
 }
 
 /**
@@ -1871,7 +1876,7 @@ function orStop(promise, signal) {
 /** Texte rendu à l'utilisateur : dans la saisie, ou dans celle de sa conversation quand il y reviendra. */
 function giveBack(conv, text) {
   if (!text) { if (state.conv === conv) renderConversation(); return; }
-  if (state.conv !== conv) { conv.draft = [conv.draft, text].filter(Boolean).join('\n'); return; }
+  if (state.conv !== conv) { drafts.set(conv.id, [drafts.get(conv.id), text].filter(Boolean).join('\n')); return; }
   input.value = [text, input.value.trim()].filter(Boolean).join('\n');
   autosize(); renderChips(); renderConversation();
 }
@@ -1972,6 +1977,7 @@ async function send(raw, { onQueued, meta } = {}) {
     giveBack(conv, [text, ...(conv.queued?.splice(0) || [])].join('\n'));
     return;
   }
+  for (const c of ctx.read || []) conv.sent[c.tabId] = c.url; // pages vraiment envoyées : pas après un arrêt
   const request = skill ? [skillPrompt(skill, state.settings), rest].filter(Boolean).join('\n\n') : rest;
   const full = [ctx.blocks, ticksNote(conv), report, request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
   const { images } = asked;
@@ -2218,7 +2224,7 @@ function syncModelPicker() {
 // started : envoi de la question (pour le temps de réponse affiché, en option, sous la réponse).
 // `resume` : suite d'un tour de la CLI rendu avant sa fin (voir heldTurns), affichée comme une nouvelle réponse.
 /** `prepare(msg, paint)` : travail fait avant le modèle, montré en étapes (ex. onglets Teams et Outlook de /todo). */
-async function complete(conv, started = Date.now(), { prepare, task, resume } = {}) {
+async function complete(conv, started = Date.now(), { prepare, task, resume, replaced } = {}) {
   const msg = { role: 'assistant', text: '', steps: [] };
   conv.live = msg;
   conv.abort = new AbortController();
@@ -2230,7 +2236,8 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
   state.liveConvs.set(conv.id, conv);
   if (state.conv === conv) renderConversation();
   // Question gardée tout de suite : panneau fermé, erreur ou coupure, elle n'est plus perdue.
-  if (!resume && conv.messages.length && !state.deletedConvs.has(conv.id)) await saveConversation(conv).catch((e) => console.warn('Question non enregistrée', e));
+  // Réponse à régénérer : la conversation enregistrée garde l'ancienne jusqu'à l'arrivée de la nouvelle.
+  if (!resume && !replaced && conv.messages.length && !state.deletedConvs.has(conv.id)) await saveConversation(conv).catch((e) => console.warn('Question non enregistrée', e));
   // Réponse en cours, visible des autres panneaux (voir unanswered).
   let release; navigator.locks.request(`mia-conv:${conv.id}`, { ifAvailable: true }, () => new Promise((r) => { release = r; })).catch(() => {});
   if (!resume) await releaseHeld(conv);
@@ -2391,6 +2398,11 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
     if (state.conv === conv) renderConversation();
     return followUpPrecisions(conv, { stopped: signal.aborted });
   }
+  // Régénération sans résultat : l'ancienne réponse reprend sa place.
+  if (replaced && (msg.error || (cut && !msg.text.trim() && !done.length))) {
+    conv.messages.push(replaced.msg);
+    if (replaced.ticks) conv.ticks = replaced.ticks;
+  }
   if (msg.error) {
     // Une erreur est affichée mais n'est ni renvoyée au modèle ni conservée.
     conv.lastError = msg;
@@ -2398,6 +2410,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume } = 
     await followUpPrecisions(conv, { stopped: true });
     return;
   }
+  if (replaced && conv.messages.at(-1) === replaced.msg) { if (state.conv === conv) renderConversation(); return followUpPrecisions(conv, { stopped: true }); }
   // Réponse coupée : le modèle doit le savoir, et surtout ne pas refaire ce qui est déjà fait.
   msg.api = [msg.text, cut && `[Réponse ${cut}, incomplète.${done.length ? ` Actions déjà faites avant la coupure, à ne pas refaire : ${done.join(' ; ')}.` : ''}]`].filter(Boolean).join('\n\n');
   // Requête envoyée (expérimental) : gardée sur cet ordinateur, la réponse en porte l'identifiant.
@@ -2422,7 +2435,8 @@ function holdTurn(conv, client, turn) {
   const held = { client, turn };
   heldTurns.set(conv.id, held);
   client.busy++; // liaison gardée ouverte tant que ce tour l'est
-  turn.result.catch(() => {}).finally(() => { client.busy--; });
+  client.heldBy = conv.id;
+  turn.result.catch(() => {}).finally(() => { client.busy--; if (client.heldBy === conv.id) client.heldBy = null; });
   // Outil de Mia appelé avant la reprise : il attend la réponse qui l'affichera.
   const early = async (...args) => {
     turn.wake();
@@ -2502,7 +2516,8 @@ async function getAcp(model, { hold } = {}) {
   const base = JSON.stringify({ ...options, model: '' });
   // Réglages changés (autres que le modèle) : les liaisons lancées avec les anciens ne servent plus.
   for (const c of [...acpPool]) if (c.closed || (c.base !== base && !c.busy)) closeAcp(c);
-  const free = (c) => c && c.key === key && !c.closed && !(hold && c.busy);
+  // Occupée par le seul tour laissé en arrière-plan de cette conversation : elle reste la sienne, avec sa session.
+  const free = (c) => c && c.key === key && !c.closed && !(hold && c.busy - (c.heldBy === hold ? 1 : 0) > 0);
   const take = (c) => { acpPool = [...acpPool.filter((x) => x !== c), c]; if (hold) c.busy++; return c; };
   for (;;) {
     const mine = acpSessions.get(hold)?.client; // celle qui a déjà la session de cette conversation, de préférence
@@ -3027,10 +3042,10 @@ async function regenerate() {
   const last = conv.messages[conv.messages.length - 1];
   if (!last) return;
   // Après une erreur, le dernier message est celui de l'utilisateur : on relance simplement.
-  if (last.role === 'assistant') conv.messages.pop();
+  const replaced = last.role === 'assistant' ? { msg: conv.messages.pop(), ticks: conv.ticks } : undefined;
   // Les cases de la réponse remplacée n'ont plus rien à signaler.
   if (conv.ticks) conv.ticks = conv.ticks.filter((t) => t.index < conv.messages.length);
-  await complete(conv);
+  await complete(conv, Date.now(), { replaced });
 }
 
 function setSending(on) {

@@ -1,6 +1,6 @@
 // Correcteur d'orthographe et de grammaire pendant la saisie (expérimental), avec un faux serveur LanguageTool.
 const { chromium } = require('playwright'); const http = require('http');
-const { EXT, tmp, shot, verify, same } = require('../lib');
+const { EXT, tmp, shot, verify, same, waitFor } = require('../lib');
 
 // Faux LanguageTool : « fautte » (orthographe → faute), « ils est » (grammaire → il est), « Mialand » (orthographe).
 const calls = [];
@@ -105,6 +105,8 @@ const srv = http.createServer((q, r) => {
   await o.click('button[data-tab="perso"]');
   verify('9. réglages → case cochée:', await o.isChecked('#exp-grammar'), '| serveur:', (await o.inputValue('#grammar-server')) === 'http://127.0.0.1:9', '| langues:', (await o.$$eval('#grammar-language option', (l) => l.length)) === 6, '| dictionnaire:', (await o.inputValue('#grammar-dictionary')) === 'Mialand');
   await o.uncheck('#exp-grammar');
+  await o.waitForFunction(() => document.querySelector('#grammar-detail').hidden);
+  await p.waitForFunction(() => { const r = document.querySelector('mia-grammar')?.shadowRoot; return !r || !r.querySelector('.pill:not([hidden])'); });
   verify('   décochée → détail caché:', await o.$eval('#grammar-detail', (d) => d.hidden), '| calque vidé:', (await marks()) === 0 && (await pill()) === '');
   verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); srv.close();

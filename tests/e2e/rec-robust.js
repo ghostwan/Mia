@@ -36,7 +36,6 @@ const { EXT, ID, tmp, verify, waitFor } = require('../lib');
   const rec = (await meetings()).find((m) => m.id !== 'old').id;
   await sw.evaluate(async (id) => { const { recMeetings } = await chrome.storage.local.get('recMeetings'); const m = recMeetings.find((x) => x.id === id); m.notes = [{ text: 'précision du chat', at: 5 }]; m.updatedAt = Date.now() + 1; await chrome.storage.local.set({ recMeetings }); }, rec);
   await a.waitForTimeout(300);
-
   // Disque plein pendant la réunion : dit, gardé en mémoire, puis rangé quand la place revient.
   await a.bringToFront();
   await a.evaluate(() => { window.full = true; });

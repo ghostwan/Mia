@@ -10,7 +10,8 @@ createInterface({input:process.stdin}).on('line',async(l)=>{const m=JSON.parse(l
  if(m.method==='session/new'){url=m.params.mcpServers[0].url; if(process.env.HANG_NEW)return; return ok({sessionId:'s'+(++s)});}
  if(m.method==='session/prompt'){const sid=m.params.sessionId;const q=m.params.prompt.map(b=>b.text||'').join('\n').split('</conversation_precedente>').pop().split('</consignes>').pop();
   const say=(t)=>out({jsonrpc:'2.0',method:'session/update',params:{sessionId:sid,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:t}}}});
-  if(/QA/.test(q)){say('A commence. ');await W(3000);const r=await jira('ticket de A');say('A: '+r.slice(0,60));}
+  if(/REFAIS/.test(q)){globalThis.turn=(globalThis.turn||0)+1; if(globalThis.turn>1)process.exit(4); say('première réponse');}
+  else if(/QA/.test(q)){say('A commence. ');await W(3000);const r=await jira('ticket de A');say('A: '+r.slice(0,60));}
   else if(/QB/.test(q)){say('B commence. ');await W(/LONG/.test(q)?6000:500);say('B fini.');}
   else if(/PARA/.test(q)){const r=await Promise.all([jira('un'),jira('deux')]);say('PARA fini');}
   else if(/CRASH/.test(q)){say('Voici un long début de réponse utile. ');await W(1000);process.exit(3);}

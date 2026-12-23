@@ -87,6 +87,14 @@ const T = {
     verify('   le modèle saura que la réponse est incomplète', /incomplète/.test(api));
     return x;
   },
+  async regenere() {
+    const x = await boot();
+    await x.send('REFAIS'); await x.has(/première réponse/); await x.idle();
+    await x.p.hover('.msg.assistant'); await x.p.click('.msg.assistant button[title="Régénérer"]');
+    await x.has(/arrêté/); await x.idle();
+    verify('régénération en échec : l’ancienne réponse reste, à l’écran', /première réponse/.test(await x.text()), '| et enregistrée', (await x.conv('REFAIS')).includes('a:première réponse'));
+    return x;
+  },
   async gros() {
     const x = await boot();
     await x.send('GROS'); await x.has(/GROS fini/); await x.idle();

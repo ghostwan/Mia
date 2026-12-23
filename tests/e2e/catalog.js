@@ -2,7 +2,7 @@
 // une page), nouvelle version avec changelog et mise à jour, modification des deux côtés fusionnée avec Mia (faux
 // modèle), partage d'un skill (branche poussée), données sensibles bloquantes, outils du chat, désactivation.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, waitFor } = require('../lib');
 const { execFileSync } = require('child_process');
 const http = require('http');
 const fs = require('fs');
@@ -106,6 +106,7 @@ const server = http.createServer((req, res) => {
   await page.selectOption('#role-filter', 'PM');
   await page.waitForFunction(() => document.querySelectorAll('#items .item').length === 3);
   check('filtre métier PM : la revue (Dev) masquée', !(await page.textContent('#items')).includes('/revue'));
+  await waitFor(page, async () => (await chrome.storage.local.get('settings')).settings.share?.role === 'PM');
   check('métier retenu comme filtre par défaut', (await store('settings')).share.role === 'PM');
   // Clic sur la carte : la fiche (descriptif rendu, capture, consignes), d'où l'on installe.
   await page.click('.item:has-text("/standup") .desc');

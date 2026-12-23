@@ -75,6 +75,7 @@ async function load() {
   await loadSynced();
   state.meetings = (recMeetings || []).sort((a, b) => b.startedAt - a.startedAt);
   stampChanged(); // seulement pour retenir l'état de départ
+  state.meetings.forEach(seeOutside);
 }
 async function saveSettings(patch) {
   state.settings = { ...state.settings, ...patch };
@@ -106,9 +107,12 @@ function stampChanged() {
 }
 // Posés ailleurs (chat, notification) sur une réunion occupée ici : repris au lieu d'être écrasés.
 const OUTSIDE = ['convId', 'chatId', 'crUrl', 'todoScanned'];
+const outside = new Map(); // id → ce que cette page a déjà vu enregistré : retiré ici ensuite, cela ne revient pas
+const seeOutside = (m) => outside.set(m.id, { ...Object.fromEntries(OUTSIDE.map((k) => [k, m[k]])), notes: (m.notes || []).map((n) => n.at) });
 function takeOutside(mine, theirs) {
-  for (const k of OUTSIDE) if (theirs[k] && !mine[k]) mine[k] = theirs[k];
-  const have = new Set((mine.notes || []).map((n) => n.at));
+  const seen = outside.get(mine.id) || { notes: [] };
+  for (const k of OUTSIDE) if (theirs[k] && !mine[k] && theirs[k] !== seen[k]) mine[k] = theirs[k];
+  const have = new Set([...(mine.notes || []).map((n) => n.at), ...seen.notes]);
   const more = (theirs.notes || []).filter((n) => !have.has(n.at));
   if (more.length) mine.notes = [...(mine.notes || []), ...more].sort((a, b) => a.at - b.at);
 }
@@ -130,6 +134,7 @@ function persist() {
     for (const old of recMeetings) { const m = mine.get(old.id); if (m && busyHere(m)) { takeOutside(m, old); lastJson.set(m.id, jsonOf(m)); } }
     const next = [...mine.values(), ...recMeetings.filter((m) => !mine.has(m.id) && !removed.has(m.id))].sort((a, b) => b.startedAt - a.startedAt);
     await chrome.storage.local.set({ recMeetings: next });
+    next.forEach(seeOutside);
   })).catch((e) => {
     // Écriture refusée (disque plein…) : gardées à écrire, et dites.
     for (const id of dirty) lastJson.set(id, '');
@@ -1535,6 +1540,7 @@ async function followMeetings(list) {
   }
   const gone = state.meetings.filter((m) => !busy(m) && tombstones[m.id] >= (m.updatedAt || m.startedAt || 0) && !list.some((x) => x.id === m.id));
   if (gone.length) { state.meetings = state.meetings.filter((m) => !gone.includes(m)); changed = true; }
+  list.forEach(seeOutside);
   if (!changed) return;
   state.meetings.sort((a, b) => b.startedAt - a.startedAt);
   const ids = new Set(state.meetings.map((m) => m.id));

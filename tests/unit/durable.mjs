@@ -88,3 +88,28 @@ await on(V, async () => {
   V.store.conversations = [{ ...conv('futur', 'q'), updatedAt: Date.now() + 600000 }]; await st.deleteConversation('futur');
   verify('supprimée malgré une horloge en avance', V.store.tombstones.futur >= Date.now() + 500000);
 });
+
+// 7. Un ordinateur resté à une version précédente écrit sans date ni trace de suppression : rien n'est annulé, aucun commit en boucle.
+const N = device(), P = device(); // N à jour, P « précédente » : elle écrit directement ses listes
+const both = async () => { await wait(); await on(P, githubSync); await wait(); await on(N, githubSync); await wait(); await on(P, githubSync); };
+const raws = (d, key, fn) => on(d, async () => d.storage.local.set({ [key]: fn(structuredClone(d.store[key])) }));
+await on(N, async () => { await st.getCustomSkills(); await st.saveCustomSkills([{ ...skill('vA'), icon: '⚡', description: 'sur\ndeux lignes' }, skill('vB')]); await st.addMemories(['Paris', 'Autre']); await githubSync(); });
+await both();
+let commits = stat.commits; await both(); await both();
+verify('icône, description sur plusieurs lignes : aucun commit superflu', stat.commits === commits);
+await on(N, async () => { await st.saveCustomSkills((await st.getCustomSkills()).map((s) => (s.id === 'vA' ? { ...s, prompt: 'modifié ici' } : s))); await githubSync(); });
+await both();
+verify('skill modifié ici : gardé, chez l’autre aussi', [N, P].every((d) => d.store.customSkills.find((s) => s.id === 'vA').prompt === 'modifié ici'), '| icône gardée', N.store.customSkills.find((s) => s.id === 'vA').icon === '⚡');
+await raws(P, 'customSkills', (l) => l.filter((s) => s.id !== 'vB')); await raws(P, 'memories', (l) => l.filter((m) => m.text !== 'Autre').map((m) => (m.text === 'Paris' ? { ...m, text: 'Lyon' } : m)));
+await both();
+for (const [n, d] of [['à jour', N], ['précédent', P]]) verify(`ordinateur ${n} : retraits et modification sans date respectés`, !d.store.customSkills.some((s) => s.id === 'vB') && d.store.memories.some((m) => m.text === 'Lyon') && !d.store.memories.some((m) => ['Paris', 'Autre'].includes(m.text)));
+commits = stat.commits; await both(); verify('   et plus aucun commit ensuite', stat.commits === commits);
+
+// 8. Deux panneaux répondent en même temps : chaque réponse reste avec sa question.
+await on(N, async () => {
+  await st.saveConversation(conv('d', 'q', 'r'));
+  const open = async () => st.seenConversation(structuredClone((await st.getConversations()).find((c) => c.id === 'd')));
+  const [a, b] = [await open(), await open()];
+  for (const m of [[a, 'user', 'Q1'], [b, 'user', 'Q2'], [a, 'assistant', 'A1'], [b, 'assistant', 'A2']]) { m[0].messages.push({ role: m[1], text: m[2] }); await st.saveConversation(m[0]); }
+  same('deux réponses en parallèle : questions et réponses ensemble', (await open()).messages.map((m) => m.text), ['q', 'r', 'Q1', 'A1', 'Q2', 'A2']);
+});
