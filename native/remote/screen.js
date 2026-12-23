@@ -77,13 +77,13 @@
       if (size === lastSize) return;
       const first = !lastSize; lastSize = size;
       if (first) return;
-      clearTimeout(resizing); resizing = setTimeout(connect, 250);
+      clearTimeout(resizing); resizing = setTimeout(() => send({ k: 'size', width: r.width, height: r.height }), 250);
     }).observe($('stage'));
 
     // Touchers : positions ramenées à la page filmée.
     const points = (e) => { const r = view.getBoundingClientRect(); const k = remote.width ? remote.width / r.width : 1; return [...e.touches].map((t) => ({ x: (t.clientX - r.left) * k, y: (t.clientY - r.top) * k, id: t.identifier })); };
-    let moving = null;
-    view.addEventListener('touchstart', (e) => { e.preventDefault(); typed = ''; text.value = ''; send({ k: 'touch', type: 'touchStart', points: points(e) }); }, { passive: false });
+    let moving = null; let touched = 0; // dernier toucher : la souris simulée qui le suit est ignorée
+    view.addEventListener('touchstart', (e) => { e.preventDefault(); touched = Date.now(); typed = ''; text.value = ''; send({ k: 'touch', type: 'touchStart', points: points(e) }); }, { passive: false });
     view.addEventListener('touchmove', (e) => {
       e.preventDefault();
       const pts = points(e);
@@ -91,11 +91,12 @@
       moving = { k: 'touch', type: 'touchMove', points: pts };
       requestAnimationFrame(() => { send(moving); moving = null; });
     }, { passive: false });
-    const end = (type) => (e) => { e.preventDefault(); if (moving) { send(moving); moving = null; } send({ k: 'touch', type, points: points(e) }); };
+    const end = (type) => (e) => { e.preventDefault(); touched = Date.now(); if (moving) { send(moving); moving = null; } send({ k: 'touch', type, points: points(e) }); };
     view.addEventListener('touchend', end('touchEnd'), { passive: false });
     view.addEventListener('touchcancel', end('touchCancel'), { passive: false });
-    // Souris (essai depuis un ordinateur) : un clic vaut un toucher.
-    view.addEventListener('mousedown', (e) => { const r = view.getBoundingClientRect(); const k = remote.width ? remote.width / r.width : 1; const p = [{ x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, id: 0 }]; typed = ''; text.value = ''; send({ k: 'touch', type: 'touchStart', points: p }); send({ k: 'touch', type: 'touchEnd', points: [] }); });
+    // Souris (essai depuis un ordinateur) : un clic vaut un toucher. Pas celle qu'un navigateur simule après un
+    // toucher : elle ferait un second toucher, pris pour un double appui par la page distante.
+    view.addEventListener('mousedown', (e) => { if (Date.now() - touched < 1000) return; const r = view.getBoundingClientRect(); const k = remote.width ? remote.width / r.width : 1; const p = [{ x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, id: 0 }]; typed = ''; text.value = ''; send({ k: 'touch', type: 'touchStart', points: p }); send({ k: 'touch', type: 'touchEnd', points: [] }); });
 
     // Saisie : le champ du bas est un miroir ; seule la différence avec ce qui a déjà été envoyé part
     // (convient à la correction automatique et à la dictée du clavier).

@@ -71,9 +71,8 @@ export function createScreens({ cdp, handlers, hidden }) {
     v.res?.end();
     v.res = res;
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
-    const w = desktop ? DESKTOP_WIDTH : width;
-    const h = Math.round(height * (w / width));
-    await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: desktop ? 1 : Math.min(scale, 2), mobile: false }, v.session);
+    v.desktop = desktop; v.scale = scale;
+    const { w, h } = await resize(v, width, height);
     await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 }, v.session);
     await cdp('Page.bringToFront', {}, v.session).catch(() => {});
     const { result } = await cdp('Runtime.evaluate', { expression: 'location.href' }, v.session);
@@ -81,13 +80,27 @@ export function createScreens({ cdp, handlers, hidden }) {
     await cdp('Page.startScreencast', { format: 'jpeg', quality: 70, everyNthFrame: 1 }, v.session);
     req.on('close', () => {
       if (v.res !== res) return;
-      // Téléphone parti : l'onglet reste ouvert pour Mia, à sa taille d'ordinateur.
+      v.res = null;
+      // Téléphone parti : l'onglet reste ouvert pour Mia, à sa taille d'ordinateur. Pas tout de suite : une
+      // reconnexion (réseau, vue ordinateur) arrive juste après la coupure, et les frappes en cours doivent passer.
+      setTimeout(() => { if (!v.res && views.get(id) === v) leave(id, v); }, 3000);
+    });
+  }
+  /** Taille de la page distante : celle de la zone d'affichage du téléphone, ou large en « vue ordinateur ». */
+  async function resize(v, width, height) {
+    const w = v.desktop ? DESKTOP_WIDTH : width;
+    const h = Math.round(height * (w / width));
+    await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: v.desktop ? 1 : Math.min(v.scale, 2), mobile: false }, v.session);
+    return { w, h };
+  }
+  function leave(id, v) {
+    {
       views.delete(id);
       const s = v.session;
       cdp('Page.stopScreencast', {}, s).catch(() => {});
       cdp('Emulation.setTouchEmulationEnabled', { enabled: false }, s).catch(() => {});
       cdp('Emulation.clearDeviceMetricsOverride', {}, s).then(() => cdp('Target.detachFromTarget', { sessionId: s })).catch(() => {});
-    });
+    }
   }
 
   /** Rejoue dans l'onglet, dans l'ordre, ce que le téléphone a fait. */
@@ -98,6 +111,10 @@ export function createScreens({ cdp, handlers, hidden }) {
     for (const e of events) {
       if (e.k === 'touch' && /^touch(Start|Move|End|Cancel)$/.test(e.type)) {
         await cdp('Input.dispatchTouchEvent', { type: e.type, touchPoints: (e.points || []).slice(0, 2).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), id: p.id })) }, s);
+      } else if (e.k === 'size' && e.width >= 200 && e.height >= 100) {
+        // Clavier du téléphone ouvert, écran tourné : la page suit, sans rien couper.
+        const { w, h } = await resize(v, Math.round(e.width), Math.round(e.height));
+        say(v, 'page', { width: w, height: h });
       } else if (e.k === 'text' && typeof e.text === 'string') await cdp('Input.insertText', { text: e.text }, s);
       else if (e.k === 'key' && KEYS[e.key]) {
         const key = KEYS[e.key];
