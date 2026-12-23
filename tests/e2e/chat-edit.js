@@ -112,10 +112,11 @@ const server = http.createServer((req, res) => {
   await until(() => requests.length === 1);
   const sent = JSON.stringify(requests[0].messages.at(-1).content);
   verify('signalé à Mia', sent.includes('« lundi » corrigé en « mardi »'), !sent.includes('Appeler'), !sent.includes('Jofre'));
+  await p.waitForSelector('.msg.live .body:has-text("Noté.")'); // le fil descend au premier texte : pas pendant le clic
   await dbl('OmniPlus'); await p.keyboard.type('Omni');
   open(); await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
   await p.keyboard.type('Play'); await p.keyboard.press('Enter');
-  verify('édition gardée quand une réponse se termine', await becomes(NOW.replace('OmniPlus', 'OmniPlay')), await learned('OmniPlay<OmniPlus'));
+  verify('édition gardée quand une réponse se termine', await becomes(NOW.replace('OmniPlus', 'OmniPlay')), await learned('OmniPlay<OmniPlus'), (await text()).split('\n')[2]);
   verify('aucune erreur de page', !errors.length, errors.join());
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });
