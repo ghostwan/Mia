@@ -43,6 +43,8 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   const titles = () => line.$$eval('.lrow .s', (l) => l.map((x) => x.textContent));
   check('fil : passée, à venir, demain, dans l’ordre :', JSON.stringify(await titles()) === '["Bascule mobile","Bascule mobile","Revue design"]');
   check('fil : « Maintenant » entre passé et futur :', await line.evaluate(() => { const r = document.querySelectorAll('.lrow'); const n = document.getElementById('now'); return !!(r[0].compareDocumentPosition(n) & 4) && !!(n.compareDocumentPosition(r[1]) & 4); }));
+  const kinds = () => line.$$eval('.lrow', (l) => l.map((x) => ['past', 'live', 'coming'].filter((c) => x.classList.contains(c)).join('+')).join());
+  check('fil : cartes passées et à venir distinctes :', (await kinds()) === 'past,coming,coming' && await line.evaluate(() => { const [a, b] = [...document.querySelectorAll('.lrow')].map((x) => getComputedStyle(x).backgroundColor); return a !== b; }));
   check('aucun appel au modèle pour l’afficher :', calls.length === 0);
   await line.click('#older'); check('plus anciennes :', (await titles())[0] === 'Comité lointain');
   await line.fill('#filter', 'zoe'); check('recherche par personne :', JSON.stringify(await titles()) === '["Revue design"]');
@@ -71,6 +73,7 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   await p.bringToFront(); await p.fill('#input', 'Que vient-on de dire ?'); await p.press('#input', 'Enter');
   await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
   check('question pendant la réunion : ce qui s’est dit est joint :', last().includes('MARQUEUR_DIRECT'));
+  check('fil : réunion en cours d’enregistrement, ni passée ni à venir :', (await kinds()).split(',').filter((k) => k === 'live').length === 1);
   // Changer de conversation ne coupe pas l'enregistrement.
   await p.click('#btn-new'); await p.waitForSelector('#dock.away');
   check('autre conversation : enregistrement gardé et nommé :', (await p.textContent('.dock-where')).includes('Bascule mobile') && await f.isVisible('#rec-stop'));

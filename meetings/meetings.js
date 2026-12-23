@@ -32,11 +32,13 @@ async function openRow(r) {
 
 function rowNode(r, now, next) {
   const live = r.meeting?.status === 'recording';
-  const state = live ? ['enregistrement', 'ready'] : r.end > now && r.start <= now ? ['en cours', 'ready']
+  // Passée, en cours ou à venir : l'aspect de la carte le dit, même sans « Maintenant » (recherche). Un enregistrement n'a pas encore de durée.
+  const when = live || (r.end > now && r.start <= now) ? 'live' : r.start > now ? 'coming' : 'past';
+  const state = live ? ['enregistrement', 'ready'] : when === 'live' ? ['en cours', 'ready']
     : r.meeting && r.meeting.status !== 'done' ? ['à transcrire', ''] : r === next && r.start - now < 90 * 60000 ? [`dans ${Math.max(1, Math.round((r.start - now) / 60000))} min`, ''] : null;
   const who = r.people?.length ? r.people.slice(0, 4).join(', ') + (r.people.length > 4 ? ` et ${r.people.length - 4} autres` : '') : '';
   const mark = (on, name, title) => (on ? el('span', { className: 'on', title }, icon(name, 'ico')) : null);
-  const b = el('button', { type: 'button', className: `lrow${r === next ? ' next' : ''}${r.event && !r.meeting && !r.conv && !isImportant(r.event, settings) ? ' off' : ''}`,
+  const b = el('button', { type: 'button', className: `lrow ${when}${r === next ? ' next' : ''}${r.event && !r.meeting && !r.conv && !isImportant(r.event, settings) ? ' off' : ''}`,
     title: r.conv ? 'Reprendre la conversation de cette réunion' : r.start > now ? 'Préparer cette réunion avec Mia' : 'Parler de cette réunion avec Mia' },
   el('span', { className: 't', textContent: hm(r.start) }),
   el('span', { className: 'what' }, el('span', { className: 's', textContent: r.title }), who ? el('span', { className: 'who muted small', textContent: who, title: r.people.join(', ') }) : null),

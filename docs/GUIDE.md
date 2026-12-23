@@ -1231,7 +1231,8 @@ qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrase
   **Rejoindre**, en haut de la conversation, ouvre la réunion en ligne dans un nouvel onglet, jusqu'à une heure après la fin prévue.
   Pour enregistrer aussi les autres, rejoignez-la dans le navigateur et cochez « Capter aussi le son d'un onglet » (Options du bloc).
 - **Mes réunions** : l'icône à la place du tableau de bord ouvre le fil de vos réunions, passées en haut, « Maintenant », puis à
-  venir (cette semaine, et deux de plus à la demande). Un micro signale une transcription, une bulle une conversation commencée ;
+  venir (cette semaine, et deux de plus à la demande). Les réunions passées sont en retrait (carte sans fond, titre grisé), celles à venir
+  en carte pleine avec l'heure en violet, celle en cours est teintée. Un micro signale une transcription, une bulle une conversation commencée ;
   un clic l'ouvre. La recherche porte sur les titres et les personnes, dans tout l'historique. Les réunions à venir demandent le
   **Tableau de bord des réunions**, qui lit votre agenda ; sans lui, le fil montre ce que vous avez enregistré.
 - **De quoi on parle** : une ligne en haut du fil rappelle l'élément. Un clic l'ouvre ; « Quoi de neuf ? » relit la page et dit ce
