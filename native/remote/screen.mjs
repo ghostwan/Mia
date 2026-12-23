@@ -89,6 +89,10 @@ export function createScreens({ cdp, handlers, hidden }) {
     // Sans le focus de sa fenêtre, une page ignore les touches (Entrée, retour arrière) : or une seule fenêtre
     // du navigateur l'a à la fois, et Mia en ouvre d'autres. L'onglet affiché se comporte comme s'il l'avait.
     await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }, v.session).catch(() => {});
+    // Clé d'accès (passkey) : ce navigateur n'en a aucune et la page attendrait sans fin une fenêtre du système.
+    // Un authentificateur vide fait échouer la demande aussitôt : le site propose alors une autre méthode.
+    await cdp('WebAuthn.enable', { enableUI: false }, v.session)
+      .then(() => cdp('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } }, v.session)).catch(() => {}); // déjà posé pour cet onglet
     await cdp('Page.bringToFront', {}, v.session).catch(() => {});
     const { result } = await cdp('Runtime.evaluate', { expression: 'location.href' }, v.session);
     say(v, 'page', { url: result?.value, width: w, height: h });

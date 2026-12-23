@@ -13,6 +13,8 @@ const site = http.createServer((req, res) => {
   if (req.url === '/echo') { let b = ''; req.on('data', (c) => b += c); req.on('end', () => { res.writeHead(201, { 'content-type': 'application/json', 'x-recu': req.headers['x-test'] || '' }); res.end(JSON.stringify({ method: req.method, body: b })); }); return; }
   // Page qui ouvre une fenêtre au toucher, puis fenêtre qui se referme au toucher (connexion en plusieurs fenêtres).
   if (req.url === '/ouvre') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<title>Départ</title><body style="margin:0;height:100vh" onclick="window.open(\'/fenetre\')">'); }
+  // Page qui demande une clé d'accès au toucher et affiche l'issue dans son titre.
+  if (req.url === '/cle') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<title>Clé</title><body style="margin:0;height:100vh" onclick="document.title=\'Clé clic\';navigator.credentials.get({publicKey:{challenge:new Uint8Array(32),userVerification:\'required\',timeout:60000}}).then(()=>document.title=\'Clé acceptée\',(e)=>document.title=\'Clé \'+e.name)">'); }
   if (req.url === '/fenetre') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<title>Fenêtre</title><body style="margin:0;height:100vh" onclick="window.close()">'); }
   // Faux formulaire de connexion, pour l'écran d'un onglet distant.
   if (req.url === '/login') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<meta name=viewport content="width=device-width"><title>Connexion</title><body style="margin:0;height:2000px"><form onsubmit="event.preventDefault();document.title=\'Bonjour \'+this.q.value"><input name=q onfocus="if(/^Connexion/.test(document.title))document.title=\'Champ actif\'" style="position:absolute;left:20px;top:80px;width:260px;height:44px"></form><script>document.title = \'Connexion \' + (/Headless/.test(navigator.userAgent) ? \'sans écran\' : \'ordinaire\')</script>'); }
@@ -233,6 +235,14 @@ function startServer() {
     await phone.waitForFunction(() => document.getElementById('view')?.src.length > 500);
     await tapView();
     same('fenêtre refermée : retour à la page', await shown('Départ'), start);
+    // Demande de clé d'accès : elle échoue aussitôt au lieu d'attendre une fenêtre que personne ne verra.
+    const keyTab = (await (await phone.request.post(`${base}/__mia/screen/open`, { headers: { 'x-mia-remote': '1' }, data: { url: `${other.replace('127.0.0.1', 'mia.localhost')}/cle` } })).json()).id;
+    await phone.goto(`${base}/__mia/screen.html?t=${keyTab}`);
+    await phone.waitForFunction(() => document.getElementById('view')?.src.length > 500);
+    await phone.waitForTimeout(500);
+    await tapView();
+    const keyTitle = async () => { for (let i = 0; i < 24; i++) { const t = (await (await phone.request.get(`${base}/__mia/screen/tabs`)).json()).find((x) => x.title.startsWith('Clé '))?.title; if (t) return t; if (i % 8 === 7) await tapView(); await phone.waitForTimeout(250); } return 'toujours en attente'; };
+    same('clé d’accès : la demande échoue aussitôt', await keyTitle(), 'Clé NotAllowedError');
     await phone.goto(`${base}/__mia/screen.html`);
     await phone.waitForSelector('#list li');
     for (let i = 0; i < 6 && await phone.$('#list li .icon'); i++) { await phone.click('#list li .icon'); await phone.waitForTimeout(400); } // une fenêtre a pu s'ouvrir en double
