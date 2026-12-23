@@ -37,6 +37,8 @@ const ART = {
     span('ask', 'Mia, cherche la date de la recette'), span('', 'Le 14 janvier, d’après la spec.')),
   discuss: () => div('mock', el('strong', { textContent: 'Discussion avec Alice' }), div('draft', ...[['Budget', 'ok', 'validé'], ['Date de livraison', 'todo', 'à demander']]
     .flatMap(([name, st, note]) => [span('', name), span(`st ${st}`, st === 'ok' ? 'OK' : ''), span('note', note)]))),
+  rooms: () => div('mock', el('strong', { textContent: 'Daily, 09:30' }), div('draft', ...[['Mar. 12', 'ok', 'Salle Ada'], ['Jeu. 14', 'ok', 'Salle Ada'], ['Mar. 19', 'todo', 'recherche…']]
+    .flatMap(([day, st, note]) => [span('', day), span(`st ${st}`, st === 'ok' ? 'OK' : ''), span('note', note)]))),
   pins: () => div('mock', div('tabchip', styled(div('ticon', icon('pushpin')), '--c:var(--tint)'), span('', 'Tests de l’application'), span('pill', '4 sur 13')),
     div('line'), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%')),
   access: () => div('mock', el('strong', { textContent: 'Accéder à boutique.fr ?' }), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%'), span('btn', 'Autoriser')),

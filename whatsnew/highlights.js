@@ -50,6 +50,13 @@ export const HIGHLIGHTS = [
         settings: 'perso/exp-teams-discuss',
       },
       {
+        icon: 'pin', art: 'rooms', tint: '#d6336c', size: 'half',
+        title: 'Une salle pour chaque réunion',
+        text: 'Mia repère dans Outlook vos réunions récurrentes sans salle et trouve celles qui sont libres, sur un ou plusieurs sites, la même chaque semaine si possible. Elle prépare ensuite chaque réservation ; c’est vous qui envoyez.',
+        setting: { path: 'experimental.rooms', experimental: true },
+        settings: 'perso/exp-rooms',
+      },
+      {
         icon: 'pushpin', art: 'pins', tint: '#0b8a9e', size: 'half',
         title: 'Une réponse à garder ? Épinglez-la',
         text: 'Elle reste en haut du fil pendant que la conversation continue, avec l’avancement de ses cases à cocher. Un clic y mène, un autre vous ramène où vous en étiez.',

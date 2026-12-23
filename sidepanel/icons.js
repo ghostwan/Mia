@@ -96,7 +96,7 @@ const SKILL_ICONS = {
   resumer: 'summary', expliquer: 'bulb', analyser: 'search', comparer: 'scale', recap: 'calendar', reformuler: 'pen',
   corriger: 'spell', repondre: 'reply', traduire: 'translate', tableau: 'table', sommaire: 'outline', citations: 'quote',
   actions: 'checklist', review: 'code', pr: 'branch', quiz: 'cap', todo: 'clipboard', tache: 'plus', note: 'note', compact: 'compact',
-  retenir: 'brain', reunions: 'folder', sujets: 'topics',
+  retenir: 'brain', salles: 'pin', reunions: 'folder', sujets: 'topics',
 };
 export const skillIcon = (skill) => (skill?.repo ? 'book' : skill?.custom ? 'zap' : SKILL_ICONS[skill?.id] || 'sparkles');
 

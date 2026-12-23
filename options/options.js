@@ -89,6 +89,7 @@ const FIELDS = [
   ['confluence-meetings', (s) => s.services.confluence.meetings, (v) => ({ services: { confluence: { meetings: v.trim() } } })],
   ['confluence-meetings-label', (s) => s.services.confluence.meetingsLabel, (v) => ({ services: { confluence: { meetingsLabel: v.trim() } } })],
   ['publish-notion-page', (s) => s.publish.notion.page, (v) => ({ publish: { notion: { page: v.trim() } } })],
+  ['rooms-sites', (s) => s.rooms.sites, (v) => ({ rooms: { sites: v.trim() } })],
   ['share-role', (s) => s.share.role, (v) => ({ share: { role: v.trim() } })],
   ['apps-dir', (s) => s.apps.dir, (v) => ({ apps: { dir: v.trim() } })],
   ['dash-lead', (s) => s.dashboard.lead, (v) => ({ dashboard: { lead: Math.min(120, Math.max(1, Math.round(Number(v) || 15))) } })],
@@ -810,6 +811,8 @@ function paintLabs() {
   $('exp-request-view').checked = !!settings.experimental?.requestView;
   $('exp-page-translate').checked = !!settings.experimental?.pageTranslate;
   $('exp-teams-discuss').checked = !!settings.experimental?.teamsDiscuss;
+  $('exp-rooms').checked = !!settings.experimental?.rooms;
+  $('rooms-detail').hidden = !settings.experimental?.rooms;
   $('exp-teams-speaker').checked = !!settings.experimental?.teamsSpeaker;
   $('page-translate-detail').hidden = !settings.experimental?.pageTranslate;
   $('exp-conv-first').checked = !!settings.experimental?.convFirst;
@@ -890,7 +893,7 @@ for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], [
 for (const key of CONV_FIRST) {
   $(`conv-${key}`).addEventListener('change', async (e) => { settings = await saveSettings({ convFirst: { [key]: e.target.checked } }); });
 }
-for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
   $(id).addEventListener('change', async (e) => {
     settings = await saveSettings({ experimental: { [key]: e.target.checked } });
     paintLabs();

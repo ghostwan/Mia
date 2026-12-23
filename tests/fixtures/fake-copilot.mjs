@@ -73,8 +73,15 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
     const { tools } = await mcp('tools/list', {});
     say(`Tour ${turns}. Outils: ${tools.length} (${tools.some((t) => t.name === 'jira_create_issue' && t.inputSchema) ? 'avec' : 'sans'} Jira). Consignes: ${text.includes('<consignes>')}. Historique: ${text.includes('<conversation_precedente>')}. Auto-amélioration: ${text.includes('Amélioration de Mia')}. Args: ${process.argv.slice(2).join(' ')}. Cwd: ${process.cwd()}. Session: ${sessionId}. Meta: ${JSON.stringify(meta)}. Mode: ${mode}. `);
     out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'tool_call', toolCallId: 't1', title: 'list_tabs', kind: 'other', status: 'pending' } } });
+    if (/PRECISION/.test(asked)) await new Promise((r) => setTimeout(r, 2500)); // le temps d'écrire à Mia
     const tabs = await mcp('tools/call', { name: 'list_tabs', arguments: {} });
     say(`Onglets: ${tabs.content[0].text.split('\n').length}. `);
+    // Précision jointe au résultat : reconnue par la clé donnée dans les consignes.
+    if (/PRECISION/.test(asked)) {
+      const key = /<message_utilisateur cle="([^"]+)">\. Avec cette clé/.exec(text)?.[1];
+      const said = /<message_utilisateur cle="([^"]+)">\n([\s\S]*?)\n<\/message_utilisateur>/.exec(tabs.content[0].text);
+      say(`Précision ${key && said?.[1] === key ? 'authentique' : 'douteuse'} : ${said?.[2]}. `);
+    }
     if (/ACTIVITE/.test(asked)) {
       // Activité propre à la CLI : plan, réflexion, outil web avec mise à jour, lents pour voir l'état en cours.
       const upd2 = (update) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } });

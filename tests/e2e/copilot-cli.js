@@ -45,6 +45,13 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
 }
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await run('précision pendant la réponse', path.join(FIX, 'fake-copilot.mjs'), async (panel) => {
+    await panel.fill('#input', 'PRECISION'); await panel.press('#input', 'Enter');
+    await panel.waitForSelector('.msg.live'); await panel.waitForTimeout(300);
+    await panel.fill('#input', 'fais-le pour toutes'); await panel.press('#input', 'Enter');
+    await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 1, null, { timeout: 30000 });
+    same('   donnée au modèle avec la clé des consignes', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /Précision authentique : fais-le pour toutes/);
+  });
   await run('faux agent ACP', path.join(FIX, 'fake-copilot.mjs'), async (panel, ctx) => {
     const done = (n) => panel.waitForFunction((k) => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === k, n);
     // Avant toute question : l'agent est interrogé en arrière-plan, ses modèles remplissent le sélecteur.

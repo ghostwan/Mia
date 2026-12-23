@@ -1308,6 +1308,23 @@ redémarrage de Chrome ; « Reprendre » le relance. Les messages lus sont envoy
 conversation. Chaque série de réponses coûte un appel au modèle, compté à part dans « Consommation ». Cet appel se fait sans aucun
 outil de Mia : un message reçu ne peut rien lui faire exécuter.
 
+### Trouver des salles de réunion dans Outlook
+
+Réglages → Personnalisation → **Trouver des salles de réunion dans Outlook** (*Expérimental*, décochée). Indiquez-y vos salles
+habituelles par site (« Paris : PAR-Room-3. ; Lille : LIL-Room- ») : le début de leur nom suffit.
+
+- **Chercher** : « trouve des salles pour mes daily et mes rétros jusqu'à fin janvier », ou `/salles` (toutes vos réunions
+  récurrentes, six semaines). Mia ouvre une fenêtre Outlook, lit l'agenda semaine par semaine, garde les réunions sans salle, puis
+  regarde pour chaque créneau les salles libres de chaque site. Elle préfère la même salle pour toute une série. Une réunion qui a
+  déjà une salle sur un site n'en reçoit que sur les autres.
+- **Réserver** : demandez-le ensuite. Une carte liste dates et salles ; après votre accord, Mia ouvre chaque réunion (cette date
+  seulement, jamais la série), y pose la salle et s'arrête : relisez, cliquez sur « Envoyer », elle passe à la suivante. Fermer le
+  formulaire sans envoyer en saute une. Seul l'organisateur peut ajouter une salle.
+- **Laissez la fenêtre visible** : Chrome ralentit beaucoup une fenêtre cachée. La fermer arrête la recherche.
+
+La recherche n'enregistre ni n'envoie rien. Une salle introuvable vient souvent de son nom : Mia montre alors ce qu'Outlook propose.
+Titres, horaires et lieux des réunions trouvées sont envoyés au modèle.
+
 ### Connecteur MCP du site visité
 
 Activez **Proposer le connecteur MCP du site visité** (mode Copilot CLI) : sur Notion, Jira/Confluence, Outlook
