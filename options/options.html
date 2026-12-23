@@ -587,6 +587,11 @@
         <span class="hint">Total des tokens d’entrée et de sortie de l’échange, appels d’outils compris ; le détail s’affiche au survol. Rien ne s’affiche si le modèle ne les communique pas (la CLI Copilot ne le fait pas toujours).</span></label>
       <label class="check"><input type="checkbox" id="exp-request-view"> Voir ce que Mia a envoyé au modèle <span class="badge">Expérimental</span>
         <span class="hint">Un clic sur les tokens d’une réponse montre ce qui est parti : consignes, historique, page ou transcription jointe, outils proposés, appels d’outils et leurs résultats. Seules les 30 dernières réponses sont gardées, sur cet ordinateur uniquement (jamais synchronisées : elles contiennent le texte des pages lues). Avec la CLI Copilot, Mia montre ce qu’elle lui envoie, pas les outils et connecteurs propres à la CLI.</span></label>
+      <div id="self-update-block" hidden>
+        <label class="check"><input id="self-update" type="checkbox"> Vérifier seule si le dépôt de Mia a du nouveau
+          <span class="hint">Seulement pour Mia chargée depuis une copie de son dépôt. Tous les quarts d'heure, et au réveil de l'ordinateur, Mia récupère les nouveaux commits (git fetch, par ses outils locaux) et vous prévient. Rien ne change tant que vous n'avez pas cliqué sur « Mettre à jour » : elle avance alors votre copie, se recharge et vous présente ce qu'il y a à tester. Une copie qui contient des modifications ou des commits non poussés n'est jamais touchée.</span></label>
+        <p class="row"><button id="self-update-now" class="small" type="button">Vérifier maintenant</button> <span id="self-update-status" class="small"></span></p>
+      </div>
       <label class="check"><input id="whats-new" type="checkbox"> Présenter les nouveautés après chaque nouvelle version
         <span class="hint">Une page « Quoi de neuf » s’ouvre une fois après le passage à une nouvelle version (pas aux simples builds) : les points forts en images, et de quoi activer sur place une fonction présentée. Elle se revoit depuis la page des nouveautés (clic sur la version).</span></label>
       <label class="check"><input id="copy-choice" type="checkbox"> Choisir le format au moment de copier une réponse

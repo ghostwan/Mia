@@ -15,7 +15,16 @@ Aucune étape de build, aucune dépendance : JavaScript natif, Manifest V3.
 4. Ouvrir Mia avec l'icône de la barre d'outils ou `Alt+M` (`⌘E` sur Mac, modifiable dans
    `chrome://extensions/shortcuts`).
 
-**Mettre à jour Mia chargée depuis ce dépôt** : après un `git pull`, l'icône de Mia porte le badge « MAJ »
+**Mises à jour automatiques d'une copie du dépôt** : tous les quarts d'heure, et au réveil de l'ordinateur, Mia récupère
+les nouveaux commits de la branche suivie (`git fetch`, par l'hôte natif). S'il y a un nouveau build, une notification,
+le badge « MAJ » de l'icône et un repère « MAJ » dans le panneau l'annoncent. Un clic montre ce qu'il apporte ;
+« Mettre à jour et recharger » avance la copie (avance rapide seulement), recharge Mia et ouvre la liste de ce qu'il y a
+à tester. Les fichiers du dossier ne changent qu'à ce clic. Une copie qui contient des modifications ou des commits non
+poussés n'est jamais touchée : Mia dit pourquoi la mise à jour attend. Pendant l'enregistrement d'une réunion, elle
+attend aussi. Réglages → Personnalisation : case pour couper la vérification, et « Vérifier maintenant ». Une nouveauté
+de l'hôte natif lui-même est prise en compte aussitôt, puisqu'il tourne depuis ce dossier.
+
+**Mettre à jour à la main** : après un `git pull`, l'icône de Mia porte le badge « MAJ »
 (le `manifest.json` du dossier annonce une autre version que celle qui tourne ; relu chaque minute et à chaque
 clic sur l'icône). Clic droit sur l'icône → **Recharger Mia** (aussi sans badge). Le rechargement coupe la
 réponse en cours (ce qui est déjà écrit est gardé) ; les onglets de Mia (conversations, to-do, tableau de bord…) se

@@ -39,6 +39,7 @@ import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInCo
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
+import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { appShortcuts, openApp } from '../lib/apps.js';
 import { captureFullPage } from '../lib/fullshot.js';
 import { messageParts, contextTokens } from '../lib/tokenlog.js';
@@ -3755,6 +3756,15 @@ function fitTopbar() {
     if (topbar.scrollWidth <= topbar.clientWidth) break;
   }
 }
+// Mise à jour de Mia récupérée de son dépôt (mode développement) : repère à côté du nom.
+async function renderUpdateMark() {
+  const ready = pendingOf(await updateState());
+  $('app-update').hidden = !ready;
+  fitTopbar();
+}
+$('app-update').addEventListener('click', () => openPage(updatePage()));
+renderUpdateMark().catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.selfUpdate) renderUpdateMark().catch(() => {}); });
 function closeMoreMenu() { document.getElementById('more-menu')?.remove(); }
 function openMoreMenu() {
   const items = [...topbar.querySelectorAll('.topactions .icon.overflowed')].map((b) => {

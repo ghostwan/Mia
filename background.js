@@ -12,6 +12,7 @@ import { syncNow, anySyncConfigured, SYNCED_SECTIONS } from './lib/sync.js';
 import { openDueMeetings, dashboardEnabled, meetingPageUrl, findEvent } from './lib/dashboard.js';
 import { checkShortcuts } from './lib/shortcuts.js';
 import { reloadMia, rememberTabs, reopenTabs } from './lib/reload.js';
+import { checkUpdate, applyUpdate, presentUpdate, openUpdatePage, updateState, pendingOf } from './lib/selfupdate.js';
 import { initSwitcher } from './lib/switcher.js';
 import { checkGrammar } from './lib/grammar.js';
 import { checkDueWatches, getWatches } from './lib/watch.js';
@@ -225,7 +226,8 @@ const RELOAD_MENU = 'mia-reload';
 const DEV_CHECK = 'mia-dev-check';
 // Rechargement demandé (menu ci-dessus, « recharge-toi » dans le chat) : les onglets de Mia reviennent ensuite.
 chrome.runtime.onMessage.addListener((msg) => { if (msg?.type === 'mia:reload') reloadMia(); });
-reopenTabs().catch((e) => console.warn('Réouverture des onglets', e));
+// Onglets rouverts, puis ce que la mise à jour apporte s'il y en a eu une.
+reopenTabs().catch((e) => console.warn('Réouverture des onglets', e)).then(presentUpdate).catch((e) => console.warn('Nouveautés', e));
 Object.assign(globalThis, { rememberTabs, reopenTabs, reloadMia }); // pour les tests
 const devMode = isDevMode();
 async function checkDiskVersion() {
@@ -233,13 +235,16 @@ async function checkDiskVersion() {
   const running = chrome.runtime.getManifest().version;
   let disk;
   try { disk = (await (await fetch(chrome.runtime.getURL('manifest.json'), { cache: 'no-store' })).json()).version; } catch { return null; } // fichier en cours d'écriture
+  // Version plus récente dans le dossier (git pull fait à la main), ou dans le dépôt (lib/selfupdate.js).
+  const ready = pendingOf(await updateState());
+  if (ready) disk = ready.to;
   const stale = !!disk && disk !== running;
   if (!stale) { await paintShortcutBadge(); } else {
     await chrome.action.setBadgeText({ text: 'MAJ' });
     await chrome.action.setBadgeBackgroundColor({ color: '#2563eb' });
-    await chrome.action.setTitle({ title: `Ouvrir Mia\nVersion ${disk} dans le dossier (${running} chargée) : clic droit → Recharger Mia` });
+    await chrome.action.setTitle({ title: ready ? `Ouvrir Mia\nMise à jour ${disk} prête (${running} chargée) : clic droit → Mettre à jour Mia` : `Ouvrir Mia\nVersion ${disk} dans le dossier (${running} chargée) : clic droit → Recharger Mia` });
   }
-  chrome.contextMenus.update(RELOAD_MENU, { title: stale ? `Recharger Mia (${running} → ${disk})` : 'Recharger Mia' }, () => void chrome.runtime.lastError);
+  chrome.contextMenus.update(RELOAD_MENU, { title: ready ? `Mettre à jour Mia (${running} → ${disk})` : stale ? `Recharger Mia (${running} → ${disk})` : 'Recharger Mia' }, () => void chrome.runtime.lastError);
   return { running, disk, stale };
 }
 globalThis.checkDiskVersion = checkDiskVersion; // pour les tests
@@ -266,6 +271,24 @@ devMode.then(async (dev) => {
   checkDiskVersion();
 });
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === DEV_CHECK) checkDiskVersion(); });
+
+// Mise à jour depuis le dépôt : vérifiée tous les quarts d'heure (et au réveil de l'ordinateur, l'alarme étant alors en retard).
+const SELF_UPDATE = 'mia-self-update';
+devMode.then(async (dev) => { if (dev && !(await chrome.alarms.get(SELF_UPDATE))) chrome.alarms.create(SELF_UPDATE, { delayInMinutes: 1, periodInMinutes: 15 }); });
+chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === SELF_UPDATE) checkUpdate().catch((e) => console.warn('Mise à jour', e)); });
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.selfUpdate) checkDiskVersion(); });
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg?.type !== 'mia:self-update') return undefined;
+  devMode.then((dev) => (dev ? (msg.op === 'apply' ? applyUpdate() : checkUpdate({ manual: true })) : { message: 'Réservé à Mia chargée depuis son dépôt.' }))
+    .then(reply, (e) => reply({ message: e.message }));
+  return true;
+});
+async function updateFromHere() {
+  const s = await applyUpdate();
+  if (s.message) openUpdatePage(); // pas faite : la page dit pourquoi
+}
+chrome.notifications.onClicked.addListener((id) => { if (id === 'self-update') { chrome.notifications.clear(id); openUpdatePage(); } });
+chrome.notifications.onButtonClicked.addListener((id, index) => { if (id === 'self-update') { chrome.notifications.clear(id); if (index === 0) updateFromHere(); else openUpdatePage(); } });
 
 // Les API de modèles (GitHub Models, Ollama…) et Atlassian refusent parfois l'en-tête Origin d'une
 // extension : on le retire pour ces hôtes uniquement. Microsoft, lui, l'exige : on n'y touche pas ailleurs.
@@ -338,7 +361,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'expliquer') openPanel(tab, { mode: 'page', text: '/expliquer', selection: info.selectionText, autoSend: true });
   if (info.menuItemId === 'resumer') openPanel(tab, { mode: 'page', text: '/resumer', autoSend: true });
   if (info.menuItemId === 'tab-icon') openPanel(tab, { tabIcon: true });
-  if (info.menuItemId === RELOAD_MENU) reloadMia();
+  if (info.menuItemId === RELOAD_MENU) updateState().then((s) => (pendingOf(s) ? updateFromHere() : reloadMia()));
   if (info.menuItemId === TALK_LINK) openContext(linkContext(info.linkUrl), beside(tab)).catch(() => {});
   if (info.menuItemId === TALK_PAGE && tab?.url) openContext(linkContext(tab.url, tab.title), beside(tab)).catch(() => {});
   if (info.menuItemId === TRANSLATE_MENU && tab?.id != null) translatePage(tab.id).catch(() => {});

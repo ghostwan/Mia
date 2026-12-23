@@ -1,4 +1,5 @@
 import { requestReload } from '../lib/reload.js';
+import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { checkShortcuts, forgetLostShortcuts } from '../lib/shortcuts.js';
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { gitlabUser } from '../lib/gitlab.js';
@@ -893,6 +894,23 @@ for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'das
 // Auto-amélioration (expérimental) : proposée seulement en mode développement. Le dossier est vérifié (et rendu
 // absolu) par l'hôte natif ; cocher la case sans dossier lance la détection.
 isDevMode().then((dev) => { $('self-improve-block').hidden = !dev; });
+// Mise à jour depuis le dépôt (lib/selfupdate.js) : même condition.
+isDevMode().then((dev) => { $('self-update-block').hidden = !dev; });
+async function paintSelfUpdate(s) {
+  s ||= await updateState();
+  const ready = pendingOf(s);
+  const when = s.at ? new Date(s.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  $('self-update-status').replaceChildren(ready ? el('a', { href: updatePage(), target: '_blank', textContent: `Mise à jour ${versionLabel(ready.to)} prête : voir et installer` })
+    : s.message || (s.at ? `À jour (vérifié le ${when})` : 'Pas encore vérifié'));
+}
+paintSelfUpdate();
+$('self-update').addEventListener('change', async (e) => { settings = await saveSettings({ selfUpdate: { auto: e.target.checked } }); });
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.selfUpdate) paintSelfUpdate(changes.selfUpdate.newValue); });
+$('self-update-now').addEventListener('click', async (e) => {
+  e.target.disabled = true; $('self-update-status').textContent = 'Vérification…';
+  await paintSelfUpdate(await chrome.runtime.sendMessage({ type: 'mia:self-update', op: 'check' }).catch((err) => ({ message: err.message })));
+  e.target.disabled = false;
+});
 async function checkSelfDir(dir) {
   $('self-improve-result').textContent = 'Vérification…';
   try {
@@ -1482,6 +1500,7 @@ async function reloadFromStorage() {
   $('tempo-enabled').addEventListener('change', async (e) => { settings = await saveSettings({ services: { tempo: { enabled: e.target.checked } } }); paintTempo(); });
 
   // Connecteurs MCP (mode Copilot CLI) : tous actifs ; « tout autoriser » approuve aussi leurs écritures.
+  $('self-update').checked = settings.selfUpdate?.auto !== false;
   $('cli-allow-all').checked = !!settings.copilotCli?.allowAll;
   $('cli-workiq-off').checked = !!settings.copilotCli?.workiqOff;
   $('cli-shell-write').checked = !!settings.copilotCli?.shellWrite;

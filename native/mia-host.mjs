@@ -436,9 +436,9 @@ function listRepoSkills(repo) {
   return skills.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-function git(repo, args, { full = false } = {}) {
+function git(repo, args, { full = false, timeout = 0 } = {}) {
   return new Promise((resolve) => {
-    const p = spawn('git', ['-C', repo, ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+    const p = spawn('git', ['-C', repo, ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], ...(timeout ? { timeout } : {}), env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
     let out = '';
     p.stdout.setEncoding('utf8').on('data', (d) => { out += d; });
     p.stderr.setEncoding('utf8').on('data', (d) => { out += d; });
@@ -1295,6 +1295,48 @@ function selfDirOp(req = {}) {
 }
 
 /**
+ * Mise à jour de Mia depuis son dépôt. « check » : récupère la branche suivie (git fetch), sans toucher aux fichiers.
+ * « apply » : avance rapide jusqu'à elle, sans crochets git. Jamais de fusion, d'abandon ni de mise de côté : avec des
+ * modifications ou des commits locaux, rien n'est changé et la raison est rendue.
+ * @returns {{ state: 'uptodate'|'ready'|'blocked', branch, to, notes: string[], commits: string[], message? }}
+ *   to : version du dépôt ; notes : nouveautés du CHANGELOG absentes de la version qui tourne (`running`).
+ */
+async function selfUpdateOp(req = {}) {
+  const { dir, git: isRepo } = selfDirOp({ dir: req.dir });
+  if (!isRepo) throw new Error(`${dir} n'est pas une copie git : la mise à jour automatique n'est pas possible.`);
+  const run = async (args, what) => { const r = await git(dir, args, { full: true, timeout: 60000 }); if (r.code !== 0) throw new Error(`${what} : ${r.out.trim().slice(-300) || 'raison inconnue'}`); return r.out.trim(); };
+  const branch = await run(['rev-parse', '--abbrev-ref', 'HEAD'], 'Branche illisible');
+  const remoteOf = await git(dir, ['config', `branch.${branch}.remote`]);
+  const mergeOf = await git(dir, ['config', `branch.${branch}.merge`]);
+  if (branch === 'HEAD' || remoteOf.code !== 0 || mergeOf.code !== 0 || remoteOf.out === '.') throw new Error(`La branche « ${branch} » de ${dir} ne suit aucune branche distante.`);
+  const target = `refs/remotes/${remoteOf.out}/${mergeOf.out.replace(/^refs\/heads\//, '')}`;
+  await run(['fetch', '-q', '--no-tags', remoteOf.out], 'Vérification impossible (git fetch)');
+  const [ahead, behind] = (await run(['rev-list', '--left-right', '--count', `HEAD...${target}`], 'Comparaison impossible')).split(/\s+/).map(Number);
+  const tip = behind ? target : 'HEAD';
+  const show = async (ref, file) => { const r = await git(dir, ['show', `${ref}:${file}`], { full: true }); return r.code === 0 ? r.out : ''; };
+  const to = readJsonText(await show(tip, 'manifest.json'))?.version || '';
+  // Commit de la version qui tourne : juste avant celui qui en a changé le numéro.
+  const version = /^[\d.]{1,20}$/.test(req.running || '') ? req.running : '';
+  let base = '';
+  if (version && to !== version) {
+    const [last] = (await git(dir, ['log', '--format=%H', '-S', `"version": "${version}"`, tip, '--', 'manifest.json'], { full: true })).out.trim().split('\n');
+    if (/^[0-9a-f]{40}$/.test(last || '')) base = `${last}^`;
+  }
+  const bullets = (md) => md.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim());
+  const old = base ? new Set(bullets(await show(base, 'CHANGELOG.md'))) : null;
+  const notes = old ? bullets(await show(tip, 'CHANGELOG.md')).filter((n) => !old.has(n)).slice(0, 60) : [];
+  const commits = base ? (await git(dir, ['log', '-100', '--no-merges', '--format=%s', `${base}..${tip}`], { full: true })).out.trim().split('\n').filter(Boolean) : [];
+  const out = { branch, to, notes, commits };
+  if (behind) {
+    const dirty = (await run(['status', '--porcelain', '--untracked-files=no'], 'État du dossier illisible')).split('\n').filter(Boolean).length;
+    const why = ahead ? `${ahead} commit${ahead > 1 ? 's' : ''} pas encore poussé${ahead > 1 ? 's' : ''}` : dirty ? `${dirty} fichier${dirty > 1 ? 's' : ''} modifié${dirty > 1 ? 's' : ''}` : '';
+    if (why) return { ...out, state: 'blocked', message: `${behind} commit${behind > 1 ? 's' : ''} à récupérer, mais ${dir} contient ${why} sur « ${branch} ». Mia n'y touche pas : enregistrez-les ou retirez-les, la mise à jour suivra.` };
+    if (req.op === 'apply') await run(['-c', 'core.hooksPath=/dev/null', 'merge', '-q', '--ff-only', target], 'Mise à jour impossible (git merge)');
+  }
+  return { ...out, state: to && to !== version ? 'ready' : 'uptodate' };
+}
+
+/**
  * Icône d'onglet pour un site qui interdit les images intégrées : écrite dans icons/onglets/ du dossier de l'extension
  * (Chrome la sert malgré la politique du site). Nom = empreinte du contenu ; les ICONS_KEPT plus récentes sont gardées,
  * une icône retirée est réécrite au besoin.
@@ -1336,6 +1378,9 @@ function onExtensionMessage(msg) {
   }
   else if (msg.selfDir) {
     try { send({ selfDirResult: { ok: true, ...selfDirOp(msg.selfDir) } }); } catch (e) { send({ selfDirResult: { ok: false, error: e.message } }); }
+  }
+  else if (msg.selfUpdate) {
+    selfUpdateOp(msg.selfUpdate).then((r) => send({ selfUpdateResult: { ok: true, ...r } }), (e) => send({ selfUpdateResult: { ok: false, error: e.message } }));
   }
   else if (msg.tabIcon) {
     try { send({ tabIconResult: { ok: true, ...tabIconOp(msg.tabIcon) } }); } catch (e) { send({ tabIconResult: { ok: false, error: e.message } }); }

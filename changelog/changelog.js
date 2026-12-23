@@ -2,6 +2,7 @@
 // mise en avant.
 import { renderMarkdown } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
+import { updateState, pendingOf } from '../lib/selfupdate.js';
 
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
 const current = chrome.runtime.getManifest().version;
@@ -43,3 +44,34 @@ try {
 } catch (e) {
   log.replaceChildren(el('p', { className: 'muted', textContent: `Nouveautés illisibles : ${e.message}` }));
 }
+
+// ---------- Mise à jour depuis le dépôt (mode développement, lib/selfupdate.js) ----------
+// Prête : ce qu'elle apporte, et le bouton qui l'applique. Faite : ce qu'il y a à tester.
+async function renderUpdate() {
+  const box = document.getElementById('update');
+  const s = await updateState();
+  const ready = pendingOf(s, current);
+  const done = !ready && s.last?.to === current ? s.last : null;
+  const blocked = !ready && s.state === 'blocked';
+  box.hidden = !ready && !done && !blocked;
+  if (box.hidden) return;
+  const it = ready || done || s;
+  const parts = [el('h2', { textContent: ready ? `Mise à jour prête : ${versionLabel(it.to)}` : done ? 'À tester dans cette version' : 'Mise à jour en attente' })];
+  if (s.message) parts.push(el('p', { className: 'why', textContent: s.message }));
+  if (ready) {
+    const go = el('button', { type: 'button', className: 'go', textContent: 'Mettre à jour et recharger' });
+    go.addEventListener('click', async () => {
+      go.disabled = true; go.textContent = 'Mise à jour en cours…';
+      await chrome.runtime.sendMessage({ type: 'mia:self-update', op: 'apply' }).catch(() => {});
+      renderUpdate();
+    });
+    parts.push(el('div', { className: 'row' }, go, el('span', { className: 'muted', textContent: 'Vos onglets de Mia se rouvriront au même endroit.' })));
+  }
+  if (it.notes?.length) { const list = el('div', { className: 'notes' }); list.innerHTML = renderMarkdown(it.notes.map((n) => `- ${n}`).join('\n')); parts.push(list); }
+  if (it.commits?.length) {
+    parts.push(el('details', { open: !it.notes?.length }, el('summary', { textContent: `${it.commits.length} commit${it.commits.length > 1 ? 's' : ''}` }), el('ul', {}, ...it.commits.map((c) => el('li', { textContent: c })))));
+  }
+  box.replaceChildren(...parts);
+}
+renderUpdate();
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.selfUpdate) renderUpdate(); });
