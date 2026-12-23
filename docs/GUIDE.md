@@ -573,6 +573,7 @@ renvoie que des **passages** (la prise de parole trouvée et son contexte, avec 
 `recorded_meeting_excerpt` lit une plage de minutes pour approfondir. Le prompt demande de **croiser** réunions, Confluence, Teams et
 mails, avec la provenance et la date de chaque information. Mia ne garde un compte rendu (`cr_save`) que si vous le demandez ;
 elle en supprime un à votre demande (`cr_delete`, après confirmation, aussi dans le dépôt).
+Quand Mia cite une réunion enregistrée, le lien ouvre sa transcription.
 
 **Corriger ce que Mia a compris d'une réunion** : corrigez un nom ou un terme directement dans sa réponse, ou dites à
 Mia ce qui est faux (*Citer* joint le passage). Un nom ou un terme mal transcrit (« Joff » → « Jofre ») entre dans le **lexique de transcription** (`transcript_fix`) : toutes les

@@ -26,7 +26,8 @@ const { EXT, ID, tmp, verify } = require('../lib');
   verify('recherche, extrait et CR disponibles', (await kit()).names.sort().join() === 'cr_delete,cr_read,cr_save,recorded_meeting_actions,recorded_meeting_excerpt,recorded_meeting_transcript,recorded_meetings,recorded_meetings_search');
   const found = (await kit('recorded_meetings_search', { query: 'migre avril' })).out;
   verify('recherche dans un ancien CR :', /ancien CR Confluence/.test(found) && /Rétro équipe/.test(found));
-  verify('recherche dans une transcription :', /Transcription \| id m1/.test((await kit('recorded_meetings_search', { query: 'contrat orion' })).out));
+  verify('recherche dans une transcription :', /Transcription \| id m1 .*\| lien chrome-extension:\/\/\w+\/record\/recorder\.html\?meeting=m1\n/.test((await kit('recorded_meetings_search', { query: 'contrat orion' })).out),
+    '| lien aussi dans la liste', /\| chrome-extension:\/\/\w+\/record\/recorder\.html\?meeting=m1$/m.test((await kit('recorded_meetings', { days: 36500 })).out));
   const hit = (await kit('recorded_meetings_search', { query: 'orion budget' })).out;
   verify('passages : réponse courte malgré une réunion de 400 prises de parole', hit.length < 1500, `(${hit.length} car.)`, '| contexte et intervenant', /Bob : Pour Orion le budget est validé/.test(hit) && /56:40/.test(hit));
   const ex = (await kit('recorded_meeting_excerpt', { id: 'm1', from_min: 55, to_min: 60 })).out;
