@@ -1,7 +1,7 @@
 // Onglets Teams et Outlook (fausses pages) : conversations Teams listées puis ouvertes (tab_teams_chats) ;
 // boîte de réception d'Outlook listée, Prioritaire et Autres, liste défilée, sans ouvrir de mail (tab_outlook_inbox).
 const { chromium } = require('playwright'); const http = require('http');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify } = require('../lib');
 
 const TEAMS = `<title>Microsoft Teams</title><style>body{display:flex;margin:0;height:100vh}nav{width:60px}#left{width:320px}#right{flex:1}</style>
 <nav><button aria-label="Activité">a</button><button id="app-bar-86fcd49b-61a2-4701-b771-54728cd291fb" aria-label="Conversation">c</button></nav>
@@ -35,20 +35,20 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
   const ext = await ctx.newPage(); await ext.goto(`chrome-extension://${ID}/options/options.html`);
   await sw.evaluate(() => chrome.storage.local.set({ settings: { todoTabs: false, features: { todo: true, services: false } } }));
   const tools = await ext.evaluate(async () => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); return (await getToolkit(await getSettings(), {})).names; });
-  console.log('outils proposés avec le module to-do:', tools.includes('tab_teams_chats') && tools.includes('tab_outlook_inbox'));
+  verify('outils proposés avec le module to-do:', tools.includes('tab_teams_chats') && tools.includes('tab_outlook_inbox'));
   const noTab = await ext.evaluate(async () => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); return (await getToolkit(await getSettings(), {})).run('tab_outlook_inbox', {}); });
-  console.log('sans onglet Outlook : message clair', /Aucun onglet Outlook/.test(noTab));
+  verify('sans onglet Outlook : message clair', /Aucun onglet Outlook/.test(noTab));
 
   const teams = await ctx.newPage(); await teams.goto(base + '/v2/');
   const outlook = await ctx.newPage(); await outlook.goto(base + '/mail/');
   await ext.bringToFront();
   const tabId = (url) => ext.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u).id, url);
   const t = await ext.evaluate(async (id) => { const { readTeamsChats } = await import('/lib/context.js'); return readTeamsChats({ tabId: id, open: ['lea', 'Orion', 'Inconnu'] }); }, await tabId(base + '/v2/'));
-  console.log('teams : 3 conversations listées', t.count === 3 && /Léa Martin \| Moi : oui je regarde \| 15:02/.test(t.list));
-  console.log('   ouvertes (sans accent ni casse) et lues', t.chats[0]?.name === 'Léa Martin' && /valider la PR #42/.test(t.chats[0].text) && /envoyer le planning/.test(t.chats[1]?.text) && !/Chargement/.test(t.chats[1].text));
-  console.log('   introuvable signalé', t.chats[2]?.error === 'conversation introuvable dans la liste', '| ouvertes dans la page :', (await teams.evaluate(() => opened)).join(', '));
+  verify('teams : 3 conversations listées', t.count === 3 && /Léa Martin \| Moi : oui je regarde \| 15:02/.test(t.list));
+  verify('   ouvertes (sans accent ni casse) et lues', t.chats[0]?.name === 'Léa Martin' && /valider la PR #42/.test(t.chats[0].text) && /envoyer le planning/.test(t.chats[1]?.text) && !/Chargement/.test(t.chats[1].text));
+  verify('   introuvable signalé', t.chats[2]?.error === 'conversation introuvable dans la liste', '| ouvertes dans la page :', (await teams.evaluate(() => opened)).join(', ') === 'Léa Martin, Équipe Orion');
   const o = await ext.evaluate(async (id) => { const { readOutlookInbox } = await import('/lib/context.js'); return readOutlookInbox({ tabId: id }); }, await tabId(base + '/mail/'));
-  console.log('outlook : boîte de réception, Prioritaire (liste défilée) et Autres', o.count === 29 && /^Prioritaire :\n- Non lu Expéditeur 0 Demande 0/.test(o.text) && /Expéditeur 24 Demande 24/.test(o.text) && /Autres :\n- Non lu Newsletter 0/.test(o.text));
-  console.log('   aperçu lu', /Peux-tu relire le budget avant vendredi/.test(o.text), '| aucun mail ouvert', await outlook.evaluate(() => opened) === 0, '| onglet Autres rétabli', await outlook.evaluate(() => tab) === 'A');
+  verify('outlook : boîte de réception, Prioritaire (liste défilée) et Autres', o.count === 29 && /^Prioritaire :\n- Non lu Expéditeur 0 Demande 0/.test(o.text) && /Expéditeur 24 Demande 24/.test(o.text) && /Autres :\n- Non lu Newsletter 0/.test(o.text));
+  verify('   aperçu lu', /Peux-tu relire le budget avant vendredi/.test(o.text), '| aucun mail ouvert', await outlook.evaluate(() => opened) === 0, '| onglet Autres rétabli', await outlook.evaluate(() => tab) === 'A');
   await ctx.close(); srv.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

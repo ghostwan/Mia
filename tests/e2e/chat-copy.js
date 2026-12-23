@@ -1,6 +1,6 @@
 // Copie d'une réponse (HTML mis en forme + Markdown, ou choix du format) ; temps de réponse et tokens affichés en option.
 const { chromium } = require('playwright');
-const { EXT, tmp, shot } = require('../lib');
+const { EXT, tmp, shot, verify, same } = require('../lib');
 const http = require('http');
 
 const REPLY = '## Bilan\n\nVoici **gras** et un [lien](https://example.com).\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n- [x] fait\n- [ ] à faire\n\n```js\nconst x = 1;\n```';
@@ -61,62 +61,61 @@ const server = http.createServer((req, res) => {
   // 1. Par défaut : pas de temps affiché, copie mise en forme directe (HTML + Markdown).
   await open();
   await ask(1);
-  console.log('temps et tokens masqués par défaut:', !(await panel.$('.msg.assistant .took')));
+  verify('temps et tokens masqués par défaut:', !(await panel.$('.msg.assistant .took')));
   await panel.click('.msg.assistant .actions .copy');
   await panel.waitForFunction(() => window.__clip.length);
   const c1 = await clip();
   const html = (c1.find(([t]) => t === 'text/html') || [])[1] || '';
   const text = (c1.find(([t]) => t === 'text/plain') || [])[1] || '';
-  console.log('formats copiés:', c1.map(([t]) => t).join(','));
-  console.log('html titre+gras+lien:', /<h2>Bilan<\/h2>/.test(html) && /<strong>gras<\/strong>/.test(html) && /<a href="https:\/\/example.com">lien<\/a>/.test(html));
-  console.log('html tableau bordé:', /<table style="border-collapse:collapse">/.test(html) && /<td style="border:1px solid/.test(html));
-  console.log('html sans bouton ni classe du panneau:', !/<button|class="code|table-wrap|<input/.test(html));
-  console.log('html cases ☑ ☐:', /☑ fait/.test(html) && /☐ à faire/.test(html));
-  console.log('html code en pre:', /<pre style="[^"]*"><code>const x = 1;<\/code><\/pre>/.test(html));
-  console.log('texte brut = markdown:', text === REPLY);
-  console.log('pas de menu par défaut:', !(await panel.$('.copy-menu')));
+  same('formats copiés', c1.map(([t]) => t), ['text/html', 'text/plain']);
+  verify('html titre+gras+lien:', /<h2>Bilan<\/h2>/.test(html) && /<strong>gras<\/strong>/.test(html) && /<a href="https:\/\/example.com">lien<\/a>/.test(html));
+  verify('html tableau bordé:', /<table style="border-collapse:collapse">/.test(html) && /<td style="border:1px solid/.test(html));
+  verify('html sans bouton ni classe du panneau:', !/<button|class="code|table-wrap|<input/.test(html));
+  verify('html cases ☑ ☐:', /☑ fait/.test(html) && /☐ à faire/.test(html));
+  verify('html code en pre:', /<pre style="[^"]*"><code>const x = 1;<\/code><\/pre>/.test(html));
+  verify('texte brut = markdown:', text === REPLY);
+  verify('pas de menu par défaut:', !(await panel.$('.copy-menu')));
 
   // 2. Options cochées : temps sous la réponse, menu de choix du format.
   await set({ ...settings, replyTime: true, replyTokens: true, copyChoice: true });
   await open();
   await ask(1);
   const took = await panel.$eval('.msg.assistant:not(.live) .took', (e) => e.textContent).catch(() => '');
-  console.log('temps affiché:', JSON.stringify(took), /^\d+,\d s$|^\d+ s$/.test(took));
+  verify('temps affiché:', JSON.stringify(took), /^\d+,\d s$|^\d+ s$/.test(took));
   const tokens = await panel.$$eval('.msg.assistant:not(.live) .took', (e) => e.map((x) => [x.textContent, x.title]).pop());
-  console.log('tokens affichés:', JSON.stringify(tokens), tokens[0] === '1,5 k tokens' && /entrée : 1\s200 · sortie : 345/.test(tokens[1]));
+  verify('tokens affichés:', JSON.stringify(tokens), tokens[0] === '1,5 k tokens' && /entrée : 1\s200 · sortie : 345/.test(tokens[1]));
   const saved = (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations;
   const last = saved.flatMap((c) => c.messages).filter((m) => m.role === 'assistant').pop();
-  console.log('tokens enregistrés:', last.tokens?.input === 1200 && last.tokens?.output === 345);
-  console.log('temps enregistré (ms ≥ 300):', last.took >= 300, '| pas de champ waited:', !('waited' in last));
+  verify('tokens enregistrés:', last.tokens?.input === 1200 && last.tokens?.output === 345);
+  verify('temps enregistré (ms ≥ 300):', last.took >= 300, '| pas de champ waited:', !('waited' in last));
   await panel.click('.msg.assistant .actions .copy');
   await panel.waitForSelector('.copy-menu');
-  console.log('menu:', await panel.$$eval('.copy-menu .item', (e) => e.map((x) => x.dataset.format).join(',')));
+  same('menu', await panel.$$eval('.copy-menu .item', (e) => e.map((x) => x.dataset.format)), ['rich', 'markdown']);
   await panel.screenshot({ path: shot('copy-menu-380.png') });
   const fits = await panel.$eval('.copy-menu', (m) => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && [...m.querySelectorAll('.item, .item small')].every((i) => i.scrollWidth <= i.clientWidth + 1) && [...m.querySelectorAll('.item')].every((i) => i.getBoundingClientRect().height < 40); });
-  console.log('menu tient à 380 px:', fits);
+  verify('menu tient à 380 px:', fits);
   await panel.click('.copy-menu .item[data-format=markdown]');
   await panel.waitForFunction(() => window.__clip.length);
   const c2 = await clip();
-  console.log('markdown seul:', c2.length === 1 && c2[0][0] === 'writeText' && c2[0][1] === REPLY, '| menu fermé:', !(await panel.$('.copy-menu')));
+  verify('markdown seul:', c2.length === 1 && c2[0][0] === 'writeText' && c2[0][1] === REPLY, '| menu fermé:', !(await panel.$('.copy-menu')));
   await panel.click('.msg.assistant .actions .copy');
   await panel.click('.copy-menu .item[data-format=rich]');
   await panel.waitForFunction(() => window.__clip.length);
-  console.log('mis en forme depuis le menu:', (await clip()).map(([t]) => t).join(','));
+  same('mis en forme depuis le menu', (await clip()).map(([t]) => t), ['text/html', 'text/plain']);
   await panel.click('.msg.assistant .actions .copy');
   await panel.keyboard.press('Escape');
-  console.log('Échap ferme le menu:', !(await panel.$('.copy-menu')));
+  verify('Échap ferme le menu:', !(await panel.$('.copy-menu')));
 
   await panel.setViewportSize({ width: 470, height: 700 });
   await panel.screenshot({ path: shot('copy-took-470.png') });
   const oneLine = await panel.$eval('.msg.assistant:not(.live) .actions', (a) => a.getBoundingClientRect().height < 40);
-  console.log('actions sur une ligne à 470 px:', oneLine);
+  verify('actions sur une ligne à 470 px:', oneLine);
 
   // 3. Serveur qui refuse stream_options : la réponse arrive quand même, sans tokens.
   rejectUsage = true;
   await ask(2);
   const third = await panel.$$eval('.msg.assistant:not(.live)', (m) => { const x = m.pop(); return [x.classList.contains('error'), x.querySelectorAll('.took').length]; });
-  console.log('refus de stream_options → réponse sans tokens:', !third[0] && third[1] === 1);
-  console.log('ERRORS:', errors);
-  if (errors.length) console.log('ECHEC');
+  verify('refus de stream_options → réponse sans tokens:', !third[0] && third[1] === 1);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

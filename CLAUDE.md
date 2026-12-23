@@ -144,8 +144,8 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
   saute le moteur de transcription et l'audio en temps réel. Lancer les tests touchés (`node run.js <filtre>`)
   avant chaque commit ; ajouter un scénario pour toute nouvelle fonctionnalité. Un nouveau test qui écoute un
   port fixe est automatiquement isolé des autres fichiers sur ce port ; préférer `listen(0)`. Attendre un état
-  (`waitForSelector`/`waitForFunction`) plutôt qu'un délai fixe. `run.js` ne compte comme échec que les plantages : relire la sortie avec
-  `VERBOSE=1` et chercher les lignes `false` (en les comparant à un passage précédent).
+  (`waitForSelector`/`waitForFunction`) plutôt qu'un délai fixe. Vérifier avec `verify` / `same` de
+  `tests/lib.js` (jamais un simple `console.log` d'un résultat) : `run.js` signale alors toute condition non remplie.
 - Tests e2e qui redirigent un domaine (`--host-resolver-rules`) : ajouter `--no-proxy-server`.
 - Profil de test vierge = installation neuve = aucun module : un test qui utilise les outils to-do ou
   services doit activer `settings.features` (ou poser des réglages à l'ancien format, migrés « tout activé »).

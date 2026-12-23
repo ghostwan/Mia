@@ -1,7 +1,7 @@
 // Tempo (Data Center) : lecture de la feuille de temps et remplissage avec validation, via un faux serveur.
 const { chromium } = require('playwright');
 const http = require('http');
-const { EXT, tmp, shot } = require('../lib');
+const { EXT, tmp, shot, verify, same } = require('../lib');
 
 const call = (name, args) => [{ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c' + Date.now(), function: { name, arguments: JSON.stringify(args) } }] } }] }];
 const sse = (res, chunks) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); for (const c of chunks) res.write(`data: ${JSON.stringify(c)}\n\n`); res.write('data: [DONE]\n\n'); res.end(); };
@@ -50,23 +50,23 @@ const server = http.createServer((req, res) => {
   // 1. Lecture
   await panel.fill('#input', 'Lis ma feuille de temps de la semaine'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.msg.assistant:not(.live) .actions');
-  console.log('1. lecture:', (await panel.$eval('.msg.assistant .body', (e) => e.textContent)).slice(0, 40), '| outil vu la feuille:', JSON.stringify((await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)))));
+  same('1. lecture : le modèle a vu la feuille', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^OK\. lun\. 23\/11 2026-11-23 : requis 0 h/); same('   étape', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Tempo : feuille de temps du 2026-11-23 au 2026-11-26']);
 
   // 2. Remplissage : carte de validation, puis écriture
   await panel.fill('#input', 'Remplis ma feuille de temps'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.confirm');
-  console.log('2. carte:', await panel.$eval('.confirm strong', (e) => e.textContent), '| récap:', JSON.stringify((await panel.$eval('.confirm textarea', (e) => e.value)).slice(0, 30)), '| écritures avant validation:', writes.length);
+  verify('2. carte', (await panel.$eval('.confirm strong', (e) => e.textContent)) === 'Saisir ce temps dans Tempo ?', '| récapitulatif', /^25\/11 : 7 h sur PROJ-1\n26\/11 :/.test(await panel.$eval('.confirm textarea', (e) => e.value)), '| rien écrit avant validation', writes.length === 0);
   await panel.screenshot({ path: shot('tempo-confirm.png') });
   await panel.click('.confirm .primary');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
-  console.log('   écrit:', writes.length, 'saisie(s) |', JSON.stringify(writes.map((w) => `${w.started}:${w.timeSpentSeconds}s→${w.originTaskId} "${w.comment}" worker=${w.worker}`)));
+  same('   écrit', writes.map((w) => `${w.started}:${w.timeSpentSeconds}s→${w.originTaskId} "${w.comment}" worker=${w.worker}`), ['2026-11-25:25200s→10001 "Dev" worker=erwan', '2026-11-26:25200s→10001 "Dev" worker=erwan']);
 
   // 3. Annulation : rien écrit
   const n = writes.length;
   await panel.fill('#input', 'Saisis encore'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.confirm'); await panel.click('.confirm-bar button:not(.primary)');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 3);
-  console.log('3. après annulation, écritures:', writes.length === n ? 'inchangé' : 'ÉCHEC');
-  console.log('ERRORS:', errors.length ? errors : 'aucune');
+  verify('3. après annulation : rien écrit', writes.length === n);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

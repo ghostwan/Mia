@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 const http = require('http');
 const path = require('path');
 const requests = [];
@@ -24,7 +24,7 @@ const server = http.createServer((req, res) => {
   for (const n of ['a', 'b', 'c']) { pages[n] = await ctx.newPage(); await pages[n].goto(`${base}/${n}`); }
   const tabs = await sw.evaluate(() => chrome.tabs.query({}));
   const tab = (n) => tabs.find((t) => t.url.endsWith('/' + n));
-  console.log('Chromium', (await sw.evaluate(() => navigator.userAgent)).match(/Chrome\/\S+/)[0], '| splitViewId natif:', 'splitViewId' in tabs[0]);
+  verify('vue scindée prise en charge par ce Chromium', 'splitViewId' in tabs[0]);
   const activate = (tid) => sw.evaluate((t) => chrome.tabs.update(t, { active: true }), tid);
   // Simule le panneau latéral et une vue scindée A|B.
   await ctx.addInitScript(([winId, splitIds]) => {
@@ -38,20 +38,20 @@ const server = http.createServer((req, res) => {
   const [panel] = await Promise.all([ctx.waitForEvent('page'), sw.evaluate((u) => chrome.windows.create({ url: u, type: 'popup', width: 440, height: 820 }), `chrome-extension://${id}/sidepanel/sidepanel.html?sim`)]);
   panel.on('pageerror', (e) => errors.push(e.message));
   await panel.waitForSelector('#model option', { state: 'attached' });
-  const info = async (l) => console.log(l, '| mode:', await panel.$eval('#mode .on', (e) => e.textContent), '| chips:', await panel.$$eval('#chips .chip', (e) => e.map((x) => x.querySelector('.label').textContent + (x.classList.contains('off') ? ' (exclu)' : ''))), '| msgs:', await panel.$$eval('.msg', (e) => e.length));
+  const info = async (l, mode, chips, msgs) => same(l, [await panel.$eval('#mode .on', (e) => e.textContent), await panel.$$eval('#chips .chip', (e) => e.map((x) => x.querySelector('.label').textContent + (x.classList.contains('off') ? ' (exclu)' : ''))), await panel.$$eval('.msg', (e) => e.length)], [mode, chips, msgs]);
   const ask = async (t, n) => { await panel.fill('#input', t); await panel.press('#input', 'Enter'); await panel.waitForFunction((k) => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === k, n); };
   await activate(tab('a').id); await panel.waitForTimeout(500);
-  await info('ouverture sur A (scindé avec B)');
+  await info('ouverture sur A (scindé avec B)', 'Cette page', ['Page A', 'Page B'], 0);
   await ask('Compare les deux', 1);
   const u = requests.at(-1).messages.at(-1).content;
-  console.log('A envoyé:', u.includes('A_PAGE'), '| B envoyé:', u.includes('B_PAGE'), '| C envoyé:', u.includes('C_PAGE'), '| actif marqué:', /titre="Page A"[^>]*actif="oui"/.test(u), '| côtés:', /<onglet id="\d+" titre="Page A"[^>]*vue-scindee="gauche"/.test(u) && /titre="Page B"[^>]*vue-scindee="droite"/.test(u));
-  console.log('outils chats:', requests.at(-1).tools.map((t) => t.function.name).filter((n) => /conversation/.test(n)).join(','));
+  verify('A envoyé:', u.includes('A_PAGE'), '| B envoyé:', u.includes('B_PAGE'), '| C pas envoyé:', !u.includes('C_PAGE'), '| actif marqué:', /titre="Page A"[^>]*actif="oui"/.test(u), '| côtés:', /<onglet id="\d+" titre="Page A"[^>]*vue-scindee="gauche"/.test(u) && /titre="Page B"[^>]*vue-scindee="droite"/.test(u));
+  same('outils de conversation', requests.at(-1).tools.map((t) => t.function.name).filter((n) => /conversation/.test(n)), ['search_conversations', 'list_conversations', 'read_conversation', 'rename_conversation', 'conversation_icon']);
   await activate(tab('b').id); await panel.waitForTimeout(500);
-  await info('clic dans le volet B');
+  await info('clic dans le volet B', 'Cette page', ['Page B', 'Page A'], 2);
   await ask('Suite', 2);
-  console.log('suite ne renvoie pas les pages:', !/<onglet/.test(requests.at(-1).messages.at(-1).content));
+  verify('suite ne renvoie pas les pages:', !/<onglet/.test(requests.at(-1).messages.at(-1).content));
   await activate(tab('c').id); await panel.waitForTimeout(500);
-  await info('onglet C (hors vue scindée)');
-  console.log('ERRORS:', errors);
+  await info('onglet C (hors vue scindée)', 'Cette page', ['Page C'], 0);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

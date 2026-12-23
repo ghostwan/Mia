@@ -1,5 +1,5 @@
 const { chromium } = require('playwright'); const http = require('http'); const path = require('path');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 
 const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(`<title>Boîte</title><main><a href="/mail/id/AAA1">CIR : dossier à compléter avant vendredi</a><p>texte</p><a href="https://jira.test/browse/SEC-30674">SEC-30674</a><a href="#x">ancre</a></main>`); });
 (async () => {
@@ -16,6 +16,8 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
     const bad = await kit.run('todo_update', { id, url: 'javascript:alert(1)' });
     const t = (await chrome.storage.local.get('todos')).todos[0];
     return { read: read.split('Liens de la page')[1], names: kit.names.filter((n) => n.startsWith('todo_')), upd, t: [t.title, t.url, t.due, t.done].join(' | ') , bad}; }, `${base}/mail/`);
-  console.log('liens lus:', out.read.replace(/\n/g, ' ; ').slice(0, 300)); console.log('outils:', out.names.join(), '|', out.upd, '|', out.t.replace(base, ''), '| lien dangereux →', out.bad);
+  verify('liens lus avec leur adresse', out.read.includes(`CIR : dossier à compléter avant vendredi → ${base}/mail/id/AAA1`) && out.read.includes('SEC-30674 → https://jira.test/browse/SEC-30674'));
+  same('outils', out.names, ['todo_list', 'todo_add', 'todo_update', 'todo_done']); same('tâche complétée', [out.upd, out.t.replace(base, '')], ['Tâche « Compléter le dossier CIR » mise à jour.', 'Compléter le dossier CIR | /mail/id/AAA1 | 2026-11-20 | false']);
+  same('lien dangereux refusé', out.bad, 'Tâche introuvable, ou rien à modifier.');
   await ctx.close(); srv.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

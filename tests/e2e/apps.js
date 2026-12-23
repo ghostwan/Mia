@@ -1,7 +1,7 @@
 // Applications locales (expérimental) : autorisation dans les réglages, section « Applications » de « Mes pages »
 // (Ouvrir lance le serveur par le vrai hôte natif puis ouvre l'onglet, Arrêter), app.json modifié = à réautoriser.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify } = require('../lib');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
@@ -30,44 +30,44 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   const pages = await ctx.newPage(); pages.on('pageerror', (e) => errors.push(e.message));
   await pages.goto(`chrome-extension://${ID}/viewer/pages.html`);
   await pages.waitForTimeout(500);
-  console.log('désactivée: section masquée', await pages.isHidden('#apps-sec'));
+  verify('désactivée: section masquée', await pages.isHidden('#apps-sec'));
 
   // Réglages : la case révèle le dossier et la liste ; l'app est à autoriser, commande affichée.
   await setSettings({ apps: { dir: apps, approved: {} } });
   const opt = await ctx.newPage(); opt.on('pageerror', (e) => errors.push(e.message));
   await opt.goto(`chrome-extension://${ID}/options/options.html#services`);
   await opt.waitForSelector('#exp-apps'); await opt.waitForTimeout(400);
-  console.log('réglages: détail masqué', await opt.isHidden('#apps-detail'));
+  verify('réglages: détail masqué', await opt.isHidden('#apps-detail'));
   await opt.check('#exp-apps');
   await opt.waitForSelector('#apps li.app');
   const row = await opt.textContent('#apps li.app');
-  console.log('   app listée', row.includes('Démo') && row.includes('non autorisée'), '| commande montrée', await opt.textContent('#apps .app-cmd') === 'node server.mjs');
+  verify('   app listée', row.includes('Démo') && row.includes('non autorisée'), '| commande montrée', await opt.textContent('#apps .app-cmd') === 'node server.mjs');
   await opt.click('#apps li.app button:has-text("Autoriser")');
   await opt.waitForSelector('#apps li.app button:has-text("Ouvrir")');
   const approved = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.apps.approved.demo);
-  console.log('   autorisée (empreinte de app.json)', /^[0-9a-f]{64}$/.test(approved || ''));
+  verify('   autorisée (empreinte de app.json)', /^[0-9a-f]{64}$/.test(approved || ''));
 
   // « Mes pages » : la section apparaît, Ouvrir lance le serveur et ouvre le site.
   await pages.reload();
   await pages.waitForSelector('#apps-grid .app');
-  console.log('mes pages: section', await pages.isVisible('#apps-sec'), '| arrêtée', /Arrêtée/.test(await pages.textContent('#apps-grid .app .state')));
+  verify('mes pages: section', await pages.isVisible('#apps-sec'), '| arrêtée', /Arrêtée/.test(await pages.textContent('#apps-grid .app .state')));
   await pages.screenshot({ path: shot('apps-pages.png') });
   await pages.click('#apps-grid .app button[aria-label="Retoucher avec Mia"]');
   const pend = await sw.evaluate(() => new Promise((r) => { const t = Date.now(); (function poll() { chrome.storage.session.get('pending').then(({ pending }) => (pending || Date.now() - t > 3000 ? r(pending) : setTimeout(poll, 100))); })(); }));
-  console.log('   retoucher avec Mia: demande pré-remplie, non envoyée', /Retouche mon app « Démo » \(id demo\)/.test(pend?.text || '') && pend.autoSend === false);
+  verify('   retoucher avec Mia: demande pré-remplie, non envoyée', /Retouche mon app « Démo » \(id demo\)/.test(pend?.text || '') && pend.autoSend === false);
   const [tab] = await Promise.all([ctx.waitForEvent('page'), pages.click('#apps-grid .app button:has-text("Ouvrir")')]);
   await tab.waitForLoadState();
-  console.log('   ouvrir: serveur lancé et onglet ouvert', tab.url() === `http://localhost:${port}/`, '| contenu', (await tab.textContent('body')).includes('DEMO_OK'));
+  verify('   ouvrir: serveur lancé et onglet ouvert', tab.url() === `http://localhost:${port}/`, '| contenu', (await tab.textContent('body')).includes('DEMO_OK'));
   await tab.close();
   await pages.waitForFunction(() => /En marche/.test(document.querySelector('#apps-grid .app .state')?.textContent || ''));
-  console.log('   en marche', true, '| pid gardé hors du profil', fs.existsSync(path.join(home, '.mia/apps/demo.pid')));
+  verify('   en marche', true, '| pid gardé hors du profil', fs.existsSync(path.join(home, '.mia/apps/demo.pid')));
   await pages.screenshot({ path: shot('apps-pages-running.png') });
 
   // Arrêter.
   await pages.click('#apps-grid .app button:has-text("Arrêter")');
   await pages.waitForFunction(() => /Arrêtée/.test(document.querySelector('#apps-grid .app .state')?.textContent || ''));
   let down = false; try { await fetch(`http://localhost:${port}`); } catch { down = true; }
-  console.log('   arrêter: serveur arrêté', down);
+  verify('   arrêter: serveur arrêté', down);
 
   // Raccourci sur le chat du nouvel onglet : case décochée par défaut, réglages sans newTabShortcuts.apps.
   const home2 = await ctx.newPage(); home2.on('pageerror', (e) => errors.push(e.message));
@@ -75,18 +75,18 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   await home2.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
   await home2.waitForSelector('.empty h2');
   const pin = '.nt-shortcut[data-shortcut="app:demo"]';
-  console.log('raccourci: aucun par défaut', !(await home2.$(pin)) && !(await opt.isChecked('#apps .app-pin input')));
+  verify('raccourci: aucun par défaut', !(await home2.$(pin)) && !(await opt.isChecked('#apps .app-pin input')));
   await opt.check('#apps .app-pin input');
   await home2.waitForSelector(pin);
-  console.log('   coché: bouton au nom de l’app', await home2.textContent(pin) === 'Démo');
+  verify('   coché: bouton au nom de l’app', await home2.textContent(pin) === 'Démo');
   const [viaPin] = await Promise.all([ctx.waitForEvent('page'), home2.click(pin)]);
   await viaPin.waitForLoadState();
-  console.log('   clic: serveur démarré et app ouverte', (await viaPin.textContent('body')).includes('DEMO_OK'));
+  verify('   clic: serveur démarré et app ouverte', (await viaPin.textContent('body')).includes('DEMO_OK'));
   await home2.waitForFunction((s) => !document.querySelector(s).disabled, pin);
   const count = ctx.pages().length;
   await home2.click(pin);
   await home2.waitForFunction((s) => !document.querySelector(s).disabled, pin);
-  console.log('   second clic: même onglet', ctx.pages().length === count);
+  verify('   second clic: même onglet', ctx.pages().length === count);
   await viaPin.close();
   // Plusieurs raccourcis, nom très long : rien ne déborde à 380 px.
   await opt.evaluate(async () => {
@@ -94,7 +94,7 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
     await saveSettings({ apps: { approved: { x1: 'a', x2: 'a', x3: 'a' } }, features: { todo: true }, newTabShortcuts: { todo: true, record: true, apps: { x1: 'Suivi de l’équipe au nom vraiment très long', x2: 'Arbre git', x3: 'Budget' } } });
   });
   await home2.waitForFunction(() => document.querySelectorAll('.nt-shortcut').length === 6);
-  console.log('   six raccourcis à 380 px: rien ne déborde', await home2.$eval('.nt-shortcuts', (n) => n.scrollWidth <= n.clientWidth + 1 && [...n.children].every((b) => b.scrollWidth <= b.clientWidth && b.offsetHeight < 40)));
+  verify('   six raccourcis à 380 px: rien ne déborde', await home2.$eval('.nt-shortcuts', (n) => n.scrollWidth <= n.clientWidth + 1 && [...n.children].every((b) => b.scrollWidth <= b.clientWidth && b.offsetHeight < 40)));
   await home2.screenshot({ path: shot('apps-shortcuts-380.png') });
   await home2.setViewportSize({ width: 470, height: 800 });
   await home2.screenshot({ path: shot('apps-shortcuts-470.png') });
@@ -104,21 +104,21 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   await opt.locator('#apps').screenshot({ path: shot('apps-shortcuts-settings.png') });
   await opt.click('#apps li:has-text("Arbre git") button');
   await home2.waitForFunction(() => !document.querySelector('.nt-shortcut[data-shortcut="app:x2"]'));
-  console.log('   app absente: raccourci retiré', true);
+  verify('   app absente: raccourci retiré', true);
 
   // app.json modifié (commande changée) : l'autorisation ne vaut plus, l'hôte refuserait de lancer.
   fs.writeFileSync(path.join(apps, 'demo/app.json'), JSON.stringify({ ...appJson, start: ['node', 'autre.mjs'] }));
   await pages.reload();
   await pages.waitForSelector('#apps-grid .app');
   await pages.screenshot({ path: shot('apps-pages-reauth.png') });
-  console.log('app.json modifié: à réautoriser', /^À réautoriser$/.test(await pages.textContent('#apps-grid .app .state')), '| bouton Autoriser vers les apps', /options\.html#services\/apps$/.test(await pages.getAttribute('#apps-grid .app a.button', 'href') || ''), '| pas de bouton Ouvrir', !(await pages.$('#apps-grid .app button:has-text("Ouvrir")')));
+  verify('app.json modifié: à réautoriser', /^À réautoriser$/.test(await pages.textContent('#apps-grid .app .state')), '| bouton Autoriser vers les apps', /options\.html#services\/apps$/.test(await pages.getAttribute('#apps-grid .app a.button', 'href') || ''), '| pas de bouton Ouvrir', !(await pages.$('#apps-grid .app button:has-text("Ouvrir")')));
   await opt.click('#apps-refresh');
   await opt.waitForFunction(() => /à autoriser de nouveau/.test(document.querySelector('#apps li.app')?.textContent || ''));
-  console.log('   réglages: signalé', true, '| nouvelle commande montrée', await opt.textContent('#apps .app-cmd') === 'node autre.mjs');
+  verify('   réglages: signalé', true, '| nouvelle commande montrée', await opt.textContent('#apps .app-cmd') === 'node autre.mjs');
   await opt.screenshot({ path: shot('apps-settings.png'), fullPage: false });
   await home2.click(pin);
   await home2.waitForSelector('#banner:not([hidden])');
-  console.log('   raccourci: erreur expliquée, lien vers les apps', /autorisez-la/.test(await home2.textContent('#banner')) && !!(await home2.$('#banner a')));
+  verify('   raccourci: erreur expliquée, lien vers les apps', /autorisez-la/.test(await home2.textContent('#banner')) && !!(await home2.$('#banner a')));
   await home2.screenshot({ path: shot('apps-shortcuts-error.png') });
   await home2.close();
 
@@ -136,38 +136,38 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   const index = '<!doctype html><title>Suivi</title><h1 id="h">SUIVI_V1</h1><script src="js/app.js"></script>';
   const [gen, created] = await Promise.all([ctx.waitForEvent('page'), tk('create_app', { id: 'suivi', name: 'Suivi équipe', description: 'Qui fait quoi', files: [{ path: 'index.html', content: index }, { path: 'js/app.js', content: "document.title += ' OK'" }] })]);
   await gen.waitForLoadState();
-  console.log('create_app: carte', created.title === 'Créer l’application « Suivi équipe » ?'.replace('’', "'"), '| aperçu des fichiers et du serveur', /index\.html/.test(created.fields) && /servis par Mia/.test(created.fields),
+  verify('create_app: carte', created.title === 'Créer l’application « Suivi équipe » ?'.replace('’', "'"), '| aperçu des fichiers et du serveur', /index\.html/.test(created.fields) && /servis par Mia/.test(created.fields),
     '| onglet ouvert', /^http:\/\/localhost:\d+\/$/.test(gen.url()) && (await gen.textContent('#h')) === 'SUIVI_V1', '| script de l’app', (await gen.title()) === 'Suivi OK',
     '| autorisée', await sw.evaluate(async () => /^[0-9a-f]{64}$/.test((await chrome.storage.local.get('settings')).settings.apps.approved.suivi || '')), '| lien donné', created.out.includes('[Suivi équipe](http://localhost:'));
   const read = await tk('read_app', { id: 'suivi' });
-  console.log('   read_app: fichiers lus', read.out.includes('===== index.html') && read.out.includes('SUIVI_V1') && read.out.includes('Servie par Mia'));
+  verify('   read_app: fichiers lus', read.out.includes('===== index.html') && read.out.includes('SUIVI_V1') && read.out.includes('Servie par Mia'));
   const updated = await tk('update_app', { id: 'suivi', files: [{ path: 'index.html', content: index.replace('SUIVI_V1', 'SUIVI_V2') }] });
   await gen.waitForFunction(() => document.getElementById('h')?.textContent === 'SUIVI_V2', null, { timeout: 10000 }).catch(() => {});
-  console.log('update_app: carte', /Retoucher/.test(updated.title), '| même onglet rechargé', (await gen.textContent('#h').catch(() => '')) === 'SUIVI_V2', '| pas de nouvel onglet', ctx.pages().filter((p) => p.url().startsWith(gen.url())).length === 1);
+  verify('update_app: carte', /Retoucher/.test(updated.title), '| même onglet rechargé', (await gen.textContent('#h').catch(() => '')) === 'SUIVI_V2', '| pas de nouvel onglet', ctx.pages().filter((p) => p.url().startsWith(gen.url())).length === 1);
   // Retouche ciblée (edits) : seul le passage change ; aperçu en − / + ; passage introuvable ou ambigu refusé avant la carte.
   const edited = await tk('update_app', { id: 'suivi', edits: [{ path: 'index.html', old: 'SUIVI_V2', new: 'SUIVI_V3' }, { path: 'js/app.js', old: "' OK'", new: "' OK3'" }] });
   await gen.waitForFunction(() => document.getElementById('h')?.textContent === 'SUIVI_V3', null, { timeout: 10000 }).catch(() => {});
   const onDisk = fs.readFileSync(path.join(apps, 'suivi/index.html'), 'utf8');
-  console.log('update_app edits: aperçu', /index\.html — retouche\n− SUIVI_V2\n\+ SUIVI_V3/.test(edited.fields), '| fichier retouché, reste intact', onDisk === index.replace('SUIVI_V1', 'SUIVI_V3'),
+  verify('update_app edits: aperçu', /index\.html — retouche\n− SUIVI_V2\n\+ SUIVI_V3/.test(edited.fields), '| fichier retouché, reste intact', onDisk === index.replace('SUIVI_V1', 'SUIVI_V3'),
     '| onglet rechargé', (await gen.textContent('#h').catch(() => '')) === 'SUIVI_V3', '| 2e fichier', (await gen.title()) === 'Suivi OK3');
   const missing = await tk('update_app', { id: 'suivi', edits: [{ path: 'index.html', old: 'ABSENT', new: 'x' }] });
   const twice = await tk('update_app', { id: 'suivi', edits: [{ path: 'index.html', old: 'i', new: 'x' }] });
   const nofile = await tk('update_app', { id: 'suivi', edits: [{ path: 'inconnu.js', old: 'a', new: 'b' }] });
-  console.log('   refusés avant la carte: introuvable', /apparaît 0 fois/.test(missing.refused || ''), '| ambigu', /apparaît \d+ fois.*élargir/.test(twice.refused || ''), '| fichier absent', /introuvable/.test(nofile.refused || ''),
+  verify('   refusés avant la carte: introuvable', /apparaît 0 fois/.test(missing.refused || ''), '| ambigu', /apparaît \d+ fois.*élargir/.test(twice.refused || ''), '| fichier absent', /introuvable/.test(nofile.refused || ''),
     '| rien d’écrit', fs.readFileSync(path.join(apps, 'suivi/index.html'), 'utf8') === onDisk);
   const listed = await tk('list_apps', {});
-  console.log('   list_apps', listed.out.includes('suivi | Suivi équipe') && listed.out.includes('créée par Mia'));
+  verify('   list_apps', listed.out.includes('suivi | Suivi équipe') && listed.out.includes('créée par Mia'));
   await opt.click('#apps-refresh');
   await opt.waitForFunction(() => /servis par Mia/.test(document.getElementById('apps').textContent));
-  console.log('   réglages: app créée listée', true);
+  verify('   réglages: app créée listée', true);
   await gen.close();
-  console.log('   serveur de l’app arrêté', await opt.evaluate(async (dir) => { const { stopApp } = await import('/lib/apps.js'); return (await stopApp({ apps: { dir } }, 'suivi')).stopped; }, apps));
+  verify('   serveur de l’app arrêté', await opt.evaluate(async (dir) => { const { stopApp } = await import('/lib/apps.js'); return (await stopApp({ apps: { dir } }, 'suivi')).stopped; }, apps));
 
   // Décochée : la section disparaît.
   await opt.uncheck('#exp-apps');
   await pages.waitForFunction(() => document.getElementById('apps-sec').hidden);
-  console.log('décochée: section masquée', true);
-  console.log('   outils retirés du chat', !(await tk('list_apps', {})).has);
-  console.log('ERRORS:', errors);
+  verify('décochée: section masquée', true);
+  verify('   outils retirés du chat', !(await tk('list_apps', {})).has);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

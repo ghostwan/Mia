@@ -1,5 +1,5 @@
 const { chromium } = require('playwright'); const https = require('https'); const fs = require('fs'); const path = require('path');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const now = Math.floor(Date.now() / 1000);
@@ -11,8 +11,8 @@ const srv = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const teams = await ctx.newPage(); await teams.goto('https://teams.cloud.microsoft/v2/');
   await teams.evaluate((t) => localStorage.setItem('x-login.windows.net-accesstoken-5e3ce6c0-c-ic3', JSON.stringify({ credentialType: 'AccessToken', secret: t, target: 'ic3', expiresOn: String(Math.floor(Date.now() / 1000) + 3000) })), tok);
-  console.log('localStorage posé:', await teams.evaluate(() => Object.keys(localStorage)));
+  same('jeton posé', await teams.evaluate(() => Object.keys(localStorage)), ['x-login.windows.net-accesstoken-5e3ce6c0-c-ic3']);
   const ext = await ctx.newPage(); await ext.goto(`chrome-extension://${ID}/options/options.html`);
-  console.log('diagnostic:\n' + await ext.evaluate(async () => (await import('/lib/m365session.js')).m365SessionDiagnostic()));
+  same('diagnostic : jeton Teams vu, inutilisable pour Graph', await ext.evaluate(async () => (await import('/lib/m365session.js')).m365SessionDiagnostic()), /1 jeton\(s\), aucun Graph utilisable :\s+- https:\/\/ic3\.teams\.office\.com · portées : Teams\.AccessAsUser\.All/);
   await ctx.close(); srv.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

@@ -43,15 +43,13 @@ Un nouveau test vérifie avec `verify` de `lib.js`, qui s'écrit comme `console.
 n'est pas remplie : `verify('réunion supprimée', liste.length === 1, '| trace gardée', id in tombstones)`. Un texte ou un nombre
 n'est qu'affiché : comparer la valeur attendue. Un contrôle négatif s'écrit à l'endroit (`!fuite`, pas `fuite`).
 
-L'enregistreur, les comptes rendus, les réglages des personnes et la synchronisation sont entièrement vérifiés ainsi (ou par
-`check` / `assert`). D'autres scénarios **affichent encore leurs vérifications** avec `console.log` : `run.js` n'y voit que
-les plantages et les « ECHEC ». Les lancer avec `VERBOSE=1` et relire les lignes : un `false` là où le libellé attend un
-succès est une erreur. Les convertir au passage, en regardant aussi les valeurs affichées que rien ne compare.
+`same(libellé, valeur, attendu)` compare un texte, une liste ou un objet (ou un texte à une expression régulière) et montre l'écart.
+Tous les scénarios vérifient ainsi, ou par `check` / `assert` : une suite verte suffit, sans relire les lignes. `console.log` ne
+sert plus qu'aux titres et aux diagnostics.
 
 Derrière un proxy HTTPS (variable `HTTPS_PROXY`), Chromium y envoie aussi les domaines redirigés par
 `--host-resolver-rules` vers les faux serveurs locaux : ces tests doivent lancer Chromium avec
-`--no-proxy-server`, sinon ils atteignent les vrais sites et leurs vérifications affichent `false`
-sans faire échouer la suite.
+`--no-proxy-server`, sinon ils atteignent les vrais sites et échouent.
 
 ## Prérequis particuliers
 

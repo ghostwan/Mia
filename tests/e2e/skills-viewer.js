@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 const http = require('http');
 const path = require('path');
 const requests = [];
@@ -34,30 +34,30 @@ const server = http.createServer((req, res) => {
   await panel.fill('#input', '/todo'); await panel.press('#input', 'Enter'); await panel.press('#input', 'Enter');
   // L'image distante de la page demande une validation avant d'être téléchargée et intégrée.
   await panel.waitForSelector('.confirm');
-  console.log('carte images :', await panel.textContent('.confirm strong'));
+  same('carte images', await panel.textContent('.confirm strong'), 'Télécharger cette image pour la page ?');
   await panel.click('.confirm .primary');
   const viewer = await pagePromise;
   viewer.on('pageerror', (e) => errors.push('viewer ' + e.message));
   await panel.waitForSelector('.msg.assistant:not(.live) .actions');
-  console.log('skill prompt sent:', requests[0].messages.at(-1).content.slice(0, 60), '| tools:', requests[0].tools.map((t) => t.function.name).join(','));
-  console.log('answer html:', await panel.$eval('.msg.assistant .body', (e) => e.innerHTML));
+  verify('consigne du skill envoyée', requests[0].messages.at(-1).content.startsWith('Mets à jour ma to-do list. 1) Lis l\'existant avec todo_list'), '| outils', ['create_web_page', 'todo_list'].every((n) => requests[0].tools.some((t) => t.function.name === n)));
+  { const h = await panel.$eval('.msg.assistant .body', (e) => e.innerHTML); verify('réponse : lien vers la page', /viewer\/viewer\.html\?id=[0-9a-f-]{36}"/.test(h), '| image non récupérée signalée', h.includes('https://example.com/leak.png') && h.includes('Non récupérées')); }
   await viewer.bringToFront(); await viewer.setViewportSize({ width: 900, height: 600 });
   const frame = () => viewer.frames().find((f) => f.url().includes('sandbox.html'));
   await viewer.waitForFunction(() => document.title === 'Ma to-do');
   for (let i = 0; i < 100 && !frame(); i++) await viewer.waitForTimeout(50); // le cadre isolé s'attache après le titre
   await frame().waitForSelector('input[type=checkbox]');
   await frame().waitForFunction(() => document.body.dataset.net);
-  console.log('viewer title:', await viewer.title(), '| left:', await frame().textContent('#left'), '| network:', await frame().evaluate(() => document.body.dataset.net), '| img remote:', await frame().evaluate(() => /^https?:/.test(document.getElementById('x').getAttribute('src'))), '| frame title:', await frame().title());
-  console.log('extension API in frame:', await frame().evaluate(() => typeof chrome !== 'undefined' && !!chrome.storage));
+  verify('page : titre', (await viewer.title()) === 'Ma to-do' && (await frame().title()) === 'Ma to-do', '| script de la page', (await frame().textContent('#left')) === '3 restantes', '| réseau coupé', (await frame().evaluate(() => document.body.dataset.net)) === 'blocked', '| pas d’image distante', await frame().evaluate(() => !/^https?:/.test(document.getElementById('x').getAttribute('src'))));
+  verify('page isolée des API de l’extension', await frame().evaluate(() => !(typeof chrome !== 'undefined' && !!chrome.storage)));
   await frame().click('input[type=checkbox] >> nth=1');
   await viewer.waitForTimeout(600);
-  console.log('saved state:', JSON.stringify((await sw.evaluate(() => chrome.storage.local.get('pages'))).pages.map((p) => p.state)));
+  same('état de la page gardé', (await sw.evaluate(() => chrome.storage.local.get('pages'))).pages.map((p) => p.state), [[false, true, false]]);
   await viewer.reload();
   await viewer.waitForFunction(() => document.title === 'Ma to-do');
   for (let i = 0; i < 100 && !frame(); i++) await viewer.waitForTimeout(50); // le cadre isolé s'attache après le titre
   await viewer.waitForTimeout(500);
-  console.log('after reload checked:', await frame().$$eval('input', (e) => e.map((x) => x.checked)), '| left:', await frame().textContent('#left'));
+  same('après rechargement', [await frame().$$eval('input', (e) => e.map((x) => x.checked)), await frame().textContent('#left')], [[false, true, false], '2 restantes']);
   await viewer.screenshot({ path: shot('shot-todo.png') });
-  console.log('ERRORS:', errors);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

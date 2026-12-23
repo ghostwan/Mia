@@ -1,6 +1,6 @@
 // GitLab en lecture seule, sur une fausse instance.
 const { chromium } = require('playwright'); const http = require('http'); const path = require('path');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
  const hits = []; let needToken = false;
 const FILE = Array.from({ length: 900 }, (_, i) => (i === 119 ? 'class OneClickPay(private val api: PayApi) {' : `// ligne ${i + 1}`)).join('\n');
 const server = http.createServer((req, res) => {
@@ -27,22 +27,22 @@ const server = http.createServer((req, res) => {
   const ext = await ctx.newPage(); await ext.goto(`chrome-extension://${ID}/options/options.html`);
   const setup = (gitlab) => ext.evaluate(async (gitlab) => { const { saveSettings } = await import('/lib/storage.js'); await saveSettings({ services: { gitlab: { enabled: true, ...gitlab } } }); }, gitlab);
   const tool = (name, args) => ext.evaluate(async ([name, args]) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); const kit = await getToolkit({ ...(await getSettings()), features: { todo: true, services: true, sprint: true } }, {}); return name ? kit.run(name, args) : kit.names.filter((n) => n.startsWith('gitlab')).join(); }, [name, args]);
-  console.log('sans URL:', JSON.stringify(await tool()));
+  same('sans URL : aucun outil', await tool(), '');
   await setup({ baseUrl: base, projects: 'mobile/app-android, mobile/app-ios' });
-  console.log('outils:', await tool());
-  console.log('projets:', await tool('gitlab_projects', {}));
-  console.log('recherche (2 projets, un en erreur):\n' + await tool('gitlab_search_code', { query: 'OneClickPay' }));
+  same('outils', await tool(), 'gitlab_projects,gitlab_search_code,gitlab_read_file,gitlab_tree,gitlab_merge_requests,gitlab_merge_request');
+  same('projets', await tool('gitlab_projects', {}), 'mobile/app-android | App Android | branche par défaut : develop | https://g/mobile/app-android');
+  { const s = await tool('gitlab_search_code', { query: 'OneClickPay' }); verify('recherche : trouvé avec sa ligne', /^mobile\/app-android \| app\/src\/pay\/OneClickPay\.kt:120 \| \S+#L120\n/.test(s), '| projet en erreur signalé sans tout bloquer', /mobile\/app-ios : GitLab a répondu 404/.test(s)); }
   const file = await tool('gitlab_read_file', { project: 'mobile/app-android', path: 'app/src/pay/OneClickPay.kt', start: 118, lines: 4 });
-  console.log('fichier:\n' + file);
+  same('fichier : lignes demandées', file, /lignes 118 à 121 sur 900 — .*\n118\t[^\n]*\n119\t[^\n]*\n120\tclass OneClickPay[^\n]*\n121\t[^\n]*\n\[… suite à partir de la ligne 122/);
   const whole = await tool('gitlab_read_file', { project: 'mobile/app-android', path: 'app/src/pay/OneClickPay.kt' });
-  console.log('long fichier:', whole.split('\n')[0].slice(0, 80), '| suite annoncée:', /suite à partir de la ligne 401/.test(whole));
-  console.log('dossier:', (await tool('gitlab_tree', { project: 'mobile/app-android', path: 'app' })).replace(/\n/g, ' ; '));
-  console.log('MR:', (await tool('gitlab_merge_requests', { project: 'mobile/app-android' })).slice(0, 170));
-  console.log('MR 42:', (await tool('gitlab_merge_request', { project: 'mobile/app-android', iid: 42 })).replace(/\n+/g, ' / ').slice(0, 330));
-  console.log('que des lectures:', hits.every((h) => h.method === 'GET'), '| sans jeton:', hits.every((h) => !h.token));
-  needToken = true; console.log('session refusée:', (await tool('gitlab_projects', {})).slice(0, 150));
-  await setup({ token: 'tok' }); console.log('avec jeton:', (await tool('gitlab_projects', {})).slice(0, 40));
+  verify('long fichier:', /lignes 1 à 400 sur 900/.test(whole.split('\n')[0]), '| suite annoncée:', /suite à partir de la ligne 401/.test(whole));
+  same('dossier', await tool('gitlab_tree', { project: 'mobile/app-android', path: 'app' }), '📁 app/src/pay\n📄 app/build.gradle.kts');
+  same('MR', await tool('gitlab_merge_requests', { project: 'mobile/app-android' }), /^mobile\/app-android !42 \| Paiement en un clic \| opened \| Camille → relecteurs : Paul \| feat\/pay → develop \|/);
+  { const m = await tool('gitlab_merge_request', { project: 'mobile/app-android', iid: 42 }); verify('MR 42 : état', /pipeline : failed \| conflits : oui/.test(m), '| description', m.includes('Ajoute le paiement.'), '| discussion', m.includes('Paul (2026-11-11) : Il manque un test.'), '| modifications', m.includes('+class OneClickPay')); }
+  verify('que des lectures:', hits.every((h) => h.method === 'GET'), '| sans jeton:', hits.every((h) => !h.token));
+  needToken = true; same('session refusée', await tool('gitlab_projects', {}), /^Erreur : Non connecté à GitLab : ouvrez GitLab dans un onglet et connectez-vous/);
+  await setup({ token: 'tok' }); same('avec jeton', await tool('gitlab_projects', {}), /^mobile\/app-android \|/);
   await ext.reload(); await ext.waitForTimeout(500); await ext.$eval('#gitlab-test', (b) => b.click()); await ext.waitForFunction(() => /✓|✗/.test(document.getElementById('gitlab-result').textContent));
-  console.log('réglages:', await ext.textContent('#gitlab-result'), '| jeton hors synchro:', await ext.evaluate(async () => { const { mergeState } = await import('/lib/sync.js'); const { getSettings } = await import('/lib/storage.js'); const local = await chrome.storage.local.get(null); return mergeState({ ...local, settings: await getSettings() }, {}).remote.settings?.services?.gitlab?.token === ''; }));
+  verify('réglages:', (await ext.textContent('#gitlab-result')) === '✓ Connecté en tant que Erwan Test', '| jeton hors synchro:', await ext.evaluate(async () => { const { mergeState } = await import('/lib/sync.js'); const { getSettings } = await import('/lib/storage.js'); const local = await chrome.storage.local.get(null); return mergeState({ ...local, settings: await getSettings() }, {}).remote.settings?.services?.gitlab?.token === ''; }));
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

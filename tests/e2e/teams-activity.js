@@ -1,6 +1,6 @@
 // Fil Activité de Teams (fausse page) : navigation, filtre @Mentions, lecture sans ouvrir les éléments.
 const { chromium } = require('playwright'); const http = require('http'); const path = require('path');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 
 const PAGE = `<title>Microsoft Teams</title><style>body{display:flex;margin:0}nav{width:60px}#left{width:300px}#right{flex:1}</style>
 <nav><button id="app-bar-14d6962d-6eeb-4f48-8890-de55454bb136" aria-label="Activité"></button><button aria-label="Conversation">c</button></nav>
@@ -18,11 +18,12 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const ext = await ctx.newPage(); await ext.goto(`chrome-extension://${ID}/options/options.html`);
   const call = (args) => ext.evaluate(async (args) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); const kit = await getToolkit(await getSettings(), {}); return kit.run('tab_teams_activity', args); }, args);
-  console.log('0. sans onglet Teams:', await call({}));
+  await sw.evaluate(() => chrome.storage.local.set({ settings: { services: { m365: { enabled: true } } } })); // l'outil va avec le service
+  same('0. sans onglet Teams : message clair', await call({}), /onglet Teams/); same('   outil bien proposé', /^Outil inconnu/.test(await call({})), false);
   const teams = await ctx.newPage(); await teams.goto(base + '/v2/'); await ext.bringToFront();
   const run = (unreadOnly) => ext.evaluate(async ([url, unreadOnly]) => { const { readTeamsActivity } = await import('/lib/context.js'); const tab = (await chrome.tabs.query({})).find((t) => t.url === url); return readTeamsActivity({ tabId: tab.id, unreadOnly }); }, [base + '/v2/', unreadOnly]);
-  let r = await run(false); console.log('1. toutes les mentions:', JSON.stringify(r, null, 1).replace(/\n\s*/g, ' '));
-  r = await run(true); console.log('2. non lues seulement:', r.unread, '|', r.text);
-  console.log('3. éléments ouverts (marqués lus):', await teams.evaluate(() => opened));
+  let r = await run(false); same('1. toutes les mentions', [r.count, r.mentions, r.unread, r.scoped, r.text.split('\n').length], [2, 'actif', 'inactif', true, 2]);
+  r = await run(true); same('2. non lues seulement', [r.unread, r.text], ['actif', "- Nicolas FAURE vous a mentionné13/11 | Erwan, pour Confluence, j'ai besoin de ton accord | TEAM_PROJET > Général"]);
+  same('3. aucun élément ouvert (rien marqué comme lu)', await teams.evaluate(() => opened), 0);
   await ctx.close(); srv.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

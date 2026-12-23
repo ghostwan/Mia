@@ -1,4 +1,6 @@
 // Tour de la CLI retenu par une commande en arrière-plan : détection, tour rendu, reprise, abandon.
+import lib from '../lib.js';
+const { verify } = lib;
 import { mock } from 'node:test';
 const store = {};
 globalThis.chrome = { runtime: { getManifest: () => ({ version: '0' }) }, storage: { local: {
@@ -11,7 +13,7 @@ const shells = new Set();
 trackShells(shells, upd(RUN)); const seen = shells.has('3');
 trackShells(shells, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '<shellId: 3 completed' } }); const kept = shells.has('3');
 trackShells(shells, upd(END));
-console.log('commande suivie', seen, '| texte de la réponse ignoré', kept, '| fin vue', shells.size === 0);
+verify('commande suivie', seen, '| texte de la réponse ignoré', kept, '| fin vue', shells.size === 0);
 
 mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: Date.now() });
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -26,18 +28,18 @@ function open(opts) {
 }
 { const { say, text, state, end } = open({ background: true }); say(upd('ok')); text('Fini.'); await tick(20000);
   const waits = !state.r; end(); await flush();
-  console.log('sans commande en arrière-plan : le silence n’écourte rien', waits, '| fin normale', state.r?.stopReason === 'end_turn'); }
+  verify('sans commande en arrière-plan : le silence n’écourte rien', waits, '| fin normale', state.r?.stopReason === 'end_turn'); }
 { const { say, text, state } = open({ background: true }); say(upd(RUN)); await tick(20000); const a = !state.r;
   text('Je continue.'); say({ sessionUpdate: 'tool_call', toolCallId: 'x', title: 'autre' }); await tick(20000);
-  console.log('réponse absente ou outil en cours : tour gardé', a && !state.r); }
-{ const { say, text, state } = open({}); say(upd(RUN)); text('Fini.'); await tick(20000); console.log('sans l’option (tâches de fond) : inchangé', !state.r); }
+  verify('réponse absente ou outil en cours : tour gardé', a && !state.r); }
+{ const { say, text, state } = open({}); say(upd(RUN)); text('Fini.'); await tick(20000); verify('sans l’option (tâches de fond) : inchangé', !state.r); }
 { const { c, say, text, end, state } = open({ background: true }); say(upd(RUN)); text('Réponse.'); await tick(3000); const early = !state.r; await tick(4000);
   const held = state.r?.held; let woke = 0; if (held) held.onWake = () => woke++;
-  console.log('tour rendu après le silence', early && !!held && state.r.text === 'Réponse.');
+  verify('tour rendu après le silence', early && !!held && state.r.text === 'Réponse.');
   say({ sessionUpdate: 'usage_update', used: 1 }); const quiet = woke === 0; say(upd(END)); text('Suite.');
   const next = c.resume(held, { background: true }); await flush(); end();
-  const r = await next; console.log('suite : signalée une fois', quiet && woke === 1, '| texte à part', r.text === 'Suite.' && r.stopReason === 'end_turn', '| session libérée', !c.sessions.size); }
+  const r = await next; verify('suite : signalée une fois', quiet && woke === 1, '| texte à part', r.text === 'Suite.' && r.stopReason === 'end_turn', '| session libérée', !c.sessions.size); }
 { const { c, sent, say, text, end, state } = open({ background: true }); say(upd(RUN)); text('Réponse.'); await tick(7000);
   const p = c.release(state.r.held); const cancel = sent.at(-1).method === 'session/cancel'; end('cancelled'); await p;
   c.prompt('s', [{ type: 'text', text: 'q2' }], { background: true, meter: null }).then((r) => { state.r2 = r; }); await flush(); text('Autre.'); await tick(7000);
-  console.log('abandon : annulé', cancel, '| commande toujours suivie au tour suivant', state.r2?.stopReason === 'background'); }
+  verify('abandon : annulé', cancel, '| commande toujours suivie au tour suivant', state.r2?.stopReason === 'background'); }

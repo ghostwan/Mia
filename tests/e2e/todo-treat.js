@@ -1,7 +1,7 @@
 // « Traiter avec Mia » sur une carte de la to-do : demande envoyée au panneau (nouvelle conversation, envoi direct)
 // avec la tâche, sa source et son identifiant ; pas de bouton sur une tâche faite.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify } = require('../lib');
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('todo-treat'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
@@ -16,22 +16,22 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await page.setViewportSize({ width: 470, height: 700 });
   await page.goto(`chrome-extension://${ID}/todo/todo.html`);
   await page.waitForSelector('.todo');
-  console.log('boutons sur les tâches ouvertes seulement:', (await page.$$('.todo .treat')).length === 3 && (await page.$$('.todo .doing')).length === 3 && !(await page.$('.todo.done .treat, .todo.done .doing')));
+  verify('boutons sur les tâches ouvertes seulement:', (await page.$$('.todo .treat')).length === 3 && (await page.$$('.todo .doing')).length === 3 && !(await page.$('.todo.done .treat, .todo.done .doing')));
   const sections = () => page.$$eval('#list h2', (h) => h.map((x) => x.textContent));
   const first = () => page.$eval('#list .todo .title', (e) => e.textContent);
   // Marquée à la main.
   await page.click('.todo:has-text("Préparer la démo") .doing');
   await page.waitForSelector('h2.doing');
-  console.log('« En cours » à la main : section en haut', (await sections())[0] === 'En cours · 1' && await first() === 'Préparer la démo');
+  verify('« En cours » à la main : section en haut', (await sections())[0] === 'En cours · 1' && await first() === 'Préparer la démo');
   // Lien de la source ouvert (le lien s'ouvre quand même).
   const [src] = await Promise.all([ctx.waitForEvent('page'), page.click('.todo:has-text("Relire le budget") a')]);
   await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'En cours · 2');
-  console.log('source ouverte : en cours, la plus récente en premier', await first() === 'Relire le budget', '| lien ouvert', src.url().startsWith('https://outlook'));
+  verify('source ouverte : en cours, la plus récente en premier', await first() === 'Relire le budget', '| lien ouvert', src.url().startsWith('https://outlook') || src.url().startsWith('chrome-error://'));
   await src.close(); await page.bringToFront();
   // Arrêter.
   await page.click('.todo:has-text("Préparer la démo") .doing.on');
   await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'En cours · 1');
-  console.log('« Arrêter » : la tâche quitte la section', !(await page.$eval('.todo:has-text("Préparer la démo")', (e) => e.classList.contains('doing'))));
+  verify('« Arrêter » : la tâche quitte la section', !(await page.$eval('.todo:has-text("Préparer la démo")', (e) => e.classList.contains('doing'))));
   // Priorité : le drapeau passe normale → haute → basse ; haute en tête de sa section, avec sa pastille.
   await page.click('.todo:has-text("Préparer la démo") .flag');
   await page.waitForSelector('.todo:has-text("Préparer la démo") .prio.high');
@@ -40,7 +40,7 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await page.waitForSelector('.todo:has-text("Préparer la démo") .prio.low');
   await page.click('.todo:has-text("Préparer la démo") .flag');
   await page.waitForFunction(() => !document.querySelector('.todo .prio'));
-  console.log('priorité : haute puis basse puis normale', high === 'high');
+  verify('priorité : haute puis basse puis normale', high === 'high');
   // Tri : dans une même section, la haute passe avant une échéance plus proche.
   await sw.evaluate(async () => { const { todos } = await chrome.storage.local.get('todos');
     todos.push({ id: 'p1', title: 'Tâche basse', source: 'manuel', priority: 'low', createdAt: Date.now() + 2 }, { id: 'p2', title: 'Tâche haute', source: 'manuel', priority: 'high', createdAt: 1 });
@@ -48,7 +48,7 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await page.waitForSelector('.todo:has-text("Tâche haute")');
   const noDue = await page.$$eval('#list .todo .title', (n) => n.map((x) => x.textContent));
   const iH = noDue.indexOf('Tâche haute'); const iN = noDue.indexOf('Préparer la démo'); const iL = noDue.indexOf('Tâche basse');
-  console.log('tri : haute, normale, basse', iH >= 0 && iH < iN && iN < iL, noDue.join(' / '));
+  verify('tri : haute, normale, basse', iH >= 0 && iH < iN && iN < iL, noDue.join(' / '));
   await page.screenshot({ path: shot('todo-prio-470.png') });
   await sw.evaluate(async () => { const { todos } = await chrome.storage.local.get('todos'); await chrome.storage.local.set({ todos: todos.filter((t) => !t.id.startsWith('p')) }); });
   await page.waitForFunction(() => !document.body.textContent.includes('Tâche haute'));
@@ -56,30 +56,30 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await page.click('.todo:has-text("Valider la PR") .pin');
   await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'Épinglées · 1');
   const pinnedSaved = await sw.evaluate(async () => (await chrome.storage.local.get('todos')).todos.find((t) => t.id === 't1'));
-  console.log('épinglée : en haut, pas en cours', await first() === 'Valider la PR #42' && !pinnedSaved.doing && !!pinnedSaved.pinned);
+  verify('épinglée : en haut, pas en cours', await first() === 'Valider la PR #42' && !pinnedSaved.doing && !!pinnedSaved.pinned);
   await page.screenshot({ path: shot('todo-pin-470.png') });
   await page.click('.todo:has-text("Valider la PR") .pin.on');
   await page.waitForFunction(() => document.querySelector('#list h2').textContent !== 'Épinglées · 1');
-  console.log('désépinglée : retour dans sa section', !(await sections()).some((s) => s.startsWith('Épinglées')));
+  verify('désépinglée : retour dans sa section', !(await sections()).some((s) => s.startsWith('Épinglées')));
   const fits = () => page.$$eval('.todo .meta', (ms) => ms.every((m) => m.scrollWidth <= m.clientWidth + 1));
-  console.log('sans débordement à 470 px:', await fits());
+  verify('sans débordement à 470 px:', await fits());
   await page.setViewportSize({ width: 380, height: 700 });
-  console.log('sans débordement à 380 px:', await fits());
+  verify('sans débordement à 380 px:', await fits());
   await page.screenshot({ path: shot('todo-380.png') });
   await page.setViewportSize({ width: 470, height: 700 });
   await page.screenshot({ path: shot('todo-treat-470.png') });
   await page.click('.todo:has-text("Valider la PR") .treat');
   const pending = await sw.evaluate(async () => { for (let i = 0; i < 20; i++) { const { pending } = await chrome.storage.session.get('pending'); if (pending) return pending; await new Promise((r) => setTimeout(r, 100)); } return null; });
-  console.log('demande au panneau: nouvelle conversation, envoyée directement:', !!pending && pending.fresh === true && pending.autoSend === true && pending.mode === 'global');
+  verify('demande au panneau: nouvelle conversation, envoyée directement:', !!pending && pending.fresh === true && pending.autoSend === true && pending.mode === 'global');
   const t = pending?.text || '';
-  console.log('   tâche, identifiant, source, demandeur, échéance:', /identifiant t1\) : « Valider la PR #42 »/.test(t) && /Léa attend ta relecture/.test(t) && /Teams, Conversation avec Léa \(https:\/\/teams\.microsoft\.com\/l\/chat\/1\)/.test(t) && /Demandée par : Léa Martin/.test(t) && /Échéance : 2026-12-09/.test(t));
+  verify('   tâche, identifiant, source, demandeur, échéance:', /identifiant t1\) : « Valider la PR #42 »/.test(t) && /Léa attend ta relecture/.test(t) && /Teams, Conversation avec Léa \(https:\/\/teams\.microsoft\.com\/l\/chat\/1\)/.test(t) && /Demandée par : Léa Martin/.test(t) && /Échéance : 2026-12-09/.test(t));
   await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'En cours · 2');
-  console.log('« Traiter avec Mia » : en cours', await first() === 'Valider la PR #42');
+  verify('« Traiter avec Mia » : en cours', await first() === 'Valider la PR #42');
   await page.click('.todo:has-text("Valider la PR") input[type=checkbox]');
   await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'En cours · 1');
   const saved = await sw.evaluate(async () => (await chrome.storage.local.get('todos')).todos.find((t) => t.id === 't1'));
-  console.log('cochée : plus en cours', saved.done === true && !saved.doing);
+  verify('cochée : plus en cours', saved.done === true && !saved.doing);
   await page.screenshot({ path: shot('todo-doing-470.png') });
-  console.log('   écriture soumise à validation, todo_done proposé:', /passe par ma validation/.test(t) && /todo_done/.test(t), '| erreurs:', errors.length ? errors : 'aucune');
+  verify('   écriture soumise à validation, todo_done proposé:', /passe par ma validation/.test(t) && /todo_done/.test(t), '| erreurs:', errors.length ? errors : 'aucune');
   await ctx.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

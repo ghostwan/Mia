@@ -1,7 +1,7 @@
 // Tâche longue : la ligne d'état de la réponse en cours dit ce que Mia fait et le temps écoulé (dès 5 s), mis à jour
 // chaque seconde, pour ne jamais avoir l'air bloquée. Modèle factice qui met 8 s à répondre.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify } = require('../lib');
 const http = require('http');
 const server = http.createServer((req, res) => {
   let body = ''; req.on('data', (c) => body += c);
@@ -35,12 +35,12 @@ const server = http.createServer((req, res) => {
   const a = await page.textContent('.live-status .ls-time').catch(() => '');
   await page.waitForTimeout(1200);
   const b = await page.textContent('.live-status .ls-time').catch(() => '');
-  console.log('état affiché', !!first.trim(), `(${first})`, '| temps écoulé dès 5 s', /^\d+ s$/.test(a), `(${a})`, '| mis à jour chaque seconde', a !== b && /^\d+ s$/.test(b));
-  console.log('sans débordement à 380 px', await page.$eval('.live-status', (n) => n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().height < 24).catch(() => false));
+  verify('état affiché', !!first.trim(), `(${first})`, '| temps écoulé dès 5 s', /^\d+ s$/.test(a), `(${a})`, '| mis à jour chaque seconde', a !== b && /^\d+ s$/.test(b));
+  verify('sans débordement à 380 px', await page.$eval('.live-status', (n) => n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().height < 24).catch(() => false));
   await page.screenshot({ path: shot('live-status-380.png') });
   await page.waitForSelector('.msg.assistant:not(.live) .body', { timeout: 10000 });
   const saved = await sw.evaluate(async () => JSON.stringify((await chrome.storage.local.get('conversations')).conversations || []));
-  console.log('rien de provisoire enregistré', !/statusAt|statusSeen|"at":/.test(saved));
-  console.log('erreurs de page', errors.length === 0 || errors);
+  verify('rien de provisoire enregistré', !/statusAt|statusSeen|"at":/.test(saved));
+  verify('erreurs de page', errors.length === 0 || errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

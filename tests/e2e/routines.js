@@ -3,7 +3,7 @@
 // résultat dans la conversation de la routine + notification ; échéance due ; modèle « Brief du jour » avec
 // l'agenda et les liens de préparation ; conversation ouverte en pleine page ; liste et formulaire des réglages.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify, same } = require('../lib');
 const http = require('http');
 
 const calls = [];
@@ -32,34 +32,34 @@ const server = http.createServer((req, res) => {
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${ID}/options/options.html`);
   const tool = (name, args) => page.evaluate(async ([name, args]) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); const kit = await getToolkit(await getSettings(), {}); return name ? kit.run(name, args) : kit.names.filter((n) => /routine/.test(n)).join(); }, [name, args]);
-  console.log('désactivé: aucun outil', (await tool()) === '');
+  verify('désactivé: aucun outil', (await tool()) === '');
   await sw.evaluate((s) => chrome.storage.local.set({ settings: { ...s, experimental: { routines: true } } }), settings);
-  console.log('activé: outils', await tool());
+  same('activé: outils', await tool(), 'list_routines,save_routine,delete_routine');
 
   const out = await tool('save_routine', { name: 'PR en attente', prompt: 'Liste mes PR en attente', days: [1], time: '09:00' });
-  console.log('création:', out.slice(0, 80), '| chaque lundi', /chaque lundi à 9 h/.test(out));
+  verify('création:', out.startsWith('Routine « PR en attente » enregistrée'), '| chaque lundi', /chaque lundi à 9 h/.test(out));
   const routines = () => sw.evaluate(async () => (await chrome.storage.local.get('routines')).routines);
   const [r] = await routines();
-  console.log('   active par défaut', r.enabled === true);
+  verify('   active par défaut', r.enabled === true);
   await page.waitForFunction(() => chrome.alarms.get('mia-routines').then((a) => !!a), null, { timeout: 5000 }).catch(() => {});
-  console.log('   réveil programmé', await sw.evaluate(async () => !!(await chrome.alarms.get('mia-routines'))));
+  verify('   réveil programmé', await sw.evaluate(async () => !!(await chrome.alarms.get('mia-routines'))));
 
   // Lancer maintenant (exécuté par le service worker).
   const res = await page.evaluate((id) => chrome.runtime.sendMessage({ type: 'mia:routine-run', id }), r.id);
-  console.log('lancement: sans erreur', !res.error || res.error);
+  verify('lancement: sans erreur', !res.error || res.error);
   const first = calls[0];
   const names = (first.tools || []).map((t) => t.function.name);
-  console.log('   outils de lecture seulement', names.includes('list_tabs') && names.includes('todo_list') && !names.includes('todo_add') && !names.includes('open_tab') && !names.includes('save_routine'));
-  console.log('   consigne lecture seule', /Lecture seule/.test(first.messages[0].content));
+  verify('   outils de lecture seulement', names.includes('list_tabs') && names.includes('todo_list') && !names.includes('todo_add') && !names.includes('open_tab') && !names.includes('save_routine'));
+  verify('   consigne lecture seule', /Lecture seule/.test(first.messages[0].content));
   const toolMsgs = calls[1].messages.filter((m) => m.role === 'tool');
-  console.log('   todo_add refusé', /indisponible dans une routine/.test(toolMsgs[0].content), '| list_tabs exécuté', /\|/.test(toolMsgs[1].content));
-  console.log('   to-do intacte', ((await sw.evaluate(() => chrome.storage.local.get('todos'))).todos || []).length === 0);
+  verify('   todo_add refusé', /indisponible dans une routine/.test(toolMsgs[0].content), '| list_tabs exécuté', /\|/.test(toolMsgs[1].content));
+  verify('   to-do intacte', ((await sw.evaluate(() => chrome.storage.local.get('todos'))).todos || []).length === 0);
   const conv = await sw.evaluate(async (id) => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.routineId === id), r.id);
-  console.log('conversation:', conv?.title, '| 2 messages', conv?.messages.length === 2, '| résultat', /PR 12/.test(conv?.messages[1].text || ''));
+  verify('conversation:', conv?.title === 'Routine : PR en attente', '| 2 messages', conv?.messages.length === 2, '| résultat', /PR 12/.test(conv?.messages[1].text || ''));
   const notes = await sw.evaluate(() => new Promise((ok) => chrome.notifications.getAll(ok)));
-  console.log('notification:', Object.keys(notes).some((k) => k.startsWith(`routine:${r.id}:`)));
+  verify('notification:', Object.keys(notes).some((k) => k.startsWith(`routine:${r.id}:`)));
   const [after] = await routines();
-  console.log('   dernier résumé', JSON.stringify(after.lastSummary), '| pas d’erreur', after.lastError === '');
+  verify('   dernier résumé', after.lastSummary === 'PR 12 attend ta relecture depuis 3 jours', '| pas d’erreur', after.lastError === '');
 
   // Échéance : due si l'échéance est passée depuis moins de 12 h et qu'elle n'a pas tourné.
   const due = await page.evaluate(async (id) => {
@@ -72,7 +72,7 @@ const server = http.createServer((req, res) => {
     const ran = await R.runRoutine(list[0], { now });
     return { due: list.map((x) => x.id), again: (await R.dueRoutines(now + 1000)).length };
   }, r.id);
-  console.log('échéance: due', due.due.join() === r.id, '| pas relancée ensuite', due.again === 0);
+  verify('échéance: due', due.due.join() === r.id, '| pas relancée ensuite', due.again === 0);
 
   // Modèle « Brief du jour » : agenda du jour (cache du tableau de bord) avec liens de préparation.
   const brief = await page.evaluate(async () => {
@@ -86,22 +86,22 @@ const server = http.createServer((req, res) => {
     return { error: res.error, text: conversations.find((c) => c.routineId === t.id)?.messages.at(-1).text || '', convId: t.convId };
   });
   const sent = calls.at(-1).messages.find((m) => m.role === 'user').content;
-  console.log('brief: agenda transmis', /Point produit/.test(sent) && /dashboard\/dashboard\.html\?event=ev1/.test(sent), '| erreur', brief.error || 'aucune');
-  console.log('   lien de préparation dans le résultat', /\[Préparer\]\(chrome-extension:\/\/[a-p]{32}\/dashboard\/dashboard\.html\?event=ev1\)/.test(brief.text));
+  verify('brief: agenda transmis', /Point produit/.test(sent) && /dashboard\/dashboard\.html\?event=ev1/.test(sent), '| sans erreur', !brief.error);
+  verify('   lien de préparation dans le résultat', /\[Préparer\]\(chrome-extension:\/\/[a-p]{32}\/dashboard\/dashboard\.html\?event=ev1\)/.test(brief.text));
 
   // Conversation ouverte en pleine page (clic sur la notification) : le lien de préparation est cliquable.
   const full = await ctx.newPage(); full.on('pageerror', (e) => errors.push(e.message));
   await full.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html?conv=${encodeURIComponent(brief.convId)}`);
   await full.waitForSelector('.msg.assistant');
-  console.log('pleine page: lien de préparation', await full.locator('.msg.assistant a[href*="dashboard/dashboard.html?event=ev1"]').count() === 1);
+  verify('pleine page: lien de préparation', await full.locator('.msg.assistant a[href*="dashboard/dashboard.html?event=ev1"]').count() === 1);
 
   // Réglages : liste, formulaire, modèles restants.
   await page.reload();
   await page.click('button[data-tab="perso"]');
   await page.waitForSelector('#routines li.routine');
-  console.log('réglages: routines', await page.locator('#routines li.routine').count(), '| modèles restants', JSON.stringify(await page.$$eval('#routine-add option', (o) => o.map((x) => x.textContent))));
+  verify('réglages: routines', (await page.locator('#routines li.routine').count()) === 2, '| modèles restants', JSON.stringify(await page.$$eval('#routine-add option', (o) => o.map((x) => x.textContent))) === '["Ajouter une routine…","PR en attente","Revue de semaine","Routine vide"]');
   const over = await page.evaluate(() => [...document.querySelectorAll('#routines li.routine')].some((li) => li.scrollWidth > li.clientWidth + 1));
-  console.log('   aucun débordement', !over);
+  verify('   aucun débordement', !over);
   await page.locator('#routines li.routine button:has-text("Modifier")').first().click();
   await page.fill('#routine-name', 'PR à relire');
   await page.click('#routine-days label[title="vendredi"]');
@@ -110,7 +110,7 @@ const server = http.createServer((req, res) => {
   await page.click('#routine-form button[type=submit]');
   await page.waitForFunction(() => document.getElementById('routine-form').hidden);
   const [edited] = await routines();
-  console.log('   modifiée:', edited.name, JSON.stringify(edited.days));
-  console.log('ERRORS:', errors);
+  same('   modifiée', [edited.name, edited.days], ['PR à relire', [3, 5]]);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

@@ -1,6 +1,6 @@
 // Recherche dans une application web ouverte (faux Outlook en React-like) + lecture des cadres.
 const { chromium } = require('playwright'); const http = require('http'); const path = require('path');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 
 const APP = `<title>Courrier – Outlook</title><div role="search"><input id="topSearchInput" aria-label="Rechercher"></div><main id="list">Boîte de réception\nMail du jour : réunion à 14 h</main><iframe src="/frame"></iframe><script>
 const MAILS = ['Budget 2027 — de Paul Martin — validé par la direction le 3 novembre', 'Budget formation — de Sarah — en attente', 'Planning des congés — de Camille'];
@@ -25,16 +25,16 @@ const srv = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b += c
   const ext = await ctx.newPage(); await ext.goto(`chrome-extension://${ID}/options/options.html`); // l'onglet de l'appli reste en arrière-plan
   const tool = (name, args) => ext.evaluate(async ([name, args, url]) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); const [tab] = await chrome.tabs.query({ url }); const kit = await getToolkit(await getSettings(), {}); return kit.run(name, { ...args, tab_id: tab.id }); }, [name, args, `${base}${name === 'x' ? '' : ''}/*`]);
   const run = (name, args, url) => ext.evaluate(async ([name, args, url]) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); const tab = (await chrome.tabs.query({})).find((t) => t.url === url); const kit = await getToolkit(await getSettings(), {}); return kit.run(name, { ...args, tab_id: tab.id }); }, [name, args, url]);
-  console.log('1. read_tab lit aussi le cadre:', /Léa confirme/.test(await run('read_tab', {}, `${base}/mail/`)));
+  verify('1. read_tab lit aussi le cadre:', /Léa confirme/.test(await run('read_tab', {}, `${base}/mail/`)));
   const t0 = Date.now(); const out = await run('tab_search', { query: 'budget' }, `${base}/mail/`);
-  console.log(`2. tab_search (onglet en arrière-plan, ${Date.now() - t0} ms):\n   ` + out.split('\n').slice(0, 5).join('\n   '));
-  console.log('   onglet sur les résultats:', app.url().replace(base, ''));
-  console.log('3. sans résultat:', /Aucun résultat/.test(await run('tab_search', { query: 'licorne' }, app.url())));
-  console.log('4. page sans champ:', (await run('tab_search', { query: 'x' }, `${base}/plain`)).slice(0, 60));
+  same('2. tab_search (onglet en arrière-plan)', out.replace(base, ''), /^Résultats affichés dans l'onglet « Courrier – Outlook » \(\/mail\/search\?q=budget\) pour « budget » :\s+Résultats pour budget\nBudget 2027 — de Paul Martin[^\n]*\nBudget formation — de Sarah/); verify('   sans attendre inutilement', Date.now() - t0 < 15000);
+  same('   onglet sur les résultats', app.url().replace(base, ''), '/mail/search?q=budget');
+  verify('3. sans résultat:', /Aucun résultat/.test(await run('tab_search', { query: 'licorne' }, app.url())));
+  same('4. page sans champ', await run('tab_search', { query: 'x' }, `${base}/plain`), /^Champ de recherche introuvable dans cette page/);
   const sys = await ext.evaluate(async () => { const { buildSystemPrompt } = await import('/lib/prompt.js'); const { getSettings } = await import('/lib/storage.js'); const { getToolkit } = await import('/lib/tools.js'); const s0 = await getSettings(); const s = { ...s0, features: { todo: true, services: true } }; const kit = await getToolkit(s, {}); const tabs = [{ id: 7, title: 'Courrier – Outlook', url: 'https://outlook.office.com/mail/' }, { id: 8, title: 'Wiki', url: 'https://w' }]; return [await buildSystemPrompt(s, { tabs, activeTabId: 7, tools: kit.names }), await buildSystemPrompt(s, { tabs, tools: [...kit.names, 'outlook_search'] })].map((p) => (p.match(/Applications web ouvertes[^\n]*/) || [''])[0]); });
-  console.log('5. consigne sans Microsoft 365:', sys[0].slice(170, 420), '\n   avec Microsoft 365 connecté, onglets cités:', /passe par ces onglets/.test(sys[1]));
+  verify('5. consigne sans Microsoft 365 : onglets en relais', /ne t'arrête pas : passe par ces onglets/.test(sys[0]), '| avec Microsoft 365 connecté : pas besoin', !/passe par ces onglets/.test(sys[1]));
   // Copilot CLI : Work IQ d'abord, onglets en repli ; la fiche de préparation reçoit tab_search.
   const cli = await ext.evaluate(async () => { const { buildSystemPrompt } = await import('/lib/prompt.js'); const { getSettings } = await import('/lib/storage.js'); const { getToolkit } = await import('/lib/tools.js'); const { readTools } = await import('/lib/dashboard.js'); const s0 = await getSettings(); const s = { ...s0, provider: 'copilot-cli', features: { todo: true, services: true }, services: { ...s0.services, m365: { ...s0.services.m365, enabled: true } } }; const kit = await getToolkit(s, {}); const p = await buildSystemPrompt(s, { tabs: [{ id: 9, title: 'Teams', url: 'https://teams.microsoft.com/v2/' }], tools: kit.names }); const names = (t) => t.defs.map((d) => d.function.name); return { prompt: (p.match(/Applications web ouvertes[^\n]*/) || [''])[0], prep: names(await readTools(s, ['tab_search'])), routine: names(await readTools(s)) }; });
-  console.log('6. Copilot CLI: repli si Work IQ échoue', /Work IQ échoue/.test(cli.prompt) && /9/.test(cli.prompt), '| fiche avec tab_search', cli.prep.includes('tab_search'), '| routines sans', !cli.routine.includes('tab_search'), '| mentions Teams', cli.prep.includes('tab_teams_activity'));
+  verify('6. Copilot CLI: repli si Work IQ échoue', /Work IQ échoue/.test(cli.prompt) && /9/.test(cli.prompt), '| fiche avec tab_search', cli.prep.includes('tab_search'), '| routines sans', !cli.routine.includes('tab_search'), '| mentions Teams', cli.prep.includes('tab_teams_activity'));
   await ctx.close(); srv.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

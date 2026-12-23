@@ -2,7 +2,7 @@
 // par défaut, étapes visibles) ; déjà ouverts : rien de plus ; case décochée : rien n'est ouvert. Outlook resté sur la
 // page de connexion Microsoft : Mia le dit dans le chat et attend (connexion détectée, « C'est bon » ou message tapé).
 const { chromium } = require('playwright'); const http = require('http'); const https = require('https');
-const { EXT, ID, tmp, certs } = require('../lib');
+const { EXT, ID, tmp, certs, verify } = require('../lib');
 
 const asked = [];
 const model = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b += c); q.on('end', () => {
@@ -43,19 +43,19 @@ const site = https.createServer(certs(), (q, r) => {
   await sw.evaluate(() => { globalThis.seenGroups = []; chrome.tabGroups.onUpdated.addListener((g) => { if (g.title) globalThis.seenGroups.push(`${g.title}|${g.color}`); }); });
   const steps = await run();
   const groups = await sw.evaluate(async () => ({ seen: [...new Set(globalThis.seenGroups)], left: (await chrome.tabGroups.query({})).length }));
-  console.log('groupe « Mia · To-do » pendant la tâche', groups.seen.includes('Mia · To-do|purple'), '| retiré à la fin', groups.left === 0, JSON.stringify(groups.seen));
-  console.log('défaut: onglets refermés en fin de tâche', (await work()).length === 0,
+  verify('groupe « Mia · To-do » pendant la tâche', groups.seen.includes('Mia · To-do|purple'), '| retiré à la fin', groups.left === 0, JSON.stringify(groups.seen));
+  verify('défaut: onglets refermés en fin de tâche', (await work()).length === 0,
     '| étapes', /Ouverture de Teams/.test(steps) && /Ouverture de Outlook/.test(steps), '| sources annoncées', /Source : Teams : conversations du jour/.test(steps) && /Source : Mails : reçus aujourd'hui/.test(steps) && /Source : Réunions enregistrées par Mia/.test(steps) && !/Source : Comptes rendus/.test(steps), '| ouverts avant le modèle', asked.length === 1);
   // Déjà ouverts : rien de plus.
   await sw.evaluate(async () => { for (const url of ['https://teams.microsoft.com/v2/', 'https://outlook.office.com/mail/']) await chrome.tabs.create({ url, active: false }); });
   await new Promise((r) => setTimeout(r, 1500));
   await run();
-  console.log('déjà ouverts: pas de doublon, et laissés ouverts', (await work()).length === 2);
+  verify('déjà ouverts: pas de doublon, et laissés ouverts', (await work()).length === 2);
   // Case décochée : rien n'est ouvert.
   for (const t of await sw.evaluate(() => chrome.tabs.query({}))) if (/teams|outlook/.test(t.url)) await sw.evaluate((id) => chrome.tabs.remove(id), t.id);
   await set(false);
   await run();
-  console.log('case décochée: rien d’ouvert', (await work()).length === 0, '| modèle appelé quand même', asked.length === 3);
+  verify('case décochée: rien d’ouvert', (await work()).length === 0, '| modèle appelé quand même', asked.length === 3);
 
   // Outlook redirigé vers la page de connexion : carte dans le chat, le modèle attend.
   const closeWork = async () => { for (const t of await sw.evaluate(() => chrome.tabs.query({}))) if (/teams|outlook|login\./.test(t.url)) await sw.evaluate((id) => chrome.tabs.remove(id), t.id); };
@@ -71,7 +71,7 @@ const site = https.createServer(certs(), (q, r) => {
     const card = await p.waitForSelector('.msg.assistant .confirm:has-text("Connexion à Outlook nécessaire")', { timeout: 40000 }).then(() => true, () => false);
     await p.waitForTimeout(500);
     const waiting = asked.length === n;
-    if (!shownLogin) { shownLogin = true; console.log('connexion: bascule automatique sur l’onglet', await sw.evaluate(async () => (await chrome.tabs.query({ active: true })).some((t) => /login\.microsoftonline/.test(t.url)))); }
+    if (!shownLogin) { shownLogin = true; verify('connexion: bascule automatique sur l’onglet', await sw.evaluate(async () => (await chrome.tabs.query({ active: true })).some((t) => /login\.microsoftonline/.test(t.url)))); }
     await resume(p);
     await p.waitForFunction((k) => document.querySelectorAll('.msg.assistant').length && !document.querySelector('.msg.assistant .confirm'), null, { timeout: 15000 }).catch(() => {});
     for (let i = 0; i < 80 && asked.length === n; i++) await p.waitForTimeout(250);
@@ -85,14 +85,14 @@ const site = https.createServer(certs(), (q, r) => {
     const t = (await sw.evaluate(() => chrome.tabs.query({}))).find((x) => /login\.microsoftonline/.test(x.url));
     await sw.evaluate((id) => chrome.tabs.update(id, { url: 'https://outlook.office.com/mail/' }), t.id);
   });
-  console.log('connexion: carte affichée', r.card, '| modèle en attente', r.waiting, '| reprise après connexion', r.resumed, '| étape', /En attente de la connexion à Outlook/.test(r.steps));
+  verify('connexion: carte affichée', r.card, '| modèle en attente', r.waiting, '| reprise après connexion', r.resumed, '| étape', /En attente de la connexion à Outlook/.test(r.steps));
   // Message tapé dans la saisie : vaut « c'est bon ».
   await closeWork(); needLogin = true;
   r = await login(async (p) => { await p.fill('#input', 'c’est bon'); await p.press('#input', 'Enter'); });
-  console.log('connexion: message tapé', r.card && r.waiting && r.resumed);
+  verify('connexion: message tapé', r.card && r.waiting && r.resumed);
   // « Ignorer » : le modèle part quand même.
   await closeWork(); needLogin = true;
   r = await login(async (p) => { await p.click('.confirm button:has-text("Ignorer")'); });
-  console.log('connexion: ignorer', r.card && r.waiting && r.resumed);
+  verify('connexion: ignorer', r.card && r.waiting && r.resumed);
   await ctx.close(); model.close(); site.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

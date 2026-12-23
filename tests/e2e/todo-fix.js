@@ -1,7 +1,7 @@
 // « Corriger… » sur une tâche de la to-do : le chat s'ouvre avec la tâche citée (puce), on écrit la correction ;
 // le message part avec la tâche et son identifiant, pour que Mia la corrige avec todo_update.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify } = require('../lib');
 const http = require('http');
 const requests = [];
 const server = http.createServer((req, res) => {
@@ -28,7 +28,7 @@ const server = http.createServer((req, res) => {
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${ID}/todo/todo.html`);
   await page.waitForSelector('.todo .fix');
-  console.log('« Corriger… » sur les tâches ouvertes', (await page.$$('.todo .fix')).length === 1 && !(await page.$('.todo.done .fix')),
+  verify('« Corriger… » sur les tâches ouvertes', (await page.$$('.todo .fix')).length === 1 && !(await page.$('.todo.done .fix')),
     '| date de création affichée', /^créée /.test(await page.$eval('.todo .created', (e) => e.textContent)),
     '| sans débordement à 470 px', await page.$eval('.todo .meta', (m) => m.scrollWidth <= m.clientWidth + 1));
   await page.screenshot({ path: shot('todo-fix-470.png') });
@@ -39,13 +39,13 @@ const server = http.createServer((req, res) => {
   await page.bringToFront();
   await page.click('.todo .fix');
   await panel.waitForFunction(() => /Tâche · « Valider la PR #42 »/.test(document.getElementById('chips').textContent), null, { timeout: 10000 });
-  console.log('chat : tâche citée en puce', true, '| rien envoyé', requests.length === 0);
+  verify('chat : tâche citée en puce', true, '| rien envoyé', requests.length === 0);
   await panel.fill('#input', "C'est la PR #43, pas la 42");
   await panel.press('#input', 'Enter');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live)').length >= 1, null, { timeout: 15000 });
   const last = requests.at(-1).messages.filter((m) => m.role === 'user').at(-1).content;
   const text = typeof last === 'string' ? last : last.map((p) => p.text || '').join('\n');
-  console.log('message : correction + tâche avec son id', /PR #43/.test(text) && /Tâche de ma to-do \(id t1\) : « Valider la PR #42 » → à corriger/.test(text) && /todo_update/.test(text));
-  console.log('erreurs de page:', errors.length ? errors : 'aucune');
+  verify('message : correction + tâche avec son id', /PR #43/.test(text) && /Tâche de ma to-do \(id t1\) : « Valider la PR #42 » → à corriger/.test(text) && /todo_update/.test(text));
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

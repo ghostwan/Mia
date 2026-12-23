@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 const http = require('http');
 const path = require('path');
 const requests = [];
@@ -46,9 +46,9 @@ const server = http.createServer((req, res) => {
   await panel.fill('#input', '/tache Valider la spec avec le design'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.msg.assistant');
   let t = await todos();
-  console.log('1. /tache ->', JSON.stringify({ title: t[0].title, source: t[0].source, label: t[0].sourceLabel, url: t[0].url.replace(base, '') }), '| appels modèle:', requests.length, '| réponse:', await panel.$eval('.msg.assistant .body', (e) => e.textContent));
+  same('1. /tache', { title: t[0].title, source: t[0].source, label: t[0].sourceLabel, url: t[0].url.replace(base, '') }, { title: 'Valider la spec avec le design', source: 'page', label: 'Spec produit', url: '/spec' }); verify('   sans appel au modèle', requests.length === 0, '| réponse', /Ajouté à votre to-do : Valider la spec avec le design \(depuis « Spec produit »\)/.test(await panel.$eval('.msg.assistant .body', (e) => e.textContent)));
   await panel.fill('#input', '/tache valider la spec avec le design'); await panel.press('#input', 'Enter'); await panel.waitForTimeout(400);
-  console.log('   doublon ignoré:', (await todos()).length === 1);
+  verify('   doublon ignoré:', (await todos()).length === 1);
 
   // 2. /todo : collecte
   await panel.click('#mode [data-mode=global]');
@@ -56,12 +56,12 @@ const server = http.createServer((req, res) => {
   await panel.fill('#input', '/todo'); await panel.press('#input', 'Enter'); await panel.press('#input', 'Enter');
   const todoPage = await pagePromise; todoPage.on('pageerror', (e) => errors.push('todo ' + e.message));
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 1);
-  console.log('2. /todo ->', (await panel.$eval('.msg.assistant .body', (e) => e.textContent)).slice(0, 170));
-  console.log('   prompt système (mots d’appel):', /Mots d'appel[^.]*« Erwan »[^.]*« Mia » ou « Jean-Michel »/.test(requests[0].messages[0].content));
+  same('2. /todo', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^3 tâche\(s\) ajoutée\(s\) : « Corriger le crash au démarrage », « Envoyer le budget à Paul », « Relancer Léa sur le planning »\. 0 ignorée/);
+  verify('   prompt système (mots d’appel):', /Mots d'appel[^.]*« Erwan »[^.]*« Mia » ou « Jean-Michel »/.test(requests[0].messages[0].content));
   await todoPage.bringToFront(); await todoPage.setViewportSize({ width: 900, height: 900 }); await todoPage.waitForSelector('.todo');
-  const dump = async () => console.log('   page:', await todoPage.$eval('#count', (e) => e.textContent), '|', JSON.stringify(await todoPage.$$eval('#list > *', (e) => e.map((x) => x.tagName === 'H2' ? `[${x.textContent}]` : (x.classList.contains('done') ? '✓ ' : '') + x.querySelector('.title').textContent))));
-  await dump();
-  console.log('   provenance:', await todoPage.$$eval('.todo', (e) => e.slice(0, 2).map((x) => x.querySelector('.meta').textContent + ' -> ' + (x.querySelector('a')?.href || 'pas de lien'))));
+  const dump = async (count, rows) => { same('   page', await todoPage.$eval('#count', (e) => e.textContent), count); same('   sections et tâches', await todoPage.$$eval('#list > *', (e) => e.map((x) => x.tagName === 'H2' ? `[${x.textContent}]` : (x.classList.contains('done') ? '✓ ' : '') + x.querySelector('.title').textContent)), rows); };
+  await dump('4 à faire', ['[En retard · 1]', 'Corriger le crash au démarrage', '[Sans échéance · 3]', 'Relancer Léa sur le planning', 'Envoyer le budget à Paul', 'Valider la spec avec le design']);
+  { const p = await todoPage.$$eval('.todo', (e) => e.slice(0, 2).map((x) => [x.querySelector('.meta').textContent, x.querySelector('a')?.href || ''])); verify('   provenance : ticket', /^Jira.*MIA-42.*demandé par Léa/.test(p[0][0]) && p[0][1] === 'https://jira.example/browse/MIA-42', '| conversation', /^Chat Mia.*Ouvrir la conversation/.test(p[1][0])); }
   await todoPage.screenshot({ path: shot('shot-todolist.png') });
 
   // 3. cocher, puis relancer /todo : rien de rajouté, la coche est gardée
@@ -69,8 +69,8 @@ const server = http.createServer((req, res) => {
   requests.length = 0;
   await panel.bringToFront(); await panel.fill('#input', '/todo'); await panel.press('#input', 'Enter'); await panel.press('#input', 'Enter');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
-  console.log('3. relance ->', (await panel.$$eval('.msg.assistant .body', (e) => e.at(-1).textContent)).slice(0, 60), '| total:', (await todos()).length, '| liste vue par le modèle:', requests[1].messages.at(-1).content.split('\n').map((l) => l.split(' | ')[1]).join(','));
-  await todoPage.bringToFront(); await todoPage.waitForTimeout(300); await dump();
+  same('3. relance : rien en double', await panel.$$eval('.msg.assistant .body', (e) => e.at(-1).textContent), /^0 tâche\(s\) ajoutée\(s\)\. 3 ignorée/); verify('   total', (await todos()).length === 4, '| le modèle voit la liste, faite comprise', requests[1].messages.at(-1).content.includes('Corriger le crash au démarrage'));
+  await todoPage.bringToFront(); await todoPage.waitForTimeout(300); await dump('3 à faire', ['[Sans échéance · 3]', 'Relancer Léa sur le planning', 'Envoyer le budget à Paul', 'Valider la spec avec le design', '[Fait cette semaine · 1]', '✓ Corriger le crash au démarrage']);
 
   // Conversation d'origine : gardée sur les tâches nées dans le chat, rouverte depuis la to-do.
   const all = await todos();
@@ -78,22 +78,22 @@ const server = http.createServer((req, res) => {
   const todoConv = convs.find((c) => c.messages?.some((m) => m.text === '/todo'));
   const chatTodo = all.find((x) => x.title === 'Relancer Léa sur le planning');
   const pageTodo = all.find((x) => x.title === 'Valider la spec avec le design');
-  console.log('   conversation d’origine gardée: todo_add', !!todoConv && chatTodo?.convId === todoConv.id, '| pas pour une tâche de page ou de ticket', !pageTodo?.convId && !all.find((x) => x.source === 'jira')?.convId);
+  verify('   conversation d’origine gardée: todo_add', !!todoConv && chatTodo?.convId === todoConv.id, '| pas pour une tâche de page ou de ticket', !pageTodo?.convId && !all.find((x) => x.source === 'jira')?.convId);
   await todoPage.reload(); await todoPage.waitForSelector('.todo');
   const link = todoPage.locator('.todo', { hasText: 'Relancer Léa' }).locator('a.conv-link');
-  console.log('   lien « Ouvrir la conversation »:', await link.count() === 1);
+  verify('   lien « Ouvrir la conversation »:', await link.count() === 1);
   await panel.click('#btn-new');
   await link.click();
-  await panel.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.trim() === '/todo'), null, { timeout: 5000 }).then(() => console.log('   conversation rouverte dans le panneau: true'), () => console.log('   conversation rouverte dans le panneau: false'));
-  console.log('   tâche passée en cours:', !!(await todos()).find((x) => x.title === 'Relancer Léa sur le planning')?.doing);
+  verify('   conversation rouverte dans le panneau', await panel.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.trim() === '/todo'), null, { timeout: 5000 }).then(() => true, () => false));
+  verify('   tâche passée en cours:', !!(await todos()).find((x) => x.title === 'Relancer Léa sur le planning')?.doing);
 
   // 4. semaine suivante : la tâche cochée passe aux archives ; suppression définitive
   await sw.evaluate(async () => { const { todos } = await chrome.storage.local.get('todos'); for (const x of todos) if (x.done) x.doneAt -= 8 * 86400000; await chrome.storage.local.set({ todos }); });
-  await todoPage.waitForTimeout(400); await dump();
-  console.log('4. archives:', await todoPage.textContent('#archives summary'), '|', await todoPage.$$eval('#archive-list > *', (e) => e.map((x) => x.tagName === 'H3' ? `[${x.textContent}]` : x.querySelector('.title').textContent)));
+  await todoPage.waitForTimeout(400); await dump('3 à faire', ['[En cours · 1]', 'Relancer Léa sur le planning', '[Sans échéance · 2]', 'Envoyer le budget à Paul', 'Valider la spec avec le design']);
+  same('4. archives', await todoPage.textContent('#archives summary'), 'Archives · 1 tâche(s) faite(s)'); same('   par semaine', await todoPage.$$eval('#archive-list > *', (e) => e.map((x) => x.tagName === 'H3' ? x.textContent.replace(/ du .* ·/, ' ·') : x.querySelector('.title').textContent)), ['Semaine · 1', 'Corriger le crash au démarrage']);
   await todoPage.locator('.todo', { hasText: 'Relancer Léa' }).hover(); await todoPage.locator('.todo', { hasText: 'Relancer Léa' }).locator('.del').click(); await todoPage.waitForTimeout(300);
   await todoPage.fill('#add-title', 'Tâche manuelle'); await todoPage.press('#add-title', 'Enter'); await todoPage.waitForTimeout(300);
-  await dump();
-  console.log('ERRORS:', errors);
+  await dump('3 à faire', ['[Sans échéance · 3]', 'Tâche manuelle', 'Envoyer le budget à Paul', 'Valider la spec avec le design']);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

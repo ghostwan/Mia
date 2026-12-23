@@ -1,7 +1,7 @@
 // Suivi de sujets : ajout d'un sujet → fiche construite à partir des réunions (faux modèle), vue d'ensemble « on m'attend /
 // j'attends », mise à jour incrémentale (fiche précédente fournie), page désactivée tant que le réglage est décoché.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify } = require('../lib');
 const http = require('http');
 const requests = [];
 const fiche = (n) => JSON.stringify({ etat: 'implémentation', resume: `Le paiement avance (mise à jour ${n}).`,
@@ -38,7 +38,7 @@ const server = http.createServer((req, res) => {
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${ID}/topics/topics.html`);
   await page.waitForSelector('#off:not([hidden])');
-  console.log('réglage décoché : page invitant à activer la fonction', /expérimentale/.test(await page.textContent('#off')), '| boutons masqués', await page.isHidden('#add'));
+  verify('réglage décoché : page invitant à activer la fonction', /expérimentale/.test(await page.textContent('#off')), '| boutons masqués', await page.isHidden('#add'));
 
   await set(true);
   await page.reload();
@@ -49,33 +49,33 @@ const server = http.createServer((req, res) => {
   await page.click('#form button.primary');
   await page.waitForSelector('.topic .state', { timeout: 20000 });
   const first = requests[0].messages.map((m) => (typeof m.content === 'string' ? m.content : (m.content || []).map((p) => p.text || '').join(''))).join('\n');
-  console.log('1re fiche : passages de la réunion transmis au modèle', /Sarah : Erwan, il faudra valider le design du bouton/.test(first), '| première fiche sur 4 mois', /première fiche/.test(first));
-  console.log('   état affiché', await page.textContent('.topic .state'), '| résumé', /Le paiement avance/.test(await page.textContent('.topic')));
+  verify('1re fiche : passages de la réunion transmis au modèle', /Sarah : Erwan, il faudra valider le design du bouton/.test(first), '| première fiche sur 4 mois', /première fiche/.test(first));
+  verify('   état affiché', await page.textContent('.topic .state'), '| résumé', /Le paiement avance/.test(await page.textContent('.topic')));
   const ov = await page.textContent('#overview');
-  console.log('vue d\'ensemble : on m\'attend (à confirmer) et j\'attends', /Sarah/.test(ov) && /valider le design/.test(ov) && /à confirmer/.test(ov) && /Bob/.test(ov) && /\d+ j/.test(ov));
-  console.log('   avancement par volet', /API : implémentation/.test(await page.textContent('.topic')) && /Écran : conception/.test(await page.textContent('.topic')));
+  verify('vue d\'ensemble : on m\'attend (à confirmer) et j\'attends', /Sarah/.test(ov) && /valider le design/.test(ov) && /à confirmer/.test(ov) && /Bob/.test(ov) && /\d+ j/.test(ov));
+  verify('   avancement par volet', /API : implémentation/.test(await page.textContent('.topic')) && /Écran : conception/.test(await page.textContent('.topic')));
   const hrefs = await page.$$eval('#overview a.src', (as) => as.map((a) => a.href));
-  console.log('liens vers les sources : réunion Mia → enregistreur, Teams → URL', hrefs.some((h) => /record\/recorder\.html\?meeting=m1$/.test(h)) && hrefs.includes('https://teams.example/m/42'));
-  console.log('source masquée derrière une icône (texte au survol)', !/réunion « Rétro »/.test(ov) && await page.$eval('#overview a.src', (a) => /Rétro/.test(a.title)));
+  verify('liens vers les sources : réunion Mia → enregistreur, Teams → URL', hrefs.some((h) => /record\/recorder\.html\?meeting=m1$/.test(h)) && hrefs.includes('https://teams.example/m/42'));
+  verify('source masquée derrière une icône (texte au survol)', !/réunion « Rétro »/.test(ov) && await page.$eval('#overview a.src', (a) => /Rétro/.test(a.title)));
   await page.locator('#ov-attendu .reply').first().click();
   const pend = await sw.evaluate(async () => { for (let i = 0; i < 20; i++) { const { pending } = await chrome.storage.session.get('pending'); if (pending) return pending; await new Promise((r) => setTimeout(r, 100)); } return null; });
-  console.log('« répondre » : chat ouvert avec la ligne et sa source, rien envoyé', !!pend && pend.autoSend === false && /Sarah m’attend : valider le design/.test(pend.text) && /Source : réunion « Rétro »/.test(pend.text) && /record\/recorder\.html\?meeting=m1/.test(pend.text) && /Aide-moi à répondre : $/.test(pend.text));
-  console.log('pas de doublon : « On m\'attend » seulement dans la vue d\'ensemble', (await page.textContent('.topic')).includes('valider le design') === false);
-  console.log('lien non http(s) écarté', await page.$$eval('.topic a.src', (as) => as.length) === 0);
+  verify('« répondre » : chat ouvert avec la ligne et sa source, rien envoyé', !!pend && pend.autoSend === false && /Sarah m’attend : valider le design/.test(pend.text) && /Source : réunion « Rétro »/.test(pend.text) && /record\/recorder\.html\?meeting=m1/.test(pend.text) && /Aide-moi à répondre : $/.test(pend.text));
+  verify('pas de doublon : « On m\'attend » seulement dans la vue d\'ensemble', (await page.textContent('.topic')).includes('valider le design') === false);
+  verify('lien non http(s) écarté', await page.$$eval('.topic a.src', (as) => as.length) === 0);
   await page.screenshot({ path: shot('topics.png') });
 
   const stored = await sw.evaluate(() => chrome.storage.local.get('topics'));
-  console.log('sujet enregistré (à synchroniser)', stored.topics.length === 1 && stored.topics[0].fiche.data.etat === 'implémentation');
+  verify('sujet enregistré (à synchroniser)', stored.topics.length === 1 && stored.topics[0].fiche.data.etat === 'implémentation');
 
   // Marquer fait : la ligne disparaît, « Annuler » la remet ; la marque est gardée (synchronisée avec le sujet).
   await page.locator('#ov-attends .done-btn').first().click();
   await page.waitForFunction(() => !/la spec de l'API/.test(document.querySelector('#ov-attends')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
   const marked = await sw.evaluate(async () => (await chrome.storage.local.get('topics')).topics[0].done || []);
-  console.log('marquer fait : ligne retirée, marque enregistrée', !/la spec de l'API/.test(await page.textContent('#ov-attends')) && marked.length === 1 && marked[0].kind === 'j_attends', '| message « Annuler »', await page.isVisible('.toast'));
+  verify('marquer fait : ligne retirée, marque enregistrée', !/la spec de l'API/.test(await page.textContent('#ov-attends')) && marked.length === 1 && marked[0].kind === 'j_attends', '| message « Annuler »', await page.isVisible('.toast'));
   await page.screenshot({ path: shot('topics-done.png') });
   await page.click('.toast button');
   await page.waitForFunction(() => /la spec de l'API/.test(document.querySelector('#ov-attends')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
-  console.log('« Annuler » : ligne revenue', /la spec de l'API/.test(await page.textContent('#ov-attends')));
+  verify('« Annuler » : ligne revenue', /la spec de l'API/.test(await page.textContent('#ov-attends')));
   await page.locator('#ov-attends .done-btn').first().click();
   await page.waitForFunction(() => !/la spec de l'API/.test(document.querySelector('#ov-attends')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
 
@@ -83,31 +83,31 @@ const server = http.createServer((req, res) => {
   await page.click('.topic-actions button:has-text("Actualiser")');
   await page.waitForFunction(() => /mise à jour 2/.test(document.querySelector('.topic')?.textContent || ''), null, { timeout: 20000 });
   const second = requests[1].messages.map((m) => (typeof m.content === 'string' ? m.content : (m.content || []).map((p) => p.text || '').join(''))).join('\n');
-  console.log('mise à jour incrémentale : fiche précédente fournie', /<fiche_precedente à_jour_au=/.test(second) && /Le paiement avance \(mise à jour 1\)/.test(second));
-  console.log('marque gardée à l\'actualisation : transmise au modèle, ligne toujours masquée', /<deja_fait>[^]*Bob — la spec de l'API/.test(second) && !/la spec de l'API[^]*<\/fiche_precedente>/.test(second.split('<deja_fait>')[0].split('<fiche_precedente')[1] || '') && !/la spec de l'API/.test(await page.textContent('#ov-attends')));
-  console.log('   consigne : sources, « à confirmer », lecture seule', /deduit=true/.test(second) && /Lecture seule/.test(second));
+  verify('mise à jour incrémentale : fiche précédente fournie', /<fiche_precedente à_jour_au=/.test(second) && /Le paiement avance \(mise à jour 1\)/.test(second));
+  verify('marque gardée à l\'actualisation : transmise au modèle, ligne toujours masquée', /<deja_fait>[^]*Bob — la spec de l'API/.test(second) && !/la spec de l'API[^]*<\/fiche_precedente>/.test(second.split('<deja_fait>')[0].split('<fiche_precedente')[1] || '') && !/la spec de l'API/.test(await page.textContent('#ov-attends')));
+  verify('   consigne : sources, « à confirmer », lecture seule', /deduit=true/.test(second) && /Lecture seule/.test(second));
 
   // Correction depuis le chat : topics_list numérote la fiche visible, topic_fix corrige et retient la correction.
   const tk = (name, args) => page.evaluate(async ([n, a]) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js');
     const k = await getToolkit(await getSettings()); return { names: k.names.filter((x) => /^topic/.test(x)), out: n ? await k.run(n, a) : '' }; }, [name, args]);
-  console.log('outils des sujets proposés', (await tk()).names.sort().join() === 'topic_fix,topics_list');
+  verify('outils des sujets proposés', (await tk()).names.sort().join() === 'topic_fix,topics_list');
   const fiches = (await tk('topics_list', {})).out;
   const tid = (await sw.evaluate(async () => (await chrome.storage.local.get('topics')).topics[0].id));
-  console.log('topics_list : fiche numérotée, sans la ligne marquée faite', /On l'attend \(attendu\) :\n  1\. Sarah — valider le design du bouton/.test(fiches) && !/la spec de l'API/.test(fiches) && /Avancement \(avancement\) :\n  1\. API : implémentation/.test(fiches));
+  verify('topics_list : fiche numérotée, sans la ligne marquée faite', /On l'attend \(attendu\) :\n  1\. Sarah — valider le design du bouton/.test(fiches) && !/la spec de l'API/.test(fiches) && /Avancement \(avancement\) :\n  1\. API : implémentation/.test(fiches));
   const fixed = (await tk('topic_fix', { id: tid, etat: 'recette', changes: [{ section: 'attendu', action: 'remove', index: 1 }, { section: 'avancement', action: 'edit', index: 2, item: { niveau: 'implémentation' } }, { section: 'decisions', action: 'add', item: { texte: 'Lancement en janvier', date: '2026-12-16' } }], note: 'Sarah a déjà validé le design' })).out;
   const after = (await sw.evaluate(async () => (await chrome.storage.local.get('topics')).topics[0]));
-  console.log('topic_fix : état, retrait, correction, ajout', /corrigée/.test(fixed) && after.fiche.data.etat === 'recette' && !after.fiche.data.attendu.length
+  verify('topic_fix : état, retrait, correction, ajout', /corrigée/.test(fixed) && after.fiche.data.etat === 'recette' && !after.fiche.data.attendu.length
     && after.fiche.data.avancement[1].niveau === 'implémentation' && after.fiche.data.decisions.some((d) => d.texte === 'Lancement en janvier') && after.fiche.data.j_attends.length === 1,
     '| correction retenue', after.corrections?.[0]?.text === 'Sarah a déjà validé le design');
   await page.click('.topic-actions button:has-text("Actualiser")');
   await page.waitForFunction(() => /mise à jour 3/.test(document.querySelector('.topic')?.textContent || ''), null, { timeout: 20000 });
   const third = requests[2].messages.map((m) => (typeof m.content === 'string' ? m.content : '')).join('\n');
-  console.log('actualisation : correction redonnée au modèle', /<corrections_utilisateur>[^]*Sarah a déjà validé le design/.test(third) && /"etat":"recette"/.test(third));
+  verify('actualisation : correction redonnée au modèle', /<corrections_utilisateur>[^]*Sarah a déjà validé le design/.test(third) && /"etat":"recette"/.test(third));
 
   // Archivage : exclu de la vue d'ensemble.
   await page.click('.topic-actions button[title^="Archiver"]');
   await page.waitForSelector('#overview[hidden]', { state: 'attached' });
-  console.log('sujet archivé : retiré de la vue d\'ensemble', await page.isHidden('#overview'));
+  verify('sujet archivé : retiré de la vue d\'ensemble', await page.isHidden('#overview'));
   const requestsBefore = requests.length;
   // Accès depuis le chat : bouton « Mes sujets » dans la barre, seulement quand la fonction est activée ; rien ne déborde.
   const panel = await ctx.newPage();
@@ -115,14 +115,14 @@ const server = http.createServer((req, res) => {
   await panel.waitForSelector('#btn-record');
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { ...(settings?.experimental || {}), topics: false } } }); });
   await panel.reload(); await panel.waitForSelector('#btn-record');
-  console.log('bouton « Mes sujets » masqué quand la fonction est désactivée', await panel.isHidden('#btn-topics'));
+  verify('bouton « Mes sujets » masqué quand la fonction est désactivée', await panel.isHidden('#btn-topics'));
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { ...settings.experimental, topics: true } } }); });
   await panel.reload(); await panel.waitForSelector('#btn-topics:not([hidden])', { timeout: 5000 }).catch(() => {});
-  console.log('bouton visible quand elle est activée', await panel.isVisible('#btn-topics') || await panel.locator('#btn-more').isVisible());
+  verify('bouton visible quand elle est activée', await panel.isVisible('#btn-topics') || await panel.locator('#btn-more').isVisible());
   for (const w of [380, 470]) {
     await panel.setViewportSize({ width: w, height: 700 });
     await panel.waitForTimeout(300);
-    console.log(`${w} px : barre sans débordement`, await panel.evaluate(() => { const t = document.querySelector('header.topbar'); return t.scrollWidth <= t.clientWidth + 1; }));
+    verify(`${w} px : barre sans débordement`, await panel.evaluate(() => { const t = document.querySelector('header.topbar'); return t.scrollWidth <= t.clientWidth + 1; }));
     await panel.locator('header.topbar').screenshot({ path: shot(`topics-topbar-${w}.png`) });
   }
   await panel.setViewportSize({ width: 470, height: 700 });
@@ -130,11 +130,11 @@ const server = http.createServer((req, res) => {
   if (await panel.isVisible('#btn-topics')) {
     await page.close(); // la page ouverte plus haut serait réutilisée : on vérifie l'ouverture d'un onglet neuf
     const [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), panel.click('#btn-topics')]);
-    console.log('le bouton ouvre la page « Mes sujets »', /topics\/topics\.html/.test(tab.url()));
-  } else console.log('bouton replié dans « … » à cette largeur', await panel.locator('#btn-more').isVisible());
+    verify('le bouton ouvre la page « Mes sujets »', /topics\/topics\.html/.test(tab.url()));
+  } else verify('bouton replié dans « … » à cette largeur', await panel.locator('#btn-more').isVisible());
   // Commande /sujets : ouvre la page sans passer par le modèle ; absente de la liste quand la fonction est désactivée.
   const listed = await panel.evaluate(async () => { const { getAllSkills } = await import('/lib/skills.js'); return (await getAllSkills()).some((x) => x.id === 'sujets'); });
-  console.log('/sujets proposée quand la fonction est activée', listed);
+  verify('/sujets proposée quand la fonction est activée', listed);
   for (const p of ctx.pages()) if (/topics\/topics\.html/.test(p.url())) await p.close();
   await panel.bringToFront();
   await panel.fill('#input', '/sujets');
@@ -146,9 +146,9 @@ const server = http.createServer((req, res) => {
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline && !ctx.pages().some((p) => /topics\/topics\.html/.test(p.url()))) await panel.waitForTimeout(100);
   const tab2 = ctx.pages().find((p) => /topics\/topics\.html/.test(p.url())) || { url: () => '' };
-  console.log('/sujets ouvre la page, sans message envoyé au modèle', /topics\/topics\.html/.test(tab2.url()) && requests.length === requestsBefore, `(${requests.length} requêtes)`);
+  verify('/sujets ouvre la page, sans message envoyé au modèle', /topics\/topics\.html/.test(tab2.url()) && requests.length === requestsBefore, `(${requests.length} requêtes)`);
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { ...settings.experimental, topics: false } } }); });
-  console.log('/sujets absente quand la fonction est désactivée', !(await panel.evaluate(async () => { const { getAllSkills } = await import('/lib/skills.js'); return (await getAllSkills()).some((x) => x.id === 'sujets'); })));
-  console.log('erreurs de page:', errors.length ? errors : 'aucune');
+  verify('/sujets absente quand la fonction est désactivée', !(await panel.evaluate(async () => { const { getAllSkills } = await import('/lib/skills.js'); return (await getAllSkills()).some((x) => x.id === 'sujets'); })));
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

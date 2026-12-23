@@ -1,6 +1,6 @@
 // Correcteur d'orthographe et de grammaire pendant la saisie (expérimental), avec un faux serveur LanguageTool.
 const { chromium } = require('playwright'); const http = require('http');
-const { EXT, tmp, shot } = require('../lib');
+const { EXT, tmp, shot, verify, same } = require('../lib');
 
 // Faux LanguageTool : « fautte » (orthographe → faute), « ils est » (grammaire → il est), « Mialand » (orthographe).
 const calls = [];
@@ -42,70 +42,70 @@ const srv = http.createServer((q, r) => {
 
   // 0. Désactivé par défaut : rien n'est envoyé.
   await p.click('#ta'); await p.keyboard.type('Une fautte ici.'); await p.waitForTimeout(1500);
-  console.log('0. désactivé par défaut → requêtes:', calls.length, '| calque:', await p.evaluate(() => !!document.querySelector('mia-grammar')));
+  verify('0. désactivé par défaut → requêtes:', calls.length === 0, '| pas de calque:', await p.evaluate(() => !document.querySelector('mia-grammar')));
 
   // 1. Activé (sans recharger la page) : le champ en cours est vérifié.
   await sw.evaluate((server) => chrome.storage.local.set({ settings: { experimental: { grammar: true }, grammar: { server: `${server}/v2/check/`, language: 'auto', exclude: '', dictionary: [] } } }), base);
   await p.click('body', { position: { x: 600, y: 500 } }); await p.click('#ta');
   await p.waitForFunction(() => document.querySelector('mia-grammar')?.shadowRoot?.querySelectorAll('.mark').length > 0, null, { timeout: 8000 });
-  console.log('1. activé → soulignements:', await marks(), '| pastille:', await pill(), '| langue envoyée:', calls.at(-1)?.language, '| correcteur de Chrome coupé:', await p.$eval('#ta', (t) => t.getAttribute('spellcheck')));
+  verify('1. activé → soulignements:', (await marks()) === 1, '| pastille:', (await pill()) === '1', '| langue envoyée:', calls.at(-1)?.language === 'auto', '| correcteur de Chrome coupé:', (await p.$eval('#ta', (t) => t.getAttribute('spellcheck'))) === 'false');
 
   // 2. Clic sur le mot souligné → bulle → correction.
   await clickMark(0);
-  console.log('2. bulle:', (await p.textContent('mia-grammar >> .pop .msg')), '| suggestions:', await p.$$eval('mia-grammar >> .pop .sub', (l) => l.map((b) => b.textContent).join(', ')));
+  same('2. bulle', await p.textContent('mia-grammar >> .pop .msg'), 'Faute d’orthographe possible.'); same('   suggestions', await p.$$eval('mia-grammar >> .pop .sub', (l) => l.map((b) => b.textContent)), ['faute', 'fautes']);
   await p.screenshot({ path: shot('shot-grammar-pop.png') });
   await p.click('mia-grammar >> .pop .sub:text-is("faute")');
   await p.waitForFunction(() => document.querySelector('#ta').value === 'Une faute ici.');
-  console.log('   remplacé → texte:', JSON.stringify(await p.inputValue('#ta')), '| focus gardé:', await p.evaluate(() => document.activeElement.id));
+  verify('   remplacé → texte:', (await p.inputValue('#ta')) === 'Une faute ici.', '| focus gardé:', (await p.evaluate(() => document.activeElement.id)) === 'ta');
   await p.waitForFunction(() => !document.querySelector('mia-grammar').shadowRoot.querySelectorAll('.mark').length, null, { timeout: 5000 });
-  console.log('   plus de faute → soulignements:', await marks(), '| pastille cachée:', (await pill()) === '');
+  verify('   plus de faute → aucun soulignement:', (await marks()) === 0, '| pastille cachée:', (await pill()) === '');
 
   // 3. Frappe rapide : une seule vérification après la pause.
   const before = calls.length;
   await p.keyboard.type(' Mialand est mon village.', { delay: 30 });
   await p.waitForFunction(() => document.querySelector('mia-grammar').shadowRoot.querySelectorAll('.mark').length > 0, null, { timeout: 8000 });
-  console.log('3. frappe continue → vérifications:', calls.length - before, '(attendu 1)');
+  verify('3. frappe continue → vérifications:', calls.length - before === 1);
 
   // 4. Ajouter au dictionnaire : le mot n'est plus signalé, ici et dans les réglages.
   await clickMark(0);
   await p.click('mia-grammar >> .pop button:text-is("Ajouter au dictionnaire")');
   await p.waitForFunction(() => !document.querySelector('mia-grammar').shadowRoot.querySelectorAll('.mark').length);
   const dict = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.grammar.dictionary);
-  console.log('4. dictionnaire:', JSON.stringify(dict), '| soulignements:', await marks());
+  verify('4. dictionnaire:', JSON.stringify(dict) === '["Mialand"]', '| plus souligné:', (await marks()) === 0);
 
   // 5. Zone éditable (paragraphes, gras) : grammaire en orange, correction dans le DOM.
   await p.click('#ce');
   await p.waitForFunction(() => document.querySelector('mia-grammar').shadowRoot.querySelector('.mark.grammar'), null, { timeout: 8000 });
-  console.log('5. zone éditable → texte envoyé:', JSON.stringify(calls.at(-1).text), '| soulignement grammaire:', await marks());
+  verify('5. zone éditable → texte envoyé:', calls.at(-1).text.trim() === 'Bonjour,\nils est parti hier.', '| soulignement grammaire:', (await marks()) === 1);
   await clickMark(0);
   await p.click('mia-grammar >> .pop .sub:text-is("il est")');
   await p.waitForFunction(() => document.querySelector('#ce').innerText.includes('il est'));
-  console.log('   corrigé →', JSON.stringify(await p.$eval('#ce', (e) => e.innerText.replace(/\n+/g, ' | '))), '| gras gardé:', await p.$eval('#ce b', (b) => b.textContent));
+  verify('   corrigé →', (await p.$eval('#ce', (e) => e.innerText.replace(/\n+/g, ' | ').trim())) === 'Bonjour, | il est parti hier.', '| gras gardé:', (await p.$eval('#ce b', (b) => b.textContent)) === 'parti');
 
   // 6. Champ marqué spellcheck="false" (éditeur de code) : ignoré.
   await p.waitForTimeout(1200); // laisse passer la revérification de la zone éditable
   const n6 = calls.length;
   await p.click('#code'); await p.keyboard.type('une fautte'); await p.waitForTimeout(1600);
-  console.log('6. spellcheck=false → requêtes:', calls.length - n6, '| soulignements:', await marks());
+  verify('6. spellcheck=false → requêtes:', calls.length - n6 === 0, '| aucun soulignement:', (await marks()) === 0);
 
   // 7. Site exclu : plus rien.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.grammar.exclude = '127.0.0.1'; await chrome.storage.local.set({ settings }); });
   const n7 = calls.length;
   await p.click('#ta'); await p.keyboard.type(' Encore une fautte.'); await p.waitForTimeout(1600);
-  console.log('7. site exclu → requêtes:', calls.length - n7, '| soulignements:', await marks(), '| correcteur de Chrome rendu:', await p.$eval('#ta', (t) => t.getAttribute('spellcheck')));
+  verify('7. site exclu → requêtes:', calls.length - n7 === 0, '| aucun soulignement:', (await marks()) === 0, '| correcteur de Chrome rendu:', (await p.$eval('#ta', (t) => t.getAttribute('spellcheck'))) === null);
 
   // 8. Serveur injoignable : pastille d'erreur, pas de plantage.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); settings.grammar.exclude = ''; settings.grammar.server = 'http://127.0.0.1:9'; await chrome.storage.local.set({ settings }); });
   await p.click('body', { position: { x: 600, y: 500 } }); await p.click('#ta'); await p.keyboard.type(' x');
   await p.waitForFunction(() => document.querySelector('mia-grammar').shadowRoot.querySelector('.pill.err:not([hidden])'), null, { timeout: 8000 });
-  console.log('8. serveur injoignable → pastille:', await pill(), '|', await p.evaluate(() => document.querySelector('mia-grammar').shadowRoot.querySelector('.pill').title));
+  verify('8. serveur injoignable → pastille:', (await pill()) === '!', '| raison:', (await p.evaluate(() => document.querySelector('mia-grammar').shadowRoot.querySelector('.pill').title)) === 'Serveur LanguageTool injoignable (http://127.0.0.1:9).');
 
   // 9. Réglages : section visible une fois la case cochée.
   const o = await ctx.newPage(); await o.goto(`chrome-extension://${new URL(sw.url()).host}/options/options.html`);
   await o.click('button[data-tab="perso"]');
-  console.log('9. réglages → case cochée:', await o.isChecked('#exp-grammar'), '| serveur:', await o.inputValue('#grammar-server'), '| langues:', await o.$$eval('#grammar-language option', (l) => l.length), '| dictionnaire:', JSON.stringify(await o.inputValue('#grammar-dictionary')));
+  verify('9. réglages → case cochée:', await o.isChecked('#exp-grammar'), '| serveur:', (await o.inputValue('#grammar-server')) === 'http://127.0.0.1:9', '| langues:', (await o.$$eval('#grammar-language option', (l) => l.length)) === 6, '| dictionnaire:', (await o.inputValue('#grammar-dictionary')) === 'Mialand');
   await o.uncheck('#exp-grammar');
-  console.log('   décochée → détail caché:', await o.$eval('#grammar-detail', (d) => d.hidden), '| calque vidé:', (await marks()) === 0 && (await pill()) === '');
-  console.log('erreurs de page:', errors.length ? errors : 'aucune');
+  verify('   décochée → détail caché:', await o.$eval('#grammar-detail', (d) => d.hidden), '| calque vidé:', (await marks()) === 0 && (await pill()) === '');
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); srv.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

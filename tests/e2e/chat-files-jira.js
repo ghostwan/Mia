@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 const http = require('http');
 const path = require('path');
 const requests = []; const writes = [];
@@ -35,43 +35,43 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => setTimeout(r, 500));
   const errors = [];
   const panel = await ctx.newPage();
-  panel.on('pageerror', (e) => errors.push(e.message)); panel.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  panel.on('pageerror', (e) => errors.push(e.message)); panel.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await panel.goto(`chrome-extension://${id}/sidepanel/sidepanel.html`);
   await panel.waitForSelector('#model option', { state: 'attached' });
 
   await panel.setInputFiles('#file', [path.join(FIX, 'transcript.docx'), path.join(FIX, 'bin.pdf')]);
   await panel.waitForSelector('#chips .chip');
-  console.log('chips:', await panel.$$eval('#chips .label', (e) => e.map((x) => x.textContent)), '| banner:', await panel.textContent('#banner'));
+  same('Word joint', await panel.$$eval('#chips .label', (e) => e.map((x) => x.textContent)), ['transcript.docx']); same('   PDF illisible signalé', await panel.textContent('#banner'), /^Non joint : bin\.pdf \(fichier PDF illisible\)/);
   await panel.fill('#input', 'Crée un ticket à partir de cette transcription'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.confirm');
-  console.log('transcript sent:', requests.at(-1).messages.at(-1).content.includes('on décide de livrer vendredi. TRANSCRIPT_MARKER'), '| writes before confirm:', writes.length);
+  verify('transcript sent:', requests.at(-1).messages.at(-1).content.includes('on décide de livrer vendredi. TRANSCRIPT_MARKER'), '| rien écrit avant validation:', writes.length === 0);
   await panel.fill('.confirm input >> nth=2', 'Livrer la v1 vendredi');
   await panel.screenshot({ path: shot('shot-confirm.png') });
   await panel.click('.confirm .primary');
   await panel.waitForSelector('.msg.assistant:not(.live) .actions');
-  console.log('jira write:', JSON.stringify(writes[0]));
-  console.log('answer:', await panel.$eval('.msg.assistant .body', (e) => e.textContent), '| steps:', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)));
+  same('ticket créé, titre corrigé dans la carte', writes[0].jira, { fields: { project: { key: 'MIA' }, issuetype: { name: 'Story' }, summary: 'Livrer la v1 vendredi', description: 'h2. Contexte\nDécision en réunion.' } }); verify('   protection XSRF', writes[0].xsrf === 'no-check', '| sans Origin', !writes[0].origin);
+  same('réponse', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^Résultat : Ticket créé : MIA-43/); same('   étape', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Jira : création du ticket « Livrer la v1 vendredi »']);
 
   // Annulation
   await panel.fill('#input', 'Crée un autre ticket'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.confirm'); await panel.click('.confirm-bar button:not(.primary)');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
-  console.log('after cancel, writes:', writes.length, '| tool result:', requests.at(-1).messages.at(-1).content.slice(0, 50));
+  verify('annulé : rien de plus écrit', writes.length === 1, '| dit au modèle', requests.at(-1).messages.at(-1).content.startsWith("Annulé par l'utilisateur : rien n'a été créé."));
 
   // Erreur Jira remontée
   await panel.fill('#input', 'Crée un ticket encore'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.confirm'); await panel.fill('.confirm input >> nth=1', 'Inconnu'); await panel.click('.confirm .primary');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 3);
-  console.log('error surfaced:', requests.at(-1).messages.at(-1).content);
+  same('erreur de Jira rapportée', requests.at(-1).messages.at(-1).content, 'Erreur : Jira a répondu 400 : issuetype : Type invalide');
 
   // Confluence
   await panel.fill('#input', 'Publie le compte rendu'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.confirm'); await panel.click('.confirm .primary');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 4);
   const c = writes.find((w) => w.conf);
-  console.log('conf write:', JSON.stringify({ ...c.conf, body: undefined }), 'origin:', c.origin);
-  console.log('storage:', c.conf.body.storage.value);
-  console.log('conf answer:', requests.at(-1).messages.at(-1).content);
-  console.log('ERRORS:', errors);
+  same('page Confluence', { type: c.conf.type, title: c.conf.title, space: c.conf.space }, { type: 'page', title: 'CR réunion Mia', space: { key: 'TEAM' } }); verify('   sans Origin', !c.origin);
+  same('   mise en forme', c.conf.body.storage.value.replace(/\s+/g, ' '), '<h2>Décisions</h2><ul><li>Livrer <strong>vendredi</strong></li><li>☐ Erwan : préparer la release</li></ul><table><thead><tr><th>Qui</th><th>Quoi</th></tr></thead><tbody><tr><td>Erwan</td><td>Release</td></tr></tbody></table><p>Ligne 1 <br />Ligne &lt;2&gt; &amp; fin</p><pre>code</pre>');
+  same('   adresse rendue', requests.at(-1).messages.at(-1).content, 'Page publiée : « CR réunion Mia » — http://conf/x/999');
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

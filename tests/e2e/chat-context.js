@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 const http = require('http');
 const path = require('path');
 const requests = [];
@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
   const id = sw.url().split('/')[2];
   await sw.evaluate((b) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: b + '/v1' }, model: { custom: 'mock-1' }, services: { jira: { baseUrl: b + '/jira' } } } }), base);
   const errors = [];
-  const watch = (p, n) => { p.on('pageerror', (e) => errors.push(`${n}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') errors.push(`${n} console: ${m.text()}`); }); };
+  const watch = (p, n) => { p.on('pageerror', (e) => errors.push(`${n}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(`${n} console: ${m.text()}`); }); };
 
   const a = await ctx.newPage(); await a.goto(base + '/a');
   const b = await ctx.newPage(); await b.goto(base + '/b');
@@ -66,16 +66,16 @@ const server = http.createServer((req, res) => {
   watch(panel, 'panel');
   await panel.waitForSelector('#model option', { state: 'attached' });
   await activate(tabA.id); await panel.waitForTimeout(400);
-  const info = async (label) => console.log(label, '| mode:', await panel.$eval('#mode .on', (e) => e.textContent), '| chips:', await panel.$$eval('#chips .label', (e) => e.map((x) => x.textContent)), '| msgs:', await panel.$$eval('.msg', (e) => e.map((x) => x.className.replace('msg ', '') + ':' + x.textContent.slice(0, 45))));
-  await info('A initial');
+  const info = async (label, mode, chips, msgs) => { same(`${label} : mode`, await panel.$eval('#mode .on', (e) => e.textContent), mode); same('   puces', await panel.$$eval('#chips .label', (e) => e.map((x) => x.textContent)), chips); same('   messages', await panel.$$eval('.msg', (e) => e.map((x) => x.className.replace('msg ', '') + ':' + (x.querySelector('.bubble') || x.querySelector('.body')).textContent.slice(0, 12))), msgs); };
+  await info('A initial', 'Cette page', ['Hôtel Alpha'], []);
   const ask = async (text, n) => { await panel.fill('#input', text); await panel.press('#input', 'Enter'); await panel.waitForFunction((k) => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === k, n); };
   await ask('Question sur A', 1);
-  console.log('req1 has ALPHA page:', requests.at(-1).body.messages.at(-1).content.includes('ALPHA_PAGE'), '| tools sent:', (requests.at(-1).body.tools || []).map((t) => t.function.name).join(','));
+  verify('req1 has ALPHA page:', requests.at(-1).body.messages.at(-1).content.includes('ALPHA_PAGE'), '| outils de lecture proposés:', ['list_tabs', 'read_tab', 'search_history', 'search_conversations'].every((n) => (requests.at(-1).body.tools || []).some((t) => t.function.name === n)));
   await activate(tabB.id); await panel.waitForTimeout(500);
-  await info('B (doit être vide)');
+  await info('B (doit être vide)', 'Cette page', ['Hôtel Beta'], []);
   await ask('Question sur B', 1);
   await activate(tabA.id); await panel.waitForTimeout(500);
-  await info('retour A');
+  await info('retour A', 'Cette page', ['Hôtel Alpha'], ['user:Question sur', 'assistant:Réponse à : ']);
   await panel.screenshot({ path: shot('shot-page.png') });
 
   // Réouverture : fermer l'onglet A, rouvrir la même URL, recharger le panneau (comme une fermeture/réouverture)
@@ -84,33 +84,33 @@ const server = http.createServer((req, res) => {
   await panel.reload(); await panel.waitForSelector('#model option', { state: 'attached' });
   const tabA2 = (await sw.evaluate(() => chrome.tabs.query({}))).find((t) => t.url.endsWith('/a'));
   await activate(tabA2.id); await panel.waitForTimeout(600);
-  await info('A rouvert (nouvel onglet, panneau rechargé)');
+  await info('A rouvert (nouvel onglet, panneau rechargé)', 'Cette page', ['Hôtel Alpha'], ['user:Question sur', 'assistant:Réponse à : ']);
   await ask('Suite sur A', 2);
-  console.log('follow-up re-sends page:', requests.at(-1).body.messages.at(-1).content.includes('ALPHA_PAGE'), '| messages:', requests.at(-1).body.messages.length);
+  verify('suite dans l’onglet rouvert : page rejointe', requests.at(-1).body.messages.at(-1).content.includes('ALPHA_PAGE'), '| historique gardé:', requests.at(-1).body.messages.length === 4);
 
   // Global + outils
   await panel.click('#mode [data-mode=global]'); await panel.waitForTimeout(300);
-  await info('global');
+  await info('global', 'Global', [], []);
   await ask('Quels tickets parlent du crash ?', 1);
   const g = requests.filter((r) => r.body).slice(-2);
-  console.log('global req1: page auto-jointe ?', /<onglet/.test(g[0].body.messages.at(-1).content), '| system liste onglets:', /Onglets actuellement ouverts[\s\S]*Hôtel Beta/.test(g[0].body.messages[0].content));
-  console.log('global req2 roles:', g[1].body.messages.map((m) => m.role).join(','));
-  console.log('tool results:', g[1].body.messages.filter((m) => m.role === 'tool').map((m) => m.content.slice(0, 230)));
-  console.log('jira call:', requests.find((r) => r.jira)?.jira);
-  console.log('steps:', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)));
-  console.log('answer:', (await panel.$eval('.msg.assistant .body', (e) => e.textContent)).slice(0, 160));
+  verify('global : page non jointe', !/<onglet/.test(g[0].body.messages.at(-1).content), '| system liste onglets:', /Onglets actuellement ouverts[\s\S]*Hôtel Beta/.test(g[0].body.messages[0].content));
+  same('global : outils puis réponse', g[1].body.messages.map((m) => m.role).join(','), 'system,user,assistant,tool,tool');
+  { const t = g[1].body.messages.filter((m) => m.role === 'tool').map((m) => m.content); verify('résultats : ticket Jira', /^MIA-42 \| Bug \| En cours \| Corriger le crash/.test(t[0]), '| conversation passée', /« Question sur A »/.test(t[1])); }
+  same('recherche Jira', decodeURIComponent(requests.find((r) => r.jira)?.jira), /^\/jira\/rest\/api\/2\/search\/jql\?jql=text ~ "crash" ORDER BY updated DESC/);
+  same('étapes', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Jira : « crash »', '› Conversations Mia : « MARQUEUR_ALPHA hôtel »']);
+  same('réponse', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^Je cherche\.\s*Synthèse : MIA-42/);
   await panel.screenshot({ path: shot('shot-global.png') });
   await panel.click('#mode [data-mode=page]'); await panel.waitForTimeout(400);
-  await info('retour mode page sur A');
+  await info('retour mode page sur A', 'Cette page', ['Hôtel Alpha'], ['user:Question sur', 'assistant:Réponse à : ', 'user:Suite sur A', 'assistant:Réponse à : ']);
   await panel.click('#btn-history'); await panel.waitForTimeout(300);
-  console.log('history:', await panel.$$eval('.conv', (e) => e.map((x) => x.textContent)));
+  { const h = await panel.$$eval('.conv', (e) => e.map((x) => x.textContent)); verify('historique : trois conversations et leur origine', h.length === 3, /^Quels tickets parlent du crash \?Chat global/.test(h[0]), /^Question sur APage · 127\.0\.0\.1 — Hôtel Alpha/.test(h[1]), /^Question sur BPage · 127\.0\.0\.1 — Hôtel Beta/.test(h[2])); }
 
   const opt = await ctx.newPage(); watch(opt, 'options'); await opt.setViewportSize({ width: 900, height: 1500 });
   await opt.goto(`chrome-extension://${id}/options/options.html`); await opt.addStyleTag({ content: '.tabpane{display:block!important}' }).catch(() => {}); await opt.waitForTimeout(400);
   await opt.click('#jira-test'); await opt.waitForFunction(() => /^[✓✗]/.test(document.getElementById('jira-result').textContent));
-  console.log('jira test:', await opt.textContent('#jira-result'), '| redirect:', await opt.textContent('#m365-redirect'), '| m365:', await opt.textContent('#m365-status'));
+  verify('réglages : Jira', (await opt.textContent('#jira-result')) === '✓ Connecté en tant que Erwan Test', '| retour Microsoft', (await opt.textContent('#m365-redirect')) === `https://${ID}.chromiumapp.org/`, '| Microsoft non connecté', (await opt.textContent('#m365-status')).startsWith('Non connecté'));
   await opt.locator('h2', { hasText: 'Services' }).scrollIntoViewIfNeeded();
   await opt.screenshot({ path: shot('shot-services.png'), fullPage: true });
-  console.log('ERRORS:', errors);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

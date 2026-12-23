@@ -2,7 +2,7 @@
 // l'adresse s'ouvre dans un nouvel onglet sans appel au modèle, avec ou sans http(s):// ; un nom de fichier ou
 // une phrase contenant une adresse restent des questions.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp } = require('../lib');
+const { EXT, ID, tmp, verify } = require('../lib');
 const http = require('http');
 
 const calls = [];
@@ -40,21 +40,21 @@ const server = http.createServer((req, res) => {
 
   await sendText(`${base}/a`);
   for (let i = 0; i < 50 && calls.length < 1; i++) await new Promise((r) => setTimeout(r, 100));
-  console.log('désactivé: envoyé au modèle', calls.length === 1);
+  verify('désactivé: envoyé au modèle', calls.length === 1);
 
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { openUrl: true } } }); });
   await panel.waitForTimeout(300);
   await sendText(`${base}/b`);
-  console.log('activé: http ouvert', await tabOpened(`${base}/b`), '| aucun appel', calls.length === 1, '| saisie vidée', (await panel.inputValue('#input')) === '');
+  verify('activé: http ouvert', await tabOpened(`${base}/b`), '| aucun appel', calls.length === 1, '| saisie vidée', (await panel.inputValue('#input')) === '');
   await sendText('github.com/ghostwan/Mia');
-  console.log('   sans schéma: ouvert en https', await tabOpened('https://github.com/ghostwan/Mia'), '| aucun appel', calls.length === 1);
+  verify('   sans schéma: ouvert en https', await tabOpened('https://github.com/ghostwan/Mia'), '| aucun appel', calls.length === 1);
   await sendText('storage.js');
   for (let i = 0; i < 50 && calls.length < 2; i++) await new Promise((r) => setTimeout(r, 100));
-  console.log('   nom de fichier: envoyé au modèle', calls.length === 2);
+  verify('   nom de fichier: envoyé au modèle', calls.length === 2);
   await panel.waitForFunction(() => !document.querySelector('.msg.live, .typing'), null, { timeout: 3000 }).catch(() => {});
   await sendText(`résume ${base}/c`);
   for (let i = 0; i < 50 && calls.length < 3; i++) await new Promise((r) => setTimeout(r, 100));
-  console.log('   phrase avec adresse: envoyée au modèle', calls.length === 3);
-  console.log('ERRORS:', errors);
+  verify('   phrase avec adresse: envoyée au modèle', calls.length === 3);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

@@ -1,7 +1,7 @@
 // Recherche web façon Dia : web_search (moteur des réglages, onglet en arrière-plan refermé), web_read, consigne
 // au modèle, réglage pour couper. Faux DuckDuckGo et faux site d'actualité.
 const { chromium } = require('playwright'); const https = require('https');
-const { EXT, ID, tmp, certs } = require('../lib');
+const { EXT, ID, tmp, certs, verify } = require('../lib');
 const srv = https.createServer(certs(), (q, r) => {
   // Google servi à Firefox : liens relatifs opaques /goto?url=<code>, redirigés vers la page réelle.
   if (q.headers.host.includes('google') && q.url.startsWith('/goto')) { r.writeHead(302, { location: 'https://news.exemple.test/proces' }); return r.end(); }
@@ -25,19 +25,19 @@ const srv = https.createServer(certs(), (q, r) => {
   const tabs = () => sw.evaluate(() => chrome.tabs.query({}).then((t) => t.length));
   const before = await tabs();
   const out = await run('web_search', { query: 'procès appel' });
-  console.log('web_search: lien réel (redirection du moteur suivie)', out.includes('https://news.exemple.test/proces'), '| autre résultat', out.includes('autre.exemple.test'),
+  verify('web_search: lien réel (redirection du moteur suivie)', out.includes('https://news.exemple.test/proces'), '| autre résultat', out.includes('autre.exemple.test'),
     '| liens du moteur écartés', !out.includes('duckduckgo.com/settings'), '| extrait', out.includes('30 novembre'), '| onglet refermé', (await tabs()) === before);
   // Résultats Google à liens opaques (/goto) : gardés, domaine affiché, web_read suit la redirection.
   await sw.evaluate(() => chrome.storage.local.set({ settings: { favorites: { engine: 'google' } } }));
   const g = await run('web_search', { query: 'procès appel' });
   const goto = (g.match(/https:\/\/www\.google\.com\/goto\?url=\S+/) || [''])[0];
-  console.log('google /goto: lien gardé', !!goto, '| domaine', g.includes('(https://news.exemple.test)'), '| lien secondaire écarté', !g.split('\n').some((l) => /^\d+\. Plus de résultats/.test(l)),
+  verify('google /goto: lien gardé', !!goto, '| domaine', g.includes('(https://news.exemple.test)'), '| lien secondaire écarté', !g.split('\n').some((l) => /^\d+\. Plus de résultats/.test(l)),
     '| lu par web_read', (await run('web_read', { url: goto })).includes('MARQUEUR_ARTICLE'));
   await sw.evaluate(() => chrome.storage.local.set({ settings: { favorites: { engine: 'duckduckgo' } } }));
   const page = await run('web_read', { url: 'https://news.exemple.test/proces' });
-  console.log('web_read:', page.includes('MARQUEUR_ARTICLE'), '| onglet refermé', (await tabs()) === before);
+  verify('web_read:', page.includes('MARQUEUR_ARTICLE'), '| onglet refermé', (await tabs()) === before);
   const sys = await ext.evaluate(async () => { const { buildSystemPrompt } = await import('/lib/prompt.js'); const { getSettings } = await import('/lib/storage.js'); const { getToolkit } = await import('/lib/tools.js'); const out = []; for (const features of [{ todo: false, services: false }, { todo: true, services: true }]) { const s = { ...(await getSettings()), features }; out.push(await buildSystemPrompt(s, { tools: (await getToolkit(s, {})).names })); } return out; });
-  console.log('consigne: socle', /web_search/.test(sys[0]), '| avec modules', /outils et connecteurs[^\n]*web_search/.test(sys[1]));
-  console.log('réglage coupé: outils absents', (await run('web_search', { query: 'x' }, { webSearch: false })) === 'ABSENT');
+  verify('consigne: socle', /web_search/.test(sys[0]), '| avec modules', /outils et connecteurs[^\n]*web_search/.test(sys[1]));
+  verify('réglage coupé: outils absents', (await run('web_search', { query: 'x' }, { webSearch: false })) === 'ABSENT');
   await ctx.close(); srv.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

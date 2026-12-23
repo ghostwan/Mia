@@ -70,4 +70,11 @@ function verify(...args) {
   if (failed.length) process.exitCode = 1;
 }
 
-module.exports = { verify, EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, todayAgo, withTodayAgo };
+/** Compare une valeur (texte, nombre, liste, objet) à celle attendue, ou un texte à une expression régulière ; l'écart est affiché. */
+function same(label, value, expected) {
+  const ok = expected instanceof RegExp ? expected.test(String(value)) : JSON.stringify(value) === JSON.stringify(expected);
+  if (!ok) console.log(`${label}\n  reçu    : ${JSON.stringify(value)}\n  attendu : ${expected instanceof RegExp ? expected : JSON.stringify(expected)}`);
+  verify(label, ok);
+}
+
+module.exports = { verify, same, EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, todayAgo, withTodayAgo };

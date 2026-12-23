@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { EXT, ID, FIX, tmp } = require('../lib');
+const { EXT, ID, FIX, tmp, verify } = require('../lib');
 
 (async () => {
   const profile = tmp('self-improve');
@@ -30,26 +30,26 @@ const { EXT, ID, FIX, tmp } = require('../lib');
     return body;
   };
   let body = await ask('Bonjour');
-  console.log('sans option: pas de consigne', /Auto-amélioration: false/.test(body), '| pas de --add-dir', !body.includes('--add-dir'), '| écriture refusée', body.includes('--deny-tool=write'));
+  verify('sans option: pas de consigne', /Auto-amélioration: false/.test(body), '| pas de --add-dir', !body.includes('--add-dir'), '| écriture refusée', body.includes('--deny-tool=write'));
 
   const opt = await ctx.newPage(); opt.on('pageerror', (e) => errors.push(e.message));
   await opt.goto(`chrome-extension://${ID}/options/options.html`);
   await opt.waitForFunction(() => !document.getElementById('self-improve-block').hidden);
-  console.log('case visible en mode développement:', await opt.isVisible('#exp-self-improve'), '| décochée par défaut', !(await opt.isChecked('#exp-self-improve')));
+  verify('case visible en mode développement:', await opt.isVisible('#exp-self-improve'), '| décochée par défaut', !(await opt.isChecked('#exp-self-improve')));
   await opt.check('#exp-self-improve');
   await opt.waitForFunction(() => /^[✓✗]/.test(document.getElementById('self-improve-result').textContent));
   const version = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version;
-  console.log('dépôt détecté:', await opt.inputValue('#self-improve-dir') === EXT, '|', (await opt.textContent('#self-improve-result')) === `✓ Mia ${version}`);
+  verify('dépôt détecté:', await opt.inputValue('#self-improve-dir') === EXT, '|', (await opt.textContent('#self-improve-result')) === `✓ Mia ${version}`);
   const stored = await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
-  console.log('réglages enregistrés:', stored.experimental.selfImprove === true && stored.selfImprove.dir === EXT);
+  verify('réglages enregistrés:', stored.experimental.selfImprove === true && stored.selfImprove.dir === EXT);
   // Dossier qui n'est pas Mia : refusé, l'ancien est gardé.
   await opt.fill('#self-improve-dir', tmp('pas-mia')); await opt.press('#self-improve-dir', 'Tab');
   await opt.waitForFunction(() => /^✗/.test(document.getElementById('self-improve-result').textContent));
-  console.log('dossier refusé:', /pas une copie du dépôt/.test(await opt.textContent('#self-improve-result')), '| ancien gardé', (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.selfImprove.dir)) === EXT);
+  verify('dossier refusé:', /pas une copie du dépôt/.test(await opt.textContent('#self-improve-result')), '| ancien gardé', (await sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.selfImprove.dir)) === EXT);
   await opt.close();
 
   body = await ask('Corrige ça sur Mia');
-  console.log('avec option: consigne', /Auto-amélioration: true/.test(body), '| --add-dir', body.includes(`--add-dir=${EXT}`), '| écriture permise', !body.includes('--deny-tool=write'));
-  console.log('ERRORS:', errors);
+  verify('avec option: consigne', /Auto-amélioration: true/.test(body), '| --add-dir', body.includes(`--add-dir=${EXT}`), '| écriture permise', !body.includes('--deny-tool=write'));
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close();
 })().catch((e) => { console.error(e); process.exit(1); });

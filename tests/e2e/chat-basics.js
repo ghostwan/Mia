@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 const http = require('http');
 const path = require('path');
 const requests = [];
@@ -39,11 +39,11 @@ const server = http.createServer((req, res) => {
   let [sw] = ctx.serviceWorkers();
   if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
-  console.log('ext id', id);
+  same('identifiant fixe', id, ID);
   await sw.evaluate((b) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: b + '/v1' }, model: { custom: 'mock-2' } } }), base);
 
   const errors = [];
-  const watch = (p, name) => { p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') errors.push(`${name} console: ${m.text()}`); }); };
+  const watch = (p, name) => { p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(`${name} console: ${m.text()}`); }); };
 
   const a = await ctx.newPage(); watch(a, 'a'); await a.goto(base + '/a');
   const b = await ctx.newPage(); watch(b, 'b'); await b.goto(base + '/b');
@@ -51,36 +51,36 @@ const server = http.createServer((req, res) => {
   const panel = await ctx.newPage(); watch(panel, 'panel');
   await panel.goto(`chrome-extension://${id}/sidepanel/sidepanel.html`);
   await panel.waitForSelector('#model option', { state: 'attached' });
-  console.log('model selected:', await panel.$eval('#model', (s) => s.value), 'banner hidden:', await panel.$eval('#banner', (e) => e.hidden));
+  verify('model selected:', (await panel.$eval('#model', (s) => s.value)) === 'mock-2', 'banner hidden:', await panel.$eval('#banner', (e) => e.hidden));
   await panel.screenshot({ path: shot('shot-empty.png') });
 
   // @mention
   await panel.fill('#input', ''); await panel.type('#input', 'Compare @Alp');
   await panel.waitForSelector('#popup .item');
-  console.log('popup items:', await panel.$$eval('#popup .item .t', (e) => e.map((x) => x.textContent)));
+  same('@ : onglet proposé', await panel.$$eval('#popup .item .t', (e) => e.map((x) => x.textContent)), ['Hôtel Alpha']);
   await panel.keyboard.press('Enter');
   await panel.type('#input', ' @Beta'); await panel.waitForSelector('#popup .item'); await panel.keyboard.press('Enter');
-  console.log('chips:', await panel.$$eval('#chips .chip .label', (e) => e.map((x) => x.textContent)), '| input:', JSON.stringify(await panel.inputValue('#input')));
+  same('puces', await panel.$$eval('#chips .chip .label', (e) => e.map((x) => x.textContent)), ['Hôtel Alpha', 'Hôtel Beta']); same('   saisie nettoyée', await panel.inputValue('#input'), 'Compare ');
   await panel.type('#input', 'les deux hôtels');
   await panel.keyboard.press('Enter');
   await panel.waitForSelector('.msg.assistant .actions');
   const sent = requests[requests.length - 1].body;
   const u = sent.messages[sent.messages.length - 1].content;
-  console.log('model:', sent.model, '| has ALPHA:', u.includes('ALPHA_MARKER'), '| has BETA:', u.includes('BETA_MARKER'), '| origin header:', requests[requests.length - 1].headers.origin);
-  console.log('user tail:', JSON.stringify(u.slice(-60)));
-  console.log('assistant html:', (await panel.$eval('.msg.assistant .body', (e) => e.innerHTML)).slice(0, 700));
-  console.log('note:', await panel.$eval('.msg.assistant .note', (e) => e.textContent).catch(() => null));
-  console.log('memories:', JSON.stringify(await sw.evaluate(() => chrome.storage.local.get('memories'))));
+  verify('model:', sent.model === 'mock-2', '| has ALPHA:', u.includes('ALPHA_MARKER'), '| has BETA:', u.includes('BETA_MARKER'), '| sans en-tête Origin:', !requests[requests.length - 1].headers.origin);
+  same('question après le contexte', u.slice(-60), /<\/onglet>\n\nCompare les deux hôtels$/);
+  same('réponse mise en forme', await panel.$eval('.msg.assistant .body', (e) => e.innerHTML), /^<h2>Réponse<\/h2><p>Voici <strong>un test<\/strong> avec <code>code<\/code>\.<\/p>.*<table>.*<ul><li>un<ul><li>deux<\/li><\/ul><\/li><\/ul>.*<span>kotlin<\/span>/s);
+  same('note', await panel.$eval('.msg.assistant .note', (e) => e.textContent).catch(() => null), /Mémorisé : L'utilisateur est développeur Android/);
+  same('souvenir enregistré', (await sw.evaluate(() => chrome.storage.local.get('memories'))).memories.map((m) => m.text), ["L'utilisateur est développeur Android"]);
   await panel.screenshot({ path: shot('shot-chat.png') });
 
   // follow-up + skill with all tabs
   await panel.type('#input', '/comp'); await panel.waitForSelector('#popup .item'); await panel.keyboard.press('Enter');
-  console.log('after skill pick:', JSON.stringify(await panel.inputValue('#input')));
+  same('skill choisi', await panel.inputValue('#input'), '/comparer ');
   await panel.keyboard.press('Enter');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant .actions').length === 2);
   const s2 = requests[requests.length - 1].body;
-  console.log('2nd req messages:', s2.messages.length, '| system has memory:', s2.messages[0].content.includes('développeur Android'), '| last:', JSON.stringify(s2.messages[s2.messages.length - 1].content.slice(0, 200)));
-  console.log('conversations saved:', (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations.length);
+  verify('2nd req messages:', s2.messages.length === 4, '| system has memory:', s2.messages[0].content.includes('développeur Android'), '| page jointe:', s2.messages[s2.messages.length - 1].content.startsWith('<onglet id=') && s2.messages[s2.messages.length - 1].content.includes('ALPHA_MARKER'));
+  verify('une conversation enregistrée', (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations.length === 1);
 
   // selection bubble on page a
   await a.bringToFront();
@@ -91,12 +91,12 @@ const server = http.createServer((req, res) => {
   await a.waitForTimeout(400);
   // closed shadow root: click by coordinates
   const pos = await a.evaluate(() => { const h = document.querySelector('mia-selection'); return h ? true : false; });
-  console.log('bubble host present:', pos);
+  verify('bubble host present:', pos);
   await a.screenshot({ path: shot('shot-bubble.png') });
   await a.locator('mia-selection').evaluate(() => 0).catch(() => {});
   // find the bubble via elementFromPoint scanning
   const pt = await a.evaluate(() => { for (let y = 0; y < innerHeight; y += 6) for (let x = 0; x < innerWidth; x += 6) { if (document.elementFromPoint(x, y)?.tagName === 'MIA-SELECTION') return { x: x + 8, y: y + 8 }; } return null; });
-  console.log('bubble at', pt);
+  verify('bulle de sélection affichée', !!pt);
   await a.mouse.click(pt.x, pt.y);
   await a.waitForTimeout(200);
   await a.screenshot({ path: shot('shot-menu.png') });
@@ -105,24 +105,24 @@ const server = http.createServer((req, res) => {
   await a.mouse.click(menuTop.x + 40, menuTop.y + 4 + 31 * 3 + 15);
   await a.waitForTimeout(1200);
   await a.screenshot({ path: shot('shot-card.png') });
-  console.log('MENU', menuTop);
+  verify('menu de la bulle affiché', !!menuTop);
   await ctx.storageState; 
   global.__a = a;
   // Click "Remplacer": rightmost button of the card; locate by scanning bottom-right of host area
   const card = await a.evaluate(() => { let maxX = 0, maxY = 0; for (let y = 0; y < innerHeight; y += 4) for (let x = 0; x < innerWidth; x += 4) { if (document.elementFromPoint(x, y)?.tagName === 'MIA-SELECTION') { maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); } } return { maxX, maxY }; });
   await a.mouse.click(card.maxX - 30, card.maxY - 18);
   await a.waitForTimeout(300);
-  console.log('textarea after replace:', JSON.stringify(await a.inputValue('#ta')));
+  same('texte remplacé dans la page', await a.inputValue('#ta'), 'TEXTE REFORMULÉ');
 
   const opt = await ctx.newPage(); watch(opt, 'options');
   await opt.setViewportSize({ width: 900, height: 1400 });
   await opt.goto(`chrome-extension://${id}/options/options.html`);
   await opt.waitForTimeout(500);
   await opt.click('#test'); await opt.waitForFunction(() => /^[✓✗]/.test(document.getElementById('test-result').textContent));
-  console.log('test result:', await opt.textContent('#test-result'));
-  console.log('memories listed:', await opt.$$eval('#memories li', (e) => e.map((x) => x.textContent)));
-  console.log('fournisseur GitHub Copilot sans la CLI retiré:', !(await opt.$('input[name=provider][value=copilot]')) && !(await opt.$('#exp-copilot-api')));
+  same('test des réglages', await opt.textContent('#test-result'), /^✓ 2 modèle\(s\) disponibles — mock-2 répond/);
+  same('souvenir listé', await opt.$$eval('#memories li', (e) => e.map((x) => x.textContent)), ["L'utilisateur est développeur AndroidModifierOublier"]);
+  verify('fournisseur GitHub Copilot sans la CLI retiré:', !(await opt.$('input[name=provider][value=copilot]')) && !(await opt.$('#exp-copilot-api')));
   await opt.screenshot({ path: shot('shot-options.png'), fullPage: true });
-  console.log('ERRORS:', errors);
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

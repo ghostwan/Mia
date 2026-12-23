@@ -184,8 +184,6 @@ se lit dans le code (`grep` du nom cité).
 - Outils créés par Mia dans un dépôt (`tools/<id>/index.html`) : enregistrer, lister, ouvrir.
 - Profils « Travail » / « CSE » cloisonnant dépôts, skills et mémoire ; refuser de publier un compte rendu CSE
   sur une page non restreinte.
-- Tests e2e : remplacer l'affichage des vérifications par `verify` (`tests/lib.js`) ; fait pour l'enregistreur, les comptes
-  rendus et la synchronisation (23/12/2026), à poursuivre ailleurs.
 - Tests : suite rapide entièrement verte, deux fois de suite (23/12/2026). Un seul échec inexpliqué reste, vu une fois :
   `e2e/dashboard.js` (« réunion importante seule », aucun onglet ouvert) ; s'il revient, la ligne `DIAGNOSTIC` de sa sortie dit
   l'état de l'agenda. Faux agent CLI : ses mots-clés de scénario ne se lisent que dans la question, pas dans l'historique.

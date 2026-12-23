@@ -1,7 +1,7 @@
 // Nouveautés : clic sur la version (réglages, enregistreur) → page des nouveautés tirée de CHANGELOG.md, version
 // installée mise en avant ; CHANGELOG.md à jour avec la version du manifeste.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot } = require('../lib');
+const { EXT, ID, tmp, shot, verify } = require('../lib');
 const fs = require('fs'); const path = require('path');
 const changelogPage = (ctx) => new Promise((resolve) => {
   const seen = (pg) => { if (pg.url().includes('changelog/changelog.html')) { ctx.off('page', onPage); resolve(pg); return true; } return false; };
@@ -15,7 +15,7 @@ const changelogPage = (ctx) => new Promise((resolve) => {
   // Entrées « ## 1.2.3 — date » (ou « ## 1.2.0 → 1.2.5 — date », anciennes) ; « ## Prochaine version » en tête,
   // facultative, réunit ce qui n'est pas encore publié. La dernière version publiée est celle du manifeste.
   const top = (md.split(/^## /m).slice(1).find((b) => !/^Prochaine version/.test(b)) || '').split(' — ')[0].split('→').at(-1).trim();
-  console.log('CHANGELOG.md commence par la version du manifeste:', top === version);
+  verify('CHANGELOG.md commence par la version du manifeste:', top === version);
   const ctx = await chromium.launchPersistentContext(tmp('changelog'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 900, height: 900 } });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const errors = [];
@@ -28,7 +28,7 @@ const changelogPage = (ctx) => new Promise((resolve) => {
     const log = await opened; log.on('pageerror', (e) => errors.push(e.message));
     await log.waitForSelector('.release');
     const r = await log.evaluate(() => ({ n: document.querySelectorAll('.release').length, now: document.querySelector('.release.now h2')?.textContent || '', items: document.querySelectorAll('.release li').length, current: document.getElementById('current').textContent }));
-    console.log(`${page}: page des nouveautés ouverte`, log.url().endsWith('changelog/changelog.html'), '| entrées', r.n >= 1, '| installée mise en avant', r.now.split(' — ')[0].split('→').at(-1).trim() === version || /^Prochaine version/.test(r.now), '| puces', r.items > 20, '|', r.current);
+    verify(`${page}: page des nouveautés ouverte`, log.url().endsWith('changelog/changelog.html'), '| entrées', r.n >= 1, '| installée mise en avant', r.now.split(' — ')[0].split('→').at(-1).trim() === version || /^Prochaine version/.test(r.now), '| puces', r.items > 20, '|', r.current);
     if (page.startsWith('options')) await log.screenshot({ path: shot('changelog.png') });
     await log.close(); await p.close();
   }
@@ -64,19 +64,19 @@ const changelogPage = (ctx) => new Promise((resolve) => {
   await full.waitForFunction(() => document.getElementById('sync-age').classList.contains('err'));
   const failed = await age();
   await full.locator('header.topbar').screenshot({ path: shot('fullpage-sync.png') });
-  console.log('pleine page: synchro', noSync === '', '| du jour', today.startsWith('· synchro 09:05|') && today.includes('dépôt GitHub'), '| hier', true, '| échec signalé', failed.startsWith('· synchro en échec|') && failed.includes('Jeton refusé'));
+  verify('pleine page: synchro', noSync === '', '| du jour', today.startsWith('· synchro 09:05|') && today.includes('dépôt GitHub'), '| hier', true, '| échec signalé', failed.startsWith('· synchro en échec|') && failed.includes('Jeton refusé'));
   // En échec : un clic relance la synchronisation (« synchro… » le temps de la tentative, puis l'état relu).
   const during = await full.evaluate(() => { const b = document.getElementById('sync-age'); b.click(); return `${b.textContent}|${b.getAttribute('role')}`; });
   await full.waitForFunction(() => document.getElementById('sync-age').textContent !== '· synchro…', null, { timeout: 10000 }).catch(() => {});
-  console.log('   échec: clic relance', during === '· synchro…|button', '| état relu ensuite', (await age()).startsWith('· synchro '), JSON.stringify(during));
+  verify('   échec: clic relance', during === '· synchro…|button', '| état relu ensuite', (await age()).startsWith('· synchro '), JSON.stringify(during));
   let syncFirst = true;
   for (let w = 900; w >= 160; w -= 10) {
     await full.setViewportSize({ width: w, height: 700 }); await full.waitForTimeout(30);
     if (!(await full.isVisible('#app-version')) && await full.isVisible('#sync-age')) syncFirst = false;
     if (!(await full.isVisible('#app-version'))) break;
   }
-  console.log('   s’efface avant la version', syncFirst);
-  console.log('pleine page: version', (shown === `v${version}` || shown.startsWith(`v${version} · build `)), '| ouvre les nouveautés', log2.url().endsWith('changelog/changelog.html'), '| s’efface avant tout bouton', squeezedFirst && !together);
+  verify('   s’efface avant la version', syncFirst);
+  verify('pleine page: version', (shown === `v${version}` || shown.startsWith(`v${version} · build `)), '| ouvre les nouveautés', log2.url().endsWith('changelog/changelog.html'), '| s’efface avant tout bouton', squeezedFirst && !together);
   // Lien « Quoi de neuf » à côté de la version : ouvre la vitrine des points forts ; s'efface avant la version.
   await full.setViewportSize({ width: 900, height: 700 });
   await full.waitForSelector('#app-whatsnew:not(.squeezed)');
@@ -88,13 +88,13 @@ const changelogPage = (ctx) => new Promise((resolve) => {
     if (!(await full.isVisible('#app-version'))) break;
     if (await full.isVisible('#app-whatsnew') && await full.isVisible('#btn-more')) wnFirst = false;
   }
-  console.log('pleine page: « Quoi de neuf » ouvre la vitrine', wpage.url().endsWith('whatsnew/whatsnew.html'), '| s’efface avant la version', wnFirst && !(await full.isVisible('#app-whatsnew')));
+  verify('pleine page: « Quoi de neuf » ouvre la vitrine', wpage.url().endsWith('whatsnew/whatsnew.html'), '| s’efface avant la version', wnFirst && !(await full.isVisible('#app-whatsnew')));
   await wpage.close();
   await log2.close(); await full.close();
   // Version couverte par une plage (« 1.27.0 → 1.27.2 ») : le module découpe et repère bien.
   const p = await ctx.newPage(); await p.goto(`chrome-extension://${ID}/changelog/changelog.html`);
   const parts = await p.evaluate(async () => (await import('/changelog/changelog.js')).releases('# T\n\n## 2.0.0 — x\n- a\n\n## 1.0.0 → 1.2.0 — y\n- b\n').map((r) => r.title));
-  console.log('découpage:', JSON.stringify(parts) === '["2.0.0 — x","1.0.0 → 1.2.0 — y"]');
-  console.log('ERRORS:', errors);
+  verify('découpage:', JSON.stringify(parts) === '["2.0.0 — x","1.0.0 → 1.2.0 — y"]');
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

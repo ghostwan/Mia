@@ -1,7 +1,7 @@
 // Données d'une app servie par Mia, dans le vrai navigateur : la page enregistre data/*.json par fetch PUT (l'origine
 // envoyée par Chrome est acceptée), relit, et fermer l'onglet de l'app demande une synchronisation.
 const { chromium } = require('playwright');
-const { EXT, tmp } = require('../lib');
+const { EXT, tmp, verify } = require('../lib');
 const { spawn } = require('child_process');
 const { mkdirSync, writeFileSync, readFileSync } = require('fs');
 const net = require('net');
@@ -26,13 +26,13 @@ const free = (p) => new Promise((ok) => { const s = net.createServer().once('err
       const back = await (await fetch('data/reglages.json')).json();
       return { before, put: put.status, back };
     });
-    console.log('absent puis enregistré (404, 200):', r.before === 404 && r.put === 200, '| relu:', JSON.stringify(r.back), '| sur le disque:', readFileSync(path.join(dir, 'data/reglages.json'), 'utf8'));
+    verify('absent puis enregistré (404, 200):', r.before === 404 && r.put === 200, '| relu:', JSON.stringify(r.back), '| sur le disque:', readFileSync(path.join(dir, 'data/reglages.json'), 'utf8'));
     const other = await ctx.newPage();
     await sw.evaluate(() => chrome.alarms.clear('mia-sync-soon'));
     await page.close();
     let alarm = null;
     for (let i = 0; i < 30 && !alarm; i++) { alarm = await sw.evaluate(() => chrome.alarms.get('mia-sync-soon')); if (!alarm) await other.waitForTimeout(100); }
-    console.log('onglet de l’app fermé : synchronisation demandée:', !!alarm);
+    verify('onglet de l’app fermé : synchronisation demandée:', !!alarm);
     await ctx.close();
   } finally { srv.kill(); }
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

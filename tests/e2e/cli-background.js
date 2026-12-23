@@ -1,6 +1,6 @@
 // Commande passée en arrière-plan par la CLI Copilot : la réponse rendue libère la saisie, la suite s'ajoute ensuite.
 const { chromium } = require('playwright');
-const { EXT, ID, FIX, tmp, shot } = require('../lib');
+const { EXT, ID, FIX, tmp, shot, verify } = require('../lib');
 const fs = require('fs');
 const path = require('path');
 
@@ -23,28 +23,28 @@ const path = require('path');
   const bodies = () => panel.$$eval('.msg.assistant .body', (e) => e.map((x) => x.textContent));
 
   await send('ARRIERE_PLAN');
-  console.log('1. réponse rendue pendant que la commande tourne', await done(1), '| texte', /Réponse complète/.test((await bodies())[0]),
+  verify('1. réponse rendue pendant que la commande tourne', await done(1), '| texte', /Réponse complète/.test((await bodies())[0]),
     '| mention', await panel.isVisible('.bg-command'), '| saisie rendue', !(await panel.$('#btn-send.stop')));
   const fits = await panel.$eval('.bg-command', (e) => e.offsetHeight < 30 && e.scrollWidth <= e.clientWidth && document.documentElement.scrollWidth <= innerWidth);
-  console.log('   mention sans débordement à 380 px', fits);
+  verify('   mention sans débordement à 380 px', fits);
   await panel.screenshot({ path: shot('cli-arriere-plan-380.png') });
-  console.log('2. suite ajoutée à la fin de la commande', await done(2), '| texte et outil de Mia', /Suite: commande finie, outil servi/.test((await bodies())[1]),
+  verify('2. suite ajoutée à la fin de la commande', await done(2), '| texte et outil de Mia', /Suite: commande finie, outil servi/.test((await bodies())[1]),
     '| mention retirée', !(await panel.$('.bg-command')));
   const saved = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations[0].messages.map((m) => [m.role, m.text.slice(0, 200)]));
-  console.log('   conversation enregistrée : question, réponse, suite', saved.map((m) => m[0]).join() === 'user,assistant,assistant' && /Suite/.test(saved[2][1]));
+  verify('   conversation enregistrée : question, réponse, suite', saved.map((m) => m[0]).join() === 'user,assistant,assistant' && /Suite/.test(saved[2][1]));
 
   await send('ARRIERE_LONG');
-  console.log('3. seconde commande : réponse rendue', await done(3));
+  verify('3. seconde commande : réponse rendue', await done(3));
   const t0 = Date.now();
   await send('Autre question');
-  console.log('   nouveau message pendant la commande : réponse normale', await done(4), '| sans attendre la commande', Date.now() - t0 < 10000,
+  verify('   nouveau message pendant la commande : réponse normale', await done(4), '| sans attendre la commande', Date.now() - t0 < 10000,
     '| nouvelle réponse', /^Tour/.test((await bodies())[3]) && !/Réponse complète/.test((await bodies())[3]), '| mention retirée', !(await panel.$('.bg-command')));
 
   // Message écrit pendant que la réponse arrive : envoyé dès que la main est rendue, pas à la fin de la commande.
   await send('ARRIERE_LONG encore');
   await panel.waitForFunction(() => /Réponse complète/.test(document.querySelector('.msg.live .body')?.textContent || ''));
   await send('Question en attente');
-  console.log('4. message en attente envoyé sans attendre la commande', await done(6), '| dans l’ordre', /^Tour/.test((await bodies())[5] || ''));
-  console.log('ERRORS:', errors);
+  verify('4. message en attente envoyé sans attendre la commande', await done(6), '| dans l’ordre', /^Tour/.test((await bodies())[5] || ''));
+  verify('aucune erreur de page', !errors.length, errors);
   await ctx.close();
 })().catch((e) => { console.error(e); process.exit(1); });

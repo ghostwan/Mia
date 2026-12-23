@@ -1,6 +1,6 @@
 // Pagination Jira : Cloud (nextPageToken) et Data Center (startAt / total).
 const { chromium } = require('playwright'); const http = require('http'); const path = require('path');
-const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs } = require('../lib');
+const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
 
 const N = 250; const hits = { cloud: [], dc: [] };
 const issue = (n) => ({ key: `APP-${n}`, fields: { summary: `Ticket ${n}`, status: { name: 'To Do', statusCategory: { key: 'new' } }, updated: '2026-11-11T10:00:00.000+0000', issuetype: { name: 'Story' } } });
@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
     const search = await (await getToolkit(settings, {})).run('jira_search', { query: 'ticket' });
     return { n: issues.length, distinct: new Set(issues.map((i) => i.key)).size, last: issues.at(-1).key, search: search.split('\n').length };
   }, [base, kind]);
-  console.log('Cloud:', JSON.stringify(await run('cloud')), '| pages:', hits.cloud.join(' '));
-  console.log('Data Center:', JSON.stringify(await run('dc')), '| pages:', hits.dc.join(' '));
+  same('Cloud : 250 tickets en 3 pages', [await run('cloud'), hits.cloud], [{ n: 250, distinct: 250, last: 'APP-250', search: 1 }, ['0+100', '100+100', '200+100']]);
+  same('Data Center : pages de 50 imposées par le serveur', [await run('dc'), hits.dc], [{ n: 250, distinct: 250, last: 'APP-250', search: 1 }, ['0+100', '50+100', '100+100', '150+100', '200+100']]);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });
