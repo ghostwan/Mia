@@ -3516,7 +3516,7 @@ function filterHistory(rows, none, query) {
   rows.forEach((row, i) => { if (row.classList.contains('conv-sep')) { const end = rows.findIndex((r, j) => j > i && r.classList.contains('conv-sep')); row.hidden = rows.slice(i + 1, end < 0 ? undefined : end).every((r) => r.hidden); } });
   none.hidden = !words.length || shown > 0 || !rows.some((r) => r.filterData);
 }
-$('btn-history').addEventListener('click', () => { $('history-filter').value = ''; openHistory(); setTimeout(() => $('history-filter').focus()); });
+$('btn-history').addEventListener('click', () => { $('history-filter').value = ''; openHistory().then(() => $('history-filter').focus()); }); // une fois l'historique affiché : un champ masqué ne prend pas le focus
 
 // Menu « ⋯ » de l'en-tête : renommer, colorer, changer le symbole, archiver ou supprimer la conversation affichée (suppression confirmée).
 let iconMenu = null; // atelier d'icône ouvert dans le menu : { convId, stop }

@@ -60,7 +60,8 @@ dialog.sk-sheet::backdrop { background: rgba(20, 16, 36, .35); }
    déborde sous la saisie et allonge la fenêtre d'édition d'un grand blanc. */
 .sk-edit-box { border: 1px solid var(--line, #e6e2f0); border-radius: 12px; background: var(--panel, #fff); min-width: 0; }
 .sk-edit-box:focus-within { border-color: var(--accent, #6d3df5); }
-.sk-edit { position: relative; }
+/* Couches calées sur la zone de texte par script : rognées le temps d'une image quand la fenêtre rétrécit. */
+.sk-edit { position: relative; overflow: hidden; }
 .sk-edit[hidden] { display: none; }
 .sk-gutter { position: absolute; top: 0; bottom: 0; left: 0; width: 3.4em; overflow: hidden; padding: 0 8px 0 0; font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted, #6f6b7d); opacity: .7; text-align: right; user-select: none; box-sizing: border-box; }
 .sk-edit textarea, .sk-edit textarea:focus { display: block; width: 100%; min-width: 0; min-height: 90px; box-sizing: border-box; margin: 0; border: 0 !important; border-radius: 0 0 12px 12px; outline: none; box-shadow: none; background: transparent; color: inherit; resize: vertical; padding: 8px 12px 10px calc(3.4em + 4px); font: 12.5px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }

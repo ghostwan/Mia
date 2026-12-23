@@ -125,6 +125,7 @@ const server = http.createServer((req, res) => {
   check('skill installé avec sa provenance', skill?.prompt === 'Résume en 3 puces.' && skill.source?.catalog === 'equipe' && skill.source.version === '1.2.0' && /^[0-9a-f]{40}$/.test(skill.source.tree));
   await page.click('dialog.mia-dlg .dlg-head button');
   await page.waitForFunction(() => !document.querySelector('dialog.mia-dlg'));
+  await page.waitForSelector('#items .item:has-text("/standup") .acts .done'); // liste relue après l'installation
   await page.click('#items .item:has-text("/standup") .desc');
   await page.waitForSelector('dialog.mia-dlg .dlg-foot .acts');
   check('fiche d’un élément installé : son état au pied', /À jour/.test(await page.textContent('dialog.mia-dlg .dlg-foot')));

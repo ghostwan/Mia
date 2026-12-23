@@ -54,6 +54,8 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   await sw.evaluate((s) => chrome.storage.local.set({ settings: { ...s, experimental: { dashboard: true } } }), settings);
   const pageOpened = ctx.waitForEvent('page');
   const first = await due();
+  // Échec : l'état de l'agenda, sinon rien ne dit pourquoi aucun onglet ne s'ouvre.
+  if (JSON.stringify(first) !== '["e1"]') console.log('DIAGNOSTIC', JSON.stringify({ first, calls: calls.length, ms: Date.now() - T0, ...(await sw.evaluate(async () => ({ ...(await chrome.storage.local.get(['settings', 'dashboardAgenda', 'dashboardOpened'])), tabs: (await chrome.tabs.query({})).map((t) => `${t.status} ${t.url}`) }))) }));
   console.log('activé: réunion importante seule', JSON.stringify(first) === '["e1"]');
   const page = await pageOpened; page.on('pageerror', (e) => errors.push(e.message));
   await page.waitForLoadState();

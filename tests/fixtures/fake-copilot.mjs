@@ -65,15 +65,17 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       if (cancelled.has(sessionId)) say('Info: Operation cancelled by user');
       return out({ jsonrpc: '2.0', id: m.id, result: { stopReason: cancelled.has(sessionId) ? 'cancelled' : 'end_turn' } });
     }
+    // Consignes de scénario : dans la question posée, pas dans l'historique rejoué à une session neuve.
+    const asked = text.split('</conversation_precedente>').pop();
     await mcp('initialize', { protocolVersion: '2025-06-18', capabilities: {} });
     // Avertissement que la vraie CLI colle en tête de sa réponse, ici coupé en deux morceaux.
-    if (/AVERTISSEMENT/.test(text)) { say('Warning: Connected Connectors could not '); say('be loaded; existing local and self-hosted MCP servers remain available.'); }
+    if (/AVERTISSEMENT/.test(asked)) { say('Warning: Connected Connectors could not '); say('be loaded; existing local and self-hosted MCP servers remain available.'); }
     const { tools } = await mcp('tools/list', {});
     say(`Tour ${turns}. Outils: ${tools.length} (${tools.some((t) => t.name === 'jira_create_issue' && t.inputSchema) ? 'avec' : 'sans'} Jira). Consignes: ${text.includes('<consignes>')}. Historique: ${text.includes('<conversation_precedente>')}. Auto-amélioration: ${text.includes('Amélioration de Mia')}. Args: ${process.argv.slice(2).join(' ')}. Cwd: ${process.cwd()}. Session: ${sessionId}. Meta: ${JSON.stringify(meta)}. Mode: ${mode}. `);
     out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'tool_call', toolCallId: 't1', title: 'list_tabs', kind: 'other', status: 'pending' } } });
     const tabs = await mcp('tools/call', { name: 'list_tabs', arguments: {} });
     say(`Onglets: ${tabs.content[0].text.split('\n').length}. `);
-    if (/ACTIVITE/.test(text)) {
+    if (/ACTIVITE/.test(asked)) {
       // Activité propre à la CLI : plan, réflexion, outil web avec mise à jour, lents pour voir l'état en cours.
       const upd2 = (update) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } });
       upd2({ sessionUpdate: 'plan', entries: [{ content: 'Chercher sur le web', status: 'in_progress' }, { content: 'Résumer', status: 'pending' }] });
@@ -85,7 +87,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       upd2({ sessionUpdate: 'tool_call_update', toolCallId: 't3', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'Trois résultats trouvés' } }] });
     }
     // Mise à jour d'une page Confluence par un connecteur, qui la passe en pleine largeur (comme l'API d'Atlassian).
-    const page = /MAJ_PAGE-(\d+)/.exec(text);
+    const page = /MAJ_PAGE-(\d+)/.exec(asked);
     if (page) {
       const upd = (update) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } });
       upd({ sessionUpdate: 'tool_call', toolCallId: 'cp1', title: 'atlassian-updateConfluencePage', kind: 'other', status: 'pending', rawInput: { cloudId: 'x', pageId: '4242', body: '# CR' } });
@@ -96,7 +98,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     // Commande passée en arrière-plan, comme la vraie CLI : réponse rendue, mais tour retenu jusqu'à la fin de la commande
     // (ARRIERE_PLAN : 9 s, puis une suite avec un outil de Mia ; ARRIERE_LONG : jusqu'à l'annulation).
-    const back = /ARRIERE_(PLAN|LONG)/.exec(text.split('</conversation_precedente>').pop())?.[1];
+    const back = /ARRIERE_(PLAN|LONG)/.exec(asked)?.[1];
     if (back) {
       const upd = (update) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } });
       const result = (toolCallId, t) => upd({ sessionUpdate: 'tool_call_update', toolCallId, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: t } }] });
@@ -113,31 +115,31 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       return out({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn', usage: { inputTokens: 2000, outputTokens: 150, totalTokens: 2150 } } });
     }
     // Agent qui rédige longtemps sans rien envoyer (un gros appel d'outil n'arrive qu'une fois écrit).
-    if (/SILENCE/.test(text)) { say('J’envoie la retouche. '); await new Promise((r) => setTimeout(r, 13000)); say('Fini. '); }
+    if (/SILENCE/.test(asked)) { say('J’envoie la retouche. '); await new Promise((r) => setTimeout(r, 13000)); say('Fini. '); }
     // Appel d'un outil à valider abandonné au bout de 1,5 s (comme le délai MCP de Claude Code) : la carte doit se retirer.
-    if (/EXPIRE/.test(text)) {
+    if (/EXPIRE/.test(asked)) {
       const r = await fetch(mcpUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(1500),
         body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Expiré', description: 'x' } } }) }).then(() => 'répondu', (e) => e.name);
       say(`EXPIRE: ${r}. `);
       await new Promise((r2) => setTimeout(r2, 1500));
     }
-    if (/CREER_TICKET/.test(text)) { const r = await mcp('tools/call', { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Depuis Copilot CLI', description: 'h2. Test' } }); say(`Jira: ${r.content[0].text} `); }
+    if (/CREER_TICKET/.test(asked)) { const r = await mcp('tools/call', { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Depuis Copilot CLI', description: 'h2. Test' } }); say(`Jira: ${r.content[0].text} `); }
     // Connecteur MCP : la CLI annonce l'appel (kind « read » pour une lecture, « other » pour une écriture),
     // puis demande l'accord avec kind « other », sans fichier visé.
     for (const [tag, id, kind, title] of [['MCP_LECTURE', 'm1', 'read', 'Get Issue'], ['MCP_ECRITURE', 'm2', 'other', 'Create Issue']]) {
-      if (!text.includes(tag)) continue;
+      if (!asked.includes(tag)) continue;
       out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'tool_call', toolCallId: id, title: `mcp-atlassian-jira_${title.toLowerCase().replace(' ', '_')}`, kind, status: 'pending' } } });
       const r = await ask('session/request_permission', { sessionId, toolCall: { toolCallId: id, title, kind: 'other', rawInput: { issue: 'MIA-1' } }, options: [{ optionId: 'a', name: 'Allow', kind: 'allow_once' }, { optionId: 'r', name: 'Reject', kind: 'reject_once' }] });
       say(`${tag}: ${JSON.stringify(r.outcome)}. `);
     }
     // Comme la vraie CLI : une commande shell qui touche un chemin hors du dossier de travail fait demander
     // « Access paths outside trusted directories » sous l'identifiant de l'appel shell (titre propre à la commande).
-    for (const [, n] of text.matchAll(/CHEMIN_(\w+)/g)) {
+    for (const [, n] of asked.matchAll(/CHEMIN_(\w+)/g)) {
       out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'tool_call', toolCallId: `p${n}`, title: `rm ~/.copilot/${n}.json`, kind: 'execute', status: 'pending' } } });
       const r = await ask('session/request_permission', { sessionId, toolCall: { toolCallId: `p${n}`, title: 'Access paths outside trusted directories', kind: 'read', status: 'pending', rawInput: { path: `/Users/x/.copilot/${n}.json` }, locations: [{ path: `/Users/x/.copilot/${n}.json` }] }, options: [{ optionId: 'a', name: 'Allow', kind: 'allow_once' }, { optionId: 'r', name: 'Reject', kind: 'reject_once' }] });
       say(`CHEMIN_${n}: ${JSON.stringify(r.outcome)}. `);
     }
-    if (/LIRE_FICHIER/.test(text)) { const r = await ask('session/request_permission', { sessionId, toolCall: { toolCallId: 't2', title: 'Lire /etc/hosts', kind: 'read', rawInput: { path: '/etc/hosts' } }, options: [{ optionId: 'a', name: 'Allow', kind: 'allow_once' }, { optionId: 'r', name: 'Reject', kind: 'reject_once' }] }); say(`Permission: ${JSON.stringify(r.outcome)}. `); }
+    if (/LIRE_FICHIER/.test(asked)) { const r = await ask('session/request_permission', { sessionId, toolCall: { toolCallId: 't2', title: 'Lire /etc/hosts', kind: 'read', rawInput: { path: '/etc/hosts' } }, options: [{ optionId: 'a', name: 'Allow', kind: 'allow_once' }, { optionId: 'r', name: 'Reject', kind: 'reject_once' }] }); say(`Permission: ${JSON.stringify(r.outcome)}. `); }
     // Comme la vraie CLI : occupation du contexte annoncée, puis consommation détaillée dans le résultat.
     out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'usage_update', used: 23000, size: 200000 } } });
     return out({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn', usage: { inputTokens: 2000, outputTokens: 150, totalTokens: 2150, cachedReadTokens: 1500, thoughtTokens: 40 } } });

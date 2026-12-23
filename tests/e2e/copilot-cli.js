@@ -315,7 +315,8 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
     console.log('   silence : ligne d’état retirée à la fin', !(await panel.$('.live-status')));
     await ctx.serviceWorkers()[0].evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, showDetails: true } }); });
     await panel.reload(); await panel.waitForSelector('#model option', { state: 'attached' });
-    await panel.fill('#input', 'ACTIVITE encore'); await panel.press('#input', 'Enter'); await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length >= 1 && !document.querySelector('.msg.live'));
+    await done(5); // la conversation revient avec l'onglet
+    await panel.fill('#input', 'ACTIVITE encore'); await panel.press('#input', 'Enter'); await done(6);
     const det = await panel.$$eval('.msg.assistant:last-of-type .steps details', (e) => e.map((x) => x.textContent));
     console.log('   détail technique: web dépliable', det.some((t) => /Recherche sur le web.*"query": "recette".*Trois résultats/s.test(t)), '| réflexion', det.some((t) => /Réflexion.*chercher la recette/s.test(t)), '| plan', det.some((t) => /Plan \(2 étapes\)/.test(t)), '| arguments de l’outil de Mia', det.some((t) => /list_tabs \{/.test(t)));
     await panel.screenshot({ path: shot('cli-activite-detail.png') });

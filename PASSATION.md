@@ -185,9 +185,9 @@ se lit dans le code (`grep` du nom cité).
 - Profils « Travail » / « CSE » cloisonnant dépôts, skills et mémoire ; refuser de publier un compte rendu CSE
   sur une page non restreinte.
 - Tests e2e : remplacer l'affichage des vérifications par des assertions (`npm test` deviendrait fiable seul).
-- Tests en échec ou instables connus (11/2026, en série comme en parallèle) : `unit/publish.mjs` ('' !== 'confluence'),
-  `unit/githubsync.mjs` (« modifié et supprimé à la main sur GitHub : repris », instable), `e2e/meetings-skill.js`
-  (`page.fill` dépasse 30 s).
+- Tests : suite rapide entièrement verte, deux fois de suite (23/12/2026). Un seul échec inexpliqué reste, vu une fois :
+  `e2e/dashboard.js` (« réunion importante seule », aucun onglet ouvert) ; s'il revient, la ligne `DIAGNOSTIC` de sa sortie dit
+  l'état de l'agenda. Faux agent CLI : ses mots-clés de scénario ne se lisent que dans la question, pas dans l'historique.
 - Tests les plus longs (≈ 2 min, chemin critique de `npm test`) : ceux qui rejouent leur
   audio en temps réel (`dictation`…) ; des enregistrements de test plus courts raccourciraient toute la suite.
 
