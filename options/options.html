@@ -177,6 +177,8 @@
         <span class="hint">Compte rendu d'une réunion enregistrée, seul ou en série. La conversation garde ce modèle ; le sélecteur du chat le change pour elle seule.</span></label>
       <label id="task-model-todo-row">Mise à jour de la to-do <select id="task-model-todo"></select>
         <span class="hint">Réponse à /todo (« Mettre à jour ma to-do »), le temps de cette réponse.</span></label>
+      <label>Pistes pendant une réunion <select id="task-model-live"></select>
+        <span class="hint">« Proposer des recherches », option de l'enregistreur : ce modèle lit la transcription au fil de la réunion, au plus toutes les 3 minutes. Un modèle rapide et peu coûteux suffit ; la recherche, elle, utilise le modèle de la conversation.</span></label>
     </section>
 
     <section class="tabpane" data-tab="services">
@@ -482,7 +484,7 @@
         <span class="hint">Après transcription, pour pouvoir « Retranscrire » (environ 115 Mo par heure, sur cet ordinateur seulement). 0 : effacé dès la transcription.</span></label>
 
       <h3>Questions à Mia pendant une réunion</h3>
-      <p class="hint">Option « Répondre quand on s'adresse à Mia » (expérimentale) cochée au lancement de l'enregistrement : pendant un enregistrement transcrit en direct, une phrase qui commence par l'un des mots d'appel (Personnalisation, par défaut « Mia ») part au chat de Mia comme une question tapée, avec la transcription des 10 dernières minutes. « Mia, rappelle-moi de… » reste une tâche dictée. Il faut garder le panneau de Mia ouvert ; un casque évite que la voix de Mia soit captée par le micro.</p>
+      <p class="hint">Option « Répondre à « Mia, … » », à cocher pour chaque transcription dans l'enregistreur, avant de la lancer ou en cours de route : pendant un enregistrement transcrit en direct, une phrase qui commence par l'un des mots d'appel (Personnalisation, par défaut « Mia ») part au chat de Mia comme une question tapée, avec la transcription des 10 dernières minutes. « Mia, rappelle-moi de… » reste une tâche dictée. Il faut garder le panneau de Mia ouvert ; un casque évite que la voix de Mia soit captée par le micro.</p>
       <label id="meeting-ask-mode-row">Réponse par défaut
         <select id="meeting-ask-mode"><option value="voice">À voix haute (courte), détail dans le chat</option><option value="chat">Dans le chat seulement</option></select>
         <span class="hint">Modifiable pendant la réunion dans l'enregistreur. La voix se règle dans Personnalisation → Voix de Mia.</span></label>

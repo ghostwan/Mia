@@ -1077,23 +1077,32 @@ Piper et Kokoro tournent dans les outils de Mia (environnement Python de la tran
 Le texte est préparé phrase par phrase pendant la lecture. Si la voix neuronale échoue, la voix de
 l'ordinateur prend le relais. Aucun texte ne part chez un tiers.
 
-### Questions à Mia pendant une réunion
+### Mia pendant une réunion
 
-Cochez **Répondre quand on s'adresse à Mia** dans l'enregistreur, au lancement (case expérimentale, grisée en
-transcription différée ; le choix est gardé pour les enregistrements suivants). Le panneau de Mia s'ouvre avec
-l'enregistrement. Le mode de réponse par défaut (voix ou chat) reste dans l'onglet *Transcription*. Pendant un
-enregistrement transcrit en direct, une phrase qui commence par un mot d'appel (*Personnalisation*, par défaut
-« Mia ») part au chat de Mia comme une question tapée, avec la transcription des
-10 dernières minutes : Mia peut chercher dans vos onglets, services et connecteurs. « Mia, rappelle-moi de… »
-reste une tâche dictée (Mia répond seulement « C'est noté »). Le nom dit seul, puis la question, fonctionne
-aussi.
+Deux options de l'enregistreur, **à cocher pour chaque transcription** : avant de la lancer, ou à tout moment pendant. Elles
+sont décochées au départ, et de nouveau à la transcription suivante. Elles demandent la transcription en direct (grisées en
+différé).
+
+**Proposer des recherches** : Mia suit la discussion et suggère au plus deux sujets à creuser (question sans réponse, chiffre
+incertain, document cité…). Un clic lance la recherche dans le chat ; la croix l'écarte, et elle ne revient pas. Rien n'est
+cherché sans votre clic. Le modèle lit pour cela la transcription au fil de l'eau, au plus toutes les 3 minutes et seulement
+s'il s'est dit assez de choses : une heure de réunion peut représenter une vingtaine de requêtes. Choisissez un modèle peu
+coûteux dans *Réglages → Modèle → Pistes pendant une réunion*.
+
+**Répondre à « Mia, … »** : une phrase qui commence par un mot d'appel (*Personnalisation*, par défaut « Mia »), même au
+milieu d'une prise de parole (« Attends, Mia, cherche… »), part au chat comme une question tapée, avec ce qui vient de se
+dire : Mia peut chercher sur le web, dans vos onglets, services et connecteurs. « Mia, rappelle-moi de… » reste une tâche
+dictée (Mia répond seulement « C'est noté »). Le nom dit seul, puis la question, fonctionne aussi.
+
+Dans la conversation d'une réunion (« Tout en conversation »), questions et recherches y arrivent. Depuis la page
+d'enregistrement, elles vont dans une conversation « Questions — … » du panneau, avec les 10 dernières minutes ; le panneau
+s'ouvre au besoin. Le mode de réponse par défaut (voix ou chat) se règle dans l'onglet *Transcription*.
 
 Deux façons de répondre, au choix dans les réglages et modifiable pendant la réunion (bouton de
 l'enregistreur) : **à voix haute**, une ou deux phrases lues par une voix de l'ordinateur (macOS, Windows, ou
 Linux avec speech-dispatcher), le détail restant dans le chat ; ou **dans le chat** seulement. Aucune voix en
 ligne n'est utilisée : sans voix locale dans la langue, la réponse reste dans le chat. La voix est celle de
-*Personnalisation → Voix de Mia* (voix de l'ordinateur, Piper ou Kokoro, voir ci-dessus). Le panneau de Mia doit
-être ouvert (il s'ouvre au lancement de l'enregistrement) ; un casque évite que la voix de Mia soit captée,
+*Personnalisation → Voix de Mia* (voix de l'ordinateur, Piper ou Kokoro, voir ci-dessus). Un casque évite que la voix de Mia soit captée,
 et ce qui est capté pendant qu'elle parle est attribué à « Mia » sans relancer de question.
 
 ### Sélecteur d'onglets avec miniatures

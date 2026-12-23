@@ -1,5 +1,6 @@
 // Mia : enregistrer une réunion, la transcrire sur cet ordinateur (en direct ou après coup),
-// reconnaître les voix, et copier le texte pour le coller ailleurs. Aucun modèle de langage, aucun réseau.
+// reconnaître les voix, et copier le texte pour le coller ailleurs. Aucun modèle de langage, aucun réseau,
+// sauf si l'on demande à Mia de participer (« Mia, … » et recherches proposées, choisis pour chaque transcription).
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { getVoices, identify, learnVoice, renameVoice } from '../lib/voices.js';
 import { transcriptText, fullText as fullTextOf, dateFr } from './text.js';
@@ -13,6 +14,7 @@ import { icon } from '../sidepanel/icons.js';
 import { convFirst, openContext, meetingContext } from '../lib/convcontext.js';
 import { recStamp } from '../lib/sync.js';
 import { parseAsk, recentTranscript, askPrompt, speakable } from '../lib/meetask.js';
+import { findLeads, leadsDue, leadRequest, LEADS_SHOWN } from '../lib/meetleads.js';
 import { speakText } from '../lib/voice.js';
 import { watchTeams, resolveTeamsName, cleanTeamsName } from '../lib/teamsspeaker.js';
 import { applyLexicon, learnVariants, addToLexicon, occurrences } from '../lib/lexicon.js';
@@ -936,22 +938,34 @@ const closeFloating = () => { pip?.close(); pip = null; };
 $('rec-float').hidden = !('documentPictureInPicture' in window);
 $('rec-float').addEventListener('click', openFloating);
 
-// ---------- Questions à Mia pendant la réunion (expérimental) ----------
+// ---------- Mia pendant la réunion : questions à voix haute, recherches proposées ----------
+// Deux interrupteurs propres à chaque transcription (session.ask, session.leads), décochés au départ, modifiables pendant.
 // « Mia, … » dans la transcription en direct : la question part au chat de Mia (panneau) avec les 10 dernières
 // minutes ; en mode voix, la réponse revient ici et son début est lu par une voix locale. Ce qui est capté
 // pendant que Mia parle (et juste après) est attribué à « Mia » et ne déclenche rien.
 const ASK_NAMES = () => (state.mia?.todoTriggers || 'Mia').split(',').map((n) => n.trim()).filter(Boolean);
-const askOn = (session) => !!(state.mia?.experimental?.meetingAsk && session?.transcriber);
+const askOn = (session) => !!(session?.ask && session.transcriber);
 
 function setupAsk(session) {
   session.askMode = state.mia?.meetingAsk?.mode === 'chat' ? 'chat' : 'voice';
   session.ttsUntil = 0;
   session.awaitAsk = null;
-  $('rec-ask').hidden = !askOn(session);
+  Object.assign(session, { ask: $('opt-ask').checked, leads: $('opt-leads').checked, leadsFrom: 0, leadsAt: 0, leadsSeen: [], leadsShown: [], leadsRun: null });
+  $('live-ask').checked = session.ask;
+  $('live-leads').checked = session.leads;
+  $('rec-ask').hidden = !session.transcriber; // en différé, rien n'est transcrit pendant la réunion
   paintAskMode(session);
-  $('rec-ask-status').textContent = askOn(session) ? `Dites « ${ASK_NAMES()[0]}, … » pour poser une question.` : '';
+  askHint(session);
+  paintLeads(session);
+}
+/** Ce que Mia fait en ce moment dans cette réunion, tant qu'aucune question n'a été posée. */
+function askHint(session) {
+  const name = ASK_NAMES()[0] || 'Mia';
+  $('rec-ask-status').title = '';
+  $('rec-ask-status').textContent = session.ask ? `Dites « ${name}, … » pour poser une question.` : session.leads ? 'Mia suit la discussion et proposera des recherches ici.' : '';
 }
 function paintAskMode(session) {
+  $('rec-ask-mode').hidden = !session.ask;
   $('rec-ask-mode').textContent = session.askMode === 'voice' ? 'Réponse à voix haute' : 'Réponse dans le chat';
 }
 $('rec-ask-mode').addEventListener('click', () => {
@@ -961,8 +975,64 @@ $('rec-ask-mode').addEventListener('click', () => {
   paintAskMode(rec);
 });
 
+$('live-ask').addEventListener('change', (e) => {
+  if (!rec) return;
+  rec.ask = e.target.checked;
+  rec.awaitAsk = null;
+  if (rec.ask) needChat(); else rec.voice?.stop();
+  paintAskMode(rec); askHint(rec);
+});
+$('live-leads').addEventListener('change', (e) => {
+  if (!rec) return;
+  rec.leads = e.target.checked;
+  if (rec.leads) { rec.leadsAt = 0; lookForLeads(rec); } else stopLeads(rec);
+  askHint(rec);
+});
+/** Les réponses s'affichent dans le chat : le panneau s'ouvre, dans le geste du clic (inutile dans la conversation de la réunion). */
+function needChat() { if (!DOCK) openSidePanel(windowId); }
+
+function stopLeads(session) {
+  session.leadsRun?.abort();
+  session.leadsRun = null;
+  session.leadsShown = [];
+  paintLeads(session);
+}
+/** Lit ce qui vient de se dire, s'il y en a assez, et propose au plus deux recherches. Une panne n'arrête rien. */
+async function lookForLeads(session) {
+  const { segments } = session.meeting;
+  if (!session.leads || !session.transcriber || session.stopping || session.leadsRun || !leadsDue(segments, { from: session.leadsFrom, at: session.leadsAt })) return;
+  const run = session.leadsRun = new AbortController();
+  const from = session.leadsFrom;
+  const count = segments.length;
+  session.leadsAt = Date.now();
+  try {
+    const found = await findLeads(state.mia, segments.slice(0, count), { from, seen: session.leadsSeen, signal: run.signal });
+    if (session.leadsRun !== run || rec !== session) return;
+    session.leadsFrom = count;
+    session.leadsSeen.push(...found);
+    session.leadsShown = [...found, ...session.leadsShown].slice(0, LEADS_SHOWN);
+    paintLeads(session);
+  } catch (e) {
+    if (session.leadsRun === run && rec === session) $('rec-ask-status').textContent = `Recherches à proposer : ${e.message} Nouvel essai dans quelques minutes.`;
+  } finally { if (session.leadsRun === run) session.leadsRun = null; }
+}
+function paintLeads(session) {
+  const box = $('rec-leads');
+  box.hidden = !session.leadsShown.length;
+  box.replaceChildren(...session.leadsShown.map((lead) => {
+    const drop = () => { session.leadsShown = session.leadsShown.filter((l) => l !== lead); paintLeads(session); };
+    const go = el('button', { type: 'button', className: 'go', title: lead.question }, icon('search'), el('span', { textContent: lead.label }));
+    const no = el('button', { type: 'button', className: 'no', title: 'Écarter' }, icon('x'));
+    no.setAttribute('aria-label', `Écarter : ${lead.label}`);
+    go.addEventListener('click', () => { drop(); needChat(); toChat(session, leadRequest(lead), lead.question); $('rec-ask-status').textContent = `Recherche lancée : ${lead.label}`; });
+    no.addEventListener('click', drop);
+    return el('span', { className: 'lead' }, go, no);
+  }));
+}
+
 function onLiveSegment(meeting, seg) {
   const session = rec;
+  lookForLeads(session);
   if (!askOn(session)) return;
   // La voix de Mia repasse dans le micro : on la reconnaît à l'heure, sans la traiter comme une question.
   if (Date.now() < session.ttsUntil) { if (!seg.speaker) seg.speaker = 'Mia'; return; }
@@ -980,25 +1050,31 @@ function onLiveSegment(meeting, seg) {
   ask(session, meeting, found.question);
 }
 
-async function ask(session, meeting, question) {
+function ask(session, meeting, question) {
   const voice = session.askMode === 'voice';
-  const nowSec = session.samples / RATE;
   const requestId = crypto.randomUUID();
   session.askRequest = requestId;
+  $('rec-ask-status').textContent = `Question envoyée à Mia : « ${question} »`;
+  return toChat(session, askPrompt(question, { voice }), question, voice ? { meetingId: meeting.id, requestId } : null);
+}
+/** Envoie une demande au chat (`shown` : ce qu'affiche la bulle, sans la consigne) : dans la conversation de la réunion si l'enregistreur y est intégré, sinon dans une à part. */
+async function toChat(session, text, shown, voiceReply = null) {
+  const { meeting } = session;
+  // Le chat qui contient ce bloc y joint lui-même ce qui s'est dit depuis la demande précédente (dockAsk).
+  if (DOCK) { parent.postMessage({ type: 'mia:dock-ask', text, shown, voiceReply }, location.origin); return; }
   if (!meeting.askConvId) { meeting.askConvId = crypto.randomUUID(); persist(); } // champ facultatif
   // Première question de la réunion : nouvelle conversation (même après un rechargement de cette page).
   const first = !(await getConversations().catch(() => [])).some((c) => c.id === meeting.askConvId);
   await chrome.storage.session.set({ pending: {
     id: crypto.randomUUID(), mode: 'global', autoSend: true,
     ...(first ? { fresh: true, newConv: { id: meeting.askConvId, title: `Questions — ${label(meeting)}` } } : { convId: meeting.askConvId }),
-    text: askPrompt(question, { voice }),
-    attachments: [{ kind: 'text', name: 'Transcription des 10 dernières minutes', text: recentTranscript(meeting.segments, nowSec, 10) || '(rien de transcrit pour l’instant)' }],
-    ...(voice ? { voiceReply: { meetingId: meeting.id, requestId } } : {}),
+    text, shown,
+    attachments: [{ kind: 'text', name: 'Transcription des 10 dernières minutes', text: recentTranscript(meeting.segments, session.samples / RATE, 10) || '(rien de transcrit pour l’instant)' }],
+    ...(voiceReply ? { voiceReply } : {}),
     ...(windowId !== null ? { windowId } : {}),
   } });
   // Panneau fermé : Mia ouvre une fenêtre compagne pour répondre.
   chrome.runtime.sendMessage({ type: 'mia:ensure-panel', windowId }).catch(() => {});
-  $('rec-ask-status').textContent = `Question envoyée à Mia : « ${question} »`;
 }
 
 /** Lit un texte avec la voix de Mia (voix du système, Piper ou Kokoro : toujours sur l'ordinateur). */
@@ -1344,7 +1420,9 @@ async function stopRecording() {
   session.teams?.stop();
   session.teams = null;
   $('rec-teams-row').hidden = true;
+  stopLeads(session);
   $('rec-ask').hidden = true;
+  $('opt-ask').checked = $('opt-leads').checked = false; // la prochaine transcription se règle à part
   $('rec-stop').disabled = true;
   if (session.transcriber) $('rec-status').textContent = 'Fin de la transcription…';
   flushChunk();
@@ -1396,7 +1474,7 @@ async function stopRecording() {
 
 $('rec-start').addEventListener('click', () => {
   // Questions à Mia : le panneau doit être ouvert pour y répondre ; on l'ouvre dans le geste du clic.
-  if (state.mia?.experimental?.meetingAsk && !state.settings.deferred) openSidePanel(windowId);
+  if ($('opt-ask').checked) needChat();
   startRecording();
 });
 $('rec-stop').addEventListener('click', stopRecording);
@@ -1564,18 +1642,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (shown?.chatId && !shown.crUrl && !document.querySelector('#view-publish .cr-url')) renderPublish(shown);
 });
 for (const [id, key] of CHECKS) $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.checked }));
-// Mia répond pendant l'enregistrement (expérimental) : réglage de Mia (experimental.meetingAsk), choisi ici au
-// lancement. Il lui faut la transcription en direct : sans effet (grisé) en transcription différée.
+// Mia pendant la réunion : choisi pour chaque transcription, donc jamais enregistré. Il lui faut la transcription en
+// direct : grisé en transcription différée.
 const paintAsk = () => {
-  $('opt-ask').checked = !!state.mia?.experimental?.meetingAsk;
-  $('opt-ask').disabled = !!state.settings.deferred;
-  $('opt-ask-row').classList.toggle('off', !!state.settings.deferred);
+  const off = !!state.settings.deferred;
+  for (const id of ['opt-ask', 'opt-leads']) { $(id).disabled = off; if (off) $(id).checked = false; }
+  $('mia-opts').classList.toggle('off', off);
 };
-$('opt-ask').addEventListener('change', async (e) => {
-  // Pris en compte tout de suite : un réaffichage pendant l'enregistrement du réglage ne remet pas l'ancienne valeur.
-  state.mia = { ...state.mia, experimental: { ...state.mia?.experimental, meetingAsk: e.target.checked } };
-  state.mia = await saveMiaSettings({ experimental: { meetingAsk: e.target.checked } });
-});
 $('opt-deferred').addEventListener('change', () => setTimeout(paintAsk));
 for (const [id, key] of FIELDS) $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.type === 'number' ? Math.max(0, Number(e.target.value) || 0) : e.target.value }));
 

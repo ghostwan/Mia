@@ -81,7 +81,8 @@ votre ordinateur** (NVIDIA Parakeet ou Canary, aucun son ne part sur Internet) e
 d'après les voix apprises. Un lexique corrige vos noms et acronymes mal entendus. Le compte rendu se rédige
 ensuite dans le chat, et se publie sur Confluence ou Notion après votre validation. Posez vos questions sur
 vos réunions passées : Mia cherche dans les transcriptions et les comptes rendus, ou ouvrez un chat sur une
-réunion précise (« Discuter de cette réunion », ou `@` dans le chat).
+réunion précise (« Discuter de cette réunion », ou `@` dans le chat). Pendant la réunion, si vous l'activez pour
+cette transcription, dites « Mia, cherche… », ou laissez-la proposer des recherches.
 
 ### Modules pour le travail (facultatifs)
 <img src="docs/settings.png" alt="Réglages : fonctions et services" width="400" align="right">
@@ -125,7 +126,7 @@ Réglages → Expérimental.
 - **Lecture à voix haute** des réponses, avec une voix locale.
 - **Expérimental** (à activer dans les réglages) : traduction de la page en place, contextuelle plutôt que mot à
   mot, routines planifiées, surveillance d'une page, applications
-  locales plus riches que les pages, questions posées à Mia pendant une réunion enregistrée.
+  locales plus riches que les pages.
 
 ### Retrouver Mia sur vos autres ordinateurs
 Synchronisation facultative dans **votre dépôt GitHub privé** : conversations, pages, skills, mémoire,

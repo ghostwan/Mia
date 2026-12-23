@@ -12,6 +12,12 @@ assert.deepEqual(parseAsk('Mia.', names), { kind: 'name', question: '' });
 assert.equal(parseAsk('On a parlé de Mia hier', names), null);
 assert.equal(parseAsk('Maria, tu peux partager ton écran ?', names), null);
 assert.equal(parseAsk('', names), null);
+// En cours de prise de parole : début de phrase ou interpellation, nom exact ; parler de Mia ne la réveille pas.
+assert.deepEqual(parseAsk('On ne sait plus. Mia, cherche la date de la démo.', names), { kind: 'ask', question: 'cherche la date de la démo.' });
+assert.deepEqual(parseAsk('Attends, Mia, cherche le ticket du paiement', names), { kind: 'ask', question: 'cherche le ticket du paiement' });
+assert.deepEqual(parseAsk('Bon. Jean-Michel, rappelle-moi de relancer Paul', names)?.kind, 'todo');
+assert.equal(parseAsk('Avec Paul, Mia et Léa on a revu la maquette', names), null);
+assert.equal(parseAsk('On passe par là. Via le portail client, bien sûr', names), null);
 
 const segs = [{ t: 10, speaker: 'Paul', text: 'Ancien' }, { t: 700, speaker: '', text: 'Récent' }, { t: 750, speaker: 'Léa', text: 'Dernier' }];
 assert.equal(recentTranscript(segs, 800), 'Récent\nLéa : Dernier');

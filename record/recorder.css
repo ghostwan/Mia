@@ -123,8 +123,22 @@ body.embed main { padding-top: 0; }
 .chips .people-voices:disabled { color: var(--muted); border-color: var(--line); }
 .mic-key { vertical-align: -2px; color: var(--accent); }
 
-/* Questions à Mia pendant la réunion (expérimental) */
-.ask-row { align-items: center; gap: 8px; flex-wrap: nowrap; }
+/* Mia pendant la réunion : interrupteurs de cette transcription (avant et pendant), pistes à chercher, état */
+.mia-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 8px 0; }
+.card .mia-opts label.check { margin: 0; white-space: nowrap; }
+.mia-opts.off { opacity: .5; }
+.leads { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.lead { display: inline-flex; align-items: center; max-width: 100%; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 999px; background: var(--soft); }
+.lead button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--accent); font-size: 12.5px; padding: 4px 6px; min-width: 0; }
+.lead .go { padding-left: 11px; font-weight: 600; }
+.lead .go span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lead .no { padding-right: 9px; flex: none; color: var(--muted); }
+.lead svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ask-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.ask-row button { flex: none; }
+.ask-status:empty { display: none; }
+body.dock .mia-opts { gap: 4px 12px; }
+body.dock .mia-opts label.check { font-size: 12.5px; gap: 5px; }
 .ask-status { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cr-offer { flex-basis: 100%; padding: 8px 10px; border-radius: 8px; background: var(--soft, rgba(109, 61, 245, .08)); font-size: 13px; }
 
@@ -201,7 +215,7 @@ body.dock .dock-only { display: inline-block; flex: none; }
 body.dock .dock-note { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.dock #rec-idle > .row:first-child { flex-wrap: nowrap; }
 body.dock #rec-start { flex: none; white-space: nowrap; }
-body.dock:not(.options) #rec-idle > :not(.row:first-child):not(#rec-error) { display: none; }
+body.dock:not(.options) #rec-idle > :not(.row:first-child):not(#rec-error):not(.mia-opts) { display: none; }
 body.dock #rec-live > .row:first-child { flex-wrap: nowrap; }
 body.dock #rec-live > .row:first-child > button { flex: none; white-space: nowrap; }
 body.dock #rec-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

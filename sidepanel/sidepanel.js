@@ -1232,6 +1232,31 @@ function renderDock() {
   box.hidden = false;
 }
 
+// Question dite à voix haute (« Mia, … ») ou recherche proposée puis choisie dans le bloc : posée dans la conversation de la
+// réunion, l'une après l'autre. send y joint ce qui s'est dit. Ce que l'utilisateur préparait dans la saisie lui est rendu.
+let dockTurn = Promise.resolve();
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !dock || e.source !== dock.frame.contentWindow || e.data?.type !== 'mia:dock-ask' || !e.data.text) return;
+  const { text, shown, voiceReply } = e.data;
+  const { conv } = dock;
+  dockTurn = dockTurn.then(() => dockAsk(conv, String(text), String(shown || text), voiceReply)).catch((err) => console.warn('Question en réunion', err));
+});
+async function dockAsk(conv, text, shown, voiceReply) {
+  while (conv.abort) await new Promise((r) => setTimeout(r, 250));
+  if (state.conv !== conv) await setMode('global', { conv });
+  const kept = { mentions: state.mentions, attachments: state.attachments, selection: state.selection };
+  Object.assign(state, { mentions: [], attachments: [], selection: '' });
+  const giveBackDraft = () => {
+    if (state.conv === conv) { state.mentions.push(...kept.mentions.splice(0)); state.attachments.push(...kept.attachments.splice(0)); state.selection ||= kept.selection; renderChips(); }
+    kept.selection = '';
+  };
+  const before = conv.messages.length;
+  try { await send(text, { onQueued: giveBackDraft, meta: { text: shown } }); } finally { giveBackDraft(); }
+  if (!voiceReply) return;
+  const reply = conv.messages.slice(before).reverse().find((m) => m.role === 'assistant' && !m.error);
+  await chrome.storage.session.set({ voiceReply: { ...voiceReply, text: reply?.text || '', at: Date.now() } });
+}
+
 const attaching = new Set();
 /** Réunion de cette conversation qui vient d'être transcrite : elle y entre, et Mia s'en imprègne. */
 async function attachMeeting(conv, meetings) {
@@ -4059,7 +4084,7 @@ async function consumePending(pending) {
     const conv = state.conv;
     const before = conv.messages.length;
     // Compte rendu d'une réunion (« Publier sur … ») : la demande est marquée, pour la carte de validation du brouillon.
-    await send(pending.text, { meta: pending.crMeeting ? { crMeeting: String(pending.crMeeting) } : undefined });
+    await send(pending.text, { meta: pending.crMeeting ? { crMeeting: String(pending.crMeeting) } : pending.shown ? { text: String(pending.shown) } : undefined });
     // Question posée à voix haute en réunion : la réponse repart vers l'enregistreur, qui la lit.
     if (pending.voiceReply) {
       const reply = conv.messages.slice(before).reverse().find((m) => m.role === 'assistant' && !m.error);

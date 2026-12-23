@@ -26,7 +26,10 @@
         <label class="check"><input id="opt-tab" type="checkbox"> Capter aussi le son d'un onglet (réunion Teams ou Meet dans le navigateur)</label>
         <label class="check"><input id="opt-deferred" type="checkbox"> Transcrire à la fin plutôt qu'en direct (rien ne tourne pendant la réunion)</label>
         <label class="check"><input id="opt-voices" type="checkbox"> Reconnaître qui parle d'après sa voix</label>
-        <label class="check" id="opt-ask-row" title="Une phrase qui commence par un mot d'appel (« Mia, … ») part au chat de Mia comme une question, avec les 10 dernières minutes de transcription. Le panneau de Mia s'ouvre au lancement ; un casque évite que sa voix soit captée."><input id="opt-ask" type="checkbox"> Répondre quand on s'adresse à Mia (« Mia, … ») <span class="badge">Expérimental</span></label>
+        <div id="mia-opts" class="mia-opts">
+          <label class="check" title="« Mia, cherche… » : la question part au chat avec ce qui vient de se dire, et Mia cherche pendant que la réunion continue. Un casque évite que sa voix soit captée. Vaut pour cette transcription seulement."><input id="opt-ask" type="checkbox"> Répondre à « Mia, … »</label>
+          <label class="check" title="Un modèle lit la transcription au fil de la réunion (au plus toutes les 3 minutes) et propose des sujets à chercher. Rien n'est cherché sans votre clic. Vaut pour cette transcription seulement."><input id="opt-leads" type="checkbox"> Proposer des recherches</label>
+        </div>
         <div class="row group-row">
           <label for="group">Participants enregistrés</label>
           <select id="group" title="Groupes de participants enregistrés (ex. : cérémonies du sprint)"></select>
@@ -55,10 +58,16 @@
           <label class="small teams-toggle" title="Lit dans l'onglet Teams web qui parle, en plus des voix (expérimental)"><input type="checkbox" id="rec-teams-on"> Qui parle via Teams</label>
           <span id="rec-teams" class="muted small teams-state"></span>
         </div>
-        <div id="rec-ask" class="row ask-row" hidden>
-          <span class="muted small">Questions à Mia :</span>
-          <button id="rec-ask-mode" class="small" title="Change la façon dont Mia répond pendant cette réunion"></button>
-          <span id="rec-ask-status" class="small ask-status"></span>
+        <div id="rec-ask" hidden>
+          <div class="mia-opts">
+            <label class="check" title="« Mia, cherche… » : la question part au chat avec ce qui vient de se dire. Vaut pour cette transcription seulement."><input id="live-ask" type="checkbox"> Répondre à « Mia, … »</label>
+            <label class="check" title="Un modèle lit la transcription au fil de la réunion (au plus toutes les 3 minutes) et propose des sujets à chercher. Rien n'est cherché sans votre clic. Vaut pour cette transcription seulement."><input id="live-leads" type="checkbox"> Proposer des recherches</label>
+          </div>
+          <div id="rec-leads" class="leads" aria-live="polite" hidden></div>
+          <div class="ask-row">
+            <button id="rec-ask-mode" class="small" title="Change la façon dont Mia répond pendant cette réunion"></button>
+            <span id="rec-ask-status" class="small muted ask-status"></span>
+          </div>
         </div>
         <div id="rec-transcript" class="transcript"></div>
         <div class="row">
