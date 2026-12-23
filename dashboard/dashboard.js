@@ -4,9 +4,11 @@ import { getSettings, getConversations } from '../lib/storage.js';
 import { askPanel } from '../lib/panel.js';
 import { dayEvents, readOutlookAttendees, canReadAttendees, cachedDay, dayKey, parseDayKey, weekDays, workWeek, findEvent, isImportant, everyone, ensurePrep, cachedPrep, dashboardEnabled, meetingPageUrl, markSeen } from '../lib/dashboard.js';
 import { renderMarkdown, enableImagePreviews } from '../lib/markdown.js';
+import { cleanSelectionCopy } from '../lib/clipboard.js';
 import { icon } from '../sidepanel/icons.js';
 import { convFirst, openContext, eventContext } from '../lib/convcontext.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
+cleanSelectionCopy('#m-prep');
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c != null && c !== '')); return n; };

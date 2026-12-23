@@ -253,7 +253,8 @@ Le moteur se prépare dès le survol du micro et reste prêt entre deux dictées
 
 **Copier une réponse** : le bouton Copier garde la mise en forme (titres, gras, listes, tableaux, liens, code).
 Elle se colle telle quelle dans Teams, Outlook, Word, Notion ou Confluence. Dans un éditeur de texte, c'est
-le Markdown qui est collé. Deux options, décochées par défaut, se trouvent dans Réglages → Personnalisation :
+le Markdown qui est collé. Un passage sélectionné puis copié (`⌘C` / `Ctrl+C`) garde aussi sa mise en forme, sans
+les couleurs de Mia. Deux options, décochées par défaut, se trouvent dans Réglages → Personnalisation :
 - **Choisir le format au moment de copier** : le bouton propose alors « Mis en forme » ou « Markdown ».
 - **Afficher le temps de réponse** : la durée entre l'envoi de la question et la fin de la réponse s'affiche
   discrètement sous chaque réponse. Le temps passé à valider une écriture n'est pas compté.

@@ -30,8 +30,9 @@ import { sortFix, meetingsOf, addMeetingNote, removeMeetingNote } from '../lib/f
 import { learnFixes, inflected, addToLexicon, removeFromLexicon, applyLexicon } from '../lib/lexicon.js';
 import { renderMarkdown, setTask, setCell, tableAt, tableRow, enableImagePreviews } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
-import { copyText } from '../lib/clipboard.js';
+import { copyText, cleanSelectionCopy } from '../lib/clipboard.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
+cleanSelectionCopy('.msg .body, .msg .bubble');
 import { docxToText } from '../lib/docx.js';
 import { pdfToText } from '../lib/pdf.js';
 import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo } from '../lib/todos.js';

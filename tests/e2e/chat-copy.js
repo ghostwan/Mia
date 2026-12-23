@@ -76,6 +76,29 @@ const server = http.createServer((req, res) => {
   verify('texte brut = markdown:', text === REPLY);
   verify('pas de menu par défaut:', !(await panel.$('.copy-menu')));
 
+  // Copie d'une sélection (⌘C) : mise en forme gardée, aucun style de la page (son fond devenait un surlignage dans Teams).
+  const copySel = (from, to = from) => panel.evaluate(([a, b]) => {
+    const q = (s) => [...document.querySelectorAll(s)].at(-1);
+    const r = document.createRange(); r.setStart(q(a), 0); r.setEnd(q(b), q(b).childNodes.length);
+    getSelection().removeAllRanges(); getSelection().addRange(r);
+    const got = {};
+    const spy = (e) => { got.html = e.clipboardData.getData('text/html').replace('<meta charset="utf-8">', ''); got.text = e.clipboardData.getData('text/plain'); };
+    window.addEventListener('copy', spy, { once: true });
+    document.execCommand('copy');
+    getSelection().removeAllRanges();
+    return got;
+  }, [from, to]);
+  const B = '.msg.assistant .body';
+  const all = await copySel(B);
+  same('sélection entière = bouton Copier', `<meta charset="utf-8"><div>${all.html}</div>`, html);
+  verify('sélection : texte brut:', /Bilan/.test(all.text) && /gras/.test(all.text));
+  same('sélection dans le gras', (await copySel(`${B} strong`)).html, '<strong>gras</strong>');
+  same('sélection dans une puce', (await copySel(`${B} li`)).html, '☐ à faire');
+  verify('sélection de cellules → tableau:', /^<table style="[^"]*"><tbody><tr><td style="[^"]*">1<\/td><td style="[^"]*">2<\/td><\/tr><\/tbody><\/table>$/.test((await copySel(`${B} tbody tr`)).html));
+  verify('sélection dans le code:', /^<pre style="[^"]*"><code>const x = 1;<\/code><\/pre>$/.test((await copySel(`${B} pre code`)).html));
+  const both = (await copySel('.msg.user .bubble', `${B} h2`)).html;
+  same('sélection sur deux messages', both, '<div>Fais le bilan</div><div><h2>Bilan</h2></div>');
+
   // 2. Options cochées : temps sous la réponse, menu de choix du format.
   await set({ ...settings, replyTime: true, replyTokens: true, copyChoice: true });
   await open();
