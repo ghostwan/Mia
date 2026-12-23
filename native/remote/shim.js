@@ -262,6 +262,33 @@
   mark.textContent = 'html.mia-remote .brand .logo { position: relative; overflow: visible; }'
     + ' html.mia-remote .brand .logo::after { content: ""; position: absolute; right: -4px; bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: #12b886; box-shadow: 0 0 0 2px var(--panel, #fff); }';
   document.head.append(mark);
+  // Même repère sur l'icône de l'onglet : l'icône de la page est redessinée avec la pastille, et de nouveau
+  // chaque fois que Mia la change (couleur ou icône de la conversation).
+  const badged = new WeakMap(); // <link> → adresse de l'icône déjà marquée
+  const badge = (link) => {
+    const href = link.href;
+    if (!href || badged.get(link) === href) return;
+    const img = new Image();
+    img.onload = () => {
+      if (link.href !== href) return; // changée entre-temps : le prochain passage s'en charge
+      const size = 64; const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+      const g = canvas.getContext('2d');
+      g.drawImage(img, 0, 0, size, size);
+      g.beginPath(); g.arc(size - 15, size - 15, 15, 0, 2 * Math.PI); g.fillStyle = '#fff'; g.fill();
+      g.beginPath(); g.arc(size - 15, size - 15, 11, 0, 2 * Math.PI); g.fillStyle = '#12b886'; g.fill();
+      const url = canvas.toDataURL('image/png');
+      badged.set(link, url);
+      link.removeAttribute('type'); link.href = url;
+    };
+    img.src = href;
+  };
+  const badgeAll = () => {
+    const links = document.querySelectorAll('link[rel~="icon"]');
+    if (!links.length && document.readyState !== 'loading') { const l = document.createElement('link'); l.rel = 'icon'; l.href = '/icons/icon48.png'; document.head.append(l); return; }
+    links.forEach(badge);
+  };
+  new MutationObserver(badgeAll).observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+  document.addEventListener('DOMContentLoaded', badgeAll);
 
   // ---------- Dans le chat : accès aux onglets du Chromium distant (s'y connecter à Outlook, Teams…) ----------
   document.addEventListener('DOMContentLoaded', () => {

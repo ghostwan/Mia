@@ -61,6 +61,13 @@ function startServer() {
     await phone.waitForSelector('#model option', { state: 'attached' });
     verify('pleine page sur le téléphone', await phone.evaluate(() => document.body.classList.contains('full')));
     same('pastille de session à distance sur le logo', await phone.evaluate(() => { const st = getComputedStyle(document.querySelector('.brand .logo'), '::after'); return [st.backgroundColor, st.width, document.querySelector('.topbar .brand').title.slice(0, 14)]; }), ['rgb(18, 184, 134)', '9px', 'Mia à distance']);
+    // Icône de l'onglet : celle de Mia, avec la même pastille verte en bas à droite.
+    await phone.waitForFunction(() => document.querySelector('link[rel="icon"]').href.startsWith('data:image/png'));
+    const tabIcon = () => phone.evaluate(async () => { const img = new Image(); img.src = document.querySelector('link[rel="icon"]').href; await img.decode(); const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 64, 64); return [[...g.getImageData(49, 49, 1, 1).data].join(), g.getImageData(8, 8, 1, 1).data[3] > 0]; });
+    same('pastille sur l’icône de l’onglet', await tabIcon(), ['18,184,134,255', true]);
+    await phone.evaluate(() => { document.querySelector('link[rel="icon"]').href = '/icons/pages/options.svg'; });
+    await phone.waitForFunction(() => document.querySelector('link[rel="icon"]').href.startsWith('data:image/png'));
+    same('pastille remise quand l’icône change', (await tabIcon())[0], '18,184,134,255');
     same('version de Mia', await phone.evaluate(() => chrome.runtime.getManifest().version), JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version);
 
     // --- Une question : l'agent local (faux Copilot) répond par l'hôte natif du Chrome distant, outil compris.
