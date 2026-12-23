@@ -264,18 +264,51 @@ function startServer() {
     await chat.waitForFunction(() => window.heard);
     await chat.evaluate(() => window.heard.say('Question dictée'));
     same('chat distant : dictée dans la saisie', await chat.inputValue('#input'), 'Question dictée');
-    await chat.click('#btn-dictate');
+    // Envoyer pendant la dictée : un seul appui arrête le micro et envoie.
+    await chat.click('#btn-send');
+    await chat.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Question dictée')) && !document.getElementById('btn-dictate').classList.contains('on'));
+    verify('chat distant : envoi direct pendant la dictée', true);
+    await chat.waitForFunction(() => document.querySelector('.msg.assistant:not(.live) .body') && !document.querySelector('.msg.assistant.live'), null, { timeout: 20000 });
     await chat.fill('#input', 'Reste-t-il du café ?');
+    // Le téléphone passe en arrière-plan juste avant l'envoi (ce que sa page signale d'elle-même en vrai).
+    await chat.evaluate(() => fetch('/__mia/mirror/input', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: JSON.stringify({ me: window.miaMirror.id, visible: false }) }));
     await chat.press('#input', 'Enter');
     await chat.waitForSelector('.msg.user');
+    // Notifications : un appareil abonné est réveillé quand la réponse se termine sans personne devant le chat.
+    // Le message est vide et signé par la clé du serveur ; le texte se lit ensuite derrière la clé.
+    const pushed = [];
+    const pushSite = http.createServer((req, res) => { pushed.push({ auth: req.headers.authorization, length: req.headers['content-length'] }); res.writeHead(201); res.end(); });
+    await new Promise((r) => pushSite.listen(0, '127.0.0.1', r));
+    same('notifications : abonnement accepté', (await chat.request.post(`${base}/__mia/push/subscribe`, { headers: { 'x-mia-remote': '1' }, data: { endpoint: `http://127.0.0.1:${pushSite.address().port}/envoi` } })).status(), 200);
+    same('notifications : service worker servi pour tout le site', (await chat.request.get(`${base}/__mia/sw.js`)).headers()['service-worker-allowed'], '/');
     await chat.close(); // le téléphone s'en va pendant la réponse
     await second.waitForFunction(async () => (await chrome.storage.local.get('conversations')).conversations?.some((c) => c.messages?.[0]?.text === 'Reste-t-il du café ?' && c.messages.length > 1), null, { timeout: 20000 });
+    for (let i = 0; i < 80 && !pushed.length; i++) await new Promise((r) => setTimeout(r, 250)); // la réponse se termine sans personne devant le chat
     chat = await ctx.newPage();
     chat.on('pageerror', (e) => errors.push(e.message));
     await chat.goto(`${base}/sidepanel/sidepanel.html`);
     await chat.waitForSelector('.msg.assistant .body');
     await chat.waitForFunction(() => /^Tour \d+\./.test([...document.querySelectorAll('.msg.assistant:not(.live) .body')].at(-1)?.textContent || ''), null, { timeout: 20000 });
     same('chat distant : question et réponse retrouvées au retour', [await chat.$$eval('.msg.user', (e) => e.at(-1).textContent.trim()), await chat.$$eval('.msg.assistant .body', (e) => /^Tour \d+\./.test(e.at(-1).textContent))], ['Reste-t-il du café ?', true]);
+    {
+      const [, t, k] = /^vapid t=([\w.-]+), k=([\w-]+)$/.exec(pushed[0]?.auth || '') || [];
+      const [h, c, sig] = (t || '').split('.');
+      const raw = Buffer.from(k || '', 'base64url');
+      const pub = raw.length === 65 ? require('crypto').createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url') }, format: 'jwk' }) : null;
+      verify('notifications : envoi signé par la clé du serveur, sans contenu', !!pub && pushed[0].length === '0' && require('crypto').verify('sha256', Buffer.from(`${h}.${c}`), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')), pushed);
+      same('notifications : clé publique annoncée au téléphone', await (await chat.request.get(`${base}/__mia/push/key`)).text(), k);
+      const last = await (await chat.request.get(`${base}/__mia/push/last`)).json();
+      same('notifications : texte lu derrière la clé', [last.title, /^Tour \d+\./.test(last.body)], ['Mia a répondu', true]);
+      same('notifications : texte refusé sans la clé', (await fetch(`${base}/__mia/push/last`)).status, 401);
+      // Chat affiché : pas de notification.
+      const before = pushed.length;
+      await chat.fill('#input', 'Et du thé ?');
+      await chat.press('#input', 'Enter');
+      await chat.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .body').length >= 2 && !document.querySelector('.msg.assistant.live'), null, { timeout: 20000 });
+      await chat.waitForTimeout(1200);
+      same('notifications : rien quand le chat est affiché', pushed.length, before);
+      pushSite.close();
+    }
     same('chat distant : saisie vidée après l’envoi', await chat.inputValue('#input'), '');
     // Un bouton qui ouvre une page de Mia l'ouvre sur le téléphone.
     await Promise.all([chat.waitForURL(/options\/options\.html/), chat.click('#btn-settings')]);

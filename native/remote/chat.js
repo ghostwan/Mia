@@ -165,7 +165,7 @@
     input.value = '';
   }
   // Dictée : la reconnaissance vocale du téléphone écrit dans la saisie (le micro est ici, pas sur le serveur).
-  let speech = null; let speechFailed = false;
+  let speech = null; let speechFailed = false; let sendAfter = 0;
   function dictate(button) {
     const Speech = !speechFailed && (window.SpeechRecognition || window.webkitSpeechRecognition);
     const input = document.getElementById('input');
@@ -187,7 +187,11 @@
       note(e.error === 'not-allowed' ? 'Micro refusé : autorisez-le pour ce site, puis réessayez.' : 'Dictée du navigateur indisponible ici : utilisez la touche micro du clavier.');
       setTimeout(() => note(''), 5000);
     };
-    s.onend = () => { speech = null; button.classList.remove('on'); };
+    s.onend = () => {
+      speech = null; button.classList.remove('on');
+      // Envoi demandé pendant la dictée : il part une fois les derniers mots écrits.
+      if (sendAfter) { const id = sendAfter; sendAfter = 0; send({ t: 'click', id }); }
+    };
     try { s.start(); } catch { speechFailed = true; return false; }
     speech = s; button.classList.add('on');
     return true;
@@ -207,6 +211,9 @@
       if (href.startsWith('/')) return; // page de Mia servie ici
       e.preventDefault();
     }
+    // Envoyer pendant la dictée : un seul appui arrête le micro et envoie ce qui a été dit.
+    const go = el.closest('#btn-send');
+    if (go && speech) { e.preventDefault(); sendAfter = go.miaId; speech.stop(); return; }
     const dict = el.closest('#btn-dictate');
     if (dict && dictate(dict)) { e.preventDefault(); return; }
     // Champs : leur état part par « input » et « change » ; un appui sur un libellé produit de lui-même celui de son champ.
@@ -262,7 +269,7 @@
       const m = JSON.parse(e.data);
       if (m.t === 'ops') apply(m.ops);
       else if (m.t === 'full') full(m);
-      else if (m.t === 'you') { me = m.id; if (q) history.replaceState(null, '', location.pathname); } else if (m.t === 'title') document.title = m.title;
+      else if (m.t === 'you') { me = m.id; seen(); if (q) history.replaceState(null, '', location.pathname); } else if (m.t === 'title') document.title = m.title;
       else if (m.t === 'open') openHere(m.url);
       else if (m.t === 'copy') copy(m.text);
       else if (m.t === 'pick') nodes.get(m.id)?.click();
@@ -277,6 +284,30 @@
   window.addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => post({ size: size() }), 200); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => post({ size: size() }));
   // Retour au premier plan après une longue absence : le flux a pu être coupé sans que le navigateur le voie.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && source.readyState !== EventSource.OPEN) connect(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && source.readyState !== EventSource.OPEN) connect();
+    else if (me) seen();
+  });
+  // Le serveur sait si le chat est affiché : sinon, il prévient par une notification quand Mia a répondu.
+  const seen = (visible = !document.hidden) => fetch('/__mia/mirror/input', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: JSON.stringify({ me, visible }) }).catch(() => {});
+  window.addEventListener('pagehide', () => { if (me) seen(false); });
+
+  // ---------- Notifications : demandées au premier envoi (il faut un geste), puis l'appareil s'abonne ----------
+  async function subscribe(ask) {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+      if (Notification.permission === 'default' && ask) await Notification.requestPermission();
+      if (Notification.permission !== 'granted') return;
+      const reg = await navigator.serviceWorker.register('/__mia/sw.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
+      const key = await (await fetch('/__mia/push/key')).text();
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      await fetch('/__mia/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+    } catch (e) { console.warn('Mia à distance : notifications indisponibles', e); }
+  }
+  subscribe(false);
+  let asked = false;
+  document.addEventListener('click', (e) => { if (!asked && e.target.closest?.('#btn-send')) { asked = true; subscribe(true); } }, true);
+  document.addEventListener('keydown', (e) => { if (!asked && e.key === 'Enter' && e.target.id === 'input') { asked = true; subscribe(true); } }, true);
   window.miaMirror = { get id() { return me; } };
 })();

@@ -148,6 +148,23 @@
     } else if (e.t === 'scroll' && el) el.scrollTop = el.scrollHeight * e.at;
   }
 
+  // Fin d'une réponse, ou carte qui attend une validation : annoncées au serveur, qui prévient le téléphone s'il
+  // n'affiche pas le chat.
+  let wasLive = false; let cards = 0;
+  // Regardé à chaque changement de la page (une réponse courte ne dure qu'un instant).
+  const watchTurn = () => {
+    const live = !!document.querySelector('.msg.assistant.live');
+    const pending = document.querySelectorAll('.msg .confirm');
+    const title = document.getElementById('btn-conv')?.textContent.trim() || '';
+    if (pending.length > cards) emit({ t: 'notify', title: 'Mia attend votre validation', body: pending[pending.length - 1].querySelector('strong')?.textContent.trim().slice(0, 140) || title });
+    else if (wasLive && !live) {
+      const text = [...document.querySelectorAll('.msg.assistant .body')].at(-1)?.textContent.trim().replace(/\s+/g, ' ') || '';
+      emit({ t: 'notify', title: 'Mia a répondu', body: text.slice(0, 140) });
+    }
+    wasLive = live; cards = pending.length;
+  };
+  new MutationObserver(watchTurn).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+
   // Repères de Mia à distance : pastille sur le logo (classe lue par la feuille de style du téléphone) et bouton
   // « Onglets distants », qui s'ouvre sur le téléphone (data-mia-open).
   const dress = () => {

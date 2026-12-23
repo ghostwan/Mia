@@ -14,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
  * @param {string} o.extensionId
  * @param {(...a: any[]) => void} o.log
  */
-export function createMirror({ cdp, handlers, extensionId, log }) {
+export function createMirror({ cdp, handlers, extensionId, log, onNotify }) {
   const PAGE = `chrome-extension://${extensionId}/sidepanel/sidepanel.html`;
   let driver = null; // { targetId, session, ready: Promise }
   const viewers = new Map(); // identifiant → { res, ready, size }
@@ -26,6 +26,8 @@ export function createMirror({ cdp, handlers, extensionId, log }) {
     if (!driver) return;
     if (msg.method === 'Runtime.bindingCalled' && msg.sessionId === driver.session && msg.params.name === '__miaMirror') {
       const payload = msg.params.payload;
+      // Réponse terminée ou validation attendue : notification si aucun appareil n'affiche le chat.
+      if (payload.startsWith('{"t":"notify"')) { if (![...viewers.values()].some((v) => v.visible)) { const n = JSON.parse(payload); onNotify?.(n.title, n.body); } return; }
       // Arbre complet demandé par un téléphone : pour lui seul ; les changements, pour ceux qui ont leur arbre.
       const to = /^\{"t":"full"/.test(payload) ? /,"to":"([\w-]+)"\}$/.exec(payload)?.[1] : null;
       if (to) { const v = viewers.get(to); if (v) { v.ready = true; say(v, payload); } return; }
@@ -82,13 +84,14 @@ export function createMirror({ cdp, handlers, extensionId, log }) {
   /** Flux d'un téléphone : l'arbre complet d'abord, puis les changements. */
   async function watch(req, res, { search, size }) {
     await ensure(search);
+    if (res.destroyed || req.socket.destroyed) return; // parti pendant l'ouverture du chat
     const id = `v${++seq}`;
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
     res.write('retry: 1000\n\n');
-    const v = { res, ready: false };
+    const v = { res, ready: false, visible: true };
     viewers.set(id, v);
     say(v, JSON.stringify({ t: 'you', id }));
-    req.on('close', () => { viewers.delete(id); tell({ t: 'watchers', watchers: viewers.size }).catch(() => {}); });
+    res.on('close', () => { viewers.delete(id); tell({ t: 'watchers', watchers: viewers.size }).catch(() => {}); });
     // Adresse avec paramètres (conversation à ouvrir, contexte) : le pilote s'y rend, puis décrit la page.
     if (search && driver) {
       const { result } = await cdp('Runtime.evaluate', { expression: 'location.search', returnByValue: true }, driver.session);
@@ -101,6 +104,7 @@ export function createMirror({ cdp, handlers, extensionId, log }) {
   /** Gestes d'un téléphone, dans l'ordre. */
   async function input(body) {
     if (!driver) throw new Error('Chat distant fermé');
+    if (typeof body.visible === 'boolean') { const v = viewers.get(String(body.me)); if (v) v.visible = body.visible; }
     if (body.size) await fit(body.size);
     if (body.dialog) await cdp('Page.handleJavaScriptDialog', { accept: !!body.dialog.accept, promptText: String(body.dialog.value ?? '') }, driver.session).catch(() => {});
     if (Array.isArray(body.events) && body.events.length) await tell({ t: 'events', events: body.events });

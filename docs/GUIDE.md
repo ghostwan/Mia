@@ -1338,7 +1338,17 @@ téléphone ouvre le chat, la to-do et les réglages. Copilot CLI, les connecteu
 l'affichage et y renvoie vos gestes. Téléphone verrouillé, navigateur en arrière-plan ou page fermée pendant une réponse : Mia
 continue (outils et connecteurs compris), et vous retrouvez la conversation où elle en est en rouvrant la page, sur le téléphone ou sur
 un autre appareil (tous voient le même chat). Le micro de la saisie dicte par la reconnaissance vocale du téléphone ; une pièce
-jointe est choisie sur le téléphone puis envoyée à la machine. Limites : l'enregistrement d'une réunion (micro en haut du chat)
+jointe est choisie sur le téléphone puis envoyée à la machine. Pendant la dictée, la flèche d'envoi arrête le micro et envoie
+ce qui vient d'être dit, en un seul appui.
+
+**Notification quand Mia a répondu.** Au premier message envoyé, le navigateur demande l'autorisation d'afficher des notifications.
+Ensuite, quand une réponse se termine (ou qu'une carte attend votre validation) alors que le chat n'est affiché sur aucun appareil,
+le téléphone est prévenu ; un appui rouvre le chat. Le message poussé est vide : le texte de la notification est lu sur votre
+serveur, derrière la clé, et rien de la conversation ne passe par le service de notifications du navigateur. Brave : activez
+« Utiliser les services Google pour la messagerie push » (Paramètres → confidentialité). Pour les couper, retirez l'autorisation
+du site dans le navigateur.
+
+Limites : l'enregistrement d'une réunion (micro en haut du chat)
 n'a pas de micro sur la machine ; `…/sidepanel/sidepanel.html?direct=1` rouvre l'ancien chat, qui tourne sur le téléphone.
 
 À faire une fois sur la machine (Node 20 ou plus) :

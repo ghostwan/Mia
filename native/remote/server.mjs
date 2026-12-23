@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createScreens } from './screen.mjs';
 import { createMirror } from './mirror.mjs';
+import { createPush } from './push.mjs';
 import { qrTerminal } from './qr.mjs';
 import { device } from './device.mjs';
 
@@ -198,7 +199,9 @@ cdpHandlers.push((msg) => {
 // Onglets du Chromium distant montrés sur le téléphone (connexion à Outlook, Teams…).
 const screens = createScreens({ cdp, handlers: cdpHandlers, hidden: (id) => id === bridge.targetId || id === mirror.targetId });
 // Chat tenu par le Chromium distant : la conversation continue quand le téléphone dort ou ferme la page.
-const mirror = createMirror({ cdp, handlers: cdpHandlers, extensionId: new URL(BRIDGE_URL).host, log });
+// Notifications du téléphone quand Mia a répondu et que personne n'affiche le chat.
+const push = createPush({ dir: DIR, log });
+const mirror = createMirror({ cdp, handlers: cdpHandlers, extensionId: new URL(BRIDGE_URL).host, log, onNotify: (title, body) => { push.notify(title, body).catch((e) => log('Notification :', e.message)); } });
 
 /** Valeur JSON → expression JavaScript ; { __miaFn: source } redevient une fonction (chrome.scripting.executeScript). */
 function literal(v) {
@@ -463,6 +466,9 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       if (req.headers['x-mia-remote'] !== '1') return send(res, 403, 'Requête refusée');
       if (req.method === 'POST' && url.pathname === '/__mia/ops') return await ops(req, res);
+      if (req.method === 'POST' && url.pathname === '/__mia/push/subscribe') {
+        try { push.subscribe(JSON.parse(await readBody(req, 8192)).endpoint, deviceOf(req)); return send(res, 200, 'ok'); } catch (e) { return send(res, 400, e.message); }
+      }
       if (req.method === 'POST' && url.pathname === '/__mia/mirror/input') {
         let body;
         try { body = JSON.parse(await readBody(req, 48 * 1024 * 1024)); } catch { return send(res, 400, 'Requête illisible'); }
@@ -486,6 +492,9 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/__mia/events') return events(req, res, url);
     // Le chat : affichage de la page tenue par le Chromium distant (?direct=1 : l'ancienne page, qui tourne sur le téléphone).
     if (url.pathname === '/sidepanel/sidepanel.html' && url.searchParams.get('direct') !== '1') return sendText(req, res, TYPES.html, readFileSync(path.join(HERE, 'chat.html'), 'utf8'), { 'content-security-policy': `${PAGE_CSP}; base-uri 'none'`, 'cache-control': 'no-cache' });
+    if (url.pathname === '/__mia/sw.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'sw.js'), 'utf8'), { 'service-worker-allowed': '/' });
+    if (url.pathname === '/__mia/push/key') return send(res, 200, push.publicKey, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    if (url.pathname === '/__mia/push/last') return send(res, 200, JSON.stringify(push.last || {}), { 'content-type': TYPES.json, 'cache-control': 'no-store' });
     if (url.pathname === '/__mia/chat.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'chat.js'), 'utf8'));
     if (url.pathname === '/__mia/chat.css') return sendText(req, res, TYPES.css, readFileSync(path.join(HERE, 'chat.css'), 'utf8'));
     if (url.pathname === '/__mia/mirror/watch') {
