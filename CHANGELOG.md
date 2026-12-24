@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Mia sur le téléphone : après une dictée, la flèche d'envoi envoie toujours ce que vous venez de dire. Elle restait parfois sans effet, et il fallait toucher la saisie puis la touche Entrée.
 - Cases cochées, tableaux remplis et corrections dans les réponses : ce que vous changez sur deux ordinateurs dans une même conversation se réunit, réponse par réponse. Avant, la conversation la plus récente remplaçait l'autre en entier, et les cases cochées ailleurs étaient perdues.
 
 ## 2.3.0 — 24/12/2026

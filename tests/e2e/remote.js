@@ -269,6 +269,14 @@ function startServer() {
     await chat.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Question dictée')) && !document.getElementById('btn-dictate').classList.contains('on'));
     verify('chat distant : envoi direct pendant la dictée', true);
     await chat.waitForFunction(() => document.querySelector('.msg.assistant:not(.live) .body') && !document.querySelector('.msg.assistant.live'), null, { timeout: 20000 });
+    // Le navigateur du téléphone n'annonce pas la fin de l'écoute : la flèche envoie quand même, et le micro s'éteint.
+    await chat.click('#btn-dictate');
+    await chat.waitForFunction(() => document.getElementById('btn-dictate').classList.contains('on'));
+    await chat.evaluate(() => { window.heard.say('Micro muet'); window.heard.stop = () => {}; });
+    await chat.click('#btn-send');
+    await chat.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Micro muet')) && !document.getElementById('btn-dictate').classList.contains('on'));
+    verify('chat distant : envoi même si la fin de la dictée n\'est jamais annoncée', true);
+    await chat.waitForFunction(() => document.querySelector('.msg.assistant:not(.live) .body') && !document.querySelector('.msg.assistant.live'), null, { timeout: 20000 });
     await chat.fill('#input', 'Reste-t-il du café ?');
     // Le téléphone passe en arrière-plan juste avant l'envoi (ce que sa page signale d'elle-même en vrai).
     await chat.evaluate(() => fetch('/__mia/mirror/input', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: JSON.stringify({ me: window.miaMirror.id, visible: false }) }));

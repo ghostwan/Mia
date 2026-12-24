@@ -198,11 +198,19 @@
   }
   // Dictée : la reconnaissance vocale du téléphone écrit dans la saisie (le micro est ici, pas sur le serveur).
   let speech = null; let speechFailed = false; let sendAfter = 0;
+  // Arrêt du micro. Sur téléphone, le navigateur n'annonce pas toujours la fin de l'écoute : sans elle au bout d'une seconde,
+  // on fait comme si (sinon la flèche d'envoi, qui l'attend, restait sans effet).
+  const STOP_WAIT = 1000;
+  function stopSpeech() {
+    const s = speech;
+    try { s.stop(); } catch { /* déjà arrêtée */ }
+    setTimeout(() => { if (speech === s) s.onend(); }, STOP_WAIT);
+  }
   function dictate(button) {
     const Speech = !speechFailed && (window.SpeechRecognition || window.webkitSpeechRecognition);
     const input = document.getElementById('input');
     if (!Speech || !input) return false;
-    if (speech) { speech.stop(); return true; }
+    if (speech) { stopSpeech(); return true; }
     const s = new Speech();
     s.lang = navigator.language || 'fr-FR'; s.continuous = true; s.interimResults = false;
     s.onresult = (e) => {
@@ -220,6 +228,7 @@
       setTimeout(() => note(''), 5000);
     };
     s.onend = () => {
+      if (speech !== s) return; // fin déjà traitée (annonce tardive du navigateur)
       speech = null; button.classList.remove('on');
       // Envoi demandé pendant la dictée : il part une fois les derniers mots écrits.
       if (sendAfter) { const id = sendAfter; sendAfter = 0; send({ t: 'click', id }); }
@@ -245,7 +254,7 @@
     }
     // Envoyer pendant la dictée : un seul appui arrête le micro et envoie ce qui a été dit.
     const go = el.closest('#btn-send');
-    if (go && speech) { e.preventDefault(); sendAfter = go.miaId; speech.stop(); return; }
+    if (go && speech) { e.preventDefault(); sendAfter = go.miaId; stopSpeech(); return; }
     const dict = el.closest('#btn-dictate');
     if (dict && dictate(dict)) { e.preventDefault(); return; }
     // Champs : leur état part par « input » et « change » ; un appui sur un libellé produit de lui-même celui de son champ.
