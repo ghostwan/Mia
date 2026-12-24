@@ -16,8 +16,8 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
-    version: 'next',
-    tagline: 'Un lien, une tâche, une réunion : tout peut devenir une conversation, et la réponse, votre espace de travail.',
+    version: '2.3.0',
+    tagline: 'Tout peut devenir une conversation, la réponse devient votre espace de travail, et Mia vous suit sur le téléphone.',
     items: [
       {
         icon: 'chat', art: 'talk', tint: '#6d3df5', size: 'hero',
@@ -32,9 +32,10 @@ export const HIGHLIGHTS = [
         text: 'Un clic passe un statut à OK ou KO, un autre ouvre une cellule pour y noter ce que vous voulez, comme ça vient. C’est votre brouillon, dans la conversation. Puis « Reporter… » : Mia reformule, traduit et complète la page Confluence ou le ticket, après votre accord. Un nom mal écrit dans une réponse ? Corrigez-le dans le texte : Mia le retient pour vos transcriptions.',
       },
       {
-        icon: 'server', tint: '#12b886', size: 'half',
+        icon: 'server', art: 'phone', tint: '#12b886', size: 'half',
         title: 'Mia sur le téléphone',
-        text: 'Mia tourne sur une machine Linux (un Codespace, un mini-serveur) et son chat s’ouvre dans le navigateur du téléphone, avec Copilot CLI, vos connecteurs et vos skills. La conversation continue téléphone verrouillé, une notification prévient quand la réponse est prête, et le micro dicte. Une commande à lancer, un QR code à scanner : voir le guide, « Mia sur le téléphone ».',
+        text: 'Mia tourne sur une machine Linux (un Codespace, par exemple) et son chat s’ouvre dans le navigateur du téléphone, avec vos connecteurs et vos skills. La réponse continue téléphone verrouillé, une notification prévient quand elle est prête, le micro dicte. Avec l’agenda de la semaine synchronisé, vous y préparez vos réunions. Expérimental : voir le guide.',
+        settings: 'sync/gh-agenda',
       },
       {
         icon: 'chart', art: 'visuals', tint: '#257de0', size: 'half',

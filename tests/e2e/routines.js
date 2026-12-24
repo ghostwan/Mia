@@ -110,7 +110,9 @@ const server = http.createServer((req, res) => {
   await page.click('#routine-form button[type=submit]');
   await page.waitForFunction(() => document.getElementById('routine-form').hidden);
   const [edited] = await routines();
-  same('   modifiée', [edited.name, edited.days], ['PR à relire', [3, 5]]);
+  // La routine a été posée sur le jour courant (échéance, plus haut) : le clic ajoute le vendredi, ou le retire un vendredi.
+  const today = new Date(Date.now() - 60000).getDay();
+  same('   modifiée', [edited.name, edited.days], ['PR à relire', today === 5 ? [] : [today, 5].sort()]);
   verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

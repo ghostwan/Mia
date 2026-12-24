@@ -126,6 +126,10 @@ Réglages → Expérimental.
 ### Et aussi
 - **Réponses en images** : graphiques, schémas, extrait exact d'une page ou d'un document, capture d'un tableau ; et, avec
   une clé Gemini ou OpenAI, images à la demande.
+- **Travailler dans la réponse** : cocher les étapes que Mia vous donne, remplir son tableau de suivi (un clic passe un
+  statut à OK ou KO) puis lui demander de le reporter dans Confluence ou Jira, corriger son texte comme dans un document.
+- **Tout en conversation** (expérimental) : un clic sur un lien, une tâche ou une réunion ouvre une conversation à son
+  sujet, nourrie de son contenu, au lieu de l'élément.
 - **Dicter** au lieu de taper : le micro de la barre de saisie transcrit sur votre ordinateur.
 - **Favoris et suggestions** façon Dia : quelques lettres dans le champ de Mia ouvrent le bon favori ou le bon
   site, sans appel au modèle.
@@ -138,11 +142,12 @@ Réglages → Expérimental.
 Mia ne s'installe pas sur un téléphone, mais elle peut tourner sur une machine Linux (un Codespace GitHub, un
 mini-serveur) et s'afficher dessus : `node native/remote/server.mjs`, un QR code à scanner, une adresse protégée par
 une clé. Le chat continue téléphone verrouillé, une notification prévient quand la réponse est prête, le micro dicte.
-Voir le [guide](docs/GUIDE.md#mia-sur-le-téléphone-mia-à-distance).
+Elle se met à jour d'un bouton, sans terminal. Voir le [guide](docs/GUIDE.md#mia-sur-le-téléphone-mia-à-distance).
 
 ### Retrouver Mia sur vos autres ordinateurs
 Synchronisation facultative dans **votre dépôt GitHub privé** : conversations, pages, skills, mémoire,
-réglages, favoris, transcriptions et comptes rendus (en Markdown, lisibles depuis votre mobile). À
+réglages, favoris, transcriptions et comptes rendus (en Markdown, lisibles depuis votre mobile) ; en option, l'agenda de la semaine
+et les fiches de préparation, pour préparer vos réunions depuis un autre appareil. À
 l'installation, Mia propose de restaurer vos réglages depuis ce dépôt. Les jetons, clés d'API et empreintes
 vocales n'y vont que si vous le cochez.
 

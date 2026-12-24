@@ -47,7 +47,8 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     await opt.fill('#skill-name', 'Point du matin');
     await opt.fill('#skill-prompt', 'Prépare mon point du matin, en trois puces.');
     await opt.click('#skill-add');
-    await opt.waitForSelector('#skills li:has-text("Point du matin")');
+    // « Point du matin » figure déjà dans la description : attendre la fin de l'enregistrement, pas ce texte.
+    await opt.waitForFunction(() => document.getElementById('skill-editing').hidden && !document.getElementById('skill-name').value);
     let list = await stored();
     list = list.filter((x) => x.id === 'standup');
     check('même identifiant, nom et consignes mis à jour, contexte gardé :', list.length === 1 && list[0].id === 'standup' && list[0].name === 'Point du matin' && list[0].prompt.endsWith('trois puces.') && list[0].context === 'history');
