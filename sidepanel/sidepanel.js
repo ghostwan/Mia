@@ -25,6 +25,7 @@ import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from
 import { enableCells, suspendCell, resumeCell, finishCell } from './cells.js';
 import { enableText, changes, readable as lineText, plain, replaceShown, suspendText, resumeText, finishText, textTouched } from './edittext.js';
 import { getDirectory } from '../lib/directory.js';
+import { textKey } from '../lib/lock.js';
 import { readOnlyAsk } from '../lib/routines.js';
 import { sortFix, meetingsOf, addMeetingNote, removeMeetingNote } from '../lib/fixsort.js';
 import { learnFixes, inflected, addToLexicon, removeFromLexicon, applyLexicon } from '../lib/lexicon.js';
@@ -306,6 +307,13 @@ setInterval(() => {
   if (line) paintLiveStatus(line, live);
 }, 1000);
 
+/** Réponse retouchée ici (case, cellule, correction) : datée, avec l'empreinte de son texte d'origine, comme tickConversation l'enregistre. */
+function retouch(msg, before, after) {
+  msg.origin ||= textKey(before);
+  msg.text = after;
+  return (msg.editedAt = Date.now());
+}
+
 // ---------- Cases à cocher des réponses ----------
 // Cocher une case change le texte de la réponse (gardé, synchronisé, copié tel quel). Rien n'est envoyé au clic : les
 // cases changées attendent dans conv.ticks, et Mia les apprend avec le message suivant (ticksNote).
@@ -318,13 +326,13 @@ function enableTasks(body, conv, msg) {
       const before = msg.text;
       const next = index >= 0 && setTask(before, line, box.checked);
       if (!next) { box.checked = !box.checked; return; }
-      msg.text = next.text;
+      const editedAt = retouch(msg, before, next.text);
       // Cochée puis décochée avant l'envoi : plus rien à signaler.
       finishCell(true);
       const ticks = conv.ticks || [];
       const others = ticks.filter((t) => t.index !== index || t.line !== line);
       conv.ticks = others.length < ticks.length ? others : [...ticks, { index, line, label: next.label, done: box.checked }];
-      tickConversation(conv.id, { index, before, after: msg.text, ticks: conv.ticks }).catch((e) => showBanner(`Case non enregistrée : ${e.message || e}`));
+      tickConversation(conv.id, { index, before, after: msg.text, ticks: conv.ticks, editedAt }).catch((e) => showBanner(`Case non enregistrée : ${e.message || e}`));
       if (msg.pinned) renderPins();
     });
   }
@@ -342,7 +350,7 @@ function enableTables(body, conv, msg) {
     const next = index >= 0 && setCell(before, line, col, value);
     if (!next) return null;
     if (next.text === before) return next;
-    msg.text = next.text;
+    const editedAt = retouch(msg, before, next.text);
     const { start } = tableAt(msg.text, line);
     if (!msg.filled?.includes(start)) msg.filled = [...(msg.filled || []), start];
     // Remise comme avant l'envoi : plus rien à signaler.
@@ -350,7 +358,7 @@ function enableTables(body, conv, msg) {
     const first = (conv.ticks || []).find(same);
     const from = first ? first.before : next.before;
     conv.ticks = [...(conv.ticks || []).filter((t) => !same(t)), ...(from === next.value ? [] : [{ index, line, col, before: from }])];
-    tickConversation(conv.id, { index, before, after: msg.text, ticks: conv.ticks, filled: msg.filled }).catch((e) => showBanner(`Cellule non enregistrée : ${e.message || e}`));
+    tickConversation(conv.id, { index, before, after: msg.text, ticks: conv.ticks, filled: msg.filled, editedAt }).catch((e) => showBanner(`Cellule non enregistrée : ${e.message || e}`));
     if (msg.pinned) renderPins();
     paintReports(body, conv, msg);
     return next;
@@ -392,8 +400,8 @@ function enableTexts(body, conv, msg) {
 const rewrite = (msg, start, list) => [...list].reverse().reduce((text, c) => text && replaceShown(text, { ...c, start: start + c.start }), msg.text);
 
 function saveText(conv, msg, was, now) {
-  msg.text = now;
-  tickConversation(conv.id, { index: conv.messages.indexOf(msg), before: was, after: now, ticks: conv.ticks }).catch((e) => showBanner(`Correction non enregistrée : ${e.message || e}`));
+  const editedAt = retouch(msg, was, now);
+  tickConversation(conv.id, { index: conv.messages.indexOf(msg), before: was, after: now, ticks: conv.ticks, editedAt }).catch((e) => showBanner(`Correction non enregistrée : ${e.message || e}`));
   if (msg.pinned) renderPins();
 }
 
@@ -697,7 +705,7 @@ function adoptEdits({ oldValue = [], newValue = [] }) {
       const mine = conv.messages[i];
       const prev = was.messages[i];
       if (m.role === 'assistant' && prev?.role === 'assistant' && prev.text !== m.text && mine?.text === prev.text) {
-        Object.assign(mine, { text: m.text, ...(m.filled ? { filled: m.filled } : {}) });
+        Object.assign(mine, { text: m.text, ...(m.filled ? { filled: m.filled } : {}), ...(m.editedAt ? { editedAt: m.editedAt, origin: m.origin } : {}) });
         conv.ticks = now.ticks;
         rewritten = true;
       }

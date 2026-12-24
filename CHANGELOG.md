@@ -1,5 +1,8 @@
 # Nouveautés de Mia
 
+## Prochaine version
+- Cases cochées, tableaux remplis et corrections dans les réponses : ce que vous changez sur deux ordinateurs dans une même conversation se réunit, réponse par réponse. Avant, la conversation la plus récente remplaçait l'autre en entier, et les cases cochées ailleurs étaient perdues.
+
 ## 2.3.0 — 24/12/2026
 - Synchronisation : nouvelle case « Agenda de la semaine et fiches de préparation » (décochée par défaut). L'ordinateur qui lit votre agenda le dépose dans le dépôt ; sur un autre appareil, par exemple Mia sur le téléphone, le chat lit cet agenda, prépare vos réunions et enregistre la fiche, qui revient sur l'ordinateur.
 - Expérimental, « Mia sur le téléphone » : Mia tourne sur une machine Linux (un Codespace, un mini-serveur) et son chat, sa to-do et ses réglages s'ouvrent dans le navigateur du téléphone, avec Copilot CLI, vos connecteurs et vos skills. Une commande à lancer, un QR code à scanner, une adresse protégée par une clé. Le chat tourne sur la machine : téléphone verrouillé ou page fermée pendant une réponse, Mia continue et vous retrouvez la conversation au retour. Une notification prévient le téléphone quand la réponse est prête ou qu'une validation est attendue. Dans un Codespace, elle redémarre seule au réveil de la machine, et un bouton « Mettre à jour » dans le chat récupère la nouvelle version sans passer par le terminal. « Onglets distants » affiche sur le téléphone une page du navigateur où tourne Mia, pour s'y connecter à Outlook ou à Teams. Elle s'installe comme une application, la taille du texte se règle par appareil, et le micro de la saisie dicte par la reconnaissance vocale du téléphone. Voir le guide, « Mia sur le téléphone ».

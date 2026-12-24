@@ -72,3 +72,36 @@ if (toFiles) {
   delete globalThis.document;
   ok('10. page : synchro confiée au service worker, état et erreur rendus', sent.join() === 'mia:sync-now' && st.settingsReceived === true && err === 'Jeton refusé');
 }
+
+// Réponses retouchées (cases cochées, cellules, corrections) : fusion réponse par réponse, la conversation la plus récente gagne pour le reste.
+{
+  const { mergeEdits } = await import('../../lib/sync.js');
+  const { textKey } = await import('../../lib/lock.js');
+  const A0 = '- [ ] Relire\n- [ ] Tester'; const B0 = '- [ ] Livrer';
+  const conv = (updatedAt, a, b, more = {}) => ({ id: 'k1', updatedAt, messages: [{ role: 'user', text: 'Q1' }, { role: 'assistant', text: A0, api: A0, ...a }, { role: 'user', text: 'Q2' }, { role: 'assistant', text: B0, ...b }], ...more });
+  const tickA = { text: '- [x] Relire\n- [ ] Tester', editedAt: 100, origin: textKey(A0) };
+  const tickB = { text: '- [x] Livrer', editedAt: 200, origin: textKey(B0) };
+  // Ici : case cochée dans la 1re réponse. Dépôt : plus récent, case cochée dans la 2e.
+  const here = conv(100, tickA, {}, { ticks: [{ index: 1, line: 0, label: 'Relire', done: true }] });
+  const there = conv(200, {}, tickB, { ticks: [{ index: 3, line: 0, label: 'Livrer', done: true }] });
+  let s = mergeState({ conversations: [here] }, { conversations: [there] }, 9000);
+  let c = s.local.conversations[0];
+  verify('20. cases cochées sur deux ordinateurs, deux réponses : les deux gardées:', c.messages[1].text === tickA.text, c.messages[3].text === tickB.text,
+    '| à signaler des deux côtés:', c.ticks.map((t) => t.index).sort().join() === '1,3', '| date avancée, envoyée au dépôt:', c.updatedAt === 201, s.remote.conversations[0].messages[1].text === tickA.text,
+    '| contexte complet gardé ici, pas dans le dépôt:', c.messages[1].api === A0, !s.remote.conversations[0].messages[1].api);
+  // L'autre ordinateur reçoit la copie fusionnée : même résultat, plus rien à fusionner.
+  s = mergeState({ conversations: [there] }, { conversations: s.remote.conversations }, 9100);
+  verify('   l\'autre ordinateur reçoit le tout, sans nouvelle date:', s.local.conversations[0].messages[1].text === tickA.text, s.local.conversations[0].messages[3].text === tickB.text, s.local.conversations[0].updatedAt === 201);
+  // Même réponse retouchée des deux côtés : la retouche la plus récente, même dans la conversation la plus ancienne.
+  const late = conv(100, { text: '- [ ] Relire\n- [x] Tester', editedAt: 300, origin: textKey(A0) }, {});
+  c = mergeState({ conversations: [late] }, { conversations: [conv(250, tickA, {})] }, 9000).local.conversations[0];
+  verify('21. même réponse des deux côtés : la retouche la plus récente:', c.messages[1].text === '- [ ] Relire\n- [x] Tester', c.messages[1].editedAt === 300);
+  // Réponse régénérée depuis : ce n'est plus la même, la retouche de l'ancienne ne l'écrase pas.
+  const redone = conv(400, { text: 'Autre réponse', api: 'Autre réponse' }, {});
+  verify('22. réponse régénérée ailleurs : retouche de l\'ancienne ignorée:', mergeEdits(redone, here) === redone);
+  // Conversations d'avant (ni editedAt ni origin) : la plus récente en entier, comme avant.
+  const old = conv(500, { text: tickA.text }, {});
+  c = mergeState({ conversations: [conv(100, {}, {})] }, { conversations: [old] }, 9000).local.conversations[0];
+  verify('23. conversations sans date de retouche : la plus récente gagne en entier:', c.messages[1].text === tickA.text, c.updatedAt === 500);
+  verify('    retouche plus ancienne que celle d\'en face : rien de repris:', mergeEdits(conv(600, { ...tickA, editedAt: 500 }, {}), late) .messages[1].editedAt === 500);
+}

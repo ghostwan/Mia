@@ -56,6 +56,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   const want = REPLY.replace('[ ] Relire', '[x] Relire').replace('[x] Lancer', '[ ] Lancer').replace('[ ] Prévenir', '[x] Prévenir');
   check('texte gardé : bonnes lignes, code intact', await until(async () => (await stored('Que vérifier ?')).messages[1].text === want && (await stored('Que vérifier ?')).ticks.length === 3));
   check('rien envoyé au clic', requests.length === 1);
+  check('réponse retouchée datée, avec l\'empreinte de son texte d\'origine (fusion par réponse)', await until(async () => { const m = (await stored('Que vérifier ?')).messages[1]; return m.editedAt > 0 && /^\d+:/.test(m.origin); }));
   check('ligne barrée, sous-tâche non cochée intacte', await p.$$eval('li.task > .task-text', (l) => l.map((x) => getComputedStyle(x).textDecorationLine).join() === 'line-through,none,none,line-through,none'));
   await p.locator('.msg.assistant').screenshot({ path: shot('chat-tasks-380.png') });
 
@@ -71,6 +72,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   check('   historique du modèle inchangé', requests.at(-1).messages.find((m) => m.role === 'assistant').content === REPLY);
   await send('Et ensuite ?'); await done(3);
   check('signalées une seule fois', !lastUser().includes('Cases que'));
+  check('   date de retouche gardée après les messages suivants', await until(async () => (await stored('Que vérifier ?')).messages[1].editedAt > 0));
 
   // Régénérer : la case de la réponse remplacée n'est plus signalée.
   await boxes(2).nth(4).click();

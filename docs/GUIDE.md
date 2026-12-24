@@ -1582,6 +1582,8 @@ affiche la valeur saisie, pour la vérifier.
 - En cas de modification sur deux ordinateurs, la version la plus récente gagne, élément par élément (conversation,
   tâche, skill, souvenir…), et en bloc pour les réglages. Les suppressions sont propagées. Ce que vous faites pendant
   une synchronisation est gardé. Une conversation continuée dans deux panneaux garde les deux suites.
+  Dans une même conversation, les cases cochées, tableaux remplis et corrections faits sur deux ordinateurs se réunissent,
+  réponse par réponse ; si la même réponse a été retouchée des deux côtés, la retouche la plus récente est gardée.
 - **Première synchronisation** d'un ordinateur avec un service (ou, pour GitHub, avec un nouveau dépôt) :
   les réglages déjà présents sur le service l'emportent sur ceux de l'ordinateur, même modifiés à l'instant ;
   skills et mémoire des deux côtés sont réunis. Les réglages remplacés restent récupérables
