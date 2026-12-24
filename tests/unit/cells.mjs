@@ -1,6 +1,6 @@
 // Tableaux à remplir : lecture et écriture d'une cellule dans le Markdown, statuts, avancement.
 import assert from 'node:assert/strict';
-import { setCell, tableAt, tableRow, renderMarkdown, nextStatus, cellStatus, clipboardHtml } from '../../lib/markdown.js';
+import { setCell, removeRow, insertRow, tableAt, tableRow, renderMarkdown, nextStatus, cellStatus, clipboardHtml } from '../../lib/markdown.js';
 import { taskProgress } from '../../lib/pins.js';
 
 const T = 'Voici | ceci\n\n| Test | Statut | Note |\n|---|:--:|---|\n| Login | ☐ | |\n| A \\| B | [x] | `x` |\n\nFin';
@@ -14,6 +14,13 @@ assert.equal(a.before, '');
 assert.equal(a.text.split('\n').toSpliced(4, 1).join('\n'), T.split('\n').toSpliced(4, 1).join('\n'));
 assert.equal(setCell(T, 4, 1, '☐').text, T);           // inchangée : texte intact
 for (const [l, c] of [[2, 0], [3, 0], [4, 3], [4, -1], [0, 0], [99, 0]]) assert.equal(setCell(T, l, c, 'x'), null);
+// Ligne retirée puis remise : texte d'origine à l'identique ; ni l'en-tête ni le séparateur ne partent.
+for (const n of [4, 5]) { const r = removeRow(T, n); assert.equal(r.start, 2); assert.equal(insertRow(r.text, n, r.raw), T); }
+assert.equal(removeRow(T, 5).label, 'A \\| B | [x] | `x`');
+for (const n of [0, 2, 3, 6, 99]) assert.equal(removeRow(T, n), null);
+const none = removeRow(removeRow(T, 5).text, 4);
+assert.deepEqual(tableAt(none.text, 2), { start: 2, end: 4, head: ['Test', 'Statut', 'Note'] });
+assert.equal(insertRow('plus de tableau', 4, '| a |'), null);
 const back = setCell(T, 4, 2, 'fin \\');               // la bordure n'est pas échappée
 assert.equal(tableRow(back.text, 4).length, 3);
 // Ligne incomplète, sans bordures, et tableau dans une citation.

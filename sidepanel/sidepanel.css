@@ -469,6 +469,7 @@ footer { position: relative; }
 #fix-note { display: flex; align-items: center; gap: 7px; margin: 0 max(12px, calc((100% - var(--chat-w) + 24px) / 2)) 6px; padding: 5px 10px; border-radius: 9px; background: var(--accent-soft); font-size: 12.5px; }
 #fix-note[hidden] { display: none; }
 #fix-note svg.i { width: 15px; height: 15px; flex: none; color: var(--accent); }
+#fix-note button { flex: none; margin-left: auto; padding: 2px 6px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 #fix-note span { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 
 /* Suggestions : croix de suppression (au survol ou sur la suggestion choisie) et ligne de confirmation. */
@@ -576,6 +577,12 @@ footer { position: relative; }
 .cell-status.ok { color: #1a7f4b; }
 .cell-status.ko { color: var(--danger); }
 @media (prefers-color-scheme: dark) { .cell-status.ok { color: #6fd3a0; } }
+.msg.assistant .body { position: relative; }
+.row-del { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--muted); }
+.row-del[hidden] { display: none; }
+.row-del svg.i { width: 13px; height: 13px; }
+.row-del:hover, .row-del:focus-visible { color: var(--danger); border-color: var(--danger); }
+@media (hover: none) { .row-del { width: 24px; height: 24px; } }
 .body td.editing { padding: 0; background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent); }
 .body td.editing textarea { display: block; width: 100%; min-width: 150px; margin: 0; padding: 5px 9px; border: 0; outline: 0; resize: none; overflow: hidden; background: none; color: inherit; font: inherit; line-height: inherit; }
 .table-report { display: inline-flex; align-items: center; gap: 5px; height: 26px; margin: -.2em 0 .7em; padding: 0 10px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; white-space: nowrap; }

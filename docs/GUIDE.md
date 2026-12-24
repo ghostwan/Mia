@@ -229,7 +229,9 @@ liste à cocher » pour en obtenir une. Ces cases sont propres à la réponse : 
 
 **Remplir un tableau** : tout tableau d'une réponse sert de brouillon. Un clic sur un statut (☐) le fait défiler : OK, KO,
 à faire. Un clic sur une autre cellule l'ouvre à la saisie : Entrée (ou un clic ailleurs) garde, Échap annule, Tab passe à
-la cellule suivante. L'en-tête, les lignes et les colonnes ne se modifient pas à la main : demandez-le à Mia. Tout est gardé avec la conversation
+la cellule suivante. Pour **supprimer une ligne**, survolez-la (ou touchez-la) et cliquez sur la
+corbeille à sa gauche ; **Annuler**, au-dessus de la saisie, ou `⌘Z` / `Ctrl+Z` la remet. L'en-tête et les colonnes ne se modifient pas à la main,
+et une ligne s'ajoute en le demandant à Mia. Tout est gardé avec la conversation
 (et synchronisé), repris par **Copier**, et signalé à Mia avec votre message suivant. **Reporter…**, sous un tableau
 modifié, prépare votre demande : complétez-la avec la destination (lien de la page, ticket…) et envoyez. Mia lit le document,
 rattache les lignes, reformule ou traduit vos notes, vous montre les changements et n'écrit qu'après votre accord. Modifier

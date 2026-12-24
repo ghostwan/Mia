@@ -2,6 +2,7 @@
 // clic sur une cellule l'ouvre à la saisie. Le Markdown de la réponse est la seule donnée : `change(ligne, colonne,
 // valeur)` l'écrit et renvoie { value } (nouveau contenu brut de la cellule), ou null si le tableau n'est plus là.
 import { cellHtml, cellText, cellStatus, nextStatus } from '../lib/markdown.js';
+import { icon } from './icons.js';
 
 let active = null; // saisie ouverte : { td, area, line, col, change, done }
 
@@ -23,6 +24,31 @@ export function enableCells(body, { change }) {
     if (!window.getSelection()?.isCollapsed) return;
     openCell(td, change);
   });
+}
+
+/** Corbeille au bord gauche de la ligne survolée, touchée ou en cours de saisie (hors du tableau, qui peut défiler) : `remove(ligne)`. */
+export function enableRowDelete(body, { remove }) {
+  const b = document.createElement('button');
+  Object.assign(b, { type: 'button', className: 'row-del', title: 'Supprimer cette ligne', ariaLabel: 'Supprimer cette ligne', hidden: true });
+  b.append(icon('trash'));
+  let line = -1;
+  const show = (e) => {
+    if (b.contains(e.target)) return;
+    const td = e.target.closest?.('td[data-line]');
+    b.hidden = !td;
+    if (!td) return;
+    line = +td.dataset.line;
+    const box = body.getBoundingClientRect();
+    const row = td.parentNode.getBoundingClientRect();
+    b.style.left = `${td.closest('.table-wrap').getBoundingClientRect().left - box.left}px`;
+    b.style.top = `${row.top - box.top + Math.min(row.height, 34) / 2}px`;
+  };
+  body.addEventListener('pointerover', show);
+  body.addEventListener('focusin', show);
+  // Au doigt, le pointeur « sort » dès qu'on le lève : la corbeille reste jusqu'à la prochaine ligne touchée.
+  body.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') b.hidden = true; });
+  b.addEventListener('click', () => { finishCell(true); b.hidden = true; remove(line); });
+  body.append(b);
 }
 
 function openCell(td, change, { value, start, end } = {}) {

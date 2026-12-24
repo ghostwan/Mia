@@ -22,14 +22,14 @@ import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
 import { favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
 import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
 import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from '../lib/selfimprove.js';
-import { enableCells, suspendCell, resumeCell, finishCell } from './cells.js';
+import { enableCells, enableRowDelete, suspendCell, resumeCell, finishCell } from './cells.js';
 import { enableText, changes, readable as lineText, plain, replaceShown, suspendText, resumeText, finishText, textTouched } from './edittext.js';
 import { getDirectory } from '../lib/directory.js';
 import { textKey } from '../lib/lock.js';
 import { readOnlyAsk } from '../lib/routines.js';
 import { sortFix, meetingsOf, addMeetingNote, removeMeetingNote } from '../lib/fixsort.js';
 import { learnFixes, inflected, addToLexicon, removeFromLexicon, applyLexicon } from '../lib/lexicon.js';
-import { renderMarkdown, setTask, setCell, tableAt, tableRow, enableImagePreviews } from '../lib/markdown.js';
+import { renderMarkdown, setTask, setCell, tableAt, tableRow, removeRow, insertRow, enableImagePreviews } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
 import { copyText, cleanSelectionCopy } from '../lib/clipboard.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
@@ -368,7 +368,60 @@ function enableTables(body, conv, msg) {
     return next;
   };
   enableCells(body, { change });
+  enableRowDelete(body, { remove: (line) => deleteRow(conv, msg, line) });
   paintReports(body, conv, msg);
+}
+
+/** Lignes ajoutées ou retirées à `line` : ce qui repère la suite de la réponse par son numéro de ligne se décale. */
+function shiftLines(conv, msg, line, by) {
+  const index = conv.messages.indexOf(msg);
+  const move = (n) => (n >= line ? n + by : n);
+  conv.ticks = (conv.ticks || []).map((t) => (t.index === index && t.line >= line ? { ...t, line: t.line + by } : t));
+  if (msg.filled) msg.filled = msg.filled.map(move);
+  for (const q of state.quotes) if (q.action === 'report' && q.msg === msg) q.line = move(q.line);
+}
+function saveRows(conv, msg, was) {
+  const editedAt = retouch(msg, was, msg.text);
+  tickConversation(conv.id, { index: conv.messages.indexOf(msg), before: was, after: msg.text, ticks: conv.ticks, filled: msg.filled, editedAt }).catch((e) => showBanner(`Tableau non enregistré : ${e.message || e}`));
+  if (msg.pinned) renderPins();
+  if (state.conv === conv) renderConversation({ stay: true });
+}
+
+/** Supprime une ligne de tableau, sans confirmation : « Annuler » et ⌘Z / Ctrl+Z la remettent. */
+function deleteRow(conv, msg, line) {
+  const index = conv.messages.indexOf(msg);
+  const was = msg.text;
+  const next = index >= 0 && removeRow(was, line);
+  if (!next) return;
+  // Cellules de cette ligne pas encore signalées : elles partent avec elle, et reviennent avec elle.
+  const own = (t) => t.index === index && t.line === line;
+  const cells = (conv.ticks || []).filter(own);
+  conv.ticks = (conv.ticks || []).filter((t) => !own(t));
+  msg.text = next.text;
+  shiftLines(conv, msg, line + 1, -1);
+  if (!msg.filled?.includes(next.start)) msg.filled = [...(msg.filled || []), next.start];
+  const tick = { index, row: 'removed', label: next.label };
+  conv.ticks = [...conv.ticks, tick];
+  const edit = { conv, msg, at: Date.now(), tick, row: { line, raw: next.raw, cells } };
+  edits.push(edit);
+  saveRows(conv, msg, was);
+  fixNote('Ligne supprimée', 'trash', 9000, () => { if (edits.includes(edit)) undoRow(edit); });
+}
+function undoRow(edit) {
+  const { conv, msg, tick, row } = edit;
+  finishCell(true); finishText(false);
+  edits.splice(edits.indexOf(edit), 1);
+  $('fix-note').hidden = true;
+  const was = msg.text;
+  const text = conv.messages.includes(msg) && insertRow(was, row.line, row.raw);
+  if (!text) { showBanner('Annulation impossible : ce tableau a changé depuis.'); return; }
+  msg.text = text;
+  shiftLines(conv, msg, row.line, 1);
+  // Mia n'en savait encore rien : plus rien à signaler. Sinon, elle apprend que la ligne est revenue.
+  const told = !conv.ticks.some((t) => t.row === 'removed' && t.index === tick.index && t.label === tick.label);
+  const at = conv.ticks.findLastIndex((t) => t.row === 'removed' && t.index === tick.index && t.label === tick.label);
+  conv.ticks = [...conv.ticks.filter((_, i) => i !== at), ...(told ? [{ ...tick, row: 'restored' }] : row.cells)];
+  saveRows(conv, msg, was);
 }
 
 // ---------- Texte des réponses, corrigé sur place ----------
@@ -470,15 +523,17 @@ const pairs = (list) => list.map((f) => `« ${f.variant} » → « ${f.term} »`
 
 let fixNoteTimer = 0;
 /** Ligne au-dessus de la saisie, quelques secondes (`ms` 0 : jusqu'à la suivante) : ce que Mia vient de retenir, ou d'oublier. */
-function fixNote(text, mark = 'book', ms = 5000) {
+function fixNote(text, mark = 'book', ms = 5000, undo = null) {
   clearTimeout(fixNoteTimer);
   $('fix-note').replaceChildren(icon(mark, 'i'), el('span', { textContent: text, title: text }));
+  if (undo) { const b = el('button', { type: 'button', textContent: 'Annuler' }); b.addEventListener('click', undo); $('fix-note').append(b); }
   $('fix-note').hidden = false;
   if (ms) fixNoteTimer = setTimeout(() => { $('fix-note').hidden = true; }, ms);
 }
 
 /** Annule la dernière correction de la conversation affichée : le texte, et ce que Mia en avait retenu. */
 async function undoEdit(edit) {
+  if (edit.row) { undoRow(edit); return; }
   const { conv, msg, start, before, after, was, now, tick, memory, stop } = edit;
   edits.splice(edits.indexOf(edit), 1);
   finishText(false);
@@ -567,10 +622,16 @@ function ticksNote(conv) {
   finishCell(true); finishText(true);
   const fixes = (conv.ticks || []).filter((t) => t.fix);
   return [fixes.length && `[Corrections que l'utilisateur a faites lui-même dans tes réponses depuis son dernier message ; ne les commente pas, et reprends cette écriture partout où tu réutilises ce texte, publication comprise. Ce qu'il fallait en retenir l'est déjà : n'appelle ni transcript_fix ni meeting_note pour elles]\n${fixes.map((t) => `- ${t.label}`).join('\n')}`,
-    tasksNote(conv)].filter(Boolean).join('\n\n');
+    rowsNote(conv), tasksNote(conv)].filter(Boolean).join('\n\n');
+}
+function rowsNote(conv) {
+  const rows = (conv.ticks || []).filter((t) => t.row);
+  if (!rows.length) return '';
+  return `[Lignes que l'utilisateur a supprimées des tableaux de tes réponses depuis son dernier message ; pour information : ne les commente pas, et ne les remets pas si tu reprends ces tableaux]\n${
+    rows.map((t) => `- ${t.label}${t.row === 'restored' ? ' (suppression annulée : la ligne est de nouveau dans le tableau)' : ''}`).join('\n')}`;
 }
 function tasksNote(conv) {
-  const all = (conv.ticks || []).filter((t) => !t.fix);
+  const all = (conv.ticks || []).filter((t) => !t.fix && !t.row);
   delete conv.ticks;
   const ticks = all.filter((t) => t.col === undefined);
   const cells = cellsNote(conv, all.filter((t) => t.col !== undefined));

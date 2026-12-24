@@ -109,6 +109,36 @@ const check = (label, ok) => { console.log(label, !!ok); if (!ok) { console.erro
   await p.fill('#input', 'Merci'); await p.press('#input', 'Enter'); await done(4);
   check('signalé une seule fois', !lastUser().includes('Tableau'));
 
+  // Supprimer une ligne : corbeille au survol, annulable, signalée au message suivant.
+  const rows = () => p.locator('.msg.assistant').first().locator('tbody tr').count();
+  const text = async () => (await conv()).messages[1].text;
+  const del = p.locator('.msg.assistant').first().locator('.row-del');
+  check('corbeille cachée hors du tableau', !(await del.isVisible()));
+  await cell(3, 1).hover(); const other = (await del.boundingBox()).y;
+  await cell(2, 1).hover(); const box = await del.boundingBox();
+  check('corbeille au bord de la ligne survolée, dans le panneau', box.x >= 0 && box.y < other && await fits());
+  await p.screenshot({ path: shot('chat-table-row-380.png') });
+  await status(3).click(); // changement pas encore signalé, sous la ligne supprimée : il la suit
+  const marked = await text();
+  await cell(2, 1).hover(); await del.click();
+  check('ligne supprimée, les autres intactes', (await rows()) === 2 && await until(async () => (await text()) === marked.split('\n').toSpliced(5, 1).join('\n')));
+  await p.screenshot({ path: shot('chat-table-row-undo-380.png') });
+  await p.click('#fix-note button');
+  check('« Annuler » la remet à sa place', (await rows()) === 3 && await until(async () => (await text()) === marked) && !(await p.isVisible('#fix-note')));
+  await cell(2, 1).hover(); await del.click();
+  await cell(1, 1).hover(); await del.click();
+  await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z');
+  check('Ctrl+Z, deux fois : tout est revenu', (await rows()) === 3 && await until(async () => (await text()) === marked));
+  await cell(2, 4).click(); await p.keyboard.type(' (à revoir)'); await del.click();
+  check('suppression pendant une saisie', (await rows()) === 2);
+  await p.fill('#input', 'Et là ?'); await p.press('#input', 'Enter'); await done(5);
+  const gone = lastUser();
+  check('message suivant : ligne supprimée, et la bonne ligne pour la cellule changée', /supprimées[\s\S]*- 2 \| Geofencing/.test(gone) && gone.includes('- 3 | ') && gone.includes('(changé : Statut)') && !gone.includes('annulée'));
+  await p.click('#messages', { position: { x: 5, y: 5 } }); await p.keyboard.press('Control+z');
+  check('annulée après l’envoi : ligne revenue', (await rows()) === 3);
+  await p.fill('#input', 'Et maintenant ?'); await p.press('#input', 'Enter'); await done(6);
+  check('   et Mia l’apprend', lastUser().includes('suppression annulée'));
+
   await p.reload(); await p.waitForSelector('#model option', { state: 'attached' });
   await p.click('#btn-history'); await p.click('#history-list .conv:not(.conv-pin)'); await p.waitForSelector('.msg.assistant td');
   check('après rechargement : tout est gardé, « Reporter… » compris', (await cell(1, 4).textContent()) === 'nickel' && (await p.locator('.table-report').count()) === 1);
