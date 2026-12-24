@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Rappels dans votre agenda (module Liste de tâches) : « rappelle-moi demain à 14 h d'appeler le dentiste », « dans 20 minutes, relance Paul ». Mia crée un court événement dans votre agenda, qui vous prévient à l'heure, sur le téléphone aussi : par votre connecteur Google Agenda ou Outlook après votre accord dans le chat, sinon en ouvrant le formulaire déjà rempli, qu'il ne reste qu'à enregistrer. Sans heure, « rappelle-moi de… » reste une tâche de la to-do.
 - Tableaux des réponses : supprimez une ligne d'un clic sur la corbeille qui apparaît à sa gauche au survol (ou au toucher). « Annuler » ou ⌘Z (Ctrl+Z) la remet, et Mia en tient compte à votre message suivant.
 - Les liens que vous envoyez dans un message sont cliquables dans la conversation : un clic ouvre la page dans un onglet.
 - Mia sur le téléphone : après une dictée, la flèche d'envoi envoie toujours ce que vous venez de dire. Elle restait parfois sans effet, et il fallait toucher la saisie puis la touche Entrée.

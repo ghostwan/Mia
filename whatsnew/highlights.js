@@ -16,6 +16,18 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
+    version: 'next',
+    tagline: 'Mia pose vos rappels dans votre agenda.',
+    items: [
+      {
+        icon: 'calendar', tint: '#0f9d76', size: 'hero',
+        title: 'Rappels à heure dite, dans votre agenda',
+        text: '« Rappelle-moi demain à 14 h d’appeler le dentiste » : Mia crée un court événement dans Google Agenda ou Outlook, qui vous prévient à l’heure, sur le téléphone aussi. Avec le module Liste de tâches ; sans heure, le rappel reste une tâche.',
+        settings: 'services',
+      },
+    ],
+  },
+  {
     version: '2.3.0',
     tagline: 'Tout peut devenir une conversation, la réponse devient votre espace de travail, et Mia vous suit sur le téléphone.',
     items: [

@@ -664,6 +664,13 @@ Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quat
   modèle. Dans un chat « Cette page », la page courante est enregistrée comme provenance.
   `/tache` seul demande à Mia de relever les actions de la page ou des fichiers joints.
 - **En langage naturel** — « ajoute à ma to-do… », « rappelle-moi de… ».
+- **Rappel à heure dite** — « rappelle-moi demain à 14 h d'appeler le dentiste », « dans 20 minutes, relance Paul » :
+  avec une heure, le rappel n'est pas une tâche mais un court événement (15 minutes) dans votre agenda, qui vous
+  prévient à l'heure, sur le téléphone aussi. Avec un connecteur d'agenda (Google Agenda, Outlook, en mode CLI), Mia
+  crée l'événement elle-même, après votre accord sur la carte qui le montre. Sinon elle ouvre le formulaire de Google
+  Agenda ou d'Outlook déjà rempli (objet, jour, heure) : vérifiez, puis enregistrez. Elle prend l'agenda déjà connu de
+  vos réglages (source d'agenda, Microsoft 365, connecteurs) et, à défaut, vous demande lequel. Mia ne garde rien : le
+  rappel vit dans l'agenda.
 - **Mots d'appel en réunion** — quand une transcription passe par Mia (fichier joint, collecte `/todo`)
   et que vous y dites « Mia, rappelle-moi de… » ou « Mia, ajoute une tâche… », la tâche est
   ajoutée avec la phrase prononcée. Les mots d'appel et votre nom dans les transcriptions se règlent
