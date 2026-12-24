@@ -325,6 +325,12 @@ function startServer() {
     await chat.waitForFunction(() => { const l = document.getElementById('messages'); return l.scrollTop > 100 && l.scrollHeight - l.scrollTop - l.clientHeight < 80; }, null, { timeout: 8000 });
     verify('chat distant : sans place gardée, ouvert sur le dernier message', true);
     await chat.setViewportSize({ width: 412, height: 915 });
+    // Mise à jour depuis le téléphone : état lisible derrière la clé, application refusée à une autre page web
+    // (le déroulé complet, sur un vrai dépôt, est dans unit/remote-update.mjs).
+    const upd = await (await chat.request.get(`${base}/__mia/update`)).json();
+    verify('mise à jour : état de la branche annoncé', typeof upd.available === 'boolean' && typeof upd.behind === 'number', upd);
+    same('mise à jour : refusée sans l’en-tête de Mia', (await chat.request.post(`${base}/__mia/update`)).status(), 403);
+    same('mise à jour : état refusé sans la clé', (await fetch(`${base}/__mia/update`)).status, 401);
     // Un bouton qui ouvre une page de Mia l'ouvre sur le téléphone.
     await Promise.all([chat.waitForURL(/options\/options\.html/), chat.click('#btn-settings')]);
     verify('chat distant : réglages ouverts sur le téléphone', /options\/options\.html/.test(chat.url()));

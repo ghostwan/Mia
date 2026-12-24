@@ -1374,6 +1374,10 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   Journal : `~/.mia-remote/serveur.log` ; arrêt : `kill $(cat ~/.mia-remote/serveur.pid)`. Sur un Codespace créé avant ce
   fichier, ajoutez plutôt `sh /workspaces/Mia/native/remote/autostart.sh` à la fin de `~/.bashrc` (un « Rebuild » appliquerait
   le fichier mais efface l'installation et les connexions).
+- **Mettre à jour depuis le téléphone** : quand une nouvelle version de Mia est disponible sur la branche suivie par la machine,
+  le chat l'annonce en bas de l'écran avec un bouton « Mettre à jour ». Un appui récupère la version et relance le serveur (une
+  vingtaine de secondes, la page revient seule ; une réponse en cours est interrompue). Rien n'est fait si des fichiers ont été
+  modifiés sur la machine ou si sa branche a divergé : le message le dit, et la mise à jour se fait alors dans le terminal.
 - **Ouvrir** : dans un Codespace, scannez le QR code affiché au démarrage, ou ouvrez l'adresse « Depuis le téléphone » (port 8377,
   à laisser en visibilité « Private » : GitHub demande alors votre compte). Ailleurs, exposez le port par un réseau privé
   (Tailscale…) et donnez son adresse avec `--url https://…` pour avoir le QR code. L'adresse se termine par `?k=…` : cette clé passe

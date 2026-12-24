@@ -23,8 +23,9 @@
   // ---------- État : bandeau du bas ----------
   const status = document.createElement('div');
   status.id = 'mia-status'; status.hidden = true;
-  function note(text, link) {
+  function note(text, link, action) {
     status.replaceChildren(document.createTextNode(text || ''));
+    if (action) { const b = document.createElement('button'); b.textContent = action.label; b.addEventListener('click', action.run); status.append(b); }
     if (link) { const a = document.createElement('a'); a.href = link.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = link.label; a.addEventListener('click', () => note('')); status.append(a); }
     status.hidden = !text;
     if (!status.isConnected) document.documentElement.append(status);
@@ -322,6 +323,31 @@
   // Le serveur sait si le chat est affiché : sinon, il prévient par une notification quand Mia a répondu.
   const seen = (visible = !document.hidden) => fetch('/__mia/mirror/input', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: JSON.stringify({ me, visible }) }).catch(() => {});
   window.addEventListener('pagehide', () => { if (me) seen(false); });
+
+  // ---------- Mise à jour de Mia depuis cet appareil ----------
+  async function update() {
+    note('Mise à jour de Mia…');
+    try {
+      const r = await fetch('/__mia/update', { method: 'POST', headers: { 'x-mia-remote': '1' } });
+      const body = await r.json();
+      if (!r.ok) { note(body.message || 'Mise à jour impossible.'); setTimeout(() => note(''), 8000); return; }
+    } catch { /* le serveur redémarre déjà */ }
+    note('Mia redémarre, une vingtaine de secondes…');
+    // La page revient d'elle-même quand le serveur répond de nouveau.
+    for (let i = 0; i < 90; i++) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      try { if ((await fetch('/__mia/update', { cache: 'no-store' })).ok) { location.reload(); return; } } catch { /* pas encore */ }
+    }
+    note('Mia ne répond pas : relancez le serveur sur la machine.');
+  }
+  async function checkUpdate() {
+    try {
+      const s = await (await fetch('/__mia/update', { cache: 'no-store' })).json();
+      if (s.available && status.hidden) note(`Nouvelle version de Mia${s.title ? ` : ${s.title}` : ''}`, null, { label: 'Mettre à jour', run: update });
+    } catch { /* serveur injoignable */ }
+  }
+  setTimeout(checkUpdate, 4000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 
   // ---------- Notifications : demandées au premier envoi (il faut un geste), puis l'appareil s'abonne ----------
   async function subscribe(ask) {

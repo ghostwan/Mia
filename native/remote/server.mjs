@@ -24,6 +24,8 @@ import { gzipSync } from 'node:zlib';
 import { createScreens } from './screen.mjs';
 import { createMirror } from './mirror.mjs';
 import { createPush } from './push.mjs';
+import { createUpdater } from './update.mjs';
+import { spawn as spawnProcess } from 'node:child_process';
 import { qrTerminal } from './qr.mjs';
 import { device } from './device.mjs';
 
@@ -199,6 +201,20 @@ cdpHandlers.push((msg) => {
 // Onglets du Chromium distant montrés sur le téléphone (connexion à Outlook, Teams…).
 const screens = createScreens({ cdp, handlers: cdpHandlers, hidden: (id) => id === bridge.targetId || id === mirror.targetId });
 // Chat tenu par le Chromium distant : la conversation continue quand le téléphone dort ou ferme la page.
+// Mise à jour depuis le téléphone : le dépôt avance, puis ce serveur laisse la place à un nouveau, lancé avec les
+// mêmes options (même port, même dossier, même journal).
+const updater = createUpdater({ dir: EXT, log });
+function restartServer() {
+  log('Redémarrage du serveur…');
+  chrome.removeAllListeners('exit'); chrome.kill();
+  server.close();
+  server.closeAllConnections?.();
+  const out = process.stdout.isTTY ? 'ignore' : 'inherit'; // lancé détaché : le nouveau écrit dans le même journal
+  setTimeout(() => {
+    spawnProcess(process.execPath, [...process.execArgv, ...process.argv.slice(1).filter((a) => a !== '--qr'), ...(process.argv.includes('--no-qr') ? [] : ['--no-qr'])], { detached: true, stdio: ['ignore', out, out], env: process.env }).unref();
+    process.exit(0);
+  }, 800);
+}
 // Notifications du téléphone quand Mia a répondu et que personne n'affiche le chat.
 const push = createPush({ dir: DIR, log });
 const mirror = createMirror({ cdp, handlers: cdpHandlers, extensionId: new URL(BRIDGE_URL).host, log, onNotify: (title, body) => { push.notify(title, body).catch((e) => log('Notification :', e.message)); } });
@@ -466,6 +482,12 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       if (req.headers['x-mia-remote'] !== '1') return send(res, 403, 'Requête refusée');
       if (req.method === 'POST' && url.pathname === '/__mia/ops') return await ops(req, res);
+      if (req.method === 'POST' && url.pathname === '/__mia/update') {
+        const r = await updater.apply();
+        send(res, r.ok ? 200 : 409, JSON.stringify(r), { 'content-type': TYPES.json });
+        if (r.ok) restartServer();
+        return undefined;
+      }
       if (req.method === 'POST' && url.pathname === '/__mia/push/subscribe') {
         try { push.subscribe(JSON.parse(await readBody(req, 8192)).endpoint, deviceOf(req)); return send(res, 200, 'ok'); } catch (e) { return send(res, 400, e.message); }
       }
@@ -492,6 +514,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/__mia/events') return events(req, res, url);
     // Le chat : affichage de la page tenue par le Chromium distant (?direct=1 : l'ancienne page, qui tourne sur le téléphone).
     if (url.pathname === '/sidepanel/sidepanel.html' && url.searchParams.get('direct') !== '1') return sendText(req, res, TYPES.html, readFileSync(path.join(HERE, 'chat.html'), 'utf8'), { 'content-security-policy': `${PAGE_CSP}; base-uri 'none'`, 'cache-control': 'no-cache' });
+    if (url.pathname === '/__mia/update') return send(res, 200, JSON.stringify(await updater.status(url.searchParams.get('now') === '1')), { 'content-type': TYPES.json, 'cache-control': 'no-store' });
     if (url.pathname === '/__mia/sw.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'sw.js'), 'utf8'), { 'service-worker-allowed': '/' });
     if (url.pathname === '/__mia/push/key') return send(res, 200, push.publicKey, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
     if (url.pathname === '/__mia/push/last') return send(res, 200, JSON.stringify(push.last || {}), { 'content-type': TYPES.json, 'cache-control': 'no-store' });
@@ -530,6 +553,8 @@ const bin = startChrome();
 await cdp('Target.setDiscoverTargets', { discover: true });
 await ensureBridge();
 server.listen(PORT, '127.0.0.1', () => {
+  // Numéro du processus, pour l'arrêter ou savoir s'il tourne (autostart.sh) ; il change à chaque mise à jour.
+  try { writeFileSync(path.join(DIR, 'serveur.pid'), String(process.pid)); } catch { /* dossier en lecture seule */ }
   // Adresse vue du téléphone : donnée (--url), sinon celle de la redirection de port du Codespace.
   const port = server.address().port;
   const cs = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
