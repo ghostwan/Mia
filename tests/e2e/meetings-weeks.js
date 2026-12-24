@@ -1,8 +1,15 @@
-// Mes réunions, semaines suivantes : illisible (onglet Outlook), en échec puis relue, vide, réaffichée à l'ouverture, gardée en entier.
+// Mes réunions, semaines suivantes : lue dans Outlook par la fenêtre de Mia (illisible puis relue), en échec, vide, réaffichée à
+// l'ouverture, gardée en entier.
 const { chromium } = require('playwright');
-const http = require('http');
-const { EXT, ID, tmp, shot, verify, same } = require('../lib');
+const http = require('http'); const https = require('https');
+const { EXT, ID, tmp, shot, certs, verify, same } = require('../lib');
 const asks = []; let answer = () => '{"events":[]}';
+// Faux Outlook : vue Semaine, une réunion par semaine, bouton « semaine suivante » (absent au début).
+let button = false;
+const outlook = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(`<!doctype html><title>Calendrier</title><h1></h1><main></main><button>Nouveau</button>${button ? '<button aria-label="Accéder à la semaine suivante" onclick="week++; setTimeout(draw, 300)">&gt;</button>' : ''}<script>
+let week = 0; function draw() { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + week * 7 + 2);
+  const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+  document.querySelector('h1').textContent = day; document.querySelector('main').innerHTML = '<div role="button" aria-label="Atelier ' + week + ', 10:00 à 11:00, ' + day + ', Par Camille Martin, Occupé">Atelier ' + week + '</div>'; } draw();</script>`); });
 const server = http.createServer((req, res) => {
   let b = ''; req.on('data', (c) => b += c);
   req.on('end', () => {
@@ -13,8 +20,9 @@ const server = http.createServer((req, res) => {
 });
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise((r) => outlook.listen(0, '127.0.0.1', r));
   const ctx = await chromium.launchPersistentContext(tmp('meetings-weeks'), { channel: 'chromium', headless: true, viewport: { width: 470, height: 860 },
-    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--no-proxy-server'] });
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--no-proxy-server', `--host-resolver-rules=MAP outlook.office.com 127.0.0.1:${outlook.address().port}`, '--ignore-certificate-errors'] });
   ctx.setDefaultTimeout(15000);
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const DAY = 86400000; const now = Date.now();
@@ -36,12 +44,13 @@ const server = http.createServer((req, res) => {
   const next = async () => { await p.click('#later'); await ready(); };
   await p.goto(url); await ready();
 
-  // Onglet Outlook : la semaine suivante ne se lit pas, la page le dit et le bouton reste, autant de fois qu'on veut.
-  for (let i = 0; i < 3; i++) await next();
-  const said = await p.textContent('#later-note');
-  verify('Outlook : dit pourquoi', /Impossible de lire la semaine du .*onglet Outlook ne donne que la semaine en cours/.test(said));
-  verify('Outlook : bouton gardé, semaine en cours affichée', await p.isVisible('#later') && (await titles()).includes('Point du jour'));
-  same('Outlook : aucun appel au modèle', asks.length, 0);
+  // Outlook : lu dans la fenêtre de Mia, refermée ensuite. Semaine suivante hors d'atteinte : la page dit pourquoi, le bouton reste.
+  const mine = await sw.evaluate(async () => (await chrome.windows.getAll()).map((w) => w.id).join());
+  const alone = async () => mine === await sw.evaluate(async () => (await chrome.windows.getAll()).map((w) => w.id).join());
+  await next();
+  verify('Outlook illisible : dit pourquoi', /illisible pour la semaine du .*« semaine suivante » introuvable/.test(await p.textContent('#later-note')));
+  verify('Outlook illisible : bouton gardé, semaine en cours affichée', await p.isVisible('#later') && (await titles()).includes('Point du jour'));
+  same('Outlook illisible : aucun appel au modèle', asks.length, 0); verify('Outlook illisible : fenêtre refermée', await alone());
   for (const w of [380, 470]) {
     await p.setViewportSize({ width: w, height: 860 });
     verify(`${w} px : pas de débordement`, !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
@@ -55,6 +64,14 @@ const server = http.createServer((req, res) => {
   const none = await read({ dates: [at(0, 3), at(1, 3)], opts: { read: false } });
   same('unread : seulement la semaine inconnue', none.unread, [at(1, 3)]);
 
+  button = true;
+  answer = () => JSON.stringify({ events: [{ id: 'a1', subject: 'Atelier 1', start: new Date(at(1, 2)).toISOString(), end: new Date(at(1, 2) + 3600000).toISOString(), organizer: 'Camille Martin' }] });
+  const seen = ctx.waitForEvent('page'); await p.click('#later'); const win = await seen;
+  const shown = await p.evaluate(async () => { const all = await chrome.tabs.query({}); return { apart: all.find((t) => /outlook/.test(t.url || t.pendingUrl || ''))?.windowId !== all.find((t) => /meetings\.html/.test(t.url)).windowId }; });
+  verify('Outlook : fenêtre à part', shown.apart);
+  await ready();
+  verify('Outlook : semaine suivante lue et affichée', (await titles()).includes('Atelier 1') && asks.length === 1 && asks[0].includes('Atelier 1') && !asks[0].includes('Atelier 0'), '| fenêtre refermée', win.isClosed() && await alone());
+
   // Semaines déjà lues : réaffichées à l'ouverture, sans relecture.
   await p.evaluate(async (weeks) => {
     const { dashboardAgendaDays } = await chrome.storage.local.get('dashboardAgendaDays');
@@ -62,8 +79,8 @@ const server = http.createServer((req, res) => {
     await chrome.storage.local.set({ dashboardAgendaDays });
   }, [[at(1, 1), 'Semaine une'], [at(2, 6), 'Semaine deux']]);
   await p.reload(); await ready();
-  same('ouverture : semaines déjà lues affichées', (await titles()).slice(-2), ['Semaine une', 'Semaine deux']);
-  verify('ouverture : rien de plus à charger, sans modèle', await p.isHidden('#later') && asks.length === 0);
+  same('ouverture : semaines déjà lues affichées', (await titles()).slice(-3), ['Semaine une', 'Atelier 1', 'Semaine deux']);
+  verify('ouverture : rien de plus à charger, sans modèle', await p.isHidden('#later') && asks.length === 1);
 
   // Garde : la deuxième semaine suivante entière, quel que soit le jour ; pas au-delà.
   const kept = await p.evaluate(async ([a, b, m]) => {
@@ -93,5 +110,5 @@ const server = http.createServer((req, res) => {
   await next();
   verify('semaine vide : dite, plus de bouton', /Aucune réunion dans la semaine du/.test(await p.textContent('#later-note')) && await p.isHidden('#later'));
   same('erreurs de page', errors, []);
-  await ctx.close(); server.close();
+  await ctx.close(); server.close(); outlook.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

@@ -1,7 +1,8 @@
 # Nouveautés de Mia
 
 ## Prochaine version
-- Mes réunions : « Semaine suivante » montre la lecture en cours et dit si la semaine est vide ou impossible à lire (l'onglet Outlook ne donne que la semaine en cours) ; le bouton reste alors là pour réessayer. Les semaines déjà lues par un connecteur se réaffichent à l'ouverture, et la dernière est complète.
+- To-do, agenda et fiches de réunion : quand Work IQ ou Microsoft 365 n'est pas disponible, Mia lit Teams et Outlook dans sa propre fenêtre, ouverte sans prendre la main puis refermée. Vos onglets ne changent plus de page pendant que vous travaillez. Pour une lecture automatique de l'agenda, la fenêtre reste réduite.
+- Mes réunions : « Semaine suivante » marche aussi avec l'agenda lu dans Outlook. Le bouton montre la lecture en cours et dit si la semaine est vide ou impossible à lire ; il reste alors là pour réessayer. Les semaines déjà lues se réaffichent à l'ouverture (sauf avec Microsoft 365).
 - Tableaux des réponses : supprimez une ligne d'un clic sur la corbeille qui apparaît à sa gauche au survol (ou au toucher). « Annuler » ou ⌘Z (Ctrl+Z) la remet, et Mia en tient compte à votre message suivant.
 - Les liens que vous envoyez dans un message sont cliquables dans la conversation : un clic ouvre la page dans un onglet.
 - Mia sur le téléphone : après une dictée, la flèche d'envoi envoie toujours ce que vous venez de dire. Elle restait parfois sans effet, et il fallait toucher la saisie puis la touche Entrée.

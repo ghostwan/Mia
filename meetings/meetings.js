@@ -94,8 +94,8 @@ function sayRead(got, lost, week) {
   if (got.error) return note(`Agenda illisible${lost ? ` pour ${weekName(lost)}` : ''} : ${got.error}`, null, at);
   if (got.missing && !got.events.length) return note('Aucune source d’agenda disponible.', settingsLink('Réglages du tableau de bord'));
   if (lost) {
-    const why = got.source === 'onglet Outlook' ? 'l’onglet Outlook ne donne que la semaine en cours' : 'aucune source d’agenda disponible ne la donne';
-    return note(`Impossible de lire ${weekName(lost)}\u00a0: ${why}. Microsoft 365, Work IQ et Google Agenda lisent aussi les suivantes.`, settingsLink('Choisir la source'), at);
+    const why = got.source === 'onglet Outlook' ? 'Outlook ne s’est pas ouvert, il demande peut-être une connexion' : 'aucune source d’agenda disponible ne la donne';
+    return note(`Impossible de lire ${weekName(lost)}\u00a0: ${why}.`, settingsLink('Choisir la source'), at);
   }
   const days = week ? weekDays(week).map(midnight) : [];
   note(week && !got.events.some((e) => days.includes(midnight(e.start))) ? `Aucune réunion ${weekName(week).replace('la', 'dans la')}.` : '', null, at);
@@ -128,7 +128,7 @@ async function readAgenda({ refresh = false, more = false } = {}) {
   tick(); const timer = setInterval(tick, 1000);
   try {
     const kept = refresh ? [] : shown.filter((i) => !asked.has(i));
-    const got = await weeksAgenda(shown.filter((i) => !kept.includes(i)).map(week), { refresh: refresh || (more && failed === target ? [week(target)] : false) });
+    const got = await weeksAgenda(shown.filter((i) => !kept.includes(i)).map(week), { refresh: refresh || (more && failed === target ? [week(target)] : false), open: more ? week(target) : null });
     if (kept.length) got.events.push(...(await weeksAgenda(kept.map(week), { read: false })).events);
     if (mine !== reading) return;
     if (got.events.length || !got.error) events = [...past, ...got.events];

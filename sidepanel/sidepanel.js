@@ -2273,8 +2273,8 @@ async function send(raw, { onQueued, meta } = {}) {
 }
 
 /**
- * /todo : annonce d'abord les sources consultées (étapes visibles), puis ouvre en arrière-plan les onglets Teams et
- * Outlook s'il n'y en a pas (réglage todoTabs, vrai par défaut). Si l'un reste sur la page de connexion Microsoft,
+ * /todo : annonce d'abord les sources consultées (étapes visibles), puis ouvre Teams et Outlook dans la fenêtre de
+ * Mia (réglage todoTabs, vrai par défaut). Si l'un reste sur la page de connexion Microsoft,
  * Mia le dit dans le chat et attend que l'utilisateur s'y connecte (voir waitForLogin).
  */
 async function openWorkTabs(msg, paint, { conv, signal } = {}) {
@@ -2288,13 +2288,9 @@ async function openWorkTabs(msg, paint, { conv, signal } = {}) {
   // un à la demande (lib/context.js). Dans tous les cas, ceux que Mia ouvre sont refermés en fin de tâche.
   const st = state.settings || {};
   if (serviceOn(st, 'm365') || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
-  const missing = [];
   const login = [];
-  for (const kind of ['teams', 'outlook']) {
-    if (!(await chrome.tabs.query({})).some((t) => WORK_TABS[kind].match.test(t.url || ''))) missing.push(kind);
-  }
-  await Promise.all(missing.map(async (kind) => {
-    const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} en arrière-plan`, { state: 'run' });
+  await Promise.all(['teams', 'outlook'].map(async (kind) => {
+    const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} dans une fenêtre à part`, { state: 'run' });
     paint();
     const r = await ensureWorkTab(kind).catch(() => null);
     finishStep(step, { ok: !!r?.tab, result: r?.tab ? '' : r?.login ? 'connexion à faire' : 'pas chargé' });
@@ -2346,8 +2342,7 @@ function waitForLogin(conv, msg, login, signal) {
     // Affiche le prochain onglet encore sur la page de connexion.
     show.addEventListener('click', async () => {
       const next = login.find((l) => !connected.has(l.tabId)) || login[0];
-      const tab = await chrome.tabs.update(next.tabId, { active: true }).catch(() => null);
-      if (tab) chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+      await showTab(next.tabId);
     });
     skip.addEventListener('click', () => finish(false));
     ok.addEventListener('click', () => finish(true));

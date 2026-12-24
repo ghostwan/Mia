@@ -18,7 +18,7 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const ext = await ctx.newPage(); await ext.goto(`chrome-extension://${ID}/options/options.html`);
   const call = (args) => ext.evaluate(async (args) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); const kit = await getToolkit(await getSettings(), {}); return kit.run('tab_teams_activity', args); }, args);
-  await sw.evaluate(() => chrome.storage.local.set({ settings: { services: { m365: { enabled: true } } } })); // l'outil va avec le service
+  await sw.evaluate(() => chrome.storage.local.set({ settings: { todoTabs: false, services: { m365: { enabled: true } } } })); // l'outil va avec le service
   same('0. sans onglet Teams : message clair', await call({}), /onglet Teams/); same('   outil bien proposé', /^Outil inconnu/.test(await call({})), false);
   const teams = await ctx.newPage(); await teams.goto(base + '/v2/'); await ext.bringToFront();
   const run = (unreadOnly) => ext.evaluate(async ([url, unreadOnly]) => { const { readTeamsActivity } = await import('/lib/context.js'); const tab = (await chrome.tabs.query({})).find((t) => t.url === url); return readTeamsActivity({ tabId: tab.id, unreadOnly }); }, [base + '/v2/', unreadOnly]);

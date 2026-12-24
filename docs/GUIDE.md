@@ -649,12 +649,13 @@ Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quat
   la première collecte peut prendre quelques minutes (14 derniers jours), les suivantes ne lisent que les nouvelles.
   Les tâches pointent vers la réunion dans l'enregistreur. `/todo` ne cherche pas de comptes rendus. Votre nom
   (Réglages → Transcription) sert à vous reconnaître. Si Work IQ ou Microsoft 365 expire, `/todo` passe aussitôt par
-  les onglets Teams et Outlook, sans réessayer. Elle lit aussi les
+  Teams et Outlook sur le web, sans réessayer. Elle lit aussi les
   derniers commentaires des tickets Jira que vous suivez (`jira_search` avec `comments`).
-  Sans Work IQ ni Microsoft 365, ou quand ils ne répondent pas, et sans onglet Teams ou Outlook ouvert, Mia en ouvre
-  un en arrière-plan (case « Ouvrir Teams et Outlook en arrière-plan si besoin » sous Liste de tâches, cochée par
-  défaut) et **le referme en fin de tâche** ; ceux que vous aviez ouverts restent en place. Si l'onglet demande de vous
-  connecter, Mia bascule dessus, le dit dans le chat et attend : connectez-vous dans l'onglet, puis répondez « C'est bon » ou un message quelconque ; elle
+  Sans Work IQ ni Microsoft 365, ou quand ils ne répondent pas, Mia lit Teams et Outlook dans **sa propre fenêtre** (case
+  « Lire Teams et Outlook dans une fenêtre à part si besoin » sous Liste de tâches, cochée par défaut), ouverte sans prendre
+  le focus et **refermée en fin de tâche**. Vos onglets ne bougent pas. Laissez-la visible si vous pouvez : Chrome ralentit une
+  fenêtre cachée. Case décochée, Mia lit les onglets que vous avez ouverts, et change leur page. Si Teams ou Outlook demande de vous
+  connecter, Mia affiche la fenêtre, le dit dans le chat et attend : connectez-vous, puis répondez « C'est bon » ou un message quelconque ; elle
   reprend aussi d'elle-même dès que la connexion est faite. « Ignorer » continue sans cette source.
   Avant de chercher, Mia **annonce ses sources** (étapes « Source : … ») : seules celles réglées dans ce profil Chrome
   sont consultées. Les connecteurs de la CLI Copilot valent pour tout l'ordinateur : sur un profil perso, coupez
@@ -929,13 +930,12 @@ d'envoyer ». Mia repère les PDF et documents Word (.docx) affichés dans la co
 l'onglet Teams, les télécharge avec votre session SharePoint / OneDrive (si les cookies ne suffisent pas, elle ouvre
 le site en arrière-plan pour rejouer la connexion, puis referme l'onglet) et en lit le texte. Les messages qui portent
 les fichiers doivent être à l'écran (ou l'onglet « Fichiers » de la conversation) ; un PDF scanné reste illisible. `/todo` passe par ces outils quand Microsoft 365 et
-Work IQ ne répondent pas. Les onglets Teams et Outlook que Mia ouvre elle-même sont rangés dans un groupe d'onglets
-violet, replié et nommé d'après la tâche (« Mia · To-do », « Mia · Agenda » pour le tableau de bord, « Mia · Recherche »
-en cours de chat) ; ils sont refermés à la fin de la réponse, et le groupe disparaît avec eux (un onglet resté sur la
-page de connexion Microsoft reste ouvert pour que vous vous connectiez). La fiche de préparation d'une réunion fait de même, et peut donc laisser l'onglet Teams
-ou Outlook sur les résultats de sa recherche. Avec la case « Ouvrir Teams en arrière-plan si besoin » (réglages
-du tableau de bord, cochée par défaut), Mia ouvre Teams en arrière-plan avant de préparer une fiche s'il n'est pas
-déjà ouvert, et le laisse ouvert. La fiche cherche aussi, par les connecteurs, les comptes rendus Confluence et
+Work IQ ne répondent pas. Mia ouvre Teams et Outlook dans sa propre fenêtre, sans prendre le focus ni toucher à vos onglets, dans un
+groupe violet nommé d'après la tâche (« Mia · To-do », « Mia · Agenda » pour le tableau de bord, « Mia · Fiche », « Mia · Recherche » en cours de
+chat). Elle la referme à la fin de la réponse (sauf si Microsoft demande une connexion : la fenêtre reste pour que vous vous
+connectiez). Une recherche dans l'onglet Outlook ou Teams que vous avez sous les yeux, demandée dans le chat, s'y fait toujours sur
+place. La fiche de préparation d'une réunion fait de même quand Work IQ et Microsoft 365 manquent ou échouent (case « Ouvrir Teams et Outlook dans une
+fenêtre à part si besoin » des réglages du tableau de bord, cochée par défaut). La fiche cherche aussi, par les connecteurs, les comptes rendus Confluence et
 les tickets Jira liés.
 
 ## Tempo (saisie de temps)
@@ -1249,7 +1249,7 @@ qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrase
   **Rejoindre**, en haut de la conversation, ouvre la réunion en ligne dans un nouvel onglet, jusqu'à une heure après la fin prévue.
   Pour enregistrer aussi les autres, rejoignez-la dans le navigateur et cochez « Capter aussi le son d'un onglet » (Options du bloc).
 - **Mes réunions** : l'icône à la place du tableau de bord ouvre le fil de vos réunions, passées en haut, « Maintenant », puis à
-  venir (cette semaine, et deux de plus par « Semaine suivante », en bas du fil ; lues par Work IQ ou Google, elles se réaffichent ensuite d'emblée, « Actualiser » les relit ; avec l'onglet Outlook, seule la semaine en cours se lit, et Mia le dit). Les réunions passées sont en retrait (carte sans fond, titre grisé), celles à venir
+  venir (cette semaine, et deux de plus par « Semaine suivante », en bas du fil ; une fois lues, elles se réaffichent d'emblée et « Actualiser » les relit, sauf avec Microsoft 365, où il faut recliquer ; si une semaine ne peut pas être lue, Mia dit pourquoi). Les réunions passées sont en retrait (carte sans fond, titre grisé), celles à venir
   en carte pleine avec l'heure en violet, celle en cours est teintée. Un micro signale une transcription, une bulle une conversation commencée ;
   un clic l'ouvre. La recherche porte sur les titres et les personnes, dans tout l'historique. Les réunions à venir demandent le
   **Tableau de bord des réunions**, qui lit votre agenda ; sans lui, le fil montre ce que vous avez enregistré.
@@ -1495,7 +1495,7 @@ dimanche, ou lundi → vendredi avec le réglage *Semaine affichée et lue* sur 
 activé, cette lecture se fait en tâche de fond au chargement de Mia, puis toutes les 30 minutes. L'agenda lu reste
 affiché jusqu'à la lecture suivante réussie : actualisation automatique toutes les 30 minutes, ou bouton
 « Actualiser » (qui relit la semaine et trouve les nouvelles réunions) ; si elle échoue, l'agenda déjà lu reste
-affiché. L'onglet Outlook est passé en vue Semaine avant d'être lu (semaine en cours seulement : Outlook ne s'ouvre pas sur une autre semaine par son adresse) ; le modèle en extrait les réunions à partir du texte et des libellés des événements : heures, jour, lieu, organisateur ; la grille ne donne pas les participants, l'organisateur compte comme autre participant). Avec la case « Ouvrir Outlook en arrière-plan si besoin » (décochée par défaut), Mia ouvre elle-même le calendrier s'il n'y a pas d'onglet sur le calendrier (un onglet Outlook sur les mails ne compte pas), puis le referme ; s'il demande une connexion, Mia bascule dessus et il reste ouvert. Sur la fiche d'une réunion lue ainsi, si la liste des participants est vide ou réduite à l'organisateur, Mia les lit d'elle-même à l'ouverture de la fiche (le bouton « Lire dans Outlook » sert à réessayer ; Outlook s'ouvre s'il n'y a pas d'onglet, même case décochée ; une réunion à la fois), et la fiche de préparation attend cette lecture. Mia ouvre l'événement en grand dans l'onglet du calendrier, en lit les participants et les reporte dans la fiche et le module de transcription. Pendant la préparation, la fiche montre en direct ce que fait Mia (recherches Confluence et dépôts, outils, connecteurs de la CLI), avec une roue et la durée jusqu'à la fiche terminée, rédigée au fil de l'eau. Une réunion est « importante »
+affiché. Un onglet Outlook que vous avez déjà en vue Semaine est lu tel quel, sans y toucher. Sinon, Mia ouvre le calendrier dans sa propre fenêtre, sans prendre le focus (réduite pour une lecture automatique), et la referme aussitôt lue : si vous avez un onglet sur le calendrier dans une autre vue, ou si la case « Ouvrir Outlook dans une fenêtre à part si besoin » est cochée (décochée par défaut). « Semaine suivante » de Mes réunions l'ouvre aussi, même case décochée, quand votre agenda vient d'Outlook. Le modèle extrait les réunions à partir du texte et des libellés des événements : heures, jour, lieu, organisateur ; la grille ne donne pas les participants, l'organisateur compte comme autre participant. Si Outlook demande une connexion, Mia affiche la fenêtre et la laisse ouverte. Sur la fiche d'une réunion lue ainsi, si la liste des participants est vide ou réduite à l'organisateur, Mia les lit d'elle-même à l'ouverture de la fiche (le bouton « Lire dans Outlook » sert à réessayer ; dans la fenêtre de Mia, même case décochée ; une réunion à la fois), et la fiche de préparation attend cette lecture. Mia y ouvre l'événement en grand, en lit les participants et les reporte dans la fiche et le module de transcription. Pendant la préparation, la fiche montre en direct ce que fait Mia (recherches Confluence et dépôts, outils, connecteurs de la CLI), avec une roue et la durée jusqu'à la fiche terminée, rédigée au fil de l'eau. Une réunion est « importante »
 si elle a au moins un autre participant (réglable) et que son objet ne contient aucun des mots ignorés
 (déjeuner, focus, perso…). Lue dans l'onglet Outlook, dont la grille ne donne pas les participants, elle n'est
 pas écartée faute de participants tant que « Lire dans Outlook » ne les a pas lus.

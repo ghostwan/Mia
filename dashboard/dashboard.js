@@ -103,7 +103,7 @@ async function showDay({ refresh = false } = {}) {
       m365: 'Microsoft 365 n’est pas connecté (Réglages → Services).',
       workiq: 'le connecteur Work IQ n’est pas connecté dans la CLI Copilot (Réglages → Modèle → Copilot CLI → serveurs MCP).',
       google: 'le connecteur Google n’est pas connecté dans la CLI Copilot (Réglages → Modèle → Copilot CLI → serveurs MCP).',
-      outlook: 'aucun onglet Outlook n’est ouvert sur le calendrier.',
+      outlook: 'aucun onglet Outlook n’est ouvert sur le calendrier. Ouvrez-en un, ou cochez « Ouvrir Outlook dans une fenêtre à part si besoin » (Réglages → Fonctions & services → Tableau de bord).',
     }[agenda.pick];
     note(why ? `Agenda indisponible : ${why}` : "Aucune source d'agenda : connectez Microsoft 365 (Réglages → Services), ou passez en mode Copilot CLI avec le connecteur Work IQ ou Google, ou ouvrez Outlook sur le calendrier dans un onglet.");
     return;
