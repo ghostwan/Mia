@@ -100,19 +100,49 @@
     document.title = m.title || 'Mia';
     for (const [name, value] of Object.entries(m.html || {})) if (name !== 'style') document.documentElement.setAttribute(name, value);
     // Feuilles de style du chat : les mêmes fichiers, servis ici.
-    for (const old of document.head.querySelectorAll('[data-mia-style]')) old.remove();
-    for (const s of m.head || []) {
-      const n = s.href ? Object.assign(document.createElement('link'), { rel: 'stylesheet', href: here(s.href) }) : Object.assign(document.createElement('style'), { textContent: here(s.css) });
-      n.dataset.miaStyle = '1';
-      document.head.append(n);
+    // Déjà en place (retour sur la page, reconnexion) : gardées, pour ne pas redessiner la page sans style.
+    const sheets = JSON.stringify(m.head || []);
+    const loading = [];
+    if (sheets !== styled) {
+      styled = sheets;
+      for (const old of document.head.querySelectorAll('[data-mia-style]')) old.remove();
+      for (const s of m.head || []) {
+        const n = s.href ? Object.assign(document.createElement('link'), { rel: 'stylesheet', href: here(s.href) }) : Object.assign(document.createElement('style'), { textContent: here(s.css) });
+        n.dataset.miaStyle = '1';
+        if (s.href) loading.push(new Promise((ok) => { n.onload = n.onerror = ok; }));
+        document.head.append(n);
+      }
     }
+    restoring = true;
     const body = build(m.body);
     document.body.replaceWith(body);
     settle(body);
-    const list = document.getElementById('messages');
-    if (list) list.scrollTop = list.scrollHeight;
     note('');
+    // Place dans la conversation : celle où l'on était sur cet appareil, sinon le dernier message. Posée une fois
+    // les feuilles de style chargées (avant, la page n'a pas encore sa hauteur).
+    Promise.race([Promise.all(loading), new Promise((ok) => setTimeout(ok, 2000))]).then(() => requestAnimationFrame(() => {
+      const list = document.getElementById('messages');
+      if (list) {
+        const saved = place();
+        list.scrollTop = saved && saved.k === talk() && saved.bottom > 80 ? saved.top : list.scrollHeight;
+      }
+      restoring = false;
+    }));
   }
+  let styled = ''; let restoring = false;
+  // Repère de la conversation affichée (son premier message) et place gardée sur cet appareil.
+  const talk = () => (document.querySelector('#messages .msg')?.textContent || '').trim().slice(0, 80);
+  const place = () => { try { return JSON.parse(localStorage.getItem('mia-remote-place') || 'null'); } catch { return null; } };
+  let placing = 0;
+  document.addEventListener('scroll', (e) => {
+    if (e.target?.id !== 'messages' || restoring || placing) return;
+    placing = setTimeout(() => {
+      placing = 0;
+      const el = document.getElementById('messages');
+      if (!el || restoring) return;
+      try { localStorage.setItem('mia-remote-place', JSON.stringify({ k: talk(), top: el.scrollTop, bottom: el.scrollHeight - el.scrollTop - el.clientHeight })); } catch { /* stockage refusé */ }
+    }, 250);
+  }, true);
   let resync = false;
   function apply(ops) {
     // Listes défilantes collées en bas (réponse en cours d'écriture) : elles le restent.

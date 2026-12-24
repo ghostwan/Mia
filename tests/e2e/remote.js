@@ -310,6 +310,21 @@ function startServer() {
       pushSite.close();
     }
     same('chat distant : saisie vidée après l’envoi', await chat.inputValue('#input'), '');
+    // Place dans la conversation gardée sur l'appareil : retrouvée quand la page est rechargée (retour sur le téléphone).
+    await chat.setViewportSize({ width: 412, height: 420 });
+    await chat.waitForFunction(() => { const l = document.getElementById('messages'); return l.scrollHeight - l.clientHeight > 300; });
+    await chat.$eval('#messages', (l) => { l.scrollTop = 120; });
+    await chat.waitForFunction(() => JSON.parse(localStorage.getItem('mia-remote-place') || '{}').top === 120);
+    await chat.reload();
+    await chat.waitForSelector('.msg.assistant .body');
+    await chat.waitForFunction(() => Math.abs(document.getElementById('messages').scrollTop - 120) < 3, null, { timeout: 8000 });
+    verify('chat distant : place retrouvée après rechargement', true);
+    await chat.evaluate(() => localStorage.removeItem('mia-remote-place'));
+    await chat.reload();
+    await chat.waitForSelector('.msg.assistant .body');
+    await chat.waitForFunction(() => { const l = document.getElementById('messages'); return l.scrollTop > 100 && l.scrollHeight - l.scrollTop - l.clientHeight < 80; }, null, { timeout: 8000 });
+    verify('chat distant : sans place gardée, ouvert sur le dernier message', true);
+    await chat.setViewportSize({ width: 412, height: 915 });
     // Un bouton qui ouvre une page de Mia l'ouvre sur le téléphone.
     await Promise.all([chat.waitForURL(/options\/options\.html/), chat.click('#btn-settings')]);
     verify('chat distant : réglages ouverts sur le téléphone', /options\/options\.html/.test(chat.url()));

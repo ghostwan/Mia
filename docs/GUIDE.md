@@ -1337,7 +1337,8 @@ téléphone ouvre le chat, la to-do et les réglages. Copilot CLI, les connecteu
 **Le chat ne dépend pas du téléphone.** La page du chat tourne dans le Chromium de la machine ; le téléphone n'en montre que
 l'affichage et y renvoie vos gestes. Téléphone verrouillé, navigateur en arrière-plan ou page fermée pendant une réponse : Mia
 continue (outils et connecteurs compris), et vous retrouvez la conversation où elle en est en rouvrant la page, sur le téléphone ou sur
-un autre appareil (tous voient le même chat). Le micro de la saisie dicte par la reconnaissance vocale du téléphone ; une pièce
+un autre appareil (tous voient le même chat). Chaque appareil retient où vous en étiez dans la conversation et vous y
+ramène quand la page se recharge ; sinon elle s'ouvre sur le dernier message. Le micro de la saisie dicte par la reconnaissance vocale du téléphone ; une pièce
 jointe est choisie sur le téléphone puis envoyée à la machine. Pendant la dictée, la flèche d'envoi arrête le micro et envoie
 ce qui vient d'être dit, en un seul appui.
 
