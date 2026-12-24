@@ -37,7 +37,7 @@ cleanSelectionCopy('.msg .body, .msg .bubble');
 import { docxToText } from '../lib/docx.js';
 import { pdfToText } from '../lib/pdf.js';
 import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo } from '../lib/todos.js';
-import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, joinUrlOf, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
+import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, splitLinks, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, joinUrlOf, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
 import { openBeside } from '../lib/splitview.js';
 import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussTime, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion } from '../lib/teamschat.js';
 import { quickToday } from '../lib/dashboard.js';
@@ -240,7 +240,11 @@ function userNode(msg) {
   for (const src of msg.images || []) node.append(el('img', { src }));
   // Réponses d'une discussion Teams suivie : lues par Mia, pas écrites par l'utilisateur.
   if (msg.teams) { node.classList.add('from-teams'); node.append(el('div', { className: 'teams-tag' }, icon('chat'), el('span', { textContent: `Teams · ${msg.teams}` }))); }
-  if (msg.text) node.append(el('div', { className: 'bubble', textContent: msg.text }));
+  // Texte tel quel (pas de Markdown), sauf les adresses, cliquables.
+  if (msg.text) {
+    node.append(el('div', { className: 'bubble' }, ...splitLinks(msg.text).map(({ text, url }) => (
+      url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: text }) : text))));
+  }
   if (msg.precision) node.classList.add('precision');
   return node;
 }

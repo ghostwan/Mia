@@ -251,6 +251,8 @@ réouverture, « Relancer » la reprend. Une réponse interrompue garde ce qui �
 de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez. Votre lexique de transcription s'y applique.
 Le moteur se prépare dès le survol du micro et reste prêt entre deux dictées. La première fois, un onglet demande l'accès au micro.
 
+**Liens de vos messages** : une adresse `http(s)` écrite dans un message envoyé est cliquable ; elle ouvre la page dans un onglet.
+
 **Copier une réponse** : le bouton Copier garde la mise en forme (titres, gras, listes, tableaux, liens, code).
 Elle se colle telle quelle dans Teams, Outlook, Word, Notion ou Confluence. Dans un éditeur de texte, c'est
 le Markdown qui est collé. Un passage sélectionné puis copié (`⌘C` / `Ctrl+C`) garde aussi sa mise en forme, sans

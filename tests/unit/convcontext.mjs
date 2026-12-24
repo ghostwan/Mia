@@ -10,7 +10,7 @@ globalThis.chrome = {
   runtime: { getURL: (p) => `chrome-extension://mia/${p}` },
   tabs: { query: async () => [] },
 };
-const { cleanLink, contextKey, contextConv, contextConvFields, isHomePage, linksIn, linkContext, todoContext, meetingContext, askedContext, convFirst, loadContext, changesRequest, wantsLogin, saveSnap } = await import('../../lib/convcontext.js');
+const { cleanLink, contextKey, contextConv, contextConvFields, isHomePage, linksIn, splitLinks, linkContext, todoContext, meetingContext, askedContext, convFirst, loadContext, changesRequest, wantsLogin, saveSnap } = await import('../../lib/convcontext.js');
 const { getSettings } = await import('../../lib/storage.js');
 const { slimConversation } = await import('../../lib/sync.js');
 
@@ -36,6 +36,11 @@ assert.notEqual(cleanLink('https://a.test/#/un'), cleanLink('https://a.test/#/de
 assert.ok(isHomePage('https://github.com/') && !isHomePage('https://github.com/ghostwan') && !isHomePage('https://x.test/?q=1'));
 assert.deepEqual(linksIn('Compare https://a.test/x, et (https://b.test/y_(z)) stp. https://a.test/x#h'), ['https://a.test/x#h', 'https://b.test/y_(z)']);
 assert.deepEqual(linksIn('regarde storage.js et a.test/x'), []);
+assert.deepEqual(splitLinks('Lis (https://a.test/x_(y)).\nPuis http://b.test/?q=1&r=<b>, merci'), [
+  { text: 'Lis (' }, { text: 'https://a.test/x_(y)', url: 'https://a.test/x_(y)' }, { text: ').\nPuis ' },
+  { text: 'http://b.test/?q=1&r=', url: 'http://b.test/?q=1&r=' }, { text: '<b>, merci' }]);
+assert.deepEqual(splitLinks('javascript:alert(1) https:// rien'), [{ text: 'javascript:alert(1) https:// rien' }]);
+assert.deepEqual(splitLinks(''), []);
 assert.ok(wantsLogin('https://a.test/spec', 'https://login.microsoftonline.com/x') && wantsLogin('https://a.test/spec', 'https://a.test/login?next=spec'));
 assert.ok(!wantsLogin('https://a.test/login', 'https://a.test/login') && !wantsLogin('https://a.test/spec', 'https://a.test/spec/v2') && !wantsLogin('https://a.test/spec', undefined));
 

@@ -99,6 +99,21 @@ const server = http.createServer((req, res) => {
   const both = (await copySel('.msg.user .bubble', `${B} h2`)).html;
   same('sélection sur deux messages', both, '<div>Fais le bilan</div><div><h2>Bilan</h2></div>');
 
+  // Adresses d'un message envoyé : cliquables, le reste du texte inchangé (ni Markdown ni HTML interprété).
+  const sent = `Résume (https://example.com/doc?a=1&b=2), **vite** <b>x</b> https://example.com/${'long-'.repeat(20)}fin.`;
+  await panel.fill('#input', sent);
+  await panel.press('#input', 'Enter');
+  await ctx.route('https://example.com/**', (r) => r.fulfill({ body: 'ok' }));
+  await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
+  const bubble = panel.locator('.msg.user .bubble').last();
+  same('message envoyé : texte intact', await bubble.textContent(), sent);
+  same('message envoyé : liens', await bubble.locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('href'))), ['https://example.com/doc?a=1&b=2', `https://example.com/${'long-'.repeat(20)}fin`]);
+  verify('message envoyé : rien ne déborde à 380 px:', await bubble.evaluate((b) => b.scrollWidth <= b.clientWidth && document.documentElement.scrollWidth <= innerWidth));
+  const [opened] = await Promise.all([ctx.waitForEvent('page'), bubble.locator('a').first().click()]);
+  await opened.waitForURL('https://example.com/doc?a=1&b=2');
+  await opened.close();
+  await panel.screenshot({ path: shot('user-links-380.png') });
+
   // 2. Options cochées : temps sous la réponse, menu de choix du format.
   await set({ ...settings, replyTime: true, replyTokens: true, copyChoice: true });
   await open();
