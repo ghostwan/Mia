@@ -32,6 +32,11 @@ export const HIGHLIGHTS = [
         text: 'Un clic passe un statut à OK ou KO, un autre ouvre une cellule pour y noter ce que vous voulez, comme ça vient. C’est votre brouillon, dans la conversation. Puis « Reporter… » : Mia reformule, traduit et complète la page Confluence ou le ticket, après votre accord. Un nom mal écrit dans une réponse ? Corrigez-le dans le texte : Mia le retient pour vos transcriptions.',
       },
       {
+        icon: 'server', tint: '#12b886', size: 'half',
+        title: 'Mia sur le téléphone',
+        text: 'Mia tourne sur une machine Linux (un Codespace, un mini-serveur) et son chat s’ouvre dans le navigateur du téléphone, avec Copilot CLI, vos connecteurs et vos skills. La conversation continue téléphone verrouillé, une notification prévient quand la réponse est prête, et le micro dicte. Une commande à lancer, un QR code à scanner : voir le guide, « Mia sur le téléphone ».',
+      },
+      {
         icon: 'chart', art: 'visuals', tint: '#257de0', size: 'half',
         title: 'Des réponses qui montrent',
         text: 'Un graphique à partir de vos chiffres, un schéma, l’extrait exact d’une page ou d’un document avec le lien qui y mène, la capture d’un tableau. Et, avec une clé Gemini ou OpenAI, des images sur demande.',

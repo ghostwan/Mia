@@ -134,6 +134,12 @@ Réglages → Expérimental.
   mot, routines planifiées, surveillance d'une page, applications
   locales plus riches que les pages.
 
+### Mia sur le téléphone (expérimental)
+Mia ne s'installe pas sur un téléphone, mais elle peut tourner sur une machine Linux (un Codespace GitHub, un
+mini-serveur) et s'afficher dessus : `node native/remote/server.mjs`, un QR code à scanner, une adresse protégée par
+une clé. Le chat continue téléphone verrouillé, une notification prévient quand la réponse est prête, le micro dicte.
+Voir le [guide](docs/GUIDE.md#mia-sur-le-téléphone-mia-à-distance).
+
 ### Retrouver Mia sur vos autres ordinateurs
 Synchronisation facultative dans **votre dépôt GitHub privé** : conversations, pages, skills, mémoire,
 réglages, favoris, transcriptions et comptes rendus (en Markdown, lisibles depuis votre mobile). À
