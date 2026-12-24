@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Mes réunions : « Semaine suivante » montre la lecture en cours et dit si la semaine est vide ou impossible à lire (l'onglet Outlook ne donne que la semaine en cours) ; le bouton reste alors là pour réessayer. Les semaines déjà lues par un connecteur se réaffichent à l'ouverture, et la dernière est complète.
 - Tableaux des réponses : supprimez une ligne d'un clic sur la corbeille qui apparaît à sa gauche au survol (ou au toucher). « Annuler » ou ⌘Z (Ctrl+Z) la remet, et Mia en tient compte à votre message suivant.
 - Les liens que vous envoyez dans un message sont cliquables dans la conversation : un clic ouvre la page dans un onglet.
 - Mia sur le téléphone : après une dictée, la flèche d'envoi envoie toujours ce que vous venez de dire. Elle restait parfois sans effet, et il fallait toucher la saisie puis la touche Entrée.
