@@ -225,8 +225,8 @@
             <span class="hint">Un bouton en haut du chat pleine page (nouvel onglet) ouvre directement la liste de tâches.</span></label>
           <label class="check" id="nt-todos-row"><input id="nt-todos" type="checkbox"> Rappeler les tâches pressantes sur le nouvel onglet
             <span class="hint">Tant qu'aucune conversation n'est lancée, le chat du nouvel onglet affiche les tâches en retard, dues aujourd'hui ou demain, et celles de priorité haute ; seulement ce qui tient dans la place libre.</span></label>
-          <label class="check"><input id="todo-tabs" type="checkbox"> Lire Teams et Outlook dans une fenêtre à part si besoin
-            <span class="hint">Pour « Mettre à jour ma to-do » (/todo) et vos questions dans le chat, quand Work IQ ou Microsoft 365 n'est pas disponible : Mia ouvre sa propre fenêtre, sans prendre le focus, y lit vos conversations et vos mails, puis la referme. Vos onglets ne bougent pas. Laissez-la visible si vous pouvez : Chrome ralentit une fenêtre cachée. Décoché : Mia lit les onglets Teams et Outlook que vous avez ouverts, et change leur page. Rien n'est envoyé ; ouvrir une conversation Teams la marque comme lue.</span></label>
+          <label class="check"><input id="todo-tabs" type="checkbox"> Lire Teams et Outlook en arrière-plan si besoin
+            <span class="hint">Pour « Mettre à jour ma to-do » (/todo) et vos questions dans le chat, quand Work IQ ou Microsoft 365 n'est pas disponible : Mia ouvre sa propre fenêtre, réduite, y lit vos conversations et vos mails, puis la referme. Vos onglets ne bougent pas. Si une connexion est nécessaire, une notification vous le dit. Décoché : Mia lit les onglets Teams et Outlook que vous avez ouverts, et change leur page. Rien n'est envoyé ; ouvrir une conversation Teams la marque comme lue.</span></label>
           <div class="row todo-clear"><button id="todo-clear" type="button" class="small danger">Vider la to-do list</button><span id="todo-clear-ask" hidden>Vider <b id="todo-clear-n"></b> ? <button id="todo-clear-no" type="button" class="small">Annuler</button> <button id="todo-clear-yes" type="button" class="small danger">Vider</button></span><button id="todo-restore" type="button" class="small" hidden>Restaurer les tâches vidées</button><span id="todo-clear-result" class="status"></span></div>
           <p class="hint">Les tâches vidées sont marquées supprimées : elles ne reviennent ni par la synchronisation ni par une prochaine collecte /todo.</p>
         </div>
@@ -249,10 +249,10 @@
               <option value="outlook">Onglet Outlook ouvert sur le calendrier</option>
             </select>
             <span class="hint">Pour une session perso, choisissez Google : le connecteur Google doit être connecté dans la CLI Copilot (Réglages → Modèle → Connecteurs MCP).</span></label>
-          <label class="check"><input type="checkbox" id="dash-calendar"> Ouvrir Outlook dans une fenêtre à part si besoin
-            <span class="hint">Source « onglet Outlook » : si vous n'avez pas d'onglet sur le calendrier, Mia l'ouvre dans sa propre fenêtre (réduite quand c'est une lecture automatique), lit les réunions (titre, heures, lieu, organisateur) puis la referme. Décoché, elle ne l'ouvre que si vous avez un onglet sur le calendrier dans une autre vue que Semaine, ou à votre demande (« Semaine suivante »). Les participants ne figurent pas dans la grille : seul l'organisateur est connu. Si Outlook demande de vous connecter, la fenêtre reste ouverte.</span></label>
-          <label class="check"><input type="checkbox" id="dash-teams"> Ouvrir Teams et Outlook dans une fenêtre à part si besoin
-            <span class="hint">Mode Copilot CLI : quand Work IQ et Microsoft 365 ne sont pas disponibles, ou échouent, la fiche lit vos mentions et cherche le sujet de la réunion dans une fenêtre de Mia, refermée ensuite. Décoché : dans vos onglets Teams et Outlook ouverts.</span></label>
+          <label class="check"><input type="checkbox" id="dash-calendar"> Ouvrir Outlook en arrière-plan si besoin
+            <span class="hint">Source « onglet Outlook » : si vous n'avez pas d'onglet sur le calendrier, Mia l'ouvre dans sa propre fenêtre, réduite, lit les réunions (titre, heures, lieu, organisateur) puis la referme. Décoché, elle ne l'ouvre que si vous avez un onglet sur le calendrier dans une autre vue que Semaine, ou à votre demande (« Semaine suivante »). Les participants ne figurent pas dans la grille : seul l'organisateur est connu. Si une connexion est nécessaire, une notification vous le dit.</span></label>
+          <label class="check"><input type="checkbox" id="dash-teams"> Ouvrir Teams et Outlook en arrière-plan si besoin
+            <span class="hint">Mode Copilot CLI : quand Work IQ et Microsoft 365 ne sont pas disponibles, ou échouent, la fiche lit vos mentions et cherche le sujet de la réunion dans une fenêtre de Mia, réduite et refermée ensuite. Décoché : dans vos onglets Teams et Outlook ouverts.</span></label>
           <label>Semaine affichée et lue
             <select id="dash-weekdays">
               <option value="full">Semaine entière (lundi → dimanche)</option>

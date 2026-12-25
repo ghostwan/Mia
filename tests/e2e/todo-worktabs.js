@@ -51,13 +51,14 @@ const site = https.createServer(certs(), (q, r) => {
   await new Promise((r) => setTimeout(r, 1500));
   await sw.evaluate(() => {
     globalThis.seen = { windows: new Set(), touched: [], focus: [] };
+    chrome.windows.onFocusChanged.addListener((id) => { if (id !== -1) globalThis.seen.focus.push(id); });
     chrome.tabs.query({}).then((l) => { globalThis.seen.before = l.map((t) => t.id); globalThis.seen.main = l[0].windowId; });
     chrome.tabs.onCreated.addListener((t) => { if (/teams|outlook/.test(t.pendingUrl || t.url || '')) globalThis.seen.windows.add(t.windowId); });
     chrome.tabs.onUpdated.addListener((id, c) => { if (globalThis.seen.before?.includes(id) && c.url) globalThis.seen.touched.push(c.url); });
   });
   await run();
-  const seen = await sw.evaluate(async () => ({ apart: [...globalThis.seen.windows].filter((w) => w !== globalThis.seen.main).length, inMain: globalThis.seen.windows.has(globalThis.seen.main), touched: globalThis.seen.touched, left: (await chrome.windows.getAll()).length }));
-  verify('déjà ouverts: une seule fenêtre à part, refermée', seen.apart === 1 && !seen.inMain && seen.left === 1, '| les vôtres intacts', (await work()).length === 2 && !seen.touched.length);
+  const seen = await sw.evaluate(async () => ({ apart: [...globalThis.seen.windows].filter((w) => w !== globalThis.seen.main).length, inMain: globalThis.seen.windows.has(globalThis.seen.main), touched: globalThis.seen.touched, stolen: globalThis.seen.focus.filter((w) => w !== globalThis.seen.main).length, left: (await chrome.windows.getAll()).length }));
+  verify('déjà ouverts: Teams et Outlook chacun dans sa fenêtre, refermées', seen.apart === 2 && !seen.inMain && seen.left === 1, '| les vôtres intacts', (await work()).length === 2 && !seen.touched.length, '| jamais passées devant', seen.stolen === 0);
   // Case décochée : rien n'est ouvert.
   for (const t of await sw.evaluate(() => chrome.tabs.query({}))) if (/teams|outlook/.test(t.url)) await sw.evaluate((id) => chrome.tabs.remove(id), t.id);
   await set(false);
@@ -78,7 +79,10 @@ const site = https.createServer(certs(), (q, r) => {
     const card = await p.waitForSelector('.msg.assistant .confirm:has-text("Connexion à Outlook nécessaire")', { timeout: 40000 }).then(() => true, () => false);
     await p.waitForTimeout(500);
     const waiting = asked.length === n;
-    if (!shownLogin) { shownLogin = true; verify('connexion: bascule automatique sur l’onglet', await sw.evaluate(async () => (await chrome.tabs.query({ active: true })).some((t) => /login\.microsoftonline/.test(t.url)))); }
+    if (!shownLogin) { shownLogin = true; const see = () => sw.evaluate(async () => { const t = (await chrome.tabs.query({})).find((x) => /login\.microsoftonline/.test(x.url)); return { notes: Object.keys(await chrome.notifications.getAll()).filter((k) => k === `mia-login:${t.id}`).length, state: (await chrome.windows.get(t.windowId)).state }; });
+      const s = await see(); verify('connexion: notification, fenêtre laissée réduite', s.notes === 1 && s.state === 'minimized', JSON.stringify(s));
+      await sw.evaluate(async () => { const [k] = Object.keys(await chrome.notifications.getAll()); chrome.notifications.onClicked.dispatch(k); }); await p.waitForTimeout(500);
+      const a = await see(); verify('   clic : page de connexion affichée', a.notes === 0 && a.state === 'normal', JSON.stringify(a)); }
     await resume(p);
     await p.waitForFunction((k) => document.querySelectorAll('.msg.assistant').length && !document.querySelector('.msg.assistant .confirm'), null, { timeout: 15000 }).catch(() => {});
     for (let i = 0; i < 80 && asked.length === n; i++) await p.waitForTimeout(250);

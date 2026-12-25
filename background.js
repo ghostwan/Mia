@@ -9,7 +9,8 @@ import { highlightsFor, baseVersion } from './whatsnew/highlights.js';
 import { ensureCombos } from './lib/asrcombos.js';
 import { buildSystemPrompt, splitMemories } from './lib/prompt.js';
 import { syncNow, anySyncConfigured, SYNCED_SECTIONS } from './lib/sync.js';
-import { openDueMeetings, dashboardEnabled, meetingPageUrl, findEvent } from './lib/dashboard.js';
+import { LOGIN_NOTE, loginDone, showTab } from './lib/worktabs.js';
+import { openDueMeetings, dashboardEnabled, meetingPageUrl, findEvent, todayEvents } from './lib/dashboard.js';
 import { checkShortcuts } from './lib/shortcuts.js';
 import { reloadMia, rememberTabs, reopenTabs } from './lib/reload.js';
 import { checkUpdate, applyUpdate, presentUpdate, openUpdatePage, updateState, pendingOf } from './lib/selfupdate.js';
@@ -544,6 +545,20 @@ chrome.notifications.onClicked.addListener(async (id) => {
   if (tab) { chrome.tabs.update(tab.id, { active: true }); chrome.windows.update(tab.windowId, { focused: true }); }
   else chrome.tabs.create({ url });
   chrome.notifications.clear(id);
+});
+
+// ---------- Connexion demandée par Teams ou Outlook (lib/worktabs.js) ----------
+// Un clic sur la notification affiche la page de connexion ; une fois faite, l'onglet se referme et l'agenda est relu.
+chrome.notifications.onClicked.addListener((id) => {
+  if (!id.startsWith(LOGIN_NOTE)) return;
+  chrome.notifications.clear(id);
+  showTab(Number(id.slice(LOGIN_NOTE.length)));
+});
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.status !== 'complete' || !/^https:\/\/(teams|outlook)\./.test(tab.url || '')) return;
+  if (await loginDone(tab) !== 'outlook') return;
+  await chrome.storage.session.remove('agendaFailed');
+  if (dashboardEnabled(await getSettings())) todayEvents().catch((e) => console.warn('Agenda après connexion', e.message));
 });
 
 // ---------- Surveiller une page (expérimental) : notification et résumé à chaque changement ----------
