@@ -178,6 +178,7 @@ const field = (id) => $(id).value.trim().replace(/\/+$/, '');
 const LINKS = {
   'gh-token-new': () => 'https://github.com/settings/personal-access-tokens/new',
   'usage-page': () => chrome.runtime.getURL('usage/usage.html'),
+  'diagnostic-page': () => chrome.runtime.getURL('diagnostic/diagnostic.html'),
   'topics-page': () => chrome.runtime.getURL('topics/topics.html'),
   'usage-token-new': () => 'https://github.com/settings/personal-access-tokens/new',
   'entra-apps': () => 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',

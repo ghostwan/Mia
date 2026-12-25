@@ -16,6 +16,17 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
+    version: 'next',
+    tagline: 'Mia vous dit elle-même ce qui marche sur votre ordinateur.',
+    items: [
+      {
+        icon: 'pulse', tint: '#0f9d76', size: 'hero',
+        title: 'État de Mia : ce qui marche sur cet ordinateur',
+        text: 'Une page vérifie en quelques secondes les outils de Mia, Copilot CLI ou Claude Code et leurs connecteurs, le modèle, la transcription, le micro, la synchronisation, et ce que Mia reconnaît dans vos onglets Teams et Outlook. Chaque ligne dit si tout est en ordre, et quoi faire sinon. Rien n’est modifié ; le rapport à copier ne contient ni nom ni texte de vos pages. Bouton « État de Mia », en tête des réglages.',
+      },
+    ],
+  },
+  {
     version: '2.3.0',
     tagline: 'Tout peut devenir une conversation, la réponse devient votre espace de travail, et Mia vous suit sur le téléphone.',
     items: [

@@ -4,6 +4,7 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 main { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
 h1 { color: var(--accent); font-size: 24px; margin: 0 0 20px; } h1 small { color: var(--muted); font-weight: 400; font-size: 15px; }
+h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; } h1 #open-diagnostic { margin-left: auto; align-self: center; font-weight: 500; white-space: nowrap; }
 h2 { font-size: 16px; margin: 0 0 12px; }
 section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
 [hidden] { display: none !important; }

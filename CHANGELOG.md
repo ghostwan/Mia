@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- « État de Mia » (bouton en tête des réglages) : une page vérifie en quelques secondes ce qui marche sur cet ordinateur. Outils de Mia, Copilot CLI ou Claude Code et leurs connecteurs, modèle, transcription, micro, synchronisation, et ce que Mia reconnaît dans vos onglets Teams et Outlook (discussion suivie, conversations, fil Activité, qui parle, boîte de réception, calendrier). Chaque ligne dit si c'est en ordre, à regarder ou en échec, et quoi faire. Tout est lu sans rien modifier ; « Copier le rapport » donne un résumé sans nom, adresse ni texte de vos pages, à envoyer quand quelque chose ne marche pas.
 - Tableaux des réponses : supprimez une ligne d'un clic sur la corbeille qui apparaît à sa gauche au survol (ou au toucher). « Annuler » ou ⌘Z (Ctrl+Z) la remet, et Mia en tient compte à votre message suivant.
 - Les liens que vous envoyez dans un message sont cliquables dans la conversation : un clic ouvre la page dans un onglet.
 - Mia sur le téléphone : après une dictée, la flèche d'envoi envoie toujours ce que vous venez de dire. Elle restait parfois sans effet, et il fallait toucher la saisie puis la touche Entrée.

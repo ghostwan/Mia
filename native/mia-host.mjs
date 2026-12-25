@@ -1360,6 +1360,20 @@ function tabIconOp(req = {}) {
   return { name };
 }
 
+/**
+ * État de l'hôte pour la page « État de Mia » : ce qui est installé sur ce poste, sans rien lancer ni nommer de dossier.
+ * Un hôte d'avant cette opération ne répond pas : la page le signale comme « à mettre à jour ».
+ */
+function diagOp() {
+  let version = '';
+  try { version = selfDirOp().version; } catch { /* copie installée sans le code de l'extension */ }
+  return {
+    node: process.version, platform: process.platform, arch: process.arch, version,
+    python: !!pythonPath && (!isAbsolute(pythonPath) || existsSync(pythonPath)), worker: existsSync(workerPath), speaker: existsSync(speakPath),
+    claude: !!(claudeAcpPath || claudePath),
+  };
+}
+
 function onExtensionMessage(msg) {
   if (msg.speak) { if (startSpeaker()) speaker.stdin.write(`${JSON.stringify(msg.speak)}\n`); return; }
   if (msg.start) startAgent(msg.start);
@@ -1384,6 +1398,9 @@ function onExtensionMessage(msg) {
   }
   else if (msg.tabIcon) {
     try { send({ tabIconResult: { ok: true, ...tabIconOp(msg.tabIcon) } }); } catch (e) { send({ tabIconResult: { ok: false, error: e.message } }); }
+  }
+  else if (msg.diag) {
+    try { send({ diagResult: { ok: true, ...diagOp() } }); } catch (e) { send({ diagResult: { ok: false, error: e.message } }); }
   }
   else if (msg.envCheck) {
     try { send({ envCheckResult: { ok: true, present: envPresent(msg.envCheck.names) } }); } catch (e) { send({ envCheckResult: { ok: false, error: e.message } }); }

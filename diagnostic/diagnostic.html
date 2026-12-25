@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mia — état</title>
+  <link rel="icon" type="image/svg+xml" href="../icons/pages/diagnostic.svg">
+  <link rel="stylesheet" href="../dashboard/dashboard.css">
+  <link rel="stylesheet" href="diagnostic.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand"><span class="logo">✦</span>Mia <small>état</small></span>
+    <span class="spacer"></span>
+    <button id="copy" class="ghost small" disabled><span class="ic" data-icon="copy"></span><span>Copier le rapport</span></button>
+    <button id="rerun" class="small" disabled><span class="ic" data-icon="refresh"></span><span>Relancer</span></button>
+  </header>
+
+  <main>
+    <section class="head">
+      <h1 id="verdict">Vérification en cours…</h1>
+      <p id="progress" class="muted" role="status"></p>
+      <p id="about" class="muted small"></p>
+    </section>
+    <div id="groups"></div>
+    <p class="muted small">Tout est lu sans rien modifier, et rien n’est enregistré. Le rapport copié ne contient que des états, des versions et des nombres : ni nom, ni adresse, ni texte de vos pages.</p>
+  </main>
+  <script type="module" src="diagnostic.js"></script>
+  <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->
+</body>
+</html>
