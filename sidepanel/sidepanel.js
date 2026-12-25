@@ -4343,6 +4343,44 @@ async function renderUpdateMark() {
 $('app-update').addEventListener('click', () => openPage(updatePage()));
 renderUpdateMark().catch(() => {});
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.selfUpdate) renderUpdateMark().catch(() => {}); });
+// ---------- Barre de saisie étroite (téléphone) ----------
+// Même principe que l'en-tête : les outils de gauche, du moins utilisé au plus utilisé, se replient dans « ⋯ » tant que la
+// barre déborde ; la dictée, le modèle et l'envoi restent toujours visibles.
+const toolbar = document.querySelector('footer .toolbar');
+const TOOLS_FOLD = ['btn-translate', 'btn-shot', 'btn-mention', 'btn-skill', 'btn-attach'];
+function closeToolsMenu() { document.getElementById('tools-menu')?.remove(); }
+function fitToolbar() {
+  closeToolsMenu();
+  for (const id of TOOLS_FOLD) $(id).classList.remove('overflowed');
+  toolbar.classList.remove('tight');
+  $('btn-tools').hidden = true;
+  if (toolbar.scrollWidth <= toolbar.clientWidth) return;
+  $('btn-tools').hidden = false;
+  for (const b of TOOLS_FOLD.map($).filter((b) => b.offsetWidth)) {
+    b.classList.add('overflowed');
+    if (toolbar.scrollWidth <= toolbar.clientWidth) return;
+  }
+  toolbar.classList.add('tight');
+}
+function openToolsMenu() {
+  const items = [...toolbar.querySelectorAll('.icon.overflowed')].map((b) => {
+    const item = el('button', { className: 'item', role: 'menuitem' }, b.querySelector('svg').cloneNode(true), el('span', { textContent: b.getAttribute('aria-label') }));
+    item.addEventListener('click', (e) => { e.stopPropagation(); closeToolsMenu(); b.click(); });
+    return item;
+  });
+  const menu = el('div', { id: 'tools-menu', className: 'conv-menu', role: 'menu' }, ...items);
+  $('btn-tools').after(menu);
+  menu.querySelector('button')?.focus();
+}
+$('btn-tools').addEventListener('click', (e) => { e.stopPropagation(); if (document.getElementById('tools-menu')) closeToolsMenu(); else openToolsMenu(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#tools-menu')) closeToolsMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeToolsMenu(); });
+new ResizeObserver(() => fitToolbar()).observe(toolbar);
+// Un bouton qui apparaît ou disparaît (traduction, jauge de contexte), ou un autre modèle choisi, change la place disponible.
+new MutationObserver((recs) => { if (recs.some((r) => r.target.id !== 'btn-tools')) fitToolbar(); }).observe(toolbar, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+$('model').addEventListener('change', () => fitToolbar());
+new MutationObserver(() => fitToolbar()).observe($('model'), { childList: true });
+
 function closeMoreMenu() { document.getElementById('more-menu')?.remove(); }
 function openMoreMenu() {
   const items = [...topbar.querySelectorAll('.topactions .icon.overflowed')].map((b) => {
