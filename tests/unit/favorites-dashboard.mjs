@@ -178,10 +178,10 @@ const fromGrid = { ...events[2], subject: '1:1 Erwan x Robin', attendees: [], at
 assert.ok(dash.isImportant(fromGrid, settings), 'participants inconnus (onglet Outlook) : pas écartée');
 assert.ok(!dash.isImportant({ ...fromGrid, attendeesRead: true }, settings), 'participants lus et aucun : écartée');
 assert.ok(!dash.isImportant({ ...fromGrid, subject: 'Déjeuner' }, settings), 'mots ignorés toujours appliqués');
-assert.ok(dash.workIqReady({ provider: 'copilot-cli', copilotCli: {} }), 'liste de la CLI inconnue : supposé présent');
+assert.ok(dash.workIqReady({ provider: 'copilot-cli', services: { m365: { enabled: true } }, copilotCli: {} }), 'liste de la CLI inconnue : supposé présent');
 assert.ok(!dash.workIqReady({ provider: 'custom', copilotCli: { allowAll: true } }));
 // CLI récente : Work IQ en connecteur GitHub « Work IQ » (connecté) et en plugin « workiq » (désactivé).
-const cliSeen = (servers, cli) => Object.defineProperty({ provider: 'copilot-cli', copilotCli: cli }, 'mcpSeen', { value: servers });
+const cliSeen = (servers, cli) => Object.defineProperty({ provider: 'copilot-cli', services: { m365: { enabled: true } }, copilotCli: cli }, 'mcpSeen', { value: servers });
 const wiqPlugin = { name: 'workiq', label: 'workiq', status: 'disabled' };
 const wiqConnector = { name: 'github-copilot-connector-7', label: 'Work IQ', status: 'connected' };
 assert.ok(dash.workIqReady(cliSeen([wiqPlugin, wiqConnector], { allowAll: true })), 'connecteur « Work IQ » reconnu malgré le plugin désactivé');
