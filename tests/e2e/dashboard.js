@@ -53,12 +53,13 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   verify('désactivé: aucun onglet', (await due()).length === 0, '| aucun appel au modèle', calls.length === 0);
   // Par saveSettings, comme les réglages : la page des options, à peine ouverte, écrit encore ses combinaisons de transcription.
   await ext.evaluate(async () => (await import('/lib/storage.js')).saveSettings({ experimental: { dashboard: true } }));
-  const pageOpened = ctx.waitForEvent('page');
   const first = await due();
   // Échec : l'état de l'agenda, sinon rien ne dit pourquoi aucun onglet ne s'ouvre.
   if (JSON.stringify(first) !== '["e1"]') console.log('DIAGNOSTIC', JSON.stringify({ first, calls: calls.length, ms: Date.now() - T0, ...(await sw.evaluate(async () => ({ ...(await chrome.storage.local.get(['settings', 'dashboardAgenda', 'dashboardOpened'])), tabs: (await chrome.tabs.query({})).map((t) => `${t.status} ${t.url}`) }))) }));
   verify('activé: réunion importante seule', JSON.stringify(first) === '["e1"]');
-  const page = await pageOpened; page.on('pageerror', (e) => errors.push(e.message));
+  const sheet = () => ctx.pages().find((x) => /dashboard\.html\?event=/.test(x.url()));
+  for (let i = 0; i < 50 && !sheet(); i++) await ext.waitForTimeout(100);
+  const page = sheet(); page.on('pageerror', (e) => errors.push(e.message));
   await page.waitForLoadState();
   verify('   onglet sur mesure:', page.url().endsWith('dashboard.html?event=e1'));
   verify('   une seule fois:', (await due()).length === 0, '| agenda gardé en cache (un seul appel)', calls.filter((c) => JSON.stringify(c).includes('<calendrier>')).length === 1);
@@ -132,7 +133,7 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   await day.waitForFunction(() => document.querySelector('#events .event .s')?.textContent === 'Revue hebdo');
   const o = await day.evaluate(() => ({ url: location.search, title: document.getElementById('day-title').textContent, n: document.querySelectorAll('#events .event').length, href: document.querySelector('#events .event').getAttribute('href') }));
   verify('   semaine lue en une fois: aucun nouvel appel', calls.filter((c) => JSON.stringify(c).includes('<calendrier>')).length === weekCalls,
-    '| vue Semaine', (await outlook.evaluate(() => location.pathname)) === '/calendar/view/week');
+    '| onglet Outlook de l’utilisateur laissé en vue Jour', (await outlook.evaluate(() => location.pathname)) === '/calendar/view/day');
   verify('   autre jour:', o.n === 1, '| adresse', o.url === `?day=${otherKey}`, '| titre', o.title !== "Aujourd'hui", JSON.stringify(o.title),
     '| lien de la réunion', o.href.endsWith(`?event=w1&day=${otherKey}`), '| gardé en cache', !!(await sw.evaluate(async (k) => (await chrome.storage.local.get('dashboardAgendaDays')).dashboardAgendaDays?.[k], other.toDateString())));
   await day.screenshot({ path: shot('dashboard-week.png') });
@@ -200,11 +201,11 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
     '| onglet Outlook refermé', (await sw.evaluate(() => chrome.tabs.query({ url: 'https://outlook.office.com/*' }))).length === 0);
   await pm.close();
 
-  // Onglet Teams pour la fiche : ouvert en arrière-plan s'il n'y en a pas, réutilisé ensuite ; rien si décoché.
-  const teams = (on) => ext.evaluate(async (open) => { const { ensureTeamsTab } = await import('/lib/dashboard.js'); const t = await ensureTeamsTab({ dashboard: { openTeams: open } }); return t ? { id: t.id, active: t.active } : null; }, on);
+  // Teams pour la fiche : dans la fenêtre de Mia, réutilisé ensuite ; rien si décoché.
+  const teams = (on) => ext.evaluate(async (open) => { const { ensureTeamsTab } = await import('/lib/dashboard.js'); const t = await ensureTeamsTab({ dashboard: { openTeams: open } }); return t ? { id: t.id, apart: t.windowId !== (await chrome.tabs.getCurrent()).windowId } : null; }, on);
   const tOff = await teams(false);
   const t1 = await teams(true); const t2 = await teams(true);
-  verify('onglet Teams: décoché rien', tOff === null, '| ouvert en arrière-plan', !!t1 && t1.active === false, '| réutilisé', t2?.id === t1?.id,
+  verify('onglet Teams: décoché rien', tOff === null, '| dans une fenêtre à part', !!t1?.apart, '| réutilisé', t2?.id === t1?.id,
     '| un seul', (await sw.evaluate(() => chrome.tabs.query({ url: 'https://teams.microsoft.com/*' }))).length === 1);
 
   // Préparation : les étapes de Mia remontent en direct (en cours, puis terminées).

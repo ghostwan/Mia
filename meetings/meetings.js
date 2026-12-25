@@ -1,7 +1,7 @@
 // Mes réunions (tout en conversation, expérimental) : passées, en cours et à venir sur un même fil. Un clic ouvre la
 // conversation de la réunion : on la prépare, on l'enregistre, puis on revient sur ce qui s'est dit, au même endroit.
 import { getSettings, getConversations } from '../lib/storage.js';
-import { dashboardEnabled, isImportant, weeksAgenda } from '../lib/dashboard.js';
+import { dashboardEnabled, isImportant, weekDays, weeksAgenda } from '../lib/dashboard.js';
 import { convFirst, openContext, openConversation, freeMeetingContext, linkMeeting } from '../lib/convcontext.js';
 import { meetingLine, matchesLine } from '../lib/meetingline.js';
 import { icon } from '../sidepanel/icons.js';
@@ -19,7 +19,11 @@ const dayName = (t) => {
 
 let settings = null; let events = []; let meetings = []; let convs = [];
 let back = 14;    // jours passés affichés
-let ahead = 0;    // semaines suivantes chargées
+let ahead = 0;    // semaines suivantes affichées
+const AHEAD_MAX = 2;
+const asked = new Set([0]); // semaines à lire ; les autres, déjà lues un autre jour, viennent du cache (« Actualiser » les relit)
+let loading = false; // lecture d'une semaine de plus en cours : le bouton en montre l'avancement
+let failed = 0;   // semaine suivante qui n'a pas pu être lue : le prochain clic insiste
 let placed = false; // la page s'est déjà placée sur « Maintenant »
 
 async function openRow(r) {
@@ -73,43 +77,70 @@ function render() {
   if (q && !rows.length) out.push(el('p', { className: 'muted', textContent: 'Aucune réunion ne correspond.' }));
   $('line').replaceChildren(...out);
   $('older').hidden = !!q || !all.some((r) => r.start < from);
-  $('later').hidden = !!q || !dashboardEnabled(settings) || ahead >= 2;
+  $('later').hidden = !!q || !dashboardEnabled(settings) || (ahead >= AHEAD_MAX && !loading);
   if (!placed && !q) { placed = true; goNow('auto'); }
 }
 const goNow = (behavior = 'smooth') => $('now')?.scrollIntoView({ block: 'center', behavior });
 
-function note(text, link) {
-  $('note').replaceChildren(text, ...(link ? [' ', link] : []));
-  $('note').hidden = !text;
+function note(text, link, id = 'note') {
+  for (const n of ['note', 'later-note']) { $(n).replaceChildren(...(n === id ? [text, ...(link ? [' ', link] : [])] : [])); $(n).hidden = n !== id || !text; }
+}
+
+const weekName = (t) => `la semaine du ${new Date(weekDays(t)[0]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+const settingsLink = (textContent) => el('a', { href: '../options/options.html#services/exp-dashboard', target: '_blank', textContent });
+/** Message après une lecture (près du bouton « Semaine suivante » s'il s'agit d'elle) : ce qui n'a pas pu être lu et pourquoi, ou une semaine demandée mais vide. */
+function sayRead(got, lost, week) {
+  const at = week || lost ? 'later-note' : 'note';
+  if (got.error) return note(`Agenda illisible${lost ? ` pour ${weekName(lost)}` : ''} : ${got.error}`, null, at);
+  if (got.missing && !got.events.length) return note('Aucune source d’agenda disponible.', settingsLink('Réglages du tableau de bord'));
+  if (lost) {
+    const why = got.source === 'onglet Outlook' ? 'Outlook ne s’est pas ouvert, il demande peut-être une connexion' : 'aucune source d’agenda disponible ne la donne';
+    return note(`Impossible de lire ${weekName(lost)}\u00a0: ${why}.`, settingsLink('Choisir la source'), at);
+  }
+  const days = week ? weekDays(week).map(midnight) : [];
+  note(week && !got.events.some((e) => days.includes(midnight(e.start))) ? `Aucune réunion ${weekName(week).replace('la', 'dans la')}.` : '', null, at);
 }
 
 let reading = 0;
-/** Agenda : ce qui est en cache d'abord, puis la lecture (parfois longue, par un modèle). */
-async function readAgenda({ refresh = false } = {}) {
+/** Agenda : ce qui est en cache d'abord, puis la lecture (parfois longue, par un modèle). `more` : une semaine de plus. */
+async function readAgenda({ refresh = false, more = false } = {}) {
   if (!dashboardEnabled(settings)) {
-    note('Vos réunions à venir s’affichent ici une fois l’agenda branché.', el('a', { href: '../options/options.html#services/exp-dashboard', target: '_blank', textContent: 'Activer le tableau de bord' }));
+    note('Vos réunions à venir s’affichent ici une fois l’agenda branché.', settingsLink('Activer le tableau de bord'));
     return;
   }
   const mine = ++reading;
+  $('refresh').disabled = $('later').disabled = true;
   const now = Date.now();
-  const coming = Array.from({ length: ahead + 1 }, (_, i) => now + i * 7 * DAY);
-  const past = (await weeksAgenda([now - 7 * DAY], { read: false })).events;
-  const cached = (await weeksAgenda(coming, { read: false })).events;
+  const week = (i) => now + i * 7 * DAY;
+  const target = more ? ++ahead : 0;
+  if (more) asked.add(target);
+  loading = more;
+  const past = (await weeksAgenda([week(-1)], { read: false })).events;
+  // Semaines suivantes déjà lues : affichées d'emblée.
+  while (ahead < AHEAD_MAX && !(await weeksAgenda([week(ahead + 1)], { read: false })).unread.length) ahead += 1;
+  const shown = Array.from({ length: ahead + 1 }, (_, i) => i);
+  const cached = (await weeksAgenda(shown.map(week), { read: false })).events;
   if (mine !== reading) return;
+  // Microsoft 365 n'a pas de cache : pendant la lecture, ce qui est déjà affiché reste.
   events = [...past, ...(cached.length ? cached : events.filter((e) => e.start >= midnight(now)))]; render();
   const t0 = Date.now();
-  const tick = () => { const s = Math.round((Date.now() - t0) / 1000); $('progress').textContent = `Lecture de l’agenda…${s >= 3 ? ` ${s} s` : ''}`; };
+  const tick = () => { const s = Math.round((Date.now() - t0) / 1000); $('progress').textContent = `Lecture de l’agenda…${s >= 3 ? ` ${s} s` : ''}`; if (more) $('later').textContent = `Lecture de ${weekName(week(target))}…${s >= 3 ? ` ${s} s` : ''}`; };
   tick(); const timer = setInterval(tick, 1000);
-  $('refresh').disabled = $('later').disabled = true;
   try {
-    const got = await weeksAgenda(coming, { refresh });
+    const kept = refresh ? [] : shown.filter((i) => !asked.has(i));
+    const got = await weeksAgenda(shown.filter((i) => !kept.includes(i)).map(week), { refresh: refresh || (more && failed === target ? [week(target)] : false), open: more ? week(target) : null });
+    if (kept.length) got.events.push(...(await weeksAgenda(kept.map(week), { read: false })).events);
     if (mine !== reading) return;
     if (got.events.length || !got.error) events = [...past, ...got.events];
-    note(got.error ? `Agenda illisible : ${got.error}` : got.missing && !got.events.length ? 'Aucune source d’agenda disponible : voir Réglages → Fonctions & services → Tableau de bord.' : '');
+    // Semaine suivante illisible : elle n'est pas comptée comme affichée, le bouton reste pour réessayer.
+    failed = shown.find((i) => i && got.unread.includes(week(i))) || 0;
+    if (failed) { for (let i = failed; i <= ahead; i++) asked.delete(i); ahead = failed - 1; }
+    loading = false;
+    sayRead(got, failed && week(failed), target && week(target));
     render();
   } finally {
     clearInterval(timer);
-    if (mine === reading) { $('progress').textContent = ''; $('refresh').disabled = $('later').disabled = false; }
+    if (mine === reading) { $('progress').textContent = ''; $('later').textContent = 'Semaine suivante'; $('refresh').disabled = $('later').disabled = loading = false; }
   }
 }
 
@@ -121,7 +152,7 @@ $('older').addEventListener('click', () => {
   back += 28; render();
   scrollBy(0, document.documentElement.scrollHeight - before);
 });
-$('later').addEventListener('click', () => { ahead += 1; readAgenda().catch((e) => note(e.message)); });
+$('later').addEventListener('click', () => readAgenda({ more: true }).catch((e) => note(e.message)));
 $('refresh').addEventListener('click', () => readAgenda({ refresh: true }).catch((e) => note(e.message)));
 $('record').addEventListener('click', () => openContext(freeMeetingContext()));
 

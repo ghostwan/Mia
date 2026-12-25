@@ -1,5 +1,5 @@
-// /todo : sans onglet Teams ni Outlook, Mia les ouvre en arrière-plan avant de chercher (réglage todoTabs, vrai
-// par défaut, étapes visibles) ; déjà ouverts : rien de plus ; case décochée : rien n'est ouvert. Outlook resté sur la
+// /todo : Mia ouvre Teams et Outlook dans une fenêtre à part avant de chercher (réglage todoTabs, vrai par défaut, étapes
+// visibles), sans prendre le focus ni toucher aux onglets de l'utilisateur, et la referme ; case décochée : rien n'est ouvert. Outlook resté sur la
 // page de connexion Microsoft : Mia le dit dans le chat et attend (connexion détectée, « C'est bon » ou message tapé).
 const { chromium } = require('playwright'); const http = require('http'); const https = require('https');
 const { EXT, ID, tmp, certs, verify } = require('../lib');
@@ -46,11 +46,18 @@ const site = https.createServer(certs(), (q, r) => {
   verify('groupe « Mia · To-do » pendant la tâche', groups.seen.includes('Mia · To-do|purple'), '| retiré à la fin', groups.left === 0, JSON.stringify(groups.seen));
   verify('défaut: onglets refermés en fin de tâche', (await work()).length === 0,
     '| étapes', /Ouverture de Teams/.test(steps) && /Ouverture de Outlook/.test(steps), '| sources annoncées', /Source : Teams : conversations du jour/.test(steps) && /Source : Mails : reçus aujourd'hui/.test(steps) && /Source : Réunions enregistrées par Mia/.test(steps) && !/Source : Comptes rendus/.test(steps), '| ouverts avant le modèle', asked.length === 1);
-  // Déjà ouverts : rien de plus.
+  // Déjà ouverts par l'utilisateur : Mia travaille dans sa fenêtre, les siens ne bougent pas.
   await sw.evaluate(async () => { for (const url of ['https://teams.microsoft.com/v2/', 'https://outlook.office.com/mail/']) await chrome.tabs.create({ url, active: false }); });
   await new Promise((r) => setTimeout(r, 1500));
+  await sw.evaluate(() => {
+    globalThis.seen = { windows: new Set(), touched: [], focus: [] };
+    chrome.tabs.query({}).then((l) => { globalThis.seen.before = l.map((t) => t.id); globalThis.seen.main = l[0].windowId; });
+    chrome.tabs.onCreated.addListener((t) => { if (/teams|outlook/.test(t.pendingUrl || t.url || '')) globalThis.seen.windows.add(t.windowId); });
+    chrome.tabs.onUpdated.addListener((id, c) => { if (globalThis.seen.before?.includes(id) && c.url) globalThis.seen.touched.push(c.url); });
+  });
   await run();
-  verify('déjà ouverts: pas de doublon, et laissés ouverts', (await work()).length === 2);
+  const seen = await sw.evaluate(async () => ({ apart: [...globalThis.seen.windows].filter((w) => w !== globalThis.seen.main).length, inMain: globalThis.seen.windows.has(globalThis.seen.main), touched: globalThis.seen.touched, left: (await chrome.windows.getAll()).length }));
+  verify('déjà ouverts: une seule fenêtre à part, refermée', seen.apart === 1 && !seen.inMain && seen.left === 1, '| les vôtres intacts', (await work()).length === 2 && !seen.touched.length);
   // Case décochée : rien n'est ouvert.
   for (const t of await sw.evaluate(() => chrome.tabs.query({}))) if (/teams|outlook/.test(t.url)) await sw.evaluate((id) => chrome.tabs.remove(id), t.id);
   await set(false);
