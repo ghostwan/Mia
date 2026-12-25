@@ -46,9 +46,15 @@ export const HIGHLIGHTS = [
         settings: 'services',
       },
       {
+        icon: 'plug', tint: '#2f6fe4',
+        title: 'Outlook et Teams : une seule fonction',
+        text: 'Activez-la si vous les utilisez : la carte liste les accès dans l’ordre où Mia les essaie (application Entra, Work IQ, session d’un onglet, lecture des pages en dernier recours), dit lequel sert et regroupe toutes les cases. Désactivée, Mia ne touche plus à rien de Microsoft.',
+        settings: 'services/svc-m365',
+      },
+      {
         icon: 'pulse', tint: '#0f9d76',
         title: 'État de Mia : ce qui marche sur cet ordinateur',
-        text: 'Une page vérifie en quelques secondes les outils de Mia, Copilot CLI ou Claude Code et leurs connecteurs, le modèle, la transcription, le micro, la synchronisation, et ce que Mia reconnaît dans vos onglets Teams et Outlook. Chaque ligne dit si tout est en ordre, et quoi faire sinon. Rien n’est modifié ; le rapport à copier ne contient ni nom ni texte de vos pages. Bouton « État de Mia », en tête des réglages.',
+        text: 'Une page vérifie en quelques secondes les outils de Mia, Copilot CLI ou Claude Code et leurs connecteurs, le modèle, la transcription, le micro, la synchronisation et, si vous utilisez Outlook et Teams, l’accès qui sert et une vraie lecture en arrière-plan. Chaque ligne dit si tout est en ordre, et quoi faire sinon. Rien n’est modifié ; le rapport à copier ne contient ni nom ni texte de vos pages. Bouton « État de Mia », en tête des réglages.',
       },
     ],
   },

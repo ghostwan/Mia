@@ -69,7 +69,7 @@ const row = async (page, id) => ({ state: await page.getAttribute(`li[data-check
   same('Teams : liste des conversations reconnue', (await row(page, 'teams-list')).state, 'ok');
   same('Teams : bouton Activité reconnu', (await row(page, 'teams-activity')).state, 'ok');
   r = await row(page, 'access');
-  verify('accès utilisé : le premier disponible, les précédents expliqués', r.state === 'ok', /Mia passe par : work iq\. Avant lui : application entra \(indisponible\)/.test(r.text), r.text);
+  verify('accès utilisé : le premier disponible, les précédents expliqués', r.state === 'ok', /Mia passe par : Work IQ\. Avant lui : Application Entra \(indisponible\)/.test(r.text), r.text);
   r = await row(page, 'read-activity');
   verify('lecture réelle du fil Activité, dans la fenêtre de Mia', r.state === 'ok', /Lu : 2 éléments/.test(r.text), r.text);
   r = await row(page, 'read-chats');

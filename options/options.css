@@ -135,7 +135,9 @@ label.check.svc-head { margin: 0; padding: 11px 0; font-weight: 600; flex-wrap: 
 .ms-access { list-style: none; margin: 6px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ms-access li { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 0; }
 .ms-access li.used { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.ms-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.ms-head { display: flex; align-items: center; gap: 8px; }
+.ms-head b { min-width: 0; }
+.ms-state { flex: none; margin-left: auto; }
 .ms-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: .5; }
 [data-state="ok"] .ms-dot { background: var(--ok, #1a7f4b); opacity: 1; }
 .ms-state { font-size: 12px; color: var(--muted); }

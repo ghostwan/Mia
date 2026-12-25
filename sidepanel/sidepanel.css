@@ -255,6 +255,13 @@ body.full .lift { display: block; }
 footer:focus-within { border-color: var(--accent); }
 textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; color: inherit; font: inherit; max-height: 180px; padding: 4px; }
 .toolbar { display: flex; align-items: center; gap: 2px; }
+/* Écran étroit (téléphone) : les outils de gauche se replient dans « ⋯ » (fitToolbar), le modèle et le bouton d'envoi restent
+   entiers. Tout replié et toujours trop étroit (.tight) : le nom du modèle se raccourcit en dernier. */
+.toolbar > .icon, .toolbar > .send, .toolbar > select, .toolbar > .more-wrap { flex: none; }
+.toolbar > .spacer { min-width: 0; }
+.toolbar > .icon.overflowed { display: none; }
+.toolbar.tight > select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
+#tools-menu { top: auto; bottom: calc(100% + 6px); right: auto; left: 0; }
 select { max-width: 150px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; border-radius: 6px; padding: 4px; }
 select:hover { background: var(--accent-soft); }
 .send { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; margin-left: 4px;

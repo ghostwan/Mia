@@ -280,7 +280,7 @@ function paintMicrosoft(status) {
     li.querySelector('.ms-detail').textContent = r.detail;
   }
   const used = rows.find((r) => r.state === 'ok');
-  $('ms-used').textContent = `Accès utilisé en ce moment : ${used.label.toLowerCase()}.`;
+  $('ms-used').textContent = `Accès utilisé en ce moment : ${used.label}.`;
   for (const li of document.querySelectorAll('#ms-access li')) li.classList.toggle('used', li.dataset.access === used.id);
   $('m365-session').checked = settings.services.m365.session !== false;
   $('cli-workiq-off').closest('label').hidden = settings.provider !== 'copilot-cli';

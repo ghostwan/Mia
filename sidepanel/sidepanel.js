@@ -2327,15 +2327,14 @@ async function openWorkTabs(msg, paint, { conv, signal } = {}) {
   if (st.services?.m365?.session !== false || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
   const login = [];
   await Promise.all(['teams', 'outlook'].map(async (kind) => {
-    const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} dans une fenêtre à part`, { state: 'run' });
+    const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} en arrière-plan`, { state: 'run' });
     paint();
     const r = await ensureWorkTab(kind).catch(() => null);
     finishStep(step, { ok: !!r?.tab, result: r?.tab ? '' : r?.login ? 'connexion à faire' : 'pas chargé' });
     if (r?.login) login.push({ kind, tabId: r.tabId });
     paint();
   }));
-  // Connexion demandée : on bascule sur l'onglet concerné, sans attendre que l'utilisateur le cherche.
-  if (login.length) await showTab(login[0].tabId);
+  // Connexion demandée : une notification l'a dit (askLogin), l'utilisateur y va quand il veut.
   if (login.length && conv && signal) await waitForLogin(conv, msg, login, signal);
 }
 
@@ -2350,20 +2349,18 @@ function waitForLogin(conv, msg, login, signal) {
   const step = addStep(msg, `En attente de la connexion à ${names}`, { state: 'run' });
   msg.status = 'En attente de votre connexion…';
   const asked = Date.now();
-  const note = notifyAsk(conv, { title, heading: 'Mia attend votre connexion' }).catch(() => null);
   const stop = new AbortController();
   return new Promise((resolve) => {
-    const show = el('button', { textContent: 'Voir l’onglet' });
+    const show = el('button', { textContent: 'Se connecter' });
     const skip = el('button', { textContent: 'Ignorer', title: `Continuer sans ${names}` });
     const ok = el('button', { className: 'primary', textContent: 'C’est bon' });
     const card = el('div', { className: 'confirm' },
       el('strong', { textContent: title }),
-      el('p', { className: 'note', textContent: `Pour mettre à jour vos tâches, connectez-vous à ${names} dans ${login.length > 1 ? 'les onglets ouverts' : 'l’onglet ouvert'} par Mia, puis dites-le-moi : je continue dès que c’est bon.` }),
+      el('p', { className: 'note', textContent: `Pour mettre à jour vos tâches, connectez-vous à ${names} (bouton ci-dessous ou notification) : je continue dès que c’est bon.` }),
       el('div', { className: 'confirm-bar' }, skip, show, ok));
     const finish = (done) => {
       if (!msg.confirmNode) return;
       stop.abort();
-      note.then(clearAsk);
       signal.removeEventListener('abort', onAbort);
       if (conv.loginWait === onTyped) delete conv.loginWait;
       msg.waited = (msg.waited || 0) + Date.now() - asked;
@@ -4346,6 +4343,44 @@ async function renderUpdateMark() {
 $('app-update').addEventListener('click', () => openPage(updatePage()));
 renderUpdateMark().catch(() => {});
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.selfUpdate) renderUpdateMark().catch(() => {}); });
+// ---------- Barre de saisie étroite (téléphone) ----------
+// Même principe que l'en-tête : les outils de gauche, du moins utilisé au plus utilisé, se replient dans « ⋯ » tant que la
+// barre déborde ; la dictée, le modèle et l'envoi restent toujours visibles.
+const toolbar = document.querySelector('footer .toolbar');
+const TOOLS_FOLD = ['btn-translate', 'btn-shot', 'btn-mention', 'btn-skill', 'btn-attach'];
+function closeToolsMenu() { document.getElementById('tools-menu')?.remove(); }
+function fitToolbar() {
+  closeToolsMenu();
+  for (const id of TOOLS_FOLD) $(id).classList.remove('overflowed');
+  toolbar.classList.remove('tight');
+  $('btn-tools').hidden = true;
+  if (toolbar.scrollWidth <= toolbar.clientWidth) return;
+  $('btn-tools').hidden = false;
+  for (const b of TOOLS_FOLD.map($).filter((b) => b.offsetWidth)) {
+    b.classList.add('overflowed');
+    if (toolbar.scrollWidth <= toolbar.clientWidth) return;
+  }
+  toolbar.classList.add('tight');
+}
+function openToolsMenu() {
+  const items = [...toolbar.querySelectorAll('.icon.overflowed')].map((b) => {
+    const item = el('button', { className: 'item', role: 'menuitem' }, b.querySelector('svg').cloneNode(true), el('span', { textContent: b.getAttribute('aria-label') }));
+    item.addEventListener('click', (e) => { e.stopPropagation(); closeToolsMenu(); b.click(); });
+    return item;
+  });
+  const menu = el('div', { id: 'tools-menu', className: 'conv-menu', role: 'menu' }, ...items);
+  $('btn-tools').after(menu);
+  menu.querySelector('button')?.focus();
+}
+$('btn-tools').addEventListener('click', (e) => { e.stopPropagation(); if (document.getElementById('tools-menu')) closeToolsMenu(); else openToolsMenu(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#tools-menu')) closeToolsMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeToolsMenu(); });
+new ResizeObserver(() => fitToolbar()).observe(toolbar);
+// Un bouton qui apparaît ou disparaît (traduction, jauge de contexte), ou un autre modèle choisi, change la place disponible.
+new MutationObserver((recs) => { if (recs.some((r) => r.target.id !== 'btn-tools')) fitToolbar(); }).observe(toolbar, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+$('model').addEventListener('change', () => fitToolbar());
+new MutationObserver(() => fitToolbar()).observe($('model'), { childList: true });
+
 function closeMoreMenu() { document.getElementById('more-menu')?.remove(); }
 function openMoreMenu() {
   const items = [...topbar.querySelectorAll('.topactions .icon.overflowed')].map((b) => {

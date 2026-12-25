@@ -358,28 +358,27 @@
               </details>
             </li>
             <li data-access="workiq">
-              <div class="ms-head"><span class="ms-dot"></span><b>2. Work IQ, connecteur de Copilot CLI</b><span class="ms-state"></span></div>
+              <div class="ms-head"><span class="ms-dot"></span><b>2. Work IQ</b><span class="ms-state"></span></div>
               <p class="ms-detail"></p>
               <label class="check"><input type="checkbox" id="cli-workiq-off"> Désactiver Work IQ
                 <span class="hint">À cocher tant que votre DSI n'a pas autorisé Work IQ : Mia ne démarre pas son serveur (plugin ou connecteur GitHub), ne s'en sert plus pour l'agenda, les mails ou Teams et passe à l'accès suivant. Il n'est coupé que pour Mia, la CLI du terminal n'est pas modifiée. Décochez-la une fois l'autorisation obtenue.</span></label>
               <p class="hint">Licence Microsoft 365 Copilot requise. Installation : Réglages → Modèle → « Installer les connecteurs ».</p>
             </li>
             <li data-access="session">
-              <div class="ms-head"><span class="ms-dot"></span><b>3. Session d’un onglet (Microsoft Graph)</b><span class="ms-state"></span></div>
+              <div class="ms-head"><span class="ms-dot"></span><b>3. Session d’un onglet</b><span class="ms-state"></span></div>
               <p class="ms-detail"></p>
               <label class="check"><input id="m365-session" type="checkbox"> Réutiliser la session d'un onglet Teams ou Outlook
                 <span class="hint">Sans rien configurer, Mia réutilise la session d'un onglet Teams ou Outlook déjà ouvert et connecté : elle n'a aucun droit de plus que ces pages, rien n'est inscrit dans votre organisation, et le jeton n'est ni enregistré ni synchronisé. Beaucoup d'organisations ne laissent dans la page qu'un jeton limité à l'annuaire : cet accès est alors indisponible.</span></label>
-              <p class="hint keep"><button class="small" data-open="chrome-extensions">tester : « vérifie mon accès Microsoft 365 par la session »</button></p>
             </li>
             <li data-access="pages">
-              <div class="ms-head"><span class="ms-dot"></span><b>4. Lecture des pages Teams et Outlook</b><span class="ms-state"></span></div>
+              <div class="ms-head"><span class="ms-dot"></span><b>4. Lecture des pages</b><span class="ms-state"></span></div>
               <p class="ms-detail"></p>
-              <label class="check"><input id="todo-tabs" type="checkbox"> To-do et chat : lire Teams et Outlook dans une fenêtre de Mia
-                <span class="hint">Pour « Mettre à jour ma to-do » (/todo) et vos questions dans le chat, quand Work IQ ou Microsoft 365 n'est pas disponible : Mia ouvre sa propre fenêtre, sans prendre le focus, y lit vos conversations et vos mails, puis la referme. Vos onglets ne bougent pas. Laissez-la visible si vous pouvez : Chrome ralentit une fenêtre cachée. Décoché : Mia lit les onglets Teams et Outlook que vous avez ouverts, et change leur page. Rien n'est envoyé ; ouvrir une conversation Teams la marque comme lue.</span></label>
-              <label class="check"><input type="checkbox" id="dash-calendar"> Agenda : ouvrir Outlook dans une fenêtre de Mia si aucun onglet n'est sur le calendrier
-                <span class="hint">Source « onglet Outlook » : si vous n'avez pas d'onglet sur le calendrier, Mia l'ouvre dans sa propre fenêtre (réduite quand c'est une lecture automatique), lit les réunions (titre, heures, lieu, organisateur) puis la referme. Décoché, elle ne l'ouvre que si vous avez un onglet sur le calendrier dans une autre vue que Semaine, ou à votre demande (« Semaine suivante »). Les participants ne figurent pas dans la grille : seul l'organisateur est connu. Si Outlook demande de vous connecter, la fenêtre reste ouverte.</span></label>
-              <label class="check"><input type="checkbox" id="dash-teams"> Fiches de réunion : ouvrir Teams et Outlook dans une fenêtre de Mia
-                <span class="hint">Mode Copilot CLI : quand Work IQ et Microsoft 365 ne sont pas disponibles, ou échouent, la fiche lit vos mentions et cherche le sujet de la réunion dans une fenêtre de Mia, refermée ensuite. Décoché : dans vos onglets Teams et Outlook ouverts.</span></label>
+              <label class="check"><input id="todo-tabs" type="checkbox"> To-do et chat : lire Teams et Outlook en arrière-plan, dans une fenêtre de Mia
+                <span class="hint">Pour « Mettre à jour ma to-do » (/todo) et vos questions dans le chat, quand Work IQ ou Microsoft 365 n'est pas disponible : Mia ouvre sa propre fenêtre, réduite, y lit vos conversations et vos mails, puis la referme. Vos onglets ne bougent pas. Si une connexion est nécessaire, une notification vous le dit. Décoché : Mia lit les onglets Teams et Outlook que vous avez ouverts, et change leur page. Rien n'est envoyé ; ouvrir une conversation Teams la marque comme lue.</span></label>
+              <label class="check"><input type="checkbox" id="dash-calendar"> Agenda : ouvrir Outlook en arrière-plan si aucun onglet n'est sur le calendrier
+                <span class="hint">Source « onglet Outlook » : si vous n'avez pas d'onglet sur le calendrier, Mia l'ouvre dans sa propre fenêtre, réduite, lit les réunions (titre, heures, lieu, organisateur) puis la referme. Décoché, elle ne l'ouvre que si vous avez un onglet sur le calendrier dans une autre vue que Semaine, ou à votre demande (« Semaine suivante »). Les participants ne figurent pas dans la grille : seul l'organisateur est connu. Si une connexion est nécessaire, une notification vous le dit.</span></label>
+              <label class="check"><input type="checkbox" id="dash-teams"> Fiches de réunion : ouvrir Teams et Outlook en arrière-plan
+                <span class="hint">Mode Copilot CLI : quand Work IQ et Microsoft 365 ne sont pas disponibles, ou échouent, la fiche lit vos mentions et cherche le sujet de la réunion dans une fenêtre de Mia, réduite et refermée ensuite. Décoché : dans vos onglets Teams et Outlook ouverts.</span></label>
             </li>
           </ol>
           <p class="hint keep"><a href="#" data-open="diagnostic-page">Vérifier ces accès dans « État de Mia » ↗</a></p>

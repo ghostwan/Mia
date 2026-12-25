@@ -73,7 +73,7 @@ conversation consomment, ce que le modèle relit à chaque appel, et des pistes 
 
 ### Savoir ce qui marche
 « État de Mia », en tête des réglages, vérifie en quelques secondes les outils de Mia, l'agent et ses connecteurs, la
-synchronisation et ce que Mia reconnaît dans vos onglets Teams et Outlook, sans rien modifier. Le rapport à copier ne
+synchronisation et, si vous utilisez Outlook et Teams, l'accès qui sert et une vraie lecture en arrière-plan, sans rien modifier. Le rapport à copier ne
 contient ni nom ni texte de vos pages.
 
 ### Partager avec son équipe ou ses amis
