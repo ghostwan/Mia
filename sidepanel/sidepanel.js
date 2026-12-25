@@ -45,6 +45,7 @@ import { speakText } from '../lib/voice.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
 import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
+import { m365Status } from '../lib/m365.js';
 import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
 import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
@@ -351,7 +352,7 @@ function widgetCtx(conv, msg, n, active) {
   const source = settings?.dashboard?.source;
   return {
     active, last: active && !conv.abort && conv.messages.at(-1) === msg,
-    calendars: source === 'google' ? ['google'] : ['m365', 'outlook', 'workiq'].includes(source) ? ['outlook'] : ['outlook', 'google'],
+    calendars: source === 'google' || !serviceOn(settings, 'm365') ? ['google'] : ['m365', 'outlook', 'workiq'].includes(source) ? ['outlook'] : ['outlook', 'google'],
     change: (src) => {
       const index = conv.messages.indexOf(msg);
       const before = msg.text;
@@ -2320,11 +2321,11 @@ async function openWorkTabs(msg, paint, { conv, signal } = {}) {
   const recorded = recMeetings.filter((m) => !m.todoScanned && m.status === 'done' && m.startedAt > Date.now() - 14 * 86400000 && m.segments?.length).length;
   for (const source of todoSources(state.settings || {}, { recorded })) addStep(msg, `Source : ${source}`);
   paint();
-  if (state.settings?.todoTabs === false) return;
+  if (state.settings?.todoTabs === false || !serviceOn(state.settings, 'm365')) return;
   // Microsoft 365 ou Work IQ disponible : pas d'onglet d'avance ; s'il tombe en panne, les outils d'onglet en ouvrent
   // un à la demande (lib/context.js). Dans tous les cas, ceux que Mia ouvre sont refermés en fin de tâche.
   const st = state.settings || {};
-  if (serviceOn(st, 'm365') || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
+  if ((await m365Status().catch(() => ({}))).connected || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
   const login = [];
   await Promise.all(['teams', 'outlook'].map(async (kind) => {
     const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} dans une fenêtre à part`, { state: 'run' });

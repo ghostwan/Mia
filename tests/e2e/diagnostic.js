@@ -1,16 +1,22 @@
 // État de Mia : la page vérifie le poste et les pages ouvertes sans rien modifier. Agent local (vrai hôte natif, faux agent) :
-// outils, agent, connecteurs, repères d'un faux Teams, rapport copié sans nom. Fournisseur par API : hôte ancien puis absent,
+// outils, agent, connecteurs, accès à Outlook et Teams, lecture réelle dans la fenêtre de Mia (faux Teams et Outlook), repères, rapport sans nom. Fournisseur par API : hôte ancien puis absent,
 // dépôt de synchronisation public puis privé, « Relancer ». Captures à 380, 470 et 1180 px.
 const { chromium } = require('playwright');
 const fs = require('fs'); const path = require('path'); const http = require('http'); const https = require('https');
 const { EXT, ID, FIX, tmp, shot, certs, verify, same } = require('../lib');
 
-const TEAMS = `<title>Conversation | Zoé MARTIN | Microsoft Teams</title>
-<nav><button id="app-bar-86fcd49b-61a2-4701-b771-54728cd291fb" aria-label="Conversation">c</button></nav>
-<div role="tree"><div role="treeitem" aria-selected="true">Zoé MARTIN</div></div>
-<div role="main"><h2 data-tid="chat-title">Zoé MARTIN</h2><div data-tid="message-pane-list-viewport">
-<div data-tid="chat-pane-item"><span data-tid="message-author-name">Zoé MARTIN</span><div data-tid="chat-pane-message" data-mid="1766650000000"><div id="content-1766650000000"><p>Budget secret du projet Orion</p></div></div></div></div></div>`;
-const teams = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(TEAMS); });
+const BAR = { act: 'app-bar-14d6962d-6eeb-4f48-8890-de55454bb136', chat: 'app-bar-86fcd49b-61a2-4701-b771-54728cd291fb' };
+const TEAMS = `<title>Conversation | Zoé MARTIN | Microsoft Teams</title><style>body{display:flex;margin:0;height:100vh}nav{width:60px}#left{width:320px}#right{flex:1}</style>
+<nav><button id="${BAR.act}" aria-label="Activité" onclick="show('act')">a</button><button id="${BAR.chat}" aria-label="Conversation" onclick="show('chat')">c</button></nav>
+<div id="left"></div>
+<div id="right" role="main"><h2 data-tid="chat-title">Zoé MARTIN</h2><div data-tid="message-pane-list-viewport">
+<div data-tid="chat-pane-item"><span data-tid="message-author-name">Zoé MARTIN</span><div data-tid="chat-pane-message" data-mid="1766650000000"><div id="content-1766650000000"><p>Budget secret du projet Orion</p></div></div></div></div></div>
+<script>const V = { act: '<h2>Activité</h2><button aria-pressed="false" onclick="this.setAttribute(&quot;aria-pressed&quot;, &quot;true&quot;)">@Mentions</button><button aria-pressed="false">Non lu</button><div role="list"><div role="listitem">Zoé MARTIN vous a mentionné hier</div><div role="listitem">Paul a répondu dans Orion</div></div>',
+  chat: '<div role="tree"><div role="treeitem" aria-selected="true">Zoé MARTIN bonjour</div><div role="treeitem">Équipe Orion salut à tous</div></div>' };
+function show(k) { document.getElementById('left').innerHTML = V[k]; } show('chat');</script>`;
+const OUTLOOK = `<title>Courrier - Outlook</title><div role="tree"><div role="treeitem">Boîte de réception</div></div>
+<div role="listbox"><div role="option" aria-label="Zoé MARTIN Budget secret Orion 10:02">Zoé MARTIN Budget</div><div role="option" aria-label="Paul Point hebdomadaire 09:12">Paul Point hebdo</div></div>`;
+const teams = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(/outlook/.test(q.headers.host) ? OUTLOOK : TEAMS); });
 const model = http.createServer((req, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'mock' }] })); });
 
 const hostFile = (profile) => path.join(profile, 'NativeMessagingHosts', 'com.mia.host.json');
@@ -42,7 +48,7 @@ const row = async (page, id) => ({ state: await page.getAttribute(`li[data-check
   // 1. Agent local : vrai hôte natif, faux agent, faux Teams ouvert sur une conversation.
   let profile = tmp('diag-cli');
   installHost(profile, `"${EXT}/native/mia-host.mjs" --copilot "${path.join(FIX, 'fake-copilot.mjs')}"`);
-  let ctx = await launch(profile, { provider: 'copilot-cli' }, ['--no-proxy-server', `--host-resolver-rules=MAP teams.microsoft.com 127.0.0.1:${teams.address().port}`, '--ignore-certificate-errors']);
+  let ctx = await launch(profile, { provider: 'copilot-cli', features: { todo: true, services: true }, services: { m365: { enabled: true, session: true } } }, ['--no-proxy-server', `--host-resolver-rules=MAP teams.microsoft.com 127.0.0.1:${teams.address().port}, MAP outlook.office.com 127.0.0.1:${teams.address().port}`, '--ignore-certificate-errors']);
   const tab = await ctx.newPage();
   await tab.goto('https://teams.microsoft.com/v2/');
   let page = await openPage(ctx);
@@ -61,17 +67,25 @@ const row = async (page, id) => ({ state: await page.getAttribute(`li[data-check
   r = await row(page, 'teams-chat');
   verify('Teams, conversation affichée : discussion suivie reconnue', r.state === 'ok', /Reconnu \(4 repères sur 4\)/.test(r.text), r.text);
   same('Teams : liste des conversations reconnue', (await row(page, 'teams-list')).state, 'ok');
-  r = await row(page, 'teams-activity');
-  verify('Teams : bouton Activité absent, à regarder', r.state === 'warn', /Non reconnu : bouton « Activité »/.test(r.text));
+  same('Teams : bouton Activité reconnu', (await row(page, 'teams-activity')).state, 'ok');
+  r = await row(page, 'access');
+  verify('accès utilisé : le premier disponible, les précédents expliqués', r.state === 'ok', /Mia passe par : work iq\. Avant lui : application entra \(indisponible\)/.test(r.text), r.text);
+  r = await row(page, 'read-activity');
+  verify('lecture réelle du fil Activité, dans la fenêtre de Mia', r.state === 'ok', /Lu : 2 éléments/.test(r.text), r.text);
+  r = await row(page, 'read-chats');
+  verify('lecture réelle des conversations Teams', r.state === 'ok', /Lu : 2 éléments/.test(r.text), r.text);
+  r = await row(page, 'read-inbox');
+  verify('lecture réelle de la boîte de réception', r.state === 'ok', /Lu : 2 éléments/.test(r.text), r.text);
+  verify('la fenêtre de Mia est refermée, l’onglet de l’utilisateur reste', ctx.pages().filter((p) => /teams\.microsoft|outlook\.office/.test(p.url())).length === 1, ctx.pages().map((p) => p.url()));
   same('Teams hors réunion : « qui parle » non vérifié', (await row(page, 'teams-speaker')).state, 'off');
   r = await row(page, 'outlook');
-  verify('Outlook sans onglet : dit quoi ouvrir', r.state === 'off', /Aucun onglet Outlook ouvert/.test(r.text));
-  verify('bilan en tête', /point.* à regarder/.test(await page.textContent('#verdict')), /vérifications : \d+ en ordre/.test(await page.textContent('#progress')));
+  verify('Outlook sans onglet à vous : repères non comptés, dit quoi ouvrir', r.state === 'off', /Aucun onglet Outlook ouvert/.test(r.text), /ouvrez Outlook sur le bon écran/.test(r.text));
+  verify('bilan en tête', /points? à regarder/.test(await page.textContent('#verdict')), /vérifications : \d+ en ordre/.test(await page.textContent('#progress')));
   await page.click('#copy');
   await page.waitForFunction(() => window.__clip.length === 1);
   const report = await page.evaluate(() => window.__clip[0]);
-  verify('rapport copié : états et nombres', /- \[En ordre\] Suivre une discussion Teams : messages=2 /.test(report), /- \[À regarder\] Connecteurs MCP : \d connectés, \d en défaut/.test(report), report);
-  verify('rapport copié : ni nom, ni texte de la page, ni connecteur', !/Zoé|Orion|notion|google/i.test(report));
+  verify('rapport copié : états et nombres', /- \[En ordre\] Suivre une discussion Teams : messages=2 /.test(report), /- \[À regarder\] Connecteurs MCP : \d connectés, \d en défaut/.test(report), /- \[En ordre\] Lecture réelle : boîte de réception : count=2/.test(report), /Accès utilisé : entra=no workiq=ok session=no pages=ok/.test(report), report);
+  verify('rapport copié : ni nom, ni texte de la page, ni connecteur', !/Zoé|Orion|Paul|notion|google/i.test(report));
   same('la page Teams n’a pas été modifiée', await tab.title(), 'Conversation | Zoé MARTIN | Microsoft Teams');
   await page.screenshot({ path: shot('diagnostic-1180.png'), fullPage: true });
   await ctx.close();
@@ -79,7 +93,7 @@ const row = async (page, id) => ({ state: await page.getAttribute(`li[data-check
   // 2. Fournisseur par API : hôte d'avant le diagnostic, dépôt de synchronisation public.
   profile = tmp('diag-api');
   installHost(profile, `"${path.join(FIX, 'fake-host.mjs')}"`);
-  ctx = await launch(profile, { provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${model.address().port}/v1` }, model: { custom: 'mock' }, sync: { github: { repo: 'me/mia-data', token: 'jeton-test' } } });
+  ctx = await launch(profile, { provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${model.address().port}/v1` }, model: { custom: 'mock' }, features: { todo: false, services: false }, sync: { github: { repo: 'me/mia-data', token: 'jeton-test' } } });
   let repo = { private: false, permissions: { push: true } }; const asked = [];
   await ctx.route('https://api.github.com/**', (route) => { asked.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`); route.fulfill({ json: repo }); });
   page = await openPage(ctx);
@@ -88,6 +102,7 @@ const row = async (page, id) => ({ state: await page.getAttribute(`li[data-check
   verify('hôte ancien : à mettre à jour', r.state === 'warn', /version antérieure/.test(r.text), /Réglages du modèle/.test(r.text));
   r = await row(page, 'model');
   verify('fournisseur : répond, modèles comptés', r.state === 'ok', /1 modèle\)/.test(r.text));
+  verify('Outlook et Teams non utilisés : aucune vérification Microsoft, aucune fenêtre ouverte', !(await page.$('li[data-check="access"]')), !(await page.$('li[data-check="outlook"]')), ctx.pages().length);
   verify('pas de ligne agent ni connecteurs hors agent local', !(await page.$('li[data-check="agent"]')), !(await page.$('li[data-check="connectors"]')));
   r = await row(page, 'sync');
   verify('dépôt public : en échec, dit quoi faire', r.state === 'fail', /public/.test(r.text), /privé/.test(r.text));

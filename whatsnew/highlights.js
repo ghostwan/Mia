@@ -90,14 +90,14 @@ export const HIGHLIGHTS = [
         title: 'Suivre une discussion Teams',
         text: 'Des points à éclaircir avec quelqu’un ? Suivez votre discussion en haut du chat : dès que la personne a répondu, Mia dit ce qui est tranché et ce qu’il vous reste à demander. Elle lit seulement, c’est vous qui écrivez dans Teams.',
         setting: { path: 'experimental.teamsDiscuss', experimental: true },
-        settings: 'perso/exp-teams-discuss',
+        settings: 'services/exp-teams-discuss',
       },
       {
         icon: 'pin', art: 'rooms', tint: '#d6336c', size: 'half',
         title: 'Une salle pour chaque réunion',
         text: 'Mia repère dans Outlook vos réunions récurrentes sans salle et trouve celles qui sont libres, sur un ou plusieurs sites, la même chaque semaine si possible. Elle prépare ensuite chaque réservation ; c’est vous qui envoyez.',
         setting: { path: 'experimental.rooms', experimental: true },
-        settings: 'perso/exp-rooms',
+        settings: 'services/exp-rooms',
       },
       {
         icon: 'pushpin', art: 'pins', tint: '#0b8a9e', size: 'half',
@@ -210,7 +210,7 @@ export const HIGHLIGHTS = [
         title: 'Qui parle, dans Teams',
         text: 'En réunion Teams web, Mia lit qui a la parole et apprend sa voix au passage.',
         setting: { path: 'experimental.teamsSpeaker', experimental: true },
-        settings: 'transcription/exp-teams-speaker',
+        settings: 'services/exp-teams-speaker',
       },
       {
         icon: 'translate', art: 'translate', tint: '#d6336c',

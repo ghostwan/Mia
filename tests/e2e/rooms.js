@@ -85,7 +85,7 @@ const srv = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   verify('case décochée : pas d’outil', /Pas d’outil/.test(await p.textContent('.msg.assistant .body')));
 
   // Case cochée dans les réglages : les salles habituelles apparaissent.
-  const o = await ctx.newPage(); await o.goto(`chrome-extension://${id}/options/options.html#perso`); await o.waitForSelector('#exp-rooms', { state: 'attached' });
+  const o = await ctx.newPage(); await o.goto(`chrome-extension://${id}/options/options.html#services`); await o.waitForSelector('#exp-rooms', { state: 'attached' });
   verify('réglage : détail masqué au départ', await o.locator('#rooms-detail').getAttribute('hidden') !== null);
   await o.evaluate(() => document.getElementById('exp-rooms').click()); await o.waitForSelector('#rooms-sites', { state: 'visible' });
   await o.locator('#rooms-sites').scrollIntoViewIfNeeded(); await o.setViewportSize({ width: 900, height: 700 }); await o.screenshot({ path: shot('rooms-settings.png') });
