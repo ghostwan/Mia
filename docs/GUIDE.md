@@ -1368,7 +1368,8 @@ continue (outils et connecteurs compris), et vous retrouvez la conversation où 
 un autre appareil (tous voient le même chat). Chaque appareil retient où vous en étiez dans la conversation et vous y
 ramène quand la page se recharge ; sinon elle s'ouvre sur le dernier message. Le micro de la saisie dicte par la reconnaissance vocale du téléphone ; une pièce
 jointe est choisie sur le téléphone puis envoyée à la machine. Pendant la dictée, la flèche d'envoi arrête le micro et envoie
-ce qui vient d'être dit, en un seul appui.
+ce qui vient d'être dit, en un seul appui. Quand la saisie est trop étroite, les outils de gauche (citer un onglet, skills, joindre,
+capture, traduire) se rangent dans le menu « ⋯ » ; le micro, le modèle et la flèche d'envoi restent toujours visibles.
 
 **Notification quand Mia a répondu.** Au premier message envoyé, le navigateur demande l'autorisation d'afficher des notifications.
 Ensuite, quand une réponse se termine (ou qu'une carte attend votre validation) alors que le chat n'est affiché sur aucun appareil,
