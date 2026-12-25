@@ -17,10 +17,30 @@
 export const HIGHLIGHTS = [
   {
     version: 'next',
-    tagline: 'Mia pose vos rappels dans votre agenda.',
+    tagline: 'Les réponses de Mia deviennent des blocs sur lesquels on agit, et vos rappels arrivent dans votre agenda.',
     items: [
       {
-        icon: 'calendar', tint: '#0f9d76', size: 'hero',
+        icon: 'checklist', art: 'widgets', tint: '#6d3df5', size: 'hero',
+        title: 'Répondre d’un clic, corriger sur place',
+        text: 'Quand il lui manque une précision, Mia propose deux à cinq réponses : un clic envoie la vôtre. Un mail ou un message à envoyer arrive en brouillon, que vous corrigez directement dans la réponse avant de le copier, de l’ouvrir dans votre messagerie ou de le faire envoyer tel quel.',
+        settings: 'perso/choices',
+      },
+      {
+        icon: 'todo', tint: '#0f9d76',
+        title: 'Les actions d’une réunion, prêtes à suivre',
+        text: 'Les actions à mener deviennent une liste : cochez, corrigez le porteur et l’échéance, ajoutez à votre to-do en un clic, ou préparez le ticket Jira.',
+        setting: { path: 'experimental.actionList', experimental: true },
+        settings: 'perso/exp-action-list',
+      },
+      {
+        icon: 'calendar', tint: '#257de0',
+        title: 'Des créneaux de réunion à cliquer',
+        text: '« Trouve-moi 30 minutes avec Paul » : Mia affiche les créneaux. Choisissez-en un, puis faites créer la réunion ou ouvrez-la déjà remplie dans Outlook ou Google Agenda.',
+        setting: { path: 'experimental.slots', experimental: true },
+        settings: 'perso/exp-slots',
+      },
+      {
+        icon: 'calendar', tint: '#0f9d76',
         title: 'Rappels à heure dite, dans votre agenda',
         text: '« Rappelle-moi demain à 14 h d’appeler le dentiste » : Mia crée un court événement dans Google Agenda ou Outlook, qui vous prévient à l’heure, sur le téléphone aussi. Avec le module Liste de tâches ; sans heure, le rappel reste une tâche.',
         settings: 'services',

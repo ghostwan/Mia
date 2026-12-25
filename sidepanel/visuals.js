@@ -2,6 +2,7 @@
 // Un dessin du modèle n'entre jamais dans la page : il est affiché comme une image (ni script, ni chargement externe).
 import { icon } from './icons.js';
 import { renderMarkdown } from '../lib/markdown.js';
+import { showWidget } from './widgets.js';
 import { parseChart, drawChart, chartMarkdown, formatValue, svgTitle } from '../lib/visuals.js';
 
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
@@ -172,10 +173,15 @@ function fail(fig, src, why) {
 }
 
 /** Remplit les visuels d'une réponse ; `find(id)` : contenu d'un repère ; `writing` : réponse en cours d'écriture. */
-export function showVisuals(body, { find, writing = false }) {
+export function showVisuals(body, { find, writing = false, widget }) {
   for (const fig of body.querySelectorAll('figure.visual')) {
-    const { kind, src = '', id, open } = fig.dataset;
+    const { kind, src = '', id, open, n } = fig.dataset;
     delete fig.dataset.src;
+    if (n !== undefined) {
+      // Widget (sidepanel/widgets.js) : `widget(n)` donne de quoi agir sur la réponse.
+      try { showWidget(fig, src, { writing, ...widget(+n) }); } catch (e) { fail(fig, src, e.message); }
+      continue;
+    }
     if (open && writing) {
       fig.classList.add('pending');
       fig.append(icon(kind === 'chart' ? 'chart' : 'pen'), kind === 'chart' ? 'Mia prépare le graphique…' : 'Mia dessine…');

@@ -43,6 +43,7 @@ const ART = {
     .flatMap(([day, st, note]) => [span('', day), span(`st ${st}`, st === 'ok' ? 'OK' : ''), span('note', note)]))),
   pins: () => div('mock', div('tabchip', styled(div('ticon', icon('pushpin')), '--c:var(--tint)'), span('', 'Tests de l’application'), span('pill', '4 sur 13')),
     div('line'), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%')),
+  widgets: () => div('mock', el('strong', { textContent: 'Pour quelle période ?' }), span('pill', 'Cette semaine'), span('pill', 'Ce mois-ci'), span('pill', 'Depuis janvier')),
   access: () => div('mock', el('strong', { textContent: 'Accéder à boutique.fr ?' }), styled(div('line'), 'width:80%'), styled(div('line'), 'width:55%'), span('btn', 'Autoriser')),
   request: () => div('mock', div('line'), styled(div('line'), 'width:72%'), span('pill', '2,4 k tokens'),
     div('bars', ...[['Consignes', 38], ['Page jointe', 92], ['Historique', 55], ['Outils', 70], ['Lu en cache', 46]]
