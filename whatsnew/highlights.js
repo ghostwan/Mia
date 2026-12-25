@@ -16,6 +16,32 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
+    version: 'next',
+    tagline: 'Les réponses de Mia deviennent des blocs sur lesquels on agit, sans retaper sa demande.',
+    items: [
+      {
+        icon: 'checklist', art: 'widgets', tint: '#6d3df5', size: 'hero',
+        title: 'Répondre d’un clic, corriger sur place',
+        text: 'Quand il lui manque une précision, Mia propose deux à cinq réponses : un clic envoie la vôtre. Un mail ou un message à envoyer arrive en brouillon, que vous corrigez directement dans la réponse avant de le copier, de l’ouvrir dans votre messagerie ou de le faire envoyer tel quel.',
+        settings: 'perso/choices',
+      },
+      {
+        icon: 'todo', tint: '#0f9d76', size: 'half',
+        title: 'Les actions d’une réunion, prêtes à suivre',
+        text: 'Les actions à mener deviennent une liste : cochez, corrigez le porteur et l’échéance, ajoutez à votre to-do en un clic, ou préparez le ticket Jira.',
+        setting: { path: 'experimental.actionList', experimental: true },
+        settings: 'perso/exp-action-list',
+      },
+      {
+        icon: 'calendar', tint: '#257de0', size: 'half',
+        title: 'Des créneaux de réunion à cliquer',
+        text: '« Trouve-moi 30 minutes avec Paul » : Mia affiche les créneaux. Choisissez-en un, puis faites créer la réunion ou ouvrez-la déjà remplie dans Outlook ou Google Agenda.',
+        setting: { path: 'experimental.slots', experimental: true },
+        settings: 'perso/exp-slots',
+      },
+    ],
+  },
+  {
     version: '2.3.0',
     tagline: 'Tout peut devenir une conversation, la réponse devient votre espace de travail, et Mia vous suit sur le téléphone.',
     items: [

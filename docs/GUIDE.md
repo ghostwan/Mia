@@ -1440,6 +1440,27 @@ dessins, extraits et captures dans les réponses**, Personnalisation, coché par
 Chaque visuel se copie ou se télécharge en image. Copiée, la réponse donne un tableau à la place d'un graphique et une citation
 à la place d'un extrait. Les visuels sont gardés avec la conversation et la suivent dans le dépôt de synchronisation.
 
+### Répondre d'un clic, corriger sur place : les blocs interactifs
+
+Certaines réponses contiennent un bloc sur lequel vous agissez, sans retaper votre demande. Ce que vous y changez reste dans
+la conversation (et la suit sur vos autres ordinateurs) ; Mia en tient compte à votre message suivant. Copiée, la réponse
+donne du texte simple.
+
+- **Choix** (coché par défaut, *Proposer des réponses à cliquer*, Personnalisation) : quand il manque une précision à Mia,
+  elle propose deux à cinq réponses. Un clic envoie la vôtre ; s'il y en a plusieurs à cocher, « Valider » les envoie. Pour
+  répondre autre chose, écrivez dans la saisie. Une fois répondu, le bloc garde la trace de votre choix.
+- **Brouillon** (coché par défaut, *Présenter les mails et messages à envoyer comme des brouillons*) : destinataire, objet
+  et texte se corrigent dans la réponse. **Copier** prend le texte ; pour un mail, la flèche l'ouvre dans la messagerie de
+  l'ordinateur. **Envoyer** (ou **Publier**) n'apparaît que si Mia a un outil pour le faire : elle reçoit alors le texte tel
+  que vous l'avez corrigé. Rien ne part avant ce clic ; un outil de Mia montre encore sa carte de validation.
+- **Liste d'actions** (*Expérimental*, décochée) : les actions d'une réunion ou d'un compte rendu en lignes à cocher. Cliquez
+  sur le porteur ou l'échéance pour les corriger. L'icône de to-do ajoute l'action à votre to-do (module To-do), le « + » de
+  l'en-tête les ajoute toutes ; le drapeau prépare dans la saisie la demande de ticket (service Jira), que vous complétez.
+- **Créneaux** (*Expérimental*, décochée) : « trouve-moi 30 minutes avec… » affiche les créneaux que Mia a pu vérifier avec
+  vos services ou connecteurs. Un clic en choisit un : **Créer la réunion** le demande à Mia (qui vous fait valider), le
+  lien **Outlook** ou **Google Agenda** ouvre l'événement déjà rempli, que vous enregistrez vous-même. Le lien proposé suit
+  l'agenda du tableau de bord ; sans réglage, les deux.
+
 ### Générer des images
 
 Copilot, Claude et la plupart des modèles de discussion ne créent ni photo ni illustration. Dans **Réglages → Modèle →

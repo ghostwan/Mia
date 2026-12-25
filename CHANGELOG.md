@@ -1,6 +1,10 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Réponses à cliquer : quand il lui manque une précision, Mia propose deux à cinq choix au lieu d'une question à laquelle répondre par écrit. Un clic envoie le vôtre (ou plusieurs, puis « Valider »). Vous pouvez toujours répondre autre chose dans la saisie.
+- Brouillons à corriger sur place : un mail, un message ou un commentaire à envoyer arrive dans un bloc que vous corrigez directement dans la réponse (destinataire, objet, texte). Copiez-le, ouvrez le mail dans votre messagerie, ou cliquez « Envoyer » quand Mia peut l'envoyer : elle reçoit le texte tel que vous l'avez corrigé, et rien ne part avant ce clic.
+- Expérimental, « Afficher les actions à mener comme une liste à cocher » (Réglages → Personnalisation) : après une réunion ou un compte rendu, les actions deviennent des lignes à cocher, avec porteur et échéance modifiables. Un clic ajoute une action à votre to-do (ou toutes), un autre prépare la demande de ticket Jira. Mia tient compte de vos changements à votre message suivant.
+- Expérimental, « Proposer des créneaux de réunion à cliquer » (Réglages → Personnalisation) : « trouve-moi 30 minutes avec… » affiche les créneaux trouvés. Choisissez-en un, puis demandez à Mia de créer la réunion, ou ouvrez-la déjà remplie dans Outlook ou Google Agenda.
 - Tableaux des réponses : supprimez une ligne d'un clic sur la corbeille qui apparaît à sa gauche au survol (ou au toucher). « Annuler » ou ⌘Z (Ctrl+Z) la remet, et Mia en tient compte à votre message suivant.
 - Les liens que vous envoyez dans un message sont cliquables dans la conversation : un clic ouvre la page dans un onglet.
 - Mia sur le téléphone : après une dictée, la flèche d'envoi envoie toujours ce que vous venez de dire. Elle restait parfois sans effet, et il fallait toucher la saisie puis la touche Entrée.

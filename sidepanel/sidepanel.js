@@ -51,6 +51,7 @@ import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { appShortcuts, openApp } from '../lib/apps.js';
 import { showVisuals } from './visuals.js';
 import { placeVisuals, plainVisuals, docsOf } from '../lib/visuals.js';
+import { setWidget, widgetBlocks, plainWidget } from '../lib/widgets.js';
 import { captureFullPage } from '../lib/fullshot.js';
 import { messageParts, contextTokens } from '../lib/tokenlog.js';
 import { saveRequestLog, getRequestLog, apiMessages, toolList, clipLog, contentText } from '../lib/requestlog.js';
@@ -341,6 +342,36 @@ function enableTasks(body, conv, msg) {
     });
   }
 }
+// ---------- Widgets des réponses (sidepanel/widgets.js) ----------
+// Même principe que les cases : ce qui est changé dans un widget récrit son bloc dans le texte de la réponse, et Mia
+// l'apprend au message suivant (widgetsNote), sauf si le clic envoie lui-même le message (choix, envoi d'un brouillon).
+function widgetCtx(conv, msg, n, active) {
+  const settings = state.settings;
+  const mine = (t) => t.index === conv.messages.indexOf(msg) && t.widget === n;
+  const source = settings?.dashboard?.source;
+  return {
+    active, last: active && !conv.abort && conv.messages.at(-1) === msg,
+    calendars: source === 'google' ? ['google'] : ['m365', 'outlook', 'workiq'].includes(source) ? ['outlook'] : ['outlook', 'google'],
+    change: (src) => {
+      const index = conv.messages.indexOf(msg);
+      const before = msg.text;
+      const after = index >= 0 && setWidget(before, n, src);
+      if (!after || after === before) return;
+      const editedAt = retouch(msg, before, after);
+      conv.ticks = [...(conv.ticks || []).filter((t) => !mine(t)), { index, widget: n }];
+      tickConversation(conv.id, { index, before, after, ticks: conv.ticks, editedAt }).catch((e) => showBanner(`Changement non enregistré : ${e.message || e}`));
+      if (msg.pinned) renderPins();
+    },
+    // Le message envoyé dit déjà ce qui a été choisi ou écrit : pas de rappel en plus.
+    send: (text) => { if (conv.ticks) conv.ticks = conv.ticks.filter((t) => !mine(t)); return send(text); },
+    fill: (text) => { input.value = text; autosize(); input.focus(); input.dispatchEvent(new Event('input')); },
+    warn: (text) => showBanner(text),
+    redraw: () => { if (state.conv === conv) renderConversation({ stay: true }); },
+    todo: feature(settings, 'todo') ? (items) => addTodos(items, { source: 'chat', convId: conv.id }) : null,
+    ticket: serviceOn(settings, 'jira'),
+  };
+}
+
 // ---------- Tableaux à remplir ----------
 // Même principe que les cases : la cellule change le texte de la réponse, gardé en brouillon dans la conversation ; Mia
 // l'apprend au message suivant. msg.filled (facultatif) : tableaux touchés, sous lesquels « Reporter… » apparaît.
@@ -622,7 +653,13 @@ function ticksNote(conv) {
   finishCell(true); finishText(true);
   const fixes = (conv.ticks || []).filter((t) => t.fix);
   return [fixes.length && `[Corrections que l'utilisateur a faites lui-même dans tes réponses depuis son dernier message ; ne les commente pas, et reprends cette écriture partout où tu réutilises ce texte, publication comprise. Ce qu'il fallait en retenir l'est déjà : n'appelle ni transcript_fix ni meeting_note pour elles]\n${fixes.map((t) => `- ${t.label}`).join('\n')}`,
-    rowsNote(conv), tasksNote(conv)].filter(Boolean).join('\n\n');
+    rowsNote(conv), widgetsNote(conv), tasksNote(conv)].filter(Boolean).join('\n\n');
+}
+function widgetsNote(conv) {
+  const blocks = (conv.ticks || []).filter((t) => t.widget !== undefined)
+    .map((t) => { const b = widgetBlocks(conv.messages[t.index]?.text)[t.widget]; return b && plainWidget(b.kind, b.src); }).filter(Boolean);
+  if (!blocks.length) return '';
+  return `[Blocs interactifs de tes réponses que l'utilisateur a modifiés lui-même depuis son dernier message ; voici leur état actuel : ne le commente pas, et pars de lui s'il te demande d'agir dessus]\n${blocks.join('\n\n')}`;
 }
 function rowsNote(conv) {
   const rows = (conv.ticks || []).filter((t) => t.row);
@@ -631,7 +668,7 @@ function rowsNote(conv) {
     rows.map((t) => `- ${t.label}${t.row === 'restored' ? ' (suppression annulée : la ligne est de nouveau dans le tableau)' : ''}`).join('\n')}`;
 }
 function tasksNote(conv) {
-  const all = (conv.ticks || []).filter((t) => !t.fix && !t.row);
+  const all = (conv.ticks || []).filter((t) => !t.fix && !t.row && t.widget === undefined);
   delete conv.ticks;
   const ticks = all.filter((t) => t.col === undefined);
   const cells = cellsNote(conv, all.filter((t) => t.col !== undefined));
@@ -798,7 +835,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   // Cases actives une fois la réponse terminée et gardée (ni en cours d'écriture, ni message d'erreur).
   const tasks = !streaming && state.conv.messages.includes(msg);
   body.innerHTML = renderMarkdown(msg.text || '', { tasks, visuals: true });
-  if (!msg.error) showVisuals(body, { find: (id) => visualOf(state.conv, msg, id), writing: streaming });
+  if (!msg.error) showVisuals(body, { find: (id) => visualOf(state.conv, msg, id), writing: streaming, widget: (n) => widgetCtx(state.conv, msg, n, tasks) });
   if (tasks) { enableTasks(body, state.conv, msg); enableTables(body, state.conv, msg); enableTexts(body, state.conv, msg); }
   const node = el('div', { className: `msg assistant${msg.error ? ' error' : ''}${streaming ? ' live' : ''}` });
   const steps = stepNodes(msg);
@@ -2810,7 +2847,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
       global: conv.mode === 'global',
       tabs: await chrome.tabs.query({}), // la liste complète n'est donnée au modèle qu'en chat global
       activeTabId: state.activeTab?.id,
-      tools: toolkit.names,
+      tools: toolkit.names, chat: true,
     });
     let tools = toolkit.defs;
     const messages = [
