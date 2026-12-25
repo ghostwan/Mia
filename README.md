@@ -71,6 +71,11 @@ tableau de bord), rangée dans « Mes pages », que vous pouvez faire retoucher,
 La page « Consommation » montre vos tokens par jour, mois ou trimestre : quelle fonction, quel modèle et quelle
 conversation consomment, ce que le modèle relit à chaque appel, et des pistes pour réduire.
 
+### Savoir ce qui marche
+« État de Mia », en tête des réglages, vérifie en quelques secondes les outils de Mia, l'agent et ses connecteurs, la
+synchronisation et ce que Mia reconnaît dans vos onglets Teams et Outlook, sans rien modifier. Le rapport à copier ne
+contient ni nom ni texte de vos pages.
+
 ### Partager avec son équipe ou ses amis
 Skills, pages et apps se partagent dans des **catalogues** : des dépôts GitHub ou GitLab, d'entreprise ou
 perso. « Partager » (avec descriptif et captures) ouvre une pull request ; chaque élément a sa fiche ; le catalogue filtre par métier et par tag, installe en un clic et propose

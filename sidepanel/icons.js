@@ -61,6 +61,9 @@ const PATHS = {
   next: '<path d="m9.5 6 6 6-6 6"/>',
   topics: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
+  alert: '<path d="M12 4 3.5 19h17L12 4Z"/><path d="M12 10v4.5M12 17h.01"/>',
+  pulse: '<path d="M3 12.5h4l2.5-6 4.5 12 2.5-6H21"/>',
+  minus: '<path d="M6.5 12h11"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   note: '<path d="M5.5 3.5h9l4 4v13h-13Z"/><path d="M14.5 3.5v4h4M8.5 12h7M8.5 16h5"/>',
   brain: '<path d="M9 4.5a3 3 0 0 0-3 3 3 3 0 0 0-1.5 5.3A3 3 0 0 0 7 18a2.5 2.5 0 0 0 5 .5V6.5A2 2 0 0 0 9 4.5ZM15 4.5a3 3 0 0 1 3 3 3 3 0 0 1 1.5 5.3A3 3 0 0 1 17 18a2.5 2.5 0 0 1-5 .5"/>',
@@ -88,7 +91,7 @@ const PATHS = {
  * icons/pages/<nom>.svg, écrits par `node tests/tools/page-icons.mjs` (vérifiés par unit/page-icons.mjs).
  */
 export const PAGE_ICONS = {
-  todo: 'todo', dashboard: 'calendar', meetings: 'timeline', topics: 'topics', recorder: 'mic', pages: 'pages', catalog: 'catalog', usage: 'chart', options: 'settings',
+  todo: 'todo', dashboard: 'calendar', meetings: 'timeline', topics: 'topics', recorder: 'mic', pages: 'pages', catalog: 'catalog', usage: 'chart', diagnostic: 'pulse', options: 'settings',
 };
 
 /** Icône de chaque skill intégré (par identifiant) ; skills personnels ⚡ et skills du dépôt 📚 à part. */

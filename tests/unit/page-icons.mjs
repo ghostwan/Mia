@@ -7,5 +7,5 @@ const ok = (label, cond) => { console.log(label, cond); if (!cond) { console.err
 const names = Object.keys(PAGE_ICONS);
 for (const n of names) ok(`${n} : fichier à jour (sinon node tests/tools/page-icons.mjs)`, !!iconPath(PAGE_ICONS[n]) && readFileSync(new URL(`${n}.svg`, dir), 'utf8') === pageIcon(n));
 ok('toutes différentes', new Set(names.map(pageIcon)).size === names.length);
-const page = { todo: 'todo/todo', dashboard: 'dashboard/dashboard', meetings: 'meetings/meetings', topics: 'topics/topics', recorder: 'record/recorder', pages: 'viewer/pages', catalog: 'viewer/catalog', usage: 'usage/usage', options: 'options/options' };
+const page = { todo: 'todo/todo', dashboard: 'dashboard/dashboard', meetings: 'meetings/meetings', topics: 'topics/topics', recorder: 'record/recorder', pages: 'viewer/pages', catalog: 'viewer/catalog', usage: 'usage/usage', diagnostic: 'diagnostic/diagnostic', options: 'options/options' };
 for (const n of names) ok(`${n} : page branchée`, readFileSync(new URL(`../../${page[n]}.html`, import.meta.url), 'utf8').includes(`href="../icons/pages/${n}.svg"`));

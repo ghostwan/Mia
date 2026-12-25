@@ -45,6 +45,11 @@ export const HIGHLIGHTS = [
         text: '« Rappelle-moi demain à 14 h d’appeler le dentiste » : Mia crée un court événement dans Google Agenda ou Outlook, qui vous prévient à l’heure, sur le téléphone aussi. Avec le module Liste de tâches ; sans heure, le rappel reste une tâche.',
         settings: 'services',
       },
+      {
+        icon: 'pulse', tint: '#0f9d76',
+        title: 'État de Mia : ce qui marche sur cet ordinateur',
+        text: 'Une page vérifie en quelques secondes les outils de Mia, Copilot CLI ou Claude Code et leurs connecteurs, le modèle, la transcription, le micro, la synchronisation, et ce que Mia reconnaît dans vos onglets Teams et Outlook. Chaque ligne dit si tout est en ordre, et quoi faire sinon. Rien n’est modifié ; le rapport à copier ne contient ni nom ni texte de vos pages. Bouton « État de Mia », en tête des réglages.',
+      },
     ],
   },
   {

@@ -321,6 +321,23 @@ les **requêtes premium** (ce que Copilot facture) sont comptées aussi, d'aprè
 nombres sont gardés (36 mois), jamais le contenu des échanges. L'historique commence à l'installation de cette version ; la
 case **Garder l'historique de la consommation en tokens** arrête le comptage sans effacer l'existant.
 
+**État de Mia** (bouton en tête des réglages) : une page vérifie ce qui marche sur cet ordinateur, à l'ouverture puis
+à chaque clic sur **Relancer**. Chaque ligne est « En ordre », « À regarder », « En échec » ou « Non vérifié », avec ce
+qu'il faut faire et un lien vers le réglage concerné.
+
+- **Cet ordinateur** : outils de Mia (installés, absents, ou d'une version antérieure à relancer), Copilot CLI ou Claude
+  Code (l'agent démarre et ouvre une session), ses connecteurs MCP (ceux qui sont en échec ou dont la connexion est à
+  refaire sont nommés), ou le fournisseur du modèle en mode API ; moteur de transcription ; autorisation du micro ;
+  dépôt de synchronisation (joignable, privé, jeton en écriture, dernière synchronisation).
+- **Teams et Outlook** : dans les onglets déjà ouverts, Mia compte les repères dont ses fonctions ont besoin (discussion
+  suivie, liste des conversations, fil Activité, qui parle en réunion, boîte de réception, calendrier). Une fonction
+  « À regarder » alors que le bon écran est affiché signale que la page a changé. Sans onglet, sans réunion en cours ou
+  sur un autre écran, la ligne est « Non vérifié » et dit quoi afficher.
+
+Tout est lu sans rien modifier (aucun clic dans vos pages, une seule lecture du dépôt, aucun message au modèle) et rien
+n'est enregistré. **Copier le rapport** donne un texte court : états, versions et nombres, sans nom, adresse, connecteur
+ni texte de vos pages. À joindre quand vous signalez un problème.
+
 **Suivre ce que fait Mia.** Pendant une réponse, une ligne d'état dit ce qui se passe, avec le temps écoulé (« Démarrage de Copilot CLI… »,
 « Ouverture d'une session (chargement des connecteurs)… », « Demande envoyée, en attente de sa réponse… »,
 « Copilot CLI : Accès web : … »), et chaque action apparaît en étape : outils de Mia, mais aussi ce que la CLI
@@ -1883,6 +1900,8 @@ lib/watch.js           surveiller une page : relevés, comparaison, résumé du 
 lib/routines.js        routines planifiées : échéances, exécution en lecture seule, conversation et modèles
 lib/tokenlog.js        historique de consommation en tokens (compteurs, périodes, pistes d'économie)
 usage/                 page « Consommation »
+lib/diagnostic.js      État de Mia : vérifications du poste, repères des pages Teams et Outlook, rapport
+diagnostic/            page « État de Mia »
 lib/providers.js       Claude (Messages API), GitHub Models, compatible OpenAI ; CLI Copilot / Claude Code par lib/acp.js
 lib/endpoints.js       préréglages du fournisseur compatible OpenAI (services gratuits, tri des modèles)
 lib/context.js         extraction des onglets, transcription YouTube, historique
