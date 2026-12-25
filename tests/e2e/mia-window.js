@@ -1,13 +1,15 @@
 // Fenêtre de Mia : recherche dans Outlook sans toucher à l'onglet de l'utilisateur, outils en parallèle sur un seul onglet, case
-// décochée (onglet de l'utilisateur), tâche de fond (fenêtre réduite), fenêtre fermée en route.
+// décochée (onglet de l'utilisateur), fenêtre fermée en route,
+// connexion demandée (notification).
 const { chromium } = require('playwright'); const https = require('https');
 const { EXT, ID, tmp, certs, verify, same } = require('../lib');
-const site = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(`<title>Courrier</title><div role="search"><input id="topSearchInput" aria-label="Rechercher"></div><main id="list">Boîte de réception</main><script>
+let needLogin = false;
+const site = https.createServer(certs(), (q, r) => { if (needLogin && q.headers.host.startsWith('outlook')) { r.writeHead(302, { location: 'https://login.microsoftonline.com/common/oauth2/authorize' }); return r.end(); } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(`<title>Courrier</title><div role="search"><input id="topSearchInput" aria-label="Rechercher"></div><main id="list">Boîte de réception</main><script>
 const i = document.querySelector('input'); i.onkeydown = (e) => { if (e.key === 'Enter') { document.getElementById('list').innerText = 'Résultats pour ' + i.value + ' : mail de Camille Martin sur le budget'; history.pushState({}, '', '/mail/search'); } };</script>`); });
 (async () => {
   await new Promise((r) => site.listen(0, '127.0.0.1', r)); const to = `127.0.0.1:${site.address().port}`;
   const ctx = await chromium.launchPersistentContext(tmp('miawindow'), { channel: 'chromium', headless: true,
-    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, `--host-resolver-rules=MAP outlook.office.com ${to}, MAP teams.microsoft.com ${to}`, '--ignore-certificate-errors', '--no-proxy-server'] });
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, `--host-resolver-rules=MAP outlook.office.com ${to}, MAP teams.microsoft.com ${to}, MAP login.microsoftonline.com ${to}`, '--ignore-certificate-errors', '--no-proxy-server'] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const mine = await ctx.newPage(); await mine.goto('https://outlook.office.com/mail/');
   const ext = await ctx.newPage(); await ext.goto(`chrome-extension://${ID}/options/options.html`);
@@ -20,6 +22,7 @@ const i = document.querySelector('input'); i.onkeydown = (e) => { if (e.key === 
   const myId = await ext.evaluate(async () => (await chrome.tabs.query({ url: 'https://outlook.office.com/*' }))[0].id);
 
   const both = await Promise.all([search({}, { app: 'outlook', query: 'budget' }), search({}, { app: 'outlook', query: 'budget' })]);
+  same('fenêtre réduite, sans focus', await ext.evaluate(async () => { const me = (await chrome.tabs.getCurrent()).windowId; return (await chrome.windows.getAll()).filter((w) => w.id !== me).map((w) => [w.state, w.focused]); }), [['minimized', false]]);
   verify('recherche : résultats lus', both.every((t) => /Résultats pour budget/.test(t)), '| onglet de Mia nommé', /onglet \d+ de Mia/.test(both[0]));
   same('un seul onglet, dans une seule fenêtre à part', (await windows()).length, 2); same('   un onglet', (await windows())[1], 1);
   verify('onglet du modèle : remplacé par celui de Mia', /de Mia/.test(await search({}, { tab_id: myId, query: 'autre' })));
@@ -44,8 +47,30 @@ const i = document.querySelector('input'); i.onkeydown = (e) => { if (e.key === 
   verify('fenêtre fermée : rouverte au besoin', /Résultats pour deux/.test(await search({}, { app: 'outlook', query: 'deux' })) && (await windows()).length === 2);
   await close();
 
-  // Le code de l'extension n'est pas importable depuis l'extérieur du service worker : même appel que lui.
-  const min = await sw.evaluate(async () => { const w = await chrome.windows.create({ url: 'about:blank', type: 'normal', focused: false, state: 'minimized' }); const s = !!w.id && w.tabs.length === 1; await chrome.windows.remove(w.id); return s; });
-  verify('tâche de fond : Chrome accepte une fenêtre réduite', min);
+  // Connexion demandée hors to-do : une notification, un seul onglet même si on redemande, refermé une fois la connexion faite.
+  needLogin = true;
+  const asked = await search({}, { app: 'outlook', query: 'x' }); await close();
+  const state = () => sw.evaluate(async () => ({ notes: Object.keys(await chrome.notifications.getAll()).filter((k) => /^mia-login:/.test(k)).length, tabs: (await chrome.tabs.query({})).filter((t) => /login\.microsoftonline/.test(t.url)).map((t) => t.id), windows: (await chrome.windows.getAll()).map((w) => w.state) }));
+  await search({}, { app: 'outlook', query: 'x' }); await close();
+  const wait = await state();
+  verify('connexion : dite au modèle', /demande une connexion.*notification/.test(asked), '| une notification, un onglet', wait.notes === 1 && wait.tabs.length === 1, '| fenêtre réduite', wait.windows.includes('minimized'));
+  needLogin = false;
+  await sw.evaluate((id) => chrome.tabs.update(id, { url: 'https://outlook.office.com/mail/' }), wait.tabs[0]);
+  for (let i = 0; i < 40 && (await windows()).length > 1; i++) await ext.waitForTimeout(250);
+  const done = await state();
+  same('connexion faite : tout se referme', [done.notes, done.tabs.length, done.windows.length], [0, 0, 1]);
+
+  // Agenda : même invitation, et relu tout seul une fois la connexion faite.
+  needLogin = true;
+  const day = (opts) => ext.evaluate(async (opts) => {
+    const { saveSettings } = await import('/lib/storage.js'); await saveSettings({ experimental: { dashboard: true }, dashboard: { source: 'outlook', openCalendar: true } });
+    return (await import('/lib/dashboard.js')).dayEvents(opts).then(() => 'lu', (e) => e.message);
+  }, opts);
+  verify('agenda : connexion demandée, dite', /Outlook demande une connexion/.test(await day({ refresh: true })) && /Outlook demande une connexion/.test(await day({ refresh: true })));
+  const cal = await state(); same('   une notification, un onglet', [cal.notes, cal.tabs.length], [1, 1]);
+  needLogin = false; const reopened = ctx.waitForEvent('page');
+  await sw.evaluate((id) => chrome.tabs.update(id, { url: 'https://outlook.office.com/mail/' }), cal.tabs[0]);
+  const again = await reopened; await again.waitForURL(/calendar\/view\/week/);
+  same('   connexion faite : agenda relu', (await state()).notes, 0);
   await ctx.close(); site.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

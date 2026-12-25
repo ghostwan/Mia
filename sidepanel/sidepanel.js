@@ -2327,15 +2327,14 @@ async function openWorkTabs(msg, paint, { conv, signal } = {}) {
   if (serviceOn(st, 'm365') || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
   const login = [];
   await Promise.all(['teams', 'outlook'].map(async (kind) => {
-    const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} dans une fenêtre à part`, { state: 'run' });
+    const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} en arrière-plan`, { state: 'run' });
     paint();
     const r = await ensureWorkTab(kind).catch(() => null);
     finishStep(step, { ok: !!r?.tab, result: r?.tab ? '' : r?.login ? 'connexion à faire' : 'pas chargé' });
     if (r?.login) login.push({ kind, tabId: r.tabId });
     paint();
   }));
-  // Connexion demandée : on bascule sur l'onglet concerné, sans attendre que l'utilisateur le cherche.
-  if (login.length) await showTab(login[0].tabId);
+  // Connexion demandée : une notification l'a dit (askLogin), l'utilisateur y va quand il veut.
   if (login.length && conv && signal) await waitForLogin(conv, msg, login, signal);
 }
 
@@ -2350,20 +2349,18 @@ function waitForLogin(conv, msg, login, signal) {
   const step = addStep(msg, `En attente de la connexion à ${names}`, { state: 'run' });
   msg.status = 'En attente de votre connexion…';
   const asked = Date.now();
-  const note = notifyAsk(conv, { title, heading: 'Mia attend votre connexion' }).catch(() => null);
   const stop = new AbortController();
   return new Promise((resolve) => {
-    const show = el('button', { textContent: 'Voir l’onglet' });
+    const show = el('button', { textContent: 'Se connecter' });
     const skip = el('button', { textContent: 'Ignorer', title: `Continuer sans ${names}` });
     const ok = el('button', { className: 'primary', textContent: 'C’est bon' });
     const card = el('div', { className: 'confirm' },
       el('strong', { textContent: title }),
-      el('p', { className: 'note', textContent: `Pour mettre à jour vos tâches, connectez-vous à ${names} dans ${login.length > 1 ? 'les onglets ouverts' : 'l’onglet ouvert'} par Mia, puis dites-le-moi : je continue dès que c’est bon.` }),
+      el('p', { className: 'note', textContent: `Pour mettre à jour vos tâches, connectez-vous à ${names} (bouton ci-dessous ou notification) : je continue dès que c’est bon.` }),
       el('div', { className: 'confirm-bar' }, skip, show, ok));
     const finish = (done) => {
       if (!msg.confirmNode) return;
       stop.abort();
-      note.then(clearAsk);
       signal.removeEventListener('abort', onAbort);
       if (conv.loginWait === onTyped) delete conv.loginWait;
       msg.waited = (msg.waited || 0) + Date.now() - asked;
