@@ -1,5 +1,5 @@
 // Page de la to-do list : tâches ouvertes par urgence, faites cette semaine, archives par semaine.
-import { SOURCES, getTodos, addTodos, updateTodo, todoConv, weekStart, isArchived, bucketOf, treatPrompt, startTodo, stopTodo, similar, pinTodo, isPinned, PRIORITIES, priorityOf, priorityRank } from '../lib/todos.js';
+import { SOURCES, getTodos, addTodos, updateTodo, todoConv, weekStart, isArchived, bucketOf, treatPrompt, startTodo, stopTodo, similar, pinTodo, isPinned, PRIORITIES, priorityOf, priorityRank, setTodoNote, cleanNote } from '../lib/todos.js';
 import { icon } from '../sidepanel/icons.js';
 import { getSettings, serviceOn, getConversations } from '../lib/storage.js';
 import { askPanel } from '../lib/panel.js';
@@ -17,7 +17,7 @@ let filter = null;
 // Saisie du champ « Ajouter une tâche » : filtre la liste (tous les mots, sans accents ni casse).
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const query = () => fold($('add-title').value).split(/\s+/).filter(Boolean);
-const matches = (t, q = query()) => { const hay = fold([t.title, t.details, t.sourceLabel, t.requester].join(' ')); return q.every((w) => hay.includes(w)); };
+const matches = (t, q = query()) => { const hay = fold([t.title, t.details, t.sourceLabel, t.requester, t.note].join(' ')); return q.every((w) => hay.includes(w)); };
 /** Tâche déjà présente (ouverte ou faite cette semaine) pour cet intitulé, ou null. */
 const duplicate = (todos, title) => todos.find((t) => fold(t.title).trim() === fold(title).trim() || similar(t.title, title)) || null;
 let windowId;
@@ -29,9 +29,50 @@ async function openTalk(todo) {
   await openContext(todoContext(todo));
 }
 
+// Note de clôture : ce qu'on a obtenu ou appris en traitant la tâche. noteEdit = saisie en cours (gardée d'un rendu à
+// l'autre), noteInfo = ce que Mia en a retenu, affiché sous la note.
+let noteEdit = null;
+let noteInfo = null;
+
+async function saveNote(todo, text) {
+  noteEdit = null;
+  const note = cleanNote(text);
+  if (note === (todo.note || '')) return render();
+  noteInfo = null;
+  await setTodoNote(todo.id, note);
+  // Mémoire active : Mia tire de la note les faits durables (service worker), et dit lesquels.
+  if (!note || todo.private || !settings?.memoryEnabled) return render();
+  noteInfo = { id: todo.id, text: 'Note gardée. Mia en retient l’essentiel…', busy: true };
+  render();
+  const r = await chrome.runtime.sendMessage({ type: 'mia:todo-note', id: todo.id }).catch((e) => ({ error: e.message }));
+  noteInfo = { id: todo.id, text: r?.error ? `Note gardée sur la tâche. Mémoire non mise à jour : ${r.error}`
+    : r?.added?.length ? `Mémorisé : ${r.added.join(' · ')}`
+      : r?.full ? 'Note gardée sur la tâche. Mémoire pleine : rien de plus n’est retenu.' : 'Note gardée sur la tâche ; rien de durable à mémoriser.' };
+  render();
+}
+
+function noteEditor(todo) {
+  const field = el('textarea', { className: 'note-field', rows: 2, maxLength: 2000, value: noteEdit.text, ariaLabel: `Note sur la tâche : ${todo.title}`,
+    placeholder: 'Qu’avez-vous obtenu ou appris ? Mia s’en servira quand le sujet reviendra.' });
+  field.addEventListener('input', () => { noteEdit.text = field.value; });
+  field.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveNote(todo, field.value); }
+    if (e.key === 'Escape') { noteEdit = null; render(); }
+  });
+  const save = el('button', { type: 'button', className: 'note-save', textContent: 'Enregistrer', title: 'Entrée enregistre, Maj + Entrée passe à la ligne, Échap renonce' });
+  save.addEventListener('click', () => saveNote(todo, field.value));
+  const cancel = el('button', { type: 'button', className: 'note-cancel', textContent: 'Annuler' });
+  cancel.addEventListener('click', () => { noteEdit = null; render(); });
+  return el('div', { className: 'note-edit' }, field, el('div', { className: 'note-btns' }, cancel, save));
+}
+
 function row(todo) {
   const box = el('input', { type: 'checkbox', checked: !!todo.done, title: todo.done ? 'Rouvrir' : 'Marquer comme fait' });
-  box.addEventListener('change', () => updateTodo(todo.id, { done: box.checked }));
+  box.addEventListener('change', () => {
+    // Cochée : la note de clôture s'ouvre sur la tâche, facultative (Échap ou un clic ailleurs la referme).
+    noteEdit = box.checked ? { id: todo.id, text: todo.note || '', fresh: true } : null;
+    updateTodo(todo.id, { done: box.checked });
+  });
 
   const meta = el('div', { className: 'meta' },
     el('span', { className: `badge ${todo.source}`, textContent: SOURCES[todo.source] || todo.source }));
@@ -102,6 +143,20 @@ function row(todo) {
   const main = el('div', { className: 'main' }, title);
   if (todo.details) main.append(el('div', { className: 'details', textContent: todo.details }));
   main.append(meta);
+  if (todo.done) {
+    const edit = () => { noteEdit = { id: todo.id, text: todo.note || '' }; noteInfo = null; render(); };
+    if (noteEdit?.id === todo.id) main.append(noteEditor(todo));
+    else if (todo.note) {
+      const shown = el('button', { type: 'button', className: 'note-text', title: 'Modifier la note' }, icon('note'), el('span', { textContent: todo.note }));
+      shown.addEventListener('click', edit);
+      main.append(shown);
+    } else {
+      const add = el('button', { type: 'button', className: 'note-add', title: 'Noter ce que vous avez obtenu ou appris : Mia s’en servira quand le sujet reviendra' }, icon('note'), el('span', { textContent: 'Ajouter une note' }));
+      add.addEventListener('click', edit);
+      meta.append(add);
+    }
+    if (noteInfo?.id === todo.id && noteEdit?.id !== todo.id) main.append(el('div', { className: `note-info${noteInfo.busy ? ' busy' : ''}`, textContent: noteInfo.text, role: 'status' }));
+  }
 
   const del = el('button', { className: 'del', title: 'Supprimer (ne sera pas rajoutée par une prochaine collecte)' });
   del.append(icon('x'));
@@ -167,6 +222,12 @@ async function render() {
   $('archive-list').replaceChildren(...[...weeks].flatMap(([w, list]) => [
     el('h3', { textContent: `Semaine du ${weekFmt.format(w)} · ${list.length}` }), ...list.map(row),
   ]));
+  // Saisie d'une note : le champ reprend le focus après chaque rendu ; vide, il se referme dès qu'on clique ailleurs.
+  const field = document.querySelector('.note-field');
+  if (field) {
+    field.focus(); field.setSelectionRange(field.value.length, field.value.length);
+    field.addEventListener('blur', () => { if (noteEdit && !field.value.trim() && document.hasFocus()) { noteEdit = null; render(); } });
+  } else noteEdit = null;
 }
 
 $('add').addEventListener('submit', async (e) => {

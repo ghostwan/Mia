@@ -61,7 +61,7 @@ const server = http.createServer((req, res) => {
   await todoPage.bringToFront(); await todoPage.setViewportSize({ width: 900, height: 900 }); await todoPage.waitForSelector('.todo');
   const dump = async (count, rows) => { same('   page', await todoPage.$eval('#count', (e) => e.textContent), count); same('   sections et tâches', await todoPage.$$eval('#list > *', (e) => e.map((x) => x.tagName === 'H2' ? `[${x.textContent}]` : (x.classList.contains('done') ? '✓ ' : '') + x.querySelector('.title').textContent)), rows); };
   await dump('4 à faire', ['[En retard · 1]', 'Corriger le crash au démarrage', '[Sans échéance · 3]', 'Relancer Léa sur le planning', 'Envoyer le budget à Paul', 'Valider la spec avec le design']);
-  { const p = await todoPage.$$eval('.todo', (e) => e.slice(0, 2).map((x) => [x.querySelector('.meta').textContent, x.querySelector('a')?.href || ''])); verify('   provenance : ticket', /^Jira.*MIA-42.*demandé par Léa/.test(p[0][0]) && p[0][1] === 'https://jira.example/browse/MIA-42', '| conversation', /^Chat Mia.*Ouvrir la conversation/.test(p[1][0])); }
+  { const p = await todoPage.$$eval('.todo', (e) => e.slice(0, 2).map((x) => [x.querySelector('.meta').textContent, x.querySelector('a')?.href || ''])); verify('   provenance : ticket', /Jira.*MIA-42.*demandé par Léa/.test(p[0][0]) && p[0][1] === 'https://jira.example/browse/MIA-42', '| conversation', /Chat Mia.*Ouvrir la conversation/.test(p[1][0])); }
   await todoPage.screenshot({ path: shot('shot-todolist.png') });
 
   // 3. cocher, puis relancer /todo : rien de rajouté, la coche est gardée

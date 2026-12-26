@@ -66,6 +66,22 @@ h2.pinned { color: var(--accent); }
 .prio-set .prio.high.on { background: #fde2e1; color: #b42318; }
 @media (prefers-color-scheme: dark) { .prio-set .prio.high.on { background: #5a1d1a; color: #ffb4ab; } }
 
+/* Note de clôture d'une tâche faite */
+.meta .note-add { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: 12px; color: var(--accent); border-color: transparent; background: var(--soft); white-space: nowrap; }
+.meta .note-add:hover { border-color: var(--accent); }
+.todo .note-text { display: flex; align-items: flex-start; gap: 6px; width: 100%; margin-top: 6px; padding: 5px 8px; border: 0; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--soft); color: var(--text); font-size: 12.5px; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.todo .note-text span { min-width: 0; }
+.todo .note-text .i, .meta .note-add .i { flex: none; width: 13px; height: 13px; margin-top: 3px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--accent); }
+.meta .note-add .i { margin-top: 0; }
+.note-edit { margin-top: 6px; }
+.note-field { display: block; width: 100%; min-height: 52px; resize: vertical; border: 1px solid var(--accent); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; padding: 6px 8px; outline: none; }
+.note-btns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 5px; }
+.note-btns button { padding: 2px 10px; font-size: 12.5px; }
+.note-btns .note-save { background: var(--accent); border-color: var(--accent); color: #fff; }
+.note-info { margin-top: 4px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.note-info.busy::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 6px; border: 1.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: note-spin .8s linear infinite; vertical-align: -1px; }
+@keyframes note-spin { to { transform: rotate(360deg); } }
+
 /* Panneau étroit (~380 px) : en-tête sur une ligne, boutons des tâches resserrés */
 h1, #count, #refresh { white-space: nowrap; }
 @media (max-width: 420px) {

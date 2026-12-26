@@ -17,7 +17,7 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
     const t = (await chrome.storage.local.get('todos')).todos[0];
     return { read: read.split('Liens de la page')[1], names: kit.names.filter((n) => n.startsWith('todo_')), upd, t: [t.title, t.url, t.due, t.done].join(' | ') , bad}; }, `${base}/mail/`);
   verify('liens lus avec leur adresse', out.read.includes(`CIR : dossier à compléter avant vendredi → ${base}/mail/id/AAA1`) && out.read.includes('SEC-30674 → https://jira.test/browse/SEC-30674'));
-  same('outils', out.names, ['todo_list', 'todo_add', 'todo_update', 'todo_done']); same('tâche complétée', [out.upd, out.t.replace(base, '')], ['Tâche « Compléter le dossier CIR » mise à jour.', 'Compléter le dossier CIR | /mail/id/AAA1 | 2026-11-20 | false']);
+  same('outils', out.names, ['todo_list', 'todo_add', 'todo_update', 'todo_done', 'todo_notes']); same('tâche complétée', [out.upd, out.t.replace(base, '')], ['Tâche « Compléter le dossier CIR » mise à jour.', 'Compléter le dossier CIR | /mail/id/AAA1 | 2026-11-20 | false']);
   same('lien dangereux refusé', out.bad, 'Tâche introuvable, ou rien à modifier.');
   await ctx.close(); srv.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });
