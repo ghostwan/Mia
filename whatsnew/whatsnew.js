@@ -70,6 +70,94 @@ const ART = {
   fullshot: () => div('long', styled(div('line'), 'width:55%'), div('block'), div('line'), styled(div('line'), 'width:80%'), div('block'), div('line'), styled(div('line'), 'width:65%'), div('block'), span('scan')),
 };
 
+// ---- Vignettes des versions d'avant la 2.0 : quelques gabarits, remplis par carte.
+const chatArt = (ask, said, pill) => () => div('mock', span('ask', ask), said ? span('', said) : null, pill ? span('pill', pill) : null);
+const chipsArt = (rows) => () => div('tabs', ...rows.map(([c, ic, label], i) => styled(div('tabchip', styled(div('ticon', icon(ic)), `--c:${c}`), label), `--c:${c};animation-delay:${0.1 + i * 0.12}s`)));
+const fieldsArt = (title, rows, btn) => () => div('mock', title ? el('strong', { textContent: title }) : null,
+  ...rows.map(([k, v, pick]) => div('field', el('b', { textContent: k }), span(pick ? 'pick' : 'val', v))), btn ? span('btn', btn) : null);
+const rowsArt = (title, rows, btn) => () => div('mock', el('strong', { textContent: title }),
+  div('draft', ...rows.flatMap(([name, st, note]) => [span('', name), span(`st ${st}`, { ok: 'OK', ko: 'KO' }[st] || ''), span('note', note)])), btn ? span('btn', btn) : null);
+const cloudArt = (names, tags = []) => () => div('chips', ...names.map((n, i) => styled(el('span', { className: 'chip' }, n, tags[i] ? el('em', { textContent: tags[i] }) : null), `animation-delay:${0.08 * i}s`)));
+const launchArt = (list) => () => div('launch', ...list.map(([ic, label, c], i) => styled(div('lbtn', styled(div('ticon', icon(ic)), `--c:${c}`), span('', label)), `animation-delay:${0.1 + i * 0.12}s`)));
+const textArt = (title, widths, pill, btn) => () => div('mock', title ? el('strong', { textContent: title }) : null, ...widths.map((w) => styled(div('line'), `width:${w}%`)),
+  pill ? span('pill', pill) : null, btn ? span('btn', btn) : null);
+const peopleArt = (list) => () => div('people', ...list.map(([c, ini, name, talk]) => div(`who${talk ? ' talk' : ''}`, styled(div('av', ini), `--c:${c}`), talk ? div('waves', el('i'), el('i'), el('i'), el('i')) : span('', name))));
+Object.assign(ART, {
+  showcase: cloudArt(['1.0', '1.2', '1.4', '1.6', '2.0', '2.2', '2.3']),
+  // 2.0
+  install: launchArt([['laptop', 'macOS', '#6d3df5'], ['laptop', 'Windows', '#257de0'], ['laptop', 'Linux', '#0f9d76']]),
+  meetchat: chatArt('Qu’a-t-on décidé pour la recette ?', 'Recette le 14 janvier, portée par Alice.', 'Point projet · transcription jointe'),
+  cite: fieldsArt('', [['@', 'onglet, historique, réunion'], ['/', 'resumer, comparer, traduire']]),
+  // 1.7
+  prio: rowsArt('Aujourd’hui', [['Relire le contrat', 'ko', 'haute · en retard'], ['Répondre à Paul', 'ok', 'faite'], ['Réserver la salle', 'todo', 'basse']]),
+  crask: () => div('mock', el('strong', { textContent: 'Publier le compte rendu ?' }), cloudArt(['Confluence', 'Notion', 'Non'])()),
+  fixsrc: () => div('mock tr', span('src', 'Joff présente la roadmap'), span('arrow', ''), span('dst', 'Jofre présente la roadmap')),
+  autofav: fieldsArt('', [['confl', 'Accueil de Confluence', true], ['ama', 'amazon.fr'], ['dai', 'Daily, salle Teams']]),
+  recdays: rowsArt('Mardi 15', [['09:30', 'ok', 'Daily'], ['11:00', 'ok', 'Point projet'], ['15:00', 'todo', 'Comité, à transcrire']]),
+  splitview: () => div('mock browser', div('page', styled(div('line'), 'width:60%'), div('line'), styled(div('line'), 'width:85%'), div('line')), div('side', div('bub me'), div('bub'), styled(div('bub'), 'width:80%'))),
+  // 1.6
+  topics: rowsArt('Paiement en ligne · implémentation', [['On m’attend', 'ko', 'valider la spec · 8 j'], ['J’attends', 'todo', 'retour sécurité · 3 j'], ['Décision', 'ok', 'prestataire choisi']]),
+  askmeet: chatArt('Qui devait relancer le fournisseur ?', 'Bruno, d’ici vendredi.', 'Comité du 12/12 · Bruno'),
+  lexicon: fieldsArt('Lexique', [['ZIA', 'ZI, the eye'], ['Jofre', 'Joff, Geoff']]),
+  syncmeet: chipsArt([['#0f9d76', 'check', 'Daily · sauvegardée'], ['#0f9d76', 'check', 'Point projet · sauvegardée'], ['#e8710a', 'refresh', 'Comité · en cours']]),
+  people2: peopleArt([['#0f9d76', 'AL', 'Alice', false], ['#e8710a', 'BM', 'Bruno', false], ['#6d3df5', 'CS', 'Chloé', false]]),
+  restore: () => div('mock', el('strong', { textContent: 'Avez-vous déjà un dépôt Mia ?' }), cloudArt(['Oui, restaurer', 'Nouvelle installation'])()),
+  // 1.5
+  todofill: chipsArt([['#257de0', 'chat', 'Teams · « tu peux relire ? »'], ['#e8710a', 'note', 'Mail · devis à valider'], ['#0f9d76', 'mic', 'Réunion · envoyer le plan']]),
+  treat: chatArt('Traiter : répondre à Paul', 'J’ai lu son message. Voici un brouillon de réponse.', 'En cours'),
+  persons: peopleArt([['#0f9d76', 'TD', 'Thomas', false], ['#e8710a', 'TM', 'Thomas', true], ['#6d3df5', 'CS', 'Chloé', false]]),
+  taskmodel: fieldsArt('', [['Chat', 'Opus · 15×'], ['Comptes rendus', 'Sonnet · 1×', true], ['To-do', 'Haiku · 0,3×', true]]),
+  compact: textArt('', [90, 70], 'Conversation compactée'),
+  crcard: textArt('Publier ce compte rendu ?', [85, 60], '', 'Oui, publier'),
+  teamsfiles: chipsArt([['#b3261e', 'note', 'Cahier des charges.pdf'], ['#257de0', 'note', 'Planning.docx']]),
+  todomd: fieldsArt('todo.md', [['[ ]', 'Relire le contrat'], ['[x]', 'Répondre à Paul']]),
+  // 1.4
+  routines: rowsArt('Routines', [['Lun. 09:00', 'ok', 'Mes PR en attente'], ['Tous les jours', 'ok', 'Brief du jour'], ['Ven. 17:00', 'todo', 'Revue de semaine']]),
+  watch: textArt('Ticket PAY-142', [80], 'Statut : En revue → Terminé'),
+  web: chatArt('Quelle version de Kotlin est sortie ?', '', 'Sources web : 3'),
+  mcp: cloudArt(['Work IQ', 'Atlassian', 'Notion', 'Google', 'GitHub']),
+  apps1: () => div('mock win', div('bar3', el('i'), el('i'), el('i')), div('diff', el('div', { textContent: '  <h1>Suivi d’équipe</h1>' }), el('div', { className: 'add', textContent: '+ <ul id="taches"></ul>' }))),
+  selfimprove: chatArt('Corrige ça sur Mia', 'Fait : le bouton est aligné. Recharger Mia ?', 'Recharger'),
+  grammar: () => div('mock tr', span('src', 'Je vous envoi le document'), span('arrow', ''), span('dst', 'Je vous envoie le document')),
+  pdf: chipsArt([['#b3261e', 'note', 'Contrat.pdf · 12 pages']]),
+  selfreload: () => div('tabs', styled(div('spin', icon('refresh')), ''), styled(div('tabchip', styled(div('ticon', icon('mia')), '--c:#6d3df5'), 'Mia · à jour'), '--c:#6d3df5;animation-delay:.5s')),
+  // 1.3
+  pageact: textArt('Cliquer sur « Ajouter au panier » ?', [80, 55], '', 'Valider'),
+  voice: () => div('people', div('who talk', styled(div('av', '✦'), '--c:var(--tint)'), div('waves', el('i'), el('i'), el('i'), el('i')))),
+  wizard: rowsArt('Premier lancement', [['Synchronisation', 'ok', 'dépôt retrouvé'], ['Modèle', 'ok', 'Copilot CLI'], ['Fonctions', 'todo', 'à choisir']]),
+  status: textArt('', [70], 'Lit vos mails du jour… 12 s'),
+  meter: () => div('mock', div('bars', ...[['Consignes', 22], ['Conversation', 58], ['Libre', 20]].flatMap(([label, w], i) => [span('', label), styled(span('bar'), `width:${w}%;animation-delay:${0.3 + i * 0.12}s`)])), span('pill', '42 requêtes premium')),
+  quote: () => div('mock', styled(span('', '« Sous réserve d’un préavis de 30 jours »'), 'display:block;padding-left:8px;border-left:3px solid var(--tint)'), span('btn', 'Citer')),
+  switcher: launchArt([['chat', 'Mia', '#6d3df5'], ['note', 'Spec', '#257de0'], ['calendar', 'Agenda', '#e8710a']]),
+  crlink: chipsArt([['#0f9d76', 'link', 'CR 12/12 – Comité'], ['#257de0', 'copy', 'Copié pour Teams']]),
+  // 1.2
+  modules: fieldsArt('Fonctions & services', [['Liste de tâches', 'activée', true], ['Jira', 'activé', true], ['Datadog', 'désactivé'], ['GitLab', 'désactivé']]),
+  mypages: launchArt([['table', 'Comparatif', '#d6336c'], ['chart', 'Suivi', '#257de0'], ['checklist', 'Liste', '#0f9d76']]),
+  skillchat: chatArt('Crée un skill /revue pour relire une PR', 'Skill /revue enregistré.', '/revue'),
+  pertab: chipsArt([['#257de0', 'note', 'Spec · sa conversation'], ['#e8710a', 'cart', 'Boutique · sa conversation']]),
+  history: fieldsArt('', [['Rechercher', 'budget'], ['Hier', 'Budget 2027', true], ['12/12', 'Budget : arbitrages', true]]),
+  dictation: () => div('people', div('who talk', styled(div('av', icon('mic')), '--c:var(--tint)'), div('waves', el('i'), el('i'), el('i'), el('i')))),
+  copyfmt: cloudArt(['Teams', 'Outlook', 'Word', 'Markdown']),
+  steer: chatArt('Plutôt sur les trois derniers mois', '', 'Mia en tient compte'),
+  whiteboard: cloudArt(['Idée A', 'Risque', 'À creuser', 'Décision'], ['Alice', 'Bruno', 'Chloé', 'Alice']),
+  // 1.1
+  crpublish: rowsArt('CR 25/11 – Point projet', [['Rédigé', 'ok', 'dans le chat'], ['Validé', 'ok', 'par vous'], ['Publié', 'ok', 'sur Confluence']], 'Ouvrir la page'),
+  sync: cloudArt(['Conversations', 'Pages', 'Skills', 'Mémoire', 'Réglages']),
+  agents: cloudArt(['Copilot CLI', 'Claude Code']),
+  newtab: launchArt([['todo', 'To-do', '#6d3df5'], ['calendar', 'Réunions', '#257de0'], ['mic', 'Enregistrer', '#e8710a']]),
+  prep: textArt('Point projet · dans 15 min', [85, 70, 50], 'Fiche prête', 'Enregistrer'),
+  favs: fieldsArt('', [['jir', 'Tableau Jira', true], ['dr', 'Drive de l’équipe']]),
+  // 1.0
+  recorder: peopleArt([['#0f9d76', 'AL', 'Alice', false], ['#e8710a', 'BM', 'Bruno', true], ['#6d3df5', 'CS', 'Chloé', false]]),
+  services: cloudArt(['Jira', 'Confluence', 'GitLab', 'BigQuery', 'Datadog', 'Tempo']),
+  providers: cloudArt(['GitHub Copilot', 'Claude', 'GitHub Models', 'Compatible OpenAI']),
+  m365: chipsArt([['#257de0', 'note', 'Outlook · 4 mails du jour'], ['#6d3df5', 'chat', 'Teams · 2 mentions'], ['#0f9d76', 'calendar', 'Agenda · 3 réunions']]),
+  mcp0: cloudArt(['Work IQ', 'Atlassian', 'Notion', 'Google Workspace']),
+  todo0: rowsArt('To-do', [['Appeler le dentiste', 'todo', ''], ['Envoyer le devis', 'ok', 'fait']]),
+  memory: chatArt('Retiens que je préfère des réponses courtes', 'C’est noté.'),
+  tabbar: chipsArt([['#257de0', 'note', 'Spec paiement'], ['#e8710a', 'calendar', 'Agenda'], ['#6d3df5', 'mia', 'Mia']]),
+});
+
 /** Réglage à un chemin (« experimental.requestView ») : lecture, et patch pour saveSettings. */
 const read = (s, path) => path.split('.').reduce((o, k) => o?.[k], s);
 const patchFor = (path, value) => path.split('.').reduceRight((v, k) => ({ [k]: v }), value);
@@ -81,11 +169,15 @@ function card(item, settings) {
   const row = div('row');
   if (item.setting) {
     const box = el('input', { type: 'checkbox', checked: !!read(settings, item.setting.path) });
+    box.dataset.path = item.setting.path;
     const label = span('', '');
     const show = () => { label.textContent = box.checked ? 'Activé' : 'Activer'; };
+    box.addEventListener('paint', show);
+    // Un même réglage peut figurer sur plusieurs cartes (la fonction a évolué d'une version à l'autre) : elles suivent toutes.
+    const all = (on) => document.querySelectorAll('.toggle input').forEach((b) => { if (b.dataset.path === box.dataset.path) { b.checked = on; b.dispatchEvent(new Event('paint')); } });
     box.addEventListener('change', async () => {
-      show();
-      try { await saveSettings(patchFor(item.setting.path, box.checked)); } catch (e) { box.checked = !box.checked; label.textContent = `Échec : ${e.message}`; }
+      const on = box.checked; all(on);
+      try { await saveSettings(patchFor(item.setting.path, on)); } catch (e) { all(!on); label.textContent = `Échec : ${e.message}`; }
     });
     show();
     row.append(el('label', { className: 'toggle' }, box, label));
@@ -128,17 +220,22 @@ const [settings, log] = await Promise.all([getSettings(), changelog()]);
 // Entrée du changelog de chaque groupe : « Prochaine version » pour ce qui n'est pas publié.
 const entryOf = (g) => (g.upcoming ? log.find((r) => /^Prochaine version/.test(r.title))
   : log.find((r) => r.version && cmpVersion(r.version, g.version) === 0) || log.find((r) => /^Prochaine version/.test(r.title)));
-// Depuis quelle version : la précédente (mise à jour), sinon la version publiée juste avant le plus ancien groupe.
-const oldest = groups.at(-1);
-const since = from || (oldest && log.find((r) => r.version && cmpVersion(r.version, oldest.version) < 0)?.version) || '';
 
-$('title').textContent = groups[0]?.upcoming ? 'Quoi de neuf dans Mia' : `Mia ${short(current)}`;
-$('eyebrow').textContent = from ? `Mise à jour installée · depuis la ${short(from)}` : since ? `Tout ce qui est arrivé depuis la ${short(since)}` : 'Quoi de neuf';
-$('tagline').textContent = groups[0]?.tagline || 'Pas de point fort à présenter pour cette version : le détail est dans toutes les nouveautés.';
+// Ouverte à la main (sans version précédente) : la vitrine de tout ce que Mia sait faire, depuis sa création.
+const showcase = !from;
+$('title').textContent = showcase ? 'Mia, depuis le début' : groups[0]?.upcoming ? 'Quoi de neuf dans Mia' : `Mia ${short(current)}`;
+$('eyebrow').textContent = showcase ? 'Toutes les fonctionnalités' : `Mise à jour installée · depuis la ${short(from)}`;
+$('tagline').textContent = showcase ? 'Tout ce que Mia sait faire, version après version, depuis sa création. Activez sur place ce qui vous tente.'
+  : groups[0]?.tagline || 'Pas de point fort à présenter pour cette version : le détail est dans toutes les nouveautés.';
+document.title = showcase ? 'Mia — toutes les fonctionnalités' : document.title;
 
-const total = groups.reduce((n, g) => n + (entryOf(g)?.bullets || 0), 0);
-const toTry = groups.flatMap((g) => g.items).filter((it) => it.setting).length;
-const stats = [[total, total > 1 ? 'nouveautés' : 'nouveauté'], [groups.length, groups.length > 1 ? 'versions' : 'version'], [toTry, 'à activer ici']].filter(([n]) => n > 0);
+// Mise à jour : le nombre de nouveautés (puces du changelog). Vitrine : le nombre de fonctionnalités présentées.
+const cards = groups.flatMap((g) => g.items);
+const total = showcase ? cards.length : groups.reduce((n, g) => n + (entryOf(g)?.bullets || 0), 0);
+// Un réglage présent sur plusieurs cartes ne compte qu'une fois.
+const toTry = new Set(cards.filter((it) => it.setting).map((it) => it.setting.path)).size;
+const what = showcase ? ['fonctionnalité', 'fonctionnalités'] : ['nouveauté', 'nouveautés'];
+const stats = [[total, what[+(total > 1)]], [groups.length, groups.length > 1 ? 'versions' : 'version'], [toTry, 'à activer ici']].filter(([n]) => n > 0);
 $('stats').replaceChildren(...stats.map(([n, label], i) => { const b = el('b', { textContent: '0' }); countUp(b, n); return styled(div('stat', b, span('', label)), `animation-delay:${0.15 + i * 0.1}s`); }));
 
 const label = (g) => (g.upcoming ? 'Prochaine version' : `Mia ${short(g.version)}`);
@@ -148,7 +245,7 @@ const sections = groups.map((g, i) => {
   return el('section', { className: 'release', id: `v${i}` },
     div('rhead', el('h2', { textContent: label(g) }), entry?.date ? span('when', entry.date) : null,
       entry?.bullets ? el('a', { className: 'count', href: '../changelog/changelog.html', textContent: `${entry.bullets} nouveautés en détail` }) : null,
-      groups.length > 1 && i > 0 && g.tagline ? el('p', { textContent: g.tagline }) : null),
+      g.tagline && (showcase || (groups.length > 1 && i > 0)) ? el('p', { textContent: g.tagline }) : null),
     div('grid', ...items.map((it) => card(it, settings))));
 });
 $('sections').replaceChildren(...sections);
@@ -162,13 +259,27 @@ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: re
   document.querySelectorAll('.card, .rhead').forEach((n) => seen.observe(n));
 }
 
+// Une centaine de cartes animées : seules celles qui sont à l'écran (ou près d'y arriver) jouent leurs animations.
+if ('IntersectionObserver' in window) {
+  document.body.classList.add('lazy');
+  const live = new IntersectionObserver((entries) => entries.forEach((e) => e.target.classList.toggle('live', e.isIntersecting)), { rootMargin: '200px 0px' });
+  document.querySelectorAll('.card').forEach((n) => live.observe(n));
+}
+
 // Plusieurs versions : navigation collée en haut, la version visible mise en avant.
 if (groups.length > 1) {
   const nav = $('versions');
-  const links = groups.map((g, i) => el('a', { href: `#v${i}`, textContent: label(g) }));
+  // Beaucoup de versions (vitrine complète) : le numéro seul, et la barre défile.
+  const links = groups.map((g, i) => el('a', { href: `#v${i}`, textContent: groups.length > 5 && !g.upcoming ? short(g.version) : label(g) }));
   nav.replaceChildren(...links); nav.hidden = false;
+  // Saut vers une version lointaine : direct. Un défilement animé traverserait des dizaines de cartes.
+  links.forEach((a, i) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const far = Math.abs(sections[i].getBoundingClientRect().top) > 3 * innerHeight;
+    sections[i].scrollIntoView({ behavior: far ? 'instant' : 'smooth' });
+  }));
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.hash === `#${e.target.id}`));
+    for (const e of entries) if (e.isIntersecting) links.forEach((a) => { const on = a.hash === `#${e.target.id}`; a.classList.toggle('on', on); if (on) nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2 }); });
   }, { rootMargin: '-45% 0px -50% 0px' });
   sections.forEach((s) => io.observe(s));
   // Revenu en haut de page : la première version.
@@ -176,6 +287,8 @@ if (groups.length > 1) {
   links[0].classList.add('on');
 }
 
+// Après une mise à jour : le lien vers la vitrine complète.
+$('showcase').hidden = showcase;
 const optOut = $('whats-new');
 optOut.checked = settings.whatsNew !== false;
 optOut.addEventListener('change', () => saveSettings({ whatsNew: optOut.checked }));

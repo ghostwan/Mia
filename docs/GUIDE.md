@@ -1116,8 +1116,14 @@ chaque version, tirée de `CHANGELOG.md`, la version installée mise en avant.
 présente en grand les points forts de tout ce qui est arrivé depuis votre version : une section par version (navigation
 en haut), le nombre de nouveautés, et une illustration par point fort. Une fonction qui se règle (expérimentale
 comprise) s'y active directement par son interrupteur « Activer », sans passer par les réglages ; « Voir dans les
-réglages » mène au bon réglage. La page se revoit, avec toutes les versions, par le lien « Quoi de neuf » de l'onglet Mia en pleine page (à côté de la version, quand il y a la place) ou de la page des nouveautés ; la case
-en bas de page, ou Réglages → Personnalisation → « Présenter les nouveautés après chaque nouvelle version », ne
+réglages » mène au bon réglage.
+
+**Tout ce que Mia sait faire** : ouverte par le lien « Quoi de neuf » de l'onglet Mia en pleine page (à côté de la
+version, quand il y a la place) ou de la page des nouveautés, la même page devient la vitrine de toutes les
+fonctionnalités de Mia depuis sa création, version après version, avec leur nombre en tête. Les versions d'avant la 2.0
+(près de deux cents en cinq semaines) y sont regroupées en huit étapes, 1.0 à 1.7 ; seules figurent les fonctions que
+Mia a toujours. Un réglage présenté sur plusieurs cartes s'active partout à la fois. Après une mise à jour, un lien en
+bas de page mène à cette vitrine. La case en bas de page, ou Réglages → Personnalisation → « Présenter les nouveautés après chaque nouvelle version », ne
 l'ouvre plus.
 Dans l'onglet Mia en pleine page, la date de la dernière synchronisation (dépôt GitHub)
 s'affiche à côté de la version quand il y a la place : « synchro 18:42 », « synchro hier », « synchro 02/12 », ou

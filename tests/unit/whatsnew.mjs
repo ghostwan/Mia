@@ -41,5 +41,18 @@ for (const g of HIGHLIGHTS) {
   }
 }
 const md = fs.readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
+// Chaque version présentée (versions virtuelles d'avant la 2.0 comprises) a sa section dans CHANGELOG.md, et la
+// vitrine remonte jusqu'à la première ; chaque vignette existe ; chaque interrupteur vise un réglage connu.
+const art = fs.readFileSync(new URL('../../whatsnew/whatsnew.js', import.meta.url), 'utf8');
+const { DEFAULT_SETTINGS } = await import('../../lib/storage.js');
+for (const g of HIGHLIGHTS.filter((x) => x.version !== 'next')) assert.ok(new RegExp(`^## ${g.version.replace(/\./g, '\\.')} — `, 'm').test(md), `CHANGELOG.md : section ${g.version} absente`);
+assert.equal(HIGHLIGHTS.at(-1).version, '1.0.0');
+for (const it of HIGHLIGHTS.flatMap((g) => g.items)) {
+  if (it.art) assert.ok(new RegExp(`\\n  ${it.art}: `).test(art), `vignette ${it.art} absente de whatsnew/whatsnew.js`);
+  if (it.setting) assert.equal(typeof it.setting.path.split('.').reduce((o, k) => o?.[k], DEFAULT_SETTINGS), 'boolean', `réglage ${it.setting.path} inconnu`);
+}
+// Vitrine (sans version précédente) : toutes les versions, de la plus récente à la première.
+const every = highlightsFor('2.3.0.31');
+assert.equal(every.at(-1).version, '1.0.0'); assert.ok(every.length >= 13 && every.flatMap((g) => g.items).length >= 100);
 if (!/^## Prochaine version/m.test(md)) assert.ok(!HIGHLIGHTS.some((g) => g.version === 'next'), "release faite : donner son numéro au groupe 'next' de whatsnew/highlights.js");
 console.log('whatsnew: ok');

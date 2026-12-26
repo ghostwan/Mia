@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- « Quoi de neuf » devient la vitrine de tout ce que Mia sait faire : ouverte par son lien (onglet Mia, page des nouveautés), elle présente toutes ses fonctionnalités depuis sa création, version après version, avec une vignette par fonction et de quoi activer sur place celles qui se règlent. Les versions d'avant la 2.0, près de deux cents en cinq semaines, y sont regroupées en huit étapes (1.0 à 1.7), reprises dans ces notes de version. Après une mise à jour, la page ne montre toujours que ce qui est arrivé depuis la vôtre, avec un lien vers la vitrine complète.
 - Réglages depuis le chat : « active le suivi de sujets », « coupe la recherche web », « mets le chat en large », « utilise le français pour la dictée », « quels réglages sont activés ? ». Mia trouve le réglage et affiche une carte avec son nom, sa valeur avant et après, et l'onglet où le retrouver ; rien ne change avant votre clic. Les réglages ouverts dans un autre onglet suivent aussitôt. Sont concernés près de quatre-vingts interrupteurs (fonctions, services, options d'affichage, fonctions expérimentales) et une vingtaine de réglages à valeur : largeur du chat, côté de la barre d'onglets, modèle et langue de la dictée et de la transcription des réunions, langue des réponses, vitesse de lecture, agenda du tableau de bord… Ce qui touche à la synchronisation, aux jetons et clés, aux adresses des services, aux autorisations de l'agent et au terminal ne se change que dans les réglages.
 - Dictée dans le chat : elle peut garder son propre modèle et sa propre langue (Réglages → Transcription, « Dictée dans le chat »). Avant, elle suivait le dernier choix de l'enregistreur : après une réunion transcrite en anglais, votre français dicté sortait en anglais.
 - Réponses de Mia : un bloc de code placé sous une puce de liste (une commande à lancer à une étape, par exemple) s'affiche comme un vrai bloc, avec son bouton « Copier ». Il apparaissait en texte brut, avec ses ``` visibles.
@@ -109,26 +110,141 @@
 - Capture de la page entière (expérimental, réglages) : le bouton Capture fait défiler la page, ou la zone principale de Jira, Confluence…, et joint toute la page au message, en-têtes fixes compris une seule fois.
 
 ## 2.0.0 — 18/12/2026
-Première version publique de Mia : voici ce qu'elle sait faire.
-- Chat « Cette page » : résumer, expliquer, répondre, extraire un tableau, relire un diff ; la conversation suit l'onglet et se retrouve en rouvrant la même adresse. Une bulle propose de confier à Mia le texte sélectionné.
-- Chat « Global » : Mia cherche elle-même dans vos onglets, votre historique, vos anciennes conversations et vos services, enchaîne les recherches et cite ses sources ; une ligne d'état dit ce qu'elle fait et depuis combien de temps.
-- Modèles : GitHub Copilot (par la CLI Copilot), Claude Code, API Claude, GitHub Models ou tout modèle compatible OpenAI ; jauge facultative du contexte et du forfait Copilot.
-- Skills avec `/` (résumer, comparer vos onglets, traduire, rédiger une description de PR…), les vôtres créés en le demandant à Mia, ou partagés dans un dépôt Git lisible aussi par GitHub Copilot.
-- `@` cite un autre onglet, l'historique, une ancienne conversation ou une réunion transcrite ; mémoire de ce que vous demandez de retenir.
-- Agir dans les pages (expérimental) : remplir, choisir, cliquer, chaque clic montré et validé ; jamais de mot de passe.
-- Mes pages : Mia crée des pages web autonomes (listes, comparatifs, tableaux de bord) à retoucher, télécharger ou partager ; applications locales plus riches en expérimental.
-- Enregistreur de réunions : micro et son d'un onglet Teams ou Meet, transcription sur votre ordinateur (Parakeet ou Canary), reconnaissance des voix apprises, lexique pour les noms et acronymes mal entendus, précisions ajoutées depuis le chat.
-- Comptes rendus : rédigés dans le chat, publiés sur Confluence ou Notion après validation ; Mia peut le proposer à la fin de chaque transcription.
-- Questions sur vos réunions passées : recherche dans les transcriptions et les comptes rendus, ou « Discuter de cette réunion » pour un chat sur une réunion précise.
-- Tableau de bord : réunions du jour et fiche de préparation prête quelques minutes avant chacune (objectif, ce qu'on sait déjà, points à aborder) ; un clic lance l'enregistrement avec les bons participants.
-- Liste de tâches (module) : alimentée par le chat, vos mails, Teams et vos réunions (« Mia, rappelle-moi de… »), priorités, tâches en cours, rappels sur le nouvel onglet, « Traiter avec Mia ».
-- Suivi de sprint (module) : brief du matin, capacité de l'équipe, notes de sprint.
-- Services (module) : Jira (tickets créés après validation), Confluence et ses tableaux blancs, Outlook et Teams, GitLab, Tempo, BigQuery, Datadog ; chaque écriture vous est montrée avant d'être faite.
-- Connecteurs MCP avec la CLI Copilot ou Claude Code : Work IQ, Atlassian, Notion, Google Workspace…
-- Mes sujets (expérimental) : une fiche à jour par sujet suivi (qui vous attend, qui vous attendez, avancement, décisions, blocages), avec ses sources, corrigeable depuis le chat.
-- Routines planifiées et surveillance d'une page (expérimental).
-- Dictée par le micro de la barre de saisie et lecture des réponses à voix haute, sur votre ordinateur.
-- Favoris et suggestions : quelques lettres dans le champ de Mia ouvrent le bon favori ou le bon site, sans appel au modèle ; recherche web en option.
-- Raccourcis : ouvrir Mia (`⌘E` / `Alt+M`), copier l'adresse de l'onglet, panneau par onglet, vue scindée.
-- Synchronisation facultative dans votre dépôt GitHub privé : conversations, pages, skills, mémoire, réglages, favoris, transcriptions et comptes rendus en Markdown ; jetons et empreintes vocales seulement si vous le cochez. Restauration proposée à l'installation.
-- Outils de Mia pour macOS, Windows et Linux : un installateur pose la CLI Copilot, Claude Code et la transcription locale (avec son propre Python), sans droits administrateur, et dit pourquoi en cas d'échec ; depuis le code source, `sh native/install.sh` suffit.
+Première version publique de Mia. Tout ce qu'elle savait déjà faire est décrit plus bas, étape par étape.
+- Mia s'installe depuis son dépôt public : un zip pour Chrome, et un installateur des outils de Mia pour macOS, Windows et Linux qui pose la CLI Copilot, Claude Code et la transcription locale, sans droits administrateur. Depuis le code source, `sh native/install.sh` suffit.
+- Transcription locale : elle s'installe avec son propre Python, quel que soit celui de l'ordinateur. En cas d'échec, l'installateur dit pourquoi et installe le reste ; relancez-le plus tard pour l'ajouter.
+- « Discuter de cette réunion » ouvre un chat avec sa transcription jointe, prêt pour vos questions. Dans le chat, `@` propose aussi vos réunions transcrites, les plus récentes ou par leur titre.
+- Restauration proposée à l'installation : si vous avez déjà un dépôt Mia, vos réglages et vos données en reviennent.
+
+Avant la 2.0, Mia sortait une version à chaque fonctionnalité : près de deux cents, de la 0.1 à la 1.178.1, en cinq semaines. Elles sont regroupées ci-dessous en huit étapes, numérotées 1.0 à 1.7, qui décrivent chaque fonction telle qu'elle existe aujourd'hui. Ce qui a été essayé puis retiré n'y figure pas.
+
+## 1.7.0 — 15 au 16/12/2026
+Versions d'origine : 1.156.2 à 1.177.2.
+- To-do : priorité haute, normale ou basse sur chaque tâche, les hautes en tête de leur section ; punaise pour garder une tâche en haut de la liste ; date de création affichée ; bouton « Corriger » pour reformuler une tâche dans le chat.
+- To-do : option pour rappeler sur le nouvel onglet les tâches en retard, du jour, de priorité haute ou dues demain.
+- To-do : `/todo` relève aussi vos actions dans les réunions enregistrées sans compte rendu. Il relit les réunions par lots et dit combien il en reste.
+- Comptes rendus au cas par cas : à la fin d'une transcription, Mia demande s'il faut publier le compte rendu (Confluence, Notion ou non), aussi par une notification qui marche page d'enregistrement fermée. Réglable : me demander, ou ne rien faire. La transcription reste la mémoire de la réunion.
+- Réunions enregistrées : corriger Mia dans le chat corrige la source. Un nom mal transcrit entre dans le lexique, pour toutes les réunions ; un contresens est gardé comme précision avec la réunion et accompagne chaque lecture de sa transcription.
+- Page d'enregistrement : la liste montre les réunions du jour, avec une navigation par journée et un calendrier ; zone « Précisions » dans chaque réunion pour voir, ajouter ou corriger ce que Mia doit savoir en la lisant.
+- Favoris automatiques (réglage des favoris rapides) : en tapant quelques lettres, Mia propose en tête le site où vous voulez sans doute aller, celui que vous ouvrez souvent avec ces lettres. Le nom d'un site propose sa page d'accueil (« amazon » ouvre amazon.fr), une adresse tapée s'ouvre telle quelle.
+- Entrée devine l'intention (réglage des favoris rapides) : un nom de site ou de favori ouvre la bonne suggestion, une question part au chat.
+- Favoris de Mia (☆) synchronisés avec votre dépôt GitHub.
+- Quand Work IQ n'est pas disponible, Mia ouvre elle-même Teams et Outlook dans des onglets rangés dans un groupe replié à son nom, et les referme à la fin. Si une connexion est demandée, elle affiche l'onglet concerné.
+- Mes sujets : dites à Mia ce qui est faux dans une fiche, elle la corrige et ne refait pas l'erreur ; une coche marque comme faite une attente qu'elle n'a pas vue se régler.
+- Chat : pendant une réponse longue, la ligne d'état dit ce que Mia fait et depuis combien de temps.
+- Expérimental : Mia ouverte dans un onglet affiche les sites qu'elle ouvre à sa gauche, en écran partagé.
+- En-tête de Mia : un clic sur « synchro en échec » relance la synchronisation.
+
+## 1.6.0 — 10 au 14/12/2026
+Versions d'origine : 1.143.0 à 1.156.1.
+- Suivi de sujets (expérimental) : page « Mes sujets » où chaque sujet suivi a une fiche tenue à jour par Mia à partir de vos réunions, de Confluence, de Teams, des mails et de Jira : état, avancement, ce qu'on attend de vous, ce que vous attendez et depuis quand, décisions, blocages, chaque ligne avec sa source. Un bouton ouvre le chat sur une ligne pour préparer une réponse. Mise à jour à la demande et une fois par jour.
+- Posez vos questions sur vos réunions : Mia cherche dans vos transcriptions et vos comptes rendus, ne lit que les passages utiles, et répond avec la réunion, la date et l'intervenant.
+- Lexique de transcription (Réglages → Transcription) : donnez vos projets, acronymes et noms avec ce que le moteur écrit à la place (`ZIA = ZI, the eye`). Mia les rétablit dans les nouvelles transcriptions et les retrouve dans les anciennes. Corriger une prise de parole dans l'enregistreur propose d'ajouter la correction au lexique.
+- Transcriptions synchronisées : le texte de chaque réunion est déposé dans votre dépôt (jamais le son) et retrouvé sur vos autres ordinateurs ; une correction ou une suppression se propage. Une coche verte dit qu'une réunion est sauvegardée.
+- Annuaire des personnes synchronisé : noms complets et noms affichés arrivent sur vos autres ordinateurs. L'export et l'import des voix emportent l'identité des personnes.
+- Assistant de démarrage : la première question devient « Avez-vous déjà un dépôt Mia avec vos réglages ? », pour restaurer ou partir d'une installation neuve.
+- Synchronisation : un seul service, votre dépôt GitHub privé (fichiers lisibles, historique, lecture depuis le mobile). Les réglages montrent ce que Mia y occupe, par type.
+- Chats anciens : un chat inactif depuis plus de 60 jours n'est plus envoyé au dépôt (délai réglable) ; il reste sur l'ordinateur et redevient synchronisé quand vous le reprenez.
+- Désactiver Work IQ pour Mia (réglages de l'agent local) : elle passe alors par vos onglets Outlook et Teams.
+
+## 1.5.0 — 4 au 9/12/2026
+Versions d'origine : 1.116.0 à 1.142.0.
+- Mettre à jour ma to-do (`/todo`) : Mia lit vos conversations Teams et vos mails du jour, vos réunions et les commentaires de vos tickets Jira, pour relever ce qu'on vous demande et ce que vous avez promis. Elle annonce d'abord les sources où elle va chercher, et s'y tient. Sans onglet Teams ou Outlook ouvert, elle en ouvre un ; si une connexion est demandée, elle attend que vous l'ayez faite.
+- To-do : bouton « Traiter avec Mia » sur chaque tâche. Mia lit la source de la tâche, propose la suite et prépare ce qui peut l'être ; toute écriture vous est soumise.
+- To-do : section « En cours » en haut ; le champ d'ajout filtre la liste pendant la saisie et signale une tâche qui existe déjà ; « Vider la to-do list » et « Restaurer les tâches vidées » dans les réglages.
+- To-do lisible dans votre dépôt de synchronisation (`todo.md`), depuis GitHub Mobile.
+- Personnes (Réglages → Transcription) : une seule liste pour les noms affichés et les voix apprises. Chaque personne a son identité et son nom affiché, donc deux « Thomas » ne se confondent plus ; import d'une liste, renommage et recherche.
+- Enregistreur : sans participant indiqué, Mia reconnaît les personnes parmi toutes vos voix apprises. Les participants se complètent dès les premières lettres.
+- Validation des comptes rendus par une carte : « Oui, publier » ou « Non, modifier », sans écrire « je valide ». La carte montre le compte rendu complet.
+- Liste des réunions : chaque réunion montre où en est son compte rendu (publié, en cours). Une transcription coupée en cours de route se complète par « Transcrire la suite ».
+- Modèle par fonction (Réglages → Modèle) : un modèle moins cher pour les comptes rendus et la mise à jour de la to-do, sans changer celui du chat. Chaque modèle affiche son multiplicateur de requêtes premium.
+- Bouton « Compacter la conversation » dans la jauge de contexte ; les échanges précédents restent lisibles.
+- Jauge de contexte : avec la CLI Copilot, contexte exact, tokens de la conversation et requêtes premium consommées ; avec Claude Code, les limites du forfait Claude et leur heure de réinitialisation.
+- CLI Copilot : case « Contexte long », pour une fenêtre d'environ un million de jetons avec les modèles qui la proposent.
+- PDF et documents Word partagés dans Teams : demandez à Mia de lire ou résumer les fichiers de la conversation ouverte dans votre onglet Teams.
+- Applications locales (expérimental) : demandez-les dans le chat. Mia écrit les fichiers après votre validation, les sert sur votre ordinateur et retouche l'app à la demande. Elles sont synchronisées avec votre dépôt.
+- Nouvel onglet : raccourci « Enregistrer » vers la page d'enregistrement, à côté de ceux de la to-do et du tableau de bord. La dernière synchronisation s'affiche à côté de la version.
+- Mia a le même identifiant sur tous vos ordinateurs : vos raccourcis clavier ne sautent plus d'une copie à l'autre.
+
+## 1.4.0 — 1ᵉʳ au 3/12/2026
+Versions d'origine : 1.90.0 à 1.115.0.
+- Routines planifiées (expérimental) : « chaque lundi à 9 h, mes PR en attente ». Mia exécute la demande seule, en lecture seule, et dépose le résultat dans une conversation avec une notification. Modèle « Brief du jour » : les sujets prioritaires et les réunions du jour.
+- Surveiller une page (expérimental) : « préviens-moi quand ce ticket, cette PR ou ce prix change ». Mia relit la page et vous envoie une notification avec ce qui a changé.
+- Recherche web : pour une question d'information, Mia cherche dans vos outils connectés quand le sujet touche votre travail, sur le web sinon, sources web citées à part. Activée par défaut, elle se coupe dans les réglages.
+- Connecteurs MCP de l'agent local : tous ceux installés servent à Mia, sans liste à tenir. Leurs lectures sont acceptées, leurs écritures vous sont montrées, avec « Autoriser pour cette conversation ». Une pastille au-dessus de la saisie rappelle les autorisations données ; un serveur se coupe pour Mia dans les réglages.
+- Connecteur MCP du site visité (expérimental) : sur Notion, Jira, Outlook, Figma…, une puce propose le connecteur du service s'il n'est pas installé.
+- Joindre un PDF au chat : Mia en lit le texte, page par page.
+- Correcteur d'orthographe et de grammaire pendant la saisie (expérimental) : fautes soulignées dans les champs des pages, un clic propose les corrections ; français, anglais, espagnol, italien.
+- Mia s'améliore elle-même (expérimental, Mia chargée depuis son dépôt) : « corrige ça sur Mia », « ajoute à Mia… ». L'agent modifie le dépôt en suivant ses règles, chaque action validée, puis propose de recharger Mia.
+- Mia chargée depuis son dépôt : « Recharger Mia » par un clic droit sur son icône ou « recharge-toi » dans le chat, et un badge « MAJ » quand le dossier contient une nouvelle version.
+- Applications locales (expérimental) : vos sites avec serveur apparaissent dans « Mes pages » ; « Ouvrir » démarre le serveur, « Arrêter » le coupe. Chaque app est autorisée une fois, commande affichée.
+- Tableau de bord des réunions : barre des jours de la semaine, salle affichée sur chaque réunion, semaine entière ou de travail au choix. L'agenda de la semaine est lu en une fois, en tâche de fond ; quand Work IQ ne répond pas, Mia lit le calendrier dans Outlook.
+- Fiches de préparation : Mia cherche avec vos connecteurs (échanges avec les participants, comptes rendus, tickets liés), montre en direct ce qu'elle fait, et vous pouvez lui demander de corriger la fiche depuis le chat.
+- Transcription : les participants venus de l'agenda s'affichent sous le nom que vous leur donnez.
+- Raccourcis clavier perdus après une réinstallation : Mia le repère et donne le lien pour les rétablir.
+
+## 1.3.0 — 29 au 30/11/2026
+Versions d'origine : 1.66.0 à 1.89.0.
+- Agir dans les pages (expérimental) : Mia remplit, choisit, fait défiler et clique pour vous. Chaque clic est validé, sauf sur un site auquel vous faites confiance pour la conversation ; jamais de mot de passe.
+- Voix de Mia : un bouton lit chaque réponse à voix haute, avec des voix naturelles (téléchargées une fois, puis hors ligne) ou celle de l'ordinateur.
+- Assistant de configuration au premier lancement : synchronisation, modèle et fonctions en quelques clics. Si Mia est déjà configurée ailleurs, ses réglages sont récupérés.
+- Outils de Mia pour macOS, Linux et Windows : un installateur pose la CLI Copilot ou Claude Code, le lien avec Chrome et la transcription locale.
+- Agent local : le modèle se choisit avant la première question ; pendant une réponse, une ligne d'état dit ce que fait Mia, et ses étapes sont repliées sous un résumé.
+- Jauge (option) : un rond à côté du modèle montre la place prise par la conversation et vos requêtes premium Copilot du mois.
+- Répondre sur un passage : sélectionnez du texte dans une réponse de Mia, puis « Citer » ; le passage part avec votre message.
+- Sélecteur d'onglets avec miniatures (expérimental) : ⌥ Tab ou ⌥ Q sur Mac, Alt+Q ailleurs.
+- Mia peut ouvrir une page dans l'onglet affiché ou d'un côté de la vue scindée (« ouvre-la à gauche »).
+- Enregistreur : chaque réunion garde le lien vers son compte rendu publié. « Copie-moi le compte rendu » le met dans le presse-papiers, mis en forme pour Teams et Outlook.
+- Questions à Mia pendant une réunion : « Mia, … » pendant un enregistrement pose la question avec les dernières minutes de la discussion.
+- Suggestions de saisie : favoris avant l'historique, recherche avec le moteur de votre choix, et une croix pour supprimer une suggestion.
+- Dictée : démarrage quasi immédiat, avec une vaguelette qui montre que le son est capté.
+- Images dans les réponses : affichées au clic, jamais chargées sans votre accord.
+- Onglet Mia en pleine page : la version s'affiche à côté du nom ; un clic ouvre les nouveautés.
+
+## 1.2.0 — 27 au 28/11/2026
+Versions d'origine : 1.31.0 à 1.65.1.
+- Fonctions de Mia (Réglages → Fonctions & services) : la liste de tâches, le tableau de bord et chaque service (Jira, Confluence, Outlook et Teams, GitLab, BigQuery, Datadog) s'activent séparément ; sans rien cocher, Mia est un chat qui lit vos onglets.
+- Panneau propre à chaque onglet : il s'ouvre sur l'onglet où vous cliquez sur Mia et revient quand vous y retournez.
+- « Mes pages » : toutes les pages web créées par Mia, en vignettes avec recherche. « Ajoute une colonne prix » retouche une page, qui garde son lien. Ses images sont intégrées après validation : la page reste lisible hors ligne.
+- Skills : créez, modifiez ou supprimez-les depuis le chat ; un skill intégré modifié devient votre version, avec « Rétablir l'original ». Avec la synchronisation, chacun a son `SKILL.md`, lisible et modifiable sur GitHub.
+- Favoris rapides : quelques lettres dans la saisie proposent vos favoris (Mia et dossiers Chrome choisis), l'historique, vos anciennes conversations et une recherche web ; chaque source s'active à part.
+- Historique des conversations : filtre par mots et par origine, renommer, archiver, supprimer.
+- `@` cite aussi une conversation de Mia ; `/compact` résume la conversation pour alléger la suite.
+- Dictée : le micro de la saisie transcrit votre voix sur l'ordinateur.
+- Copier une réponse garde sa mise en forme (Teams, Outlook, Word…), ou en Markdown au choix. Options : temps de réponse et tokens sous chaque réponse.
+- Préciser sa demande pendant que Mia travaille : tapez puis Entrée, sans l'arrêter. Une notification prévient quand elle attend votre validation hors de vue.
+- Tableaux blancs Confluence : Mia lit les post-it et sait qui a écrit quoi.
+- Pleine page : largeur au choix, saisie déplaçable, onglet au nom de la conversation, raccourcis vers la to-do et le tableau de bord sur le nouvel onglet.
+- Copier l'adresse de l'onglet avec ⌘⇧C (Ctrl+Shift+C).
+- Enregistreur : participants en pastilles, voix apprises mises en évidence.
+- Tableau de bord : agenda Google au choix, fiches consultables à l'avance, notification en option.
+- Clic sur le numéro de version : les nouveautés. Explications des réglages derrière l'icône « i ».
+
+## 1.1.0 — 25 au 26/11/2026
+Versions d'origine : 1.17.0 à 1.30.1.
+- Publier une transcription en un clic : Mia rédige le compte rendu dans le chat et le publie sur Confluence ou Notion après votre validation. Ensuite, un résumé en cinq lignes et un fil de questions sur la réunion.
+- Skill `/reunions` : interroger ses comptes rendus.
+- Synchronisation avec un dépôt GitHub privé ; jetons et empreintes vocales seulement si vous le cochez.
+- Agent local au choix : CLI Copilot ou Claude Code. Avec la CLI Copilot, une session existante se reprend dans Mia.
+- Nouvel onglet Mia en pleine page (⌘T), avec son raccourci.
+- Tableau de bord des réunions : les réunions du jour, une fiche de préparation avant chacune, et l'enregistrement lancé avec les bons participants.
+- Favoris rapides : quelques lettres pour ouvrir une page.
+- Transcription : combinaisons modèle et langue, à choisir pour chaque enregistrement.
+- En-tête du chat refait, icônes homogènes.
+
+## 1.0.0 — 10 au 24/11/2026
+Versions d'origine : 0.1 à 1.16.0.
+- Chat par onglet et chat global : Mia lit la page, vos onglets, votre historique et vos services, et cite ses sources.
+- Modèles : GitHub Copilot par sa CLI, API Claude, GitHub Models ou tout modèle compatible OpenAI.
+- Services : Jira, Confluence, GitLab, BigQuery, Datadog ; chaque écriture vous est montrée avant d'être faite.
+- Outlook et Teams : par la session d'un onglet ouvert, avec un diagnostic, ou par Work IQ avec la CLI Copilot. Mia cherche aussi dans les applications web ouvertes.
+- Connecteurs MCP avec la CLI Copilot : Atlassian, Notion, Google.
+- Tempo : lire et remplir la feuille de temps, avec validation.
+- CLI Copilot : terminal et fichiers, chaque action validée, dans un dossier de travail ; « Tout autoriser » en option.
+- Enregistrement et transcription locale des réunions, reconnaissance des voix apprises, une couleur par personne. Renommer une voix, ajouter une personne oubliée en cours d'enregistrement ; pastille REC sur l'icône ; voix exportables et importables.
+- Liste de tâches persistante, alimentée par le chat et par « Mia, … » en réunion.
+- Mémoire de ce que vous demandez de retenir ; skills lancés avec `/`.
+- Pages web générées à la demande.
+- Barre d'onglets verticale rétractable.
+- Réglages en onglets.
+- Première version stable : vos données sont préservées d'une version à l'autre.

@@ -1327,8 +1327,15 @@ async function selfUpdateOp(req = {}) {
     if (/^[0-9a-f]{40}$/.test(last || '')) base = `${last}^`;
   }
   const bullets = (md) => md.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim());
+  // Nouveautés : seulement les sections à partir de la version qui tourne (« Prochaine version » comprise). Une
+  // section plus ancienne réécrite (historique regroupé, par exemple) n'est pas une nouveauté à tester.
+  const key = (v) => v.split('.').slice(0, 3).reduce((n, x) => n * 1000 + (Number(x) || 0), 0);
+  const recent = (md) => md.split(/^## /m).filter((block, i) => {
+    const last = (block.split('\n')[0].split(' — ')[0].match(/\d+(\.\d+)+/g) || []).at(-1);
+    return i === 0 || !last || key(last) >= key(version);
+  }).join('## ');
   const old = base ? new Set(bullets(await show(base, 'CHANGELOG.md'))) : null;
-  const notes = old ? bullets(await show(tip, 'CHANGELOG.md')).filter((n) => !old.has(n)).slice(0, 60) : [];
+  const notes = old ? bullets(recent(await show(tip, 'CHANGELOG.md'))).filter((n) => !old.has(n)).slice(0, 60) : [];
   const commits = base ? (await git(dir, ['log', '-100', '--no-merges', '--format=%s', `${base}..${tip}`], { full: true })).out.trim().split('\n').filter(Boolean) : [];
   const out = { branch, to, notes, commits };
   if (behind) {

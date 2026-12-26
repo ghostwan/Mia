@@ -34,8 +34,8 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     await page.waitForSelector('.card');
     const r = await page.evaluate(() => ({ title: document.getElementById('title').textContent, cards: document.querySelectorAll('.card').length,
       sections: document.querySelectorAll('.release').length, hero: document.querySelector('.card')?.classList.contains('hero'), toggle: !!document.querySelector('.card.hero .toggle input'),
-      stats: document.querySelectorAll('.stat').length, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }));
-    verify('   titre', r.title === 'Mia 2.2', '| une section', r.sections === 1, '| cartes', r.cards >= 3, '| chiffres clés', r.stats >= 2, '| fonction à activer en tête', r.hero && r.toggle, '| rien ne déborde', !r.overflow);
+      stats: document.querySelectorAll('.stat').length, what: document.querySelector('.stat span')?.textContent, showcase: !document.getElementById('showcase').hidden, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }));
+    verify('   titre', r.title === 'Mia 2.2', '| une section', r.sections === 1, '| cartes', r.cards >= 3, '| chiffres clés', r.stats >= 2 && /^nouveautés?$/.test(r.what), '| lien vers la vitrine complète', r.showcase, '| fonction à activer en tête', r.hero && r.toggle, '| rien ne déborde', !r.overflow);
     // Interrupteur → réglage enregistré.
     await page.click('.card.hero .toggle');
     await waitFor(page, async () => (await chrome.storage.local.get('settings')).settings?.experimental?.requestView === true, null, { timeout: 5000 }).catch(() => {});
@@ -75,6 +75,32 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
   await Promise.all([log.waitForURL(/whatsnew\.html/), log.click('a.whatsnew')]);
   await log.waitForSelector('.card');
   verify('lien depuis les nouveautés', await log.evaluate(() => document.querySelectorAll('.card').length >= 2));
+  // Sans version précédente : la vitrine de toutes les fonctionnalités depuis la création (versions virtuelles 1.0 à 1.7) ;
+  // la copie testée est en 2.2.0 : onze versions, de la 2.2 à la 1.0.
+  log.on('pageerror', (e) => errors.push(e.message));
+  await log.setViewportSize({ width: 1180, height: 900 });
+  const v = await log.evaluate(() => ({ eyebrow: document.getElementById('eyebrow').textContent, title: document.getElementById('title').textContent,
+    stat: document.querySelector('.stat')?.textContent || '', cards: document.querySelectorAll('.card').length, sections: document.querySelectorAll('.release').length,
+    nav: [...document.querySelectorAll('#versions a')].map((a) => a.textContent), last: document.querySelector('.release:last-child h2').textContent,
+    arts: [...document.querySelectorAll('.card .art')].every((a) => !a.querySelector(':scope > .big')), full: document.getElementById('showcase').hidden,
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }));
+  verify('vitrine: titre', v.title === 'Mia, depuis le début' && v.eyebrow === 'Toutes les fonctionnalités', '| nombre de fonctionnalités', /fonctionnalités$/.test(v.stat) && v.cards >= 70, '| versions', v.sections >= 11 && v.nav.length === v.sections,
+    '| jusqu’à la première', v.last === 'Mia 1.0' && v.nav.at(-1) === '1.0', '| une vignette par carte', v.arts, '| pas de lien vers elle-même', v.full, '| rien ne déborde', !v.overflow);
+  // Un réglage présenté sur deux cartes : les deux interrupteurs suivent.
+  await log.evaluate(() => document.querySelector('.toggle input[data-path="experimental.apps"]').click());
+  await waitFor(log, async () => (await chrome.storage.local.get('settings')).settings?.experimental?.apps === true, null, { timeout: 5000 }).catch(() => {});
+  verify('   même réglage sur plusieurs cartes: tous activés', await log.evaluate(async () => {
+    const boxes = [...document.querySelectorAll('.toggle input[data-path="experimental.apps"]')];
+    return boxes.length >= 2 && boxes.every((b) => b.checked && b.closest('.toggle').textContent.trim() === 'Activé') && (await chrome.storage.local.get('settings')).settings?.experimental?.apps === true;
+  }));
+  for (let y = 0; y < await log.evaluate(() => document.body.scrollHeight); y += 600) { await log.evaluate((to) => scrollTo(0, to), y); await log.waitForTimeout(100); }
+  await log.waitForFunction(() => [...document.querySelectorAll('.card')].every((c) => c.classList.contains('in')));
+  await log.evaluate(() => scrollTo(0, 0)); await log.waitForTimeout(900);
+  await log.screenshot({ path: shot('whatsnew-all.png'), fullPage: true });
+  await log.setViewportSize({ width: 380, height: 900 });
+  await log.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  verify('   étroit (380 px): rien ne déborde', await log.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  await log.screenshot({ path: shot('whatsnew-all-narrow.png'), fullPage: true });
   await ctx.close();
   verify('aucune erreur de page:', errors.length === 0, errors.join(' | '));
 })();

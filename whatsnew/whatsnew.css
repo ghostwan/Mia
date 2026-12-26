@@ -38,9 +38,9 @@ h1 { margin: 0; font-size: clamp(38px, 7vw, 64px); line-height: 1.05; letter-spa
 .stat span { font-size: 13px; color: var(--muted); }
 
 /* Navigation entre versions, collée en haut */
-.versions { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: 6px; padding: 12px 16px;
+.versions { position: sticky; top: 0; z-index: 5; display: flex; justify-content: safe center; gap: 6px; padding: 12px 16px; overflow-x: auto; scrollbar-width: none;
   background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(14px) saturate(1.4); }
-.versions a { padding: 6px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; border: 1px solid transparent; white-space: nowrap; }
+.versions a { flex: none; padding: 6px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--muted); text-decoration: none; border: 1px solid transparent; white-space: nowrap; }
 .versions a:hover { color: var(--text); }
 .versions a.on { color: var(--accent); background: var(--panel); border-color: var(--line); box-shadow: var(--shadow); }
 
@@ -180,6 +180,8 @@ main { position: relative; max-width: 1040px; margin: 0 auto; padding: 8px 24px 
 .reveal .card, .reveal .rhead { opacity: 0; transform: translateY(22px); transition: opacity .6s cubic-bezier(.2,.8,.2,1), transform .6s cubic-bezier(.2,.8,.2,1), box-shadow .25s, border-color .25s; }
 .reveal .card.in, .reveal .rhead.in { opacity: 1; transform: none; }
 .reveal .card.in:hover { transform: translateY(-3px); }
+/* Hors écran, les animations d'une carte sont en pause (classe .live, whatsnew.js) : elles démarrent quand elle arrive. */
+.lazy .card:not(.live) .art * { animation-play-state: paused !important; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 @keyframes pop { from { opacity: 0; transform: scale(.6); } }
 

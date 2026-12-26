@@ -11,11 +11,12 @@ const root = mkdtempSync(join(tmpdir(), 'mia-selfupdate-'));
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@exemple.test', ...args], { cwd, stdio: 'pipe' }).toString().trim();
 const [remote, work, copy] = ['origin.git', 'work', 'copie'].map((n) => join(root, n));
 sh(root, 'init', '-q', '--bare', '-b', 'master', remote); sh(root, 'clone', '-q', remote, work);
-const publish = (version, notes, message) => {
+// history : puces d'une section plus ancienne que la version qui tourne (jamais des nouveautés à tester).
+const publish = (version, notes, message, history = []) => {
   mkdirSync(join(work, 'lib'), { recursive: true });
   writeFileSync(join(work, 'lib/storage.js'), '//\n');
   writeFileSync(join(work, 'manifest.json'), `{\n  "short_name": "Mia",\n  "version": "${version}"\n}\n`);
-  writeFileSync(join(work, 'CHANGELOG.md'), `# Nouveautés\n\n## Prochaine version\n${notes.map((n) => `- ${n}`).join('\n')}\n`);
+  writeFileSync(join(work, 'CHANGELOG.md'), `# Nouveautés\n\n## Prochaine version\n${notes.map((n) => `- ${n}`).join('\n')}\n${history.length ? `\n## 1.0.0 — 10/11/2026\n${history.map((n) => `- ${n}`).join('\n')}\n` : ''}`);
   sh(work, 'add', '-A'); sh(work, 'commit', '-qm', message); sh(work, 'push', '-q', 'origin', 'HEAD:master');
 };
 publish('2.0.0.1', ['Ancienne.'], 'Départ');
@@ -31,7 +32,7 @@ const disk = () => JSON.parse(readFileSync(join(copy, 'manifest.json'), 'utf8'))
 
 let r = await call({ op: 'check' });
 same('rien de nouveau', [r.ok, r.state, r.to, r.notes], [true, 'uptodate', '2.0.0.1', []]);
-publish('2.0.0.2', ['Ancienne.', 'Nouvelle A.'], 'Ajoute A'); publish('2.0.0.3', ['Ancienne.', 'Nouvelle A.', 'Nouvelle B.'], 'Ajoute B');
+publish('2.0.0.2', ['Ancienne.', 'Nouvelle A.'], 'Ajoute A'); publish('2.0.0.3', ['Ancienne.', 'Nouvelle A.', 'Nouvelle B.'], 'Ajoute B', ['Historique réécrit.']);
 r = await call({ op: 'check' });
 same('deux builds plus tard : prête, avec ses nouveautés et ses commits', [r.state, r.to, r.notes, r.commits], ['ready', '2.0.0.3', ['Nouvelle A.', 'Nouvelle B.'], ['Ajoute B', 'Ajoute A']]);
 same('   le dossier n’a pas bougé', disk(), '2.0.0.1');
