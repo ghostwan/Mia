@@ -109,7 +109,7 @@ le bon écran, de lancer la page et de coller le rapport. Un point confirmé par
 - **Terminal dans le chat** (26/12/2026, `lib/terminal.js`) : vérifié sous Linux seulement. À voir sur le Mac : l'hôte lancé par
   launchd retrouve-t-il le PATH et les variables du terminal (`loginShellEnv`, zsh), `brew`, `git` avec ses identifiants ; arrêt
   d'une commande longue. Vu sur le Mac (26/12/2026) : `sudo` passe par Touch ID quand `pam_tid` est activé, sans terminal ;
-  décision : pas de mécanisme askpass (`SUDO_ASKPASS`) tant que cela suffit. Windows : rien n'a tourné (cmd.exe, `taskkill`, pas de suivi de `cd`).
+  repli quand l'empreinte n'est pas disponible : script askpass (`askpassScript` / `askpassEnv` de `platform.mjs`, écrit dans `~/.mia/askpass.sh` par `askpassPath` de l'hôte ; sudo ne s'en sert sans terminal que si `DISPLAY` existe, posée sur macOS). Vérifié avec un vrai sudo sous Linux ; **la fenêtre osascript de macOS n'a jamais été vue** (s'affiche-t-elle au premier plan depuis l'hôte lancé par launchd ; `DISPLAY=:0` gêne-t-il une commande). Windows : rien n'a tourné (cmd.exe, `taskkill`, pas de suivi de `cd`).
 - **Mia à distance** (23/12/2026, `native/remote/`) : rien n'a tourné hors du conteneur de développement. À vérifier : flux SSE et
   cookie à travers la redirection de port d'un Codespace (sinon passer le flux en WebSocket) ; vraie CLI Copilot et connexion OAuth
   des connecteurs MCP sur une machine sans écran ; Work IQ depuis un appareil non géré ; Chrome et Firefox sur un vrai téléphone

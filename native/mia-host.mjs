@@ -15,12 +15,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer, get as httpGet } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, mkdirSync, statSync, readdirSync, readFileSync, writeFileSync, renameSync, existsSync, openSync, readSync, closeSync, cpSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, statSync, readdirSync, readFileSync, writeFileSync, renameSync, existsSync, openSync, readSync, closeSync, cpSync, chmodSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
-import { withPath, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec } from './platform.mjs';
+import { withPath, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec, askpassScript, askpassEnv } from './platform.mjs';
 import { signalOp, stopSignal } from './signal.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
@@ -1394,6 +1394,20 @@ function termStop(id) {
   setTimeout(() => { if (terms.get(id) === child) kill('SIGKILL'); }, 2000).unref();
 }
 
+/** Script askpass de sudo (platform.mjs), écrit dans ~/.mia et réservé à l'utilisateur ; '' s'il n'y en a pas. */
+function askpassPath() {
+  const script = askpassScript();
+  if (!script) return '';
+  const file = join(homedir(), '.mia', 'askpass.sh');
+  try {
+    let current = '';
+    try { current = readFileSync(file, 'utf8'); } catch { /* pas encore écrit */ }
+    if (current !== script) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, script, { mode: 0o700 }); }
+    chmodSync(file, 0o700);
+    return file;
+  } catch { return ''; }
+}
+
 function termRun({ id, command, cwd: wanted } = {}) {
   const fail = (error) => send({ termResult: { ok: false, id, error } });
   if (typeof command !== 'string' || !command.trim()) return fail('Commande vide.');
@@ -1403,6 +1417,8 @@ function termRun({ id, command, cwd: wanted } = {}) {
   try { if (asked && isAbsolute(asked) && statSync(asked).isDirectory()) dir = asked; } catch { /* dossier disparu : dossier personnel */ }
   const base = withPath(process.env).env;
   const env = { ...base, ...loginShellEnv(), TERM: 'dumb', PAGER: 'cat', GIT_PAGER: 'cat', NO_COLOR: '1' };
+  // sudo sans terminal : la fenêtre de mot de passe du système en repli (un askpass déjà réglé par l'utilisateur est gardé).
+  if (!env.SUDO_ASKPASS) Object.assign(env, askpassEnv(env, { file: askpassPath(), command }));
   const spec = termSpec(command, { env });
   let child;
   try {

@@ -126,6 +126,55 @@ export function agentEnv(base, { names = [], shell = {}, mia = {} } = {}) {
 const POSIX_SHELLS = /^(sh|bash|zsh|dash|ksh)$/;
 
 /**
+ * Script « askpass » donné à sudo (SUDO_ASKPASS) : une commande lancée depuis Mia n'a pas de terminal où taper le
+ * mot de passe ; sudo appelle alors ce script, qui ouvre une fenêtre du système et rend le mot de passe sur sa
+ * sortie. La fenêtre rappelle la commande (MIA_SUDO_COMMAND). Le mot de passe va de la fenêtre à sudo : il ne passe
+ * ni par l'hôte, ni par Mia. Annuler = sudo échoue. Sert de repli : avec Touch ID pour sudo (pam_tid), il n'est pas
+ * appelé. macOS : osascript ; Linux : zenity, kdialog ou ssh-askpass s'il y en a un. Windows : pas de sudo ('').
+ */
+/**
+ * Variables à ajouter à une commande pour que sudo se serve du script askpass `file`. Sans terminal, sudo n'y
+ * recourt que si DISPLAY existe (vérifié avec sudo 1.9.15) : sur macOS, où elle manque d'ordinaire, on la pose ;
+ * sous Linux, son absence veut dire qu'il n'y a pas d'écran où ouvrir une fenêtre, donc rien n'est changé (une
+ * DISPLAY inventée ferait échouer d'autres programmes). Un askpass déjà réglé par l'utilisateur est gardé.
+ */
+export function askpassEnv(env, { file, command = '', platform = process.platform } = {}) {
+  if (!file || isWin(platform) || env.SUDO_ASKPASS) return {};
+  if (platform !== 'darwin' && !env.DISPLAY) return {};
+  return { SUDO_ASKPASS: file, MIA_SUDO_COMMAND: String(command).trim().slice(0, 400), ...(env.DISPLAY ? {} : { DISPLAY: ':0' }) };
+}
+
+export function askpassScript(platform = process.platform) {
+  if (isWin(platform)) return '';
+  const head = '#!/bin/sh\n# Écrit par Mia (native/platform.mjs) : mot de passe demandé par sudo pour une commande lancée depuis le chat.\n';
+  if (platform === 'darwin') {
+    return `${head}exec /usr/bin/osascript - "$1" "$MIA_SUDO_COMMAND" <<'MIA_ASKPASS'
+on run argv
+  set msg to "Une commande lancée depuis Mia demande les droits d’administrateur."
+  if (item 2 of argv) is not "" then set msg to msg & return & return & (item 2 of argv)
+  set msg to msg & return & return & (item 1 of argv)
+  set r to display dialog msg default answer "" with hidden answer with title "Mia" buttons {"Annuler", "OK"} default button "OK" cancel button "Annuler" with icon caution
+  return text returned of r
+end run
+MIA_ASKPASS
+`;
+  }
+  return `${head}msg="Une commande lancée depuis Mia demande les droits d’administrateur."
+[ -n "$MIA_SUDO_COMMAND" ] && msg="$msg
+
+$MIA_SUDO_COMMAND"
+msg="$msg
+
+$1"
+if command -v zenity >/dev/null 2>&1; then exec zenity --entry --hide-text --title="Mia" --text="$msg"; fi
+if command -v kdialog >/dev/null 2>&1; then exec kdialog --title "Mia" --password "$msg"; fi
+if command -v ssh-askpass >/dev/null 2>&1; then exec ssh-askpass "$msg"; fi
+echo "Mia : aucune fenêtre de saisie disponible pour le mot de passe (zenity, kdialog ou ssh-askpass)." >&2
+exit 1
+`;
+}
+
+/**
  * Lancement d'une commande de terminal tapée par l'utilisateur dans Mia. macOS et Linux : par son shell (ou /bin/sh
  * si ce n'est pas un shell POSIX), le dossier courant à la fin étant écrit sur le descripteur 3 (« cd » suivi d'une
  * commande à l'autre). Windows : par cmd.exe, sans suivi du dossier.

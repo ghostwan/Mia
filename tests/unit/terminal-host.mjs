@@ -2,7 +2,8 @@
 // « cd », environnement sans entrée clavier, arrêt qui tue tout le groupe, commande refusée si vide.
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, statSync } from 'node:fs';
+import { askpassScript, askpassEnv } from '../../native/platform.mjs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,7 @@ mkdirSync(join(home, 'projet'));
 
 /** Hôte lancé comme par Chrome ; `run(req)` rend { out, result, started } ; `stopAfter` : arrêt demandé après ce texte. */
 function host() {
-  const p = spawn(process.execPath, [HOST], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, HOME: home, USERPROFILE: home, SHELL: '/bin/sh' } });
+  const p = spawn(process.execPath, [HOST], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, HOME: home, USERPROFILE: home, SHELL: '/bin/sh', DISPLAY: ':0' } });
   const post = (m) => { const body = Buffer.from(JSON.stringify(m)); const head = Buffer.alloc(4); head.writeUInt32LE(body.length); p.stdin.write(Buffer.concat([head, body])); };
   const listeners = new Set();
   let buf = Buffer.alloc(0);
@@ -69,6 +70,28 @@ assert.ok(/fin\s*dumb$/.test(r.out), 'pas d’entrée clavier : une commande qui
 
 r = await h.run({ command: "printf 'é'; echo 'une `ligne`'; commande_inconnue_xyz" });
 assert.ok(r.out.startsWith('éune `ligne`') && r.result.code === 127, 'accents et commande introuvable');
+
+// sudo sans terminal : script askpass en repli (fenêtre du système), avec la commande rappelée ; Linux ici, la
+// fenêtre étant un faux zenity. Un askpass déjà réglé par l'utilisateur est gardé.
+assert.ok(askpassScript('darwin').includes('osascript') && askpassScript('darwin').includes('hidden answer'), 'macOS : fenêtre à saisie masquée');
+assert.strictEqual(askpassScript('win32'), '', 'Windows : pas de sudo');
+assert.deepStrictEqual(askpassEnv({}, { file: '/a', command: ' sudo ls ', platform: 'darwin' }), { SUDO_ASKPASS: '/a', MIA_SUDO_COMMAND: 'sudo ls', DISPLAY: ':0' }, 'macOS : DISPLAY posée, sans quoi sudo ignore askpass');
+assert.deepStrictEqual(askpassEnv({ DISPLAY: ':1' }, { file: '/a', platform: 'linux' }), { SUDO_ASKPASS: '/a', MIA_SUDO_COMMAND: '' }, 'DISPLAY existante gardée');
+assert.deepStrictEqual(askpassEnv({}, { file: '/a', platform: 'linux' }), {}, 'Linux sans écran : rien');
+assert.deepStrictEqual(askpassEnv({ SUDO_ASKPASS: '/moi', DISPLAY: ':0' }, { file: '/a', platform: 'darwin' }), {}, 'askpass de l’utilisateur gardé');
+assert.deepStrictEqual(askpassEnv({}, { file: '/a', platform: 'win32' }), {});
+if (process.platform === 'linux') {
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'zenity'), '#!/bin/sh\necho "FENETRE $*" >&2\necho secret\n', { mode: 0o755 });
+  r = await h.run({ command: `PATH="${bin}:$PATH"; echo "chemin=$SUDO_ASKPASS"; "$SUDO_ASKPASS" "Mot de passe :"` });
+  assert.ok(r.out.includes(`chemin=${join(home, '.mia', 'askpass.sh')}`), 'SUDO_ASKPASS donné à la commande');
+  assert.ok(/^secret$/m.test(r.out), 'mot de passe rendu sur la sortie du script');
+  assert.ok(r.out.includes('--hide-text') && r.out.includes('"$SUDO_ASKPASS" "Mot de passe :"') && r.out.includes('Mot de passe :'), 'saisie masquée, commande et invite rappelées');
+  assert.strictEqual(statSync(join(home, '.mia', 'askpass.sh')).mode & 0o777, 0o700, 'script réservé à l’utilisateur');
+  r = await h.run({ command: 'PATH=/nulle/part; "$SUDO_ASKPASS" x; echo "code=$?"' });
+  assert.ok(r.out.includes('code=1') && r.out.includes('aucune fenêtre'), 'aucun outil de fenêtre : échec dit clairement');
+}
 
 // Arrêt : la commande et ses enfants sont tués, la suite ne s'exécute pas.
 const t0 = Date.now();

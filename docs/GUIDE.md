@@ -1384,10 +1384,14 @@ dans la conversation au fil de l'eau ; le bouton d'arrêt l'interrompt.
 - `cd` est suivi d'une commande à l'autre dans la conversation (macOS et Linux), jusqu'à la fermeture du panneau. Le
   dossier de départ est le dossier de travail de la CLI s'il est réglé, sinon votre dossier personnel ; il est
   rappelé sous chaque sortie.
-- Pas de saisie au clavier pendant la commande : mot de passe (`sudo`), éditeur ou question interactive ne marchent
-  pas. `sudo` sur Mac : activez Touch ID pour `sudo` (ligne `auth sufficient pam_tid.so` dans
-  `/etc/pam.d/sudo_local`) ; la fenêtre d'empreinte s'affiche alors et la commande passe, sans mot de passe à taper.
-  Les couleurs sont retirées ; une sortie très longue est coupée au milieu (début et fin gardés).
+- Pas de saisie au clavier pendant la commande : éditeur ou question interactive ne marchent pas.
+- **`sudo`** : sur Mac, activez Touch ID pour `sudo` (ligne `auth sufficient pam_tid.so` dans
+  `/etc/pam.d/sudo_local`) ; la fenêtre d'empreinte s'affiche et la commande passe. Sans empreinte disponible (Mac
+  fermé sur un écran externe, Touch ID non activé), une fenêtre du système demande le mot de passe en rappelant la
+  commande ; « Annuler » fait échouer `sudo`. Le mot de passe va de cette fenêtre à `sudo` : il ne passe ni par Mia,
+  ni par la conversation. Sous Linux, la fenêtre demande `zenity`, `kdialog` ou `ssh-askpass` et un écran ; sinon
+  `sudo` échoue comme dans un script. Si vous avez déjà réglé `SUDO_ASKPASS`, c'est le vôtre qui sert.
+- Les couleurs sont retirées ; une sortie très longue est coupée au milieu (début et fin gardés).
 - La commande et sa sortie restent dans la conversation : Mia les relit à votre message suivant, comme une donnée, et
   elles sont synchronisées avec la conversation. N'y affichez pas de secret.
 - Le réglage est propre à chaque ordinateur, jamais synchronisé : le cocher ici n'ouvre pas de terminal ailleurs.
