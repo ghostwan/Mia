@@ -72,12 +72,6 @@ export const HIGHLIGHTS = [
         text: '« Active le suivi de sujets », « mets le chat en large », « utilise le français pour la dictée » : Mia trouve le réglage et vous montre le changement, avant et après. Rien ne bouge avant votre clic. Synchronisation, jetons et autorisations de l’agent restent dans les réglages.',
       },
       {
-        icon: 'todo', tint: '#c2571a',
-        title: 'Une to-do qui connaît vos outils',
-        text: 'Mia vous demande où chercher vos tâches : Outlook, Teams et Jira au travail ; Gmail, Google Tasks, WhatsApp ou vos conversations avec Claude à la maison. Chaque profil Chrome garde ses sources, et Mia ne cherche que là.',
-        settings: 'services/todo-sources-row',
-      },
-      {
         icon: 'plug', tint: '#2f6fe4',
         title: 'Outlook et Teams : une seule fonction',
         text: 'Activez-la si vous les utilisez : la carte liste les accès dans l’ordre où Mia les essaie (application Entra, Work IQ, session d’un onglet, lecture des pages en dernier recours), dit lequel sert et regroupe toutes les cases. Désactivée, Mia ne touche plus à rien de Microsoft.',
