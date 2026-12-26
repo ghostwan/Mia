@@ -33,7 +33,7 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
       dashboardAgendaDays: { [new Date(now + DAY).toDateString()]: day(now + DAY, [ev('e2', 'Revue design', now + DAY, ['Zoé Petit'])]) },
       recMeetings: [
         { id: 'm0', title: 'Bascule mobile', startedAt: now - 7 * DAY, durationSec: 1800, status: 'done', segments: seg[0] },
-        { id: 'mv', title: 'Comité lointain', startedAt: now - 30 * DAY, durationSec: 1800, status: 'done', segments: seg[1] }],
+        { id: 'mv', title: 'Comité lointain', startedAt: now - 60 * DAY, durationSec: 1800, status: 'done', segments: seg[1] }],
     });
   }, { base: `http://127.0.0.1:${server.address().port}/v1`, now, MIN, DAY, seg: [seg('MARQUEUR_PRECEDENTE'), seg('vieux')] });
 
@@ -41,12 +41,15 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   const line = await ctx.newPage(); watch(line, 'fil'); await line.goto(`chrome-extension://${ID}/meetings/meetings.html`);
   await line.waitForSelector('.lrow.next');
   const titles = () => line.$$eval('.lrow .s', (l) => l.map((x) => x.textContent));
+  check('fil : semaine précédente masquée à l’ouverture :', JSON.stringify(await titles()) === '["Bascule mobile","Revue design"]' && await line.isVisible('#older'));
+  await line.click('#older');
   check('fil : passée, à venir, demain, dans l’ordre :', JSON.stringify(await titles()) === '["Bascule mobile","Bascule mobile","Revue design"]');
   check('fil : « Maintenant » entre passé et futur :', await line.evaluate(() => { const r = document.querySelectorAll('.lrow'); const n = document.getElementById('now'); return !!(r[0].compareDocumentPosition(n) & 4) && !!(n.compareDocumentPosition(r[1]) & 4); }));
   const kinds = () => line.$$eval('.lrow', (l) => l.map((x) => ['past', 'live', 'coming'].filter((c) => x.classList.contains(c)).join('+')).join());
   check('fil : cartes passées et à venir distinctes :', (await kinds()) === 'past,coming,coming' && await line.evaluate(() => { const [a, b] = [...document.querySelectorAll('.lrow')].map((x) => getComputedStyle(x).backgroundColor); return a !== b; }));
   check('aucun appel au modèle pour l’afficher :', calls.length === 0);
-  await line.click('#older'); check('plus anciennes :', (await titles())[0] === 'Comité lointain');
+  while (await line.isVisible('#older')) await line.click('#older');
+  check('plus anciennes :', (await titles())[0] === 'Comité lointain');
   await line.fill('#filter', 'zoe'); check('recherche par personne :', JSON.stringify(await titles()) === '["Revue design"]');
   await line.fill('#filter', '');
   for (const w of [380, 470]) { await line.setViewportSize({ width: w, height: 860 }); check(`fil ${w} px : pas de débordement :`, !(await line.evaluate(() => document.documentElement.scrollWidth > innerWidth))); await line.screenshot({ path: shot(`conv-meetings-fil-${w}.png`) }); }

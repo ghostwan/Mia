@@ -18,7 +18,7 @@ const dayName = (t) => {
 };
 
 let settings = null; let events = []; let meetings = []; let convs = [];
-let back = 14;    // jours passés affichés
+let back = 0;     // semaines passées affichées, en plus de celle en cours (« Réunions plus anciennes »)
 let ahead = 0;    // semaines suivantes affichées
 const AHEAD_MAX = 2;
 const asked = new Set([0]); // semaines à lire ; les autres, déjà lues un autre jour, viennent du cache (« Actualiser » les relit)
@@ -57,7 +57,9 @@ function render() {
   const now = Date.now();
   const q = $('filter').value.trim();
   const all = meetingLine({ events, meetings, convs });
-  const from = midnight(now) - back * DAY;
+  // Passé affiché : depuis le lundi de la semaine en cours ; les semaines d'avant, à la demande.
+  const monday = new Date(weekDays(now)[0]); monday.setDate(monday.getDate() - back * 7);
+  const from = midnight(monday);
   // Une recherche porte sur tout le passé, pas seulement sur les jours affichés.
   const rows = all.filter((r) => (q ? matchesLine(r, q) : r.start >= from));
   const next = all.find((r) => r.end > now && !(r.event && !isImportant(r.event, settings)));
@@ -152,7 +154,7 @@ $('go-now').addEventListener('click', () => { $('filter').value = ''; render(); 
 $('older').addEventListener('click', () => {
   // La lecture reste sur la même réunion quand les plus anciennes s'ajoutent au-dessus.
   const before = document.documentElement.scrollHeight;
-  back += 28; render();
+  back += 4; render();
   scrollBy(0, document.documentElement.scrollHeight - before);
 });
 $('later').addEventListener('click', () => readAgenda({ more: true }).catch((e) => note(e.message)));
