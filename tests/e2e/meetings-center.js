@@ -1,7 +1,7 @@
 // Mes réunions, ouverture : la page se place sur la réunion en cours, sinon sur la prochaine, au milieu de la fenêtre ; le
 // défilement reste libre ensuite (plus de replacement), et « Maintenant » y ramène. Passé : la semaine en cours seulement.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, verify } = require('../lib');
+const { EXT, ID, tmp, shot, verify, same } = require('../lib');
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('meetings-center'), { channel: 'chromium', headless: true, viewport: { width: 470, height: 700 },
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
@@ -31,6 +31,11 @@ const { EXT, ID, tmp, shot, verify } = require('../lib');
   // Passé : la semaine en cours seulement ; les semaines d'avant attendent « Réunions plus anciennes ».
   const monday = await p.evaluate(() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); });
   const starts = () => p.evaluate(async () => { const { recMeetings } = await chrome.storage.local.get('recMeetings'); const by = Object.fromEntries(recMeetings.map((m) => [m.title, m.startedAt])); return [...document.querySelectorAll('.lrow.past .s')].map((x) => by[x.textContent]).filter(Boolean); });
+  const weeks = () => p.$$eval('.lweek', (l) => l.map((x) => x.firstChild.textContent));
+  verify('semaines : « Cette semaine » en tête du fil', (await weeks())[0] === 'Cette semaine' && new Set(await weeks()).size === (await weeks()).length, (await weeks()).join());
+  // Numéro ISO, recalculé ici : semaine du jeudi, la semaine 1 contient le 4 janvier.
+  const iso = (t) => { const d = new Date(t); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 3); const j4 = new Date(d.getFullYear(), 0, 4, 12); j4.setDate(j4.getDate() - ((j4.getDay() + 6) % 7) + 3); return 1 + Math.round((d - j4) / (7 * 86400000)); };
+  same('semaines : numéro de la semaine en cours', await p.textContent('.lweek .num'), `S${iso(Date.now())}`);
   const first = await starts();
   verify('ouverture : aucune réunion des semaines précédentes', first.every((t) => t >= monday) && await p.isVisible('#older'), first.length);
   await p.screenshot({ path: shot('meetings-center-470.png') });
@@ -43,6 +48,14 @@ const { EXT, ID, tmp, shot, verify } = require('../lib');
   await p.waitForFunction(() => [...document.querySelectorAll('.lrow .s')].some((x) => x.textContent === 'Passée de plus'));
   verify('défilement libre : la page ne se replace pas seule', (await off('Prochaine')) > 200, await off('Prochaine'));
   await p.click('#older');
+  const w = await weeks();
+  verify('semaines : un intertitre à chaque changement de semaine, dans l’ordre', /^Semaine du .+,Semaine dernière,Cette semaine/.test(w.join()) && new Set(w).size === w.length, w.join());
+  verify('semaines : chaque intertitre précède les jours de sa semaine', await p.evaluate(() => [...document.querySelectorAll('.lweek')].every((x) => x.nextElementSibling?.classList.contains('lday'))));
+  const nums = await p.$$eval('.lweek .num', (l) => l.map((x) => +x.textContent.slice(1)));
+  const here = w.indexOf('Cette semaine');
+  same('semaines : numéros des semaines précédentes', nums.slice(0, here + 1), Array.from({ length: here + 1 }, (_, i) => iso(Date.now() - (here - i) * 7 * 86400000)));
+  await p.evaluate(() => [...document.querySelectorAll('.lweek')].find((x) => x.textContent.startsWith('Cette semaine')).scrollIntoView({ block: 'center' }));
+  await p.screenshot({ path: shot('meetings-center-semaines-470.png') });
   const more = await starts();
   verify('« plus anciennes » : quatre semaines de plus, sans ramener la page', more.length > first.length && more.some((t) => t < monday) && more.every((t) => t >= monday - 28 * 86400000) && (await off('Prochaine')) > 200, more.length);
   await p.click('#go-now'); await p.waitForFunction(() => { const r = document.querySelector('.lrow.next').getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - innerHeight / 2) <= 2; });

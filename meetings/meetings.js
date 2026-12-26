@@ -17,6 +17,19 @@ const dayName = (t) => {
   return new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 };
 
+/** Numéro de semaine ISO (celle du jeudi : la semaine 1 contient le 4 janvier). */
+const weekNumber = (t) => {
+  const thu = new Date(weekDays(t)[0]); thu.setDate(thu.getDate() + 3);
+  return 1 + Math.floor((Date.UTC(thu.getFullYear(), thu.getMonth(), thu.getDate()) - Date.UTC(thu.getFullYear(), 0, 1)) / DAY / 7);
+};
+/** Intertitre d'une semaine du fil : « Cette semaine », « Semaine dernière », « Semaine prochaine », sinon « Semaine du 7 décembre ». */
+const weekTitle = (t) => {
+  const n = Math.round((midnight(weekDays(t)[0]) - midnight(weekDays(Date.now())[0])) / (7 * DAY));
+  if (n >= -1 && n <= 1) return ['Semaine dernière', 'Cette semaine', 'Semaine prochaine'][n + 1];
+  const d = new Date(weekDays(t)[0]);
+  return `Semaine du ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })}`;
+};
+
 let settings = null; let events = []; let meetings = []; let convs = [];
 let back = 0;     // semaines passées affichées, en plus de celle en cours (« Réunions plus anciennes »)
 let ahead = 0;    // semaines suivantes affichées
@@ -63,9 +76,14 @@ function render() {
   // Une recherche porte sur tout le passé, pas seulement sur les jours affichés.
   const rows = all.filter((r) => (q ? matchesLine(r, q) : r.start >= from));
   const next = all.find((r) => r.end > now && !(r.event && !isImportant(r.event, settings)));
-  const out = []; let day = null; let box = null; let nowDone = false;
+  const out = []; let day = null; let week = null; let box = null; let nowDone = false;
   const nowLine = () => { nowDone = true; return el('div', { className: 'now', id: 'now', textContent: `Maintenant · ${hm(now)}` }); };
-  const open = (t) => { day = midnight(t); box = el('section', { className: `lday${day === midnight(now) ? ' today' : ''}` }, el('h2', { textContent: dayName(t) })); out.push(box); };
+  const open = (t) => {
+    // Changement de semaine : un intertitre sépare les deux.
+    const w = midnight(weekDays(t)[0]);
+    if (w !== week) { week = w; out.push(el('div', { className: 'lweek', role: 'heading', ariaLevel: '2', title: `Semaine ${weekNumber(t)}` }, weekTitle(t), el('span', { className: 'num', textContent: `S${weekNumber(t)}` }))); }
+    day = midnight(t); box = el('section', { className: `lday${day === midnight(now) ? ' today' : ''}` }, el('h3', { textContent: dayName(t) })); out.push(box);
+  };
   for (const r of rows) {
     if (!q && !nowDone && r.end > now) {
       if (midnight(r.start) > midnight(now) && day !== midnight(now)) open(now);

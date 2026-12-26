@@ -5,9 +5,13 @@ main.line { max-width: 760px; gap: 12px; }
 .line-tools input:focus { border-color: var(--accent); }
 .top button, .line-tools button { white-space: nowrap; flex: none; }
 .more { align-self: center; }
-.lday h2 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); }
-.lday h2::first-letter { text-transform: uppercase; }
-.lday.today h2 { color: var(--accent); }
+/* Semaine : intertitre et numéro au-dessus d'un filet, plus d'air qu'entre deux jours. */
+.lweek { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.lweek:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.lweek .num { font-variant-numeric: tabular-nums; }
+.lday h3 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); }
+.lday h3::first-letter { text-transform: uppercase; }
+.lday.today h3 { color: var(--accent); }
 .lrow { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; margin-bottom: 6px; padding: 10px 14px; border-radius: 12px; text-align: left; }
 .lrow:hover { border-color: var(--accent); filter: none; }
 .lrow .t { font-variant-numeric: tabular-nums; color: var(--muted); }
