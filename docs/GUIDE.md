@@ -1336,6 +1336,29 @@ Activez **Ouvrir l'adresse envoyée seule dans le chat** : un message qui n'est 
 l'onglet de Mia en pleine page). Une phrase contenant une adresse ou un nom de fichier (`storage.js`) reste
 une question.
 
+### Lancer une commande de terminal
+
+Activez **Lancer des commandes de terminal depuis le chat** (Réglages → Personnalisation, décoché par défaut). Dans
+la saisie, tapez `!` suivi de la commande (`!git status`), ou `/terminal git status` : elle s'exécute sur cet
+ordinateur, avec vos droits et l'environnement de votre terminal, **sans passer par le modèle**. Sa sortie s'affiche
+dans la conversation au fil de l'eau ; le bouton d'arrêt l'interrompt.
+
+- Il faut une vraie commande : rien n'est interprété. Pour partir d'une phrase (« installe signal-cli avec
+  Homebrew »), demandez-le à Mia en mode Copilot CLI ou Claude Code, avec l'option « terminal et fichiers ».
+- Seul ce que vous tapez dans la saisie est lancé : jamais un bouton, un lien, une demande venue d'une autre page ou
+  une réponse du modèle. Avec une pièce jointe ou une citation, le message part au modèle.
+- `cd` est suivi d'une commande à l'autre dans la conversation (macOS et Linux), jusqu'à la fermeture du panneau. Le
+  dossier de départ est le dossier de travail de la CLI s'il est réglé, sinon votre dossier personnel ; il est
+  rappelé sous chaque sortie.
+- Pas de saisie au clavier pendant la commande : mot de passe (`sudo`), éditeur ou question interactive ne marchent
+  pas. Les couleurs sont retirées ; une sortie très longue est coupée au milieu (début et fin gardés).
+- La commande et sa sortie restent dans la conversation : Mia les relit à votre message suivant, comme une donnée, et
+  elles sont synchronisées avec la conversation. N'y affichez pas de secret.
+- Le réglage est propre à chaque ordinateur, jamais synchronisé : le cocher ici n'ouvre pas de terminal ailleurs.
+  Avec « Mia sur le téléphone », le cocher sur la machine distante donne un terminal sur cette machine à qui a
+  l'adresse et la clé.
+- Demande les outils de Mia (hôte natif) ; une version trop ancienne vous demande de les mettre à jour.
+
 ### Écran partagé
 
 Activez **Ouvrir les sites à côté de Mia (écran partagé)** (*Expérimental*, décochée) : Mia ouverte dans un onglet en pleine

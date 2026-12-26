@@ -47,6 +47,13 @@ export const HIGHLIGHTS = [
         settings: 'perso/exp-slots',
       },
       {
+        icon: 'terminal', tint: '#3d4756',
+        title: 'Une commande de terminal, sans quitter Mia',
+        text: 'Tapez « !git status » dans la saisie : la commande s’exécute sur votre ordinateur sans passer par le modèle, et sa sortie s’affiche dans la conversation. Mia la relit à votre message suivant.',
+        setting: { path: 'experimental.terminal', experimental: true },
+        settings: 'perso/exp-terminal',
+      },
+      {
         icon: 'calendar', tint: '#0f9d76',
         title: 'Rappels à heure dite, dans votre agenda',
         text: '« Rappelle-moi demain à 14 h d’appeler le dentiste » : Mia crée un court événement dans Google Agenda ou Outlook, qui vous prévient à l’heure, sur le téléphone aussi. Avec le module Liste de tâches ; sans heure, le rappel reste une tâche.',

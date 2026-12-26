@@ -1,6 +1,7 @@
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { chatTurn, listModels } from '../lib/providers.js';
 import { getToolkit, splitSide } from '../lib/tools.js';
+import { bangCommand, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
@@ -2244,6 +2245,56 @@ function giveBack(conv, text) {
   autosize(); renderChips(); renderConversation();
 }
 
+// ---------- Terminal (expérimental) ----------
+const termDirs = new Map(); // id de conversation → dossier courant du terminal (« cd » suivi d'une commande à l'autre), jamais enregistré
+
+/** Lance la commande par l'hôte natif : sortie affichée au fil de l'eau, bouton d'arrêt, résultat gardé dans la conversation. */
+async function runCommand(conv, text, command) {
+  const asked = { role: 'user', text };
+  const live = { role: 'assistant', text: '', steps: [], status: `Commande en cours : ${command.split('\n')[0].slice(0, 80)}` };
+  const untitled = !conv.title;
+  conv.messages.push(asked);
+  if (untitled) conv.title = text.slice(0, 70);
+  conv.live = live;
+  conv.lastError = null;
+  conv.abort = new AbortController();
+  const { signal } = conv.abort;
+  input.value = ''; autosize(); renderChips();
+  if (state.conv === conv) renderConversation();
+  if (state.mode === 'page') await bindConvToTab(conv, state.activeTab);
+  let raw = '';
+  let scheduled = false;
+  const paint = () => { scheduled = false; if (conv.live === live) { live.text = liveOutput(raw); renderLive(conv); } };
+  let done = null;
+  let failure = '';
+  try {
+    const r = await runTerminal({
+      command, signal, cwd: termDirs.get(conv.id) || state.settings?.copilotCli?.workdir || '',
+      onOutput: (t) => { raw += t; if (!scheduled) { scheduled = true; setTimeout(paint, 120); } },
+    });
+    termDirs.set(conv.id, r.cwd);
+    done = terminalMessage({ command, output: raw, dir: r.cwd, home: r.home, code: r.code, signal: r.signal, stopped: r.stopped });
+  } catch (e) { failure = e.message || String(e); }
+  conv.abort = null;
+  conv.live = null;
+  const waiting = conv.queued?.splice(0).join('\n') || '';
+  if (!done) {
+    // Commande jamais lancée (outils de Mia absents ou trop anciens) : rien n'est gardé, elle revient dans la saisie.
+    conv.messages.splice(conv.messages.indexOf(asked), 1);
+    if (untitled) conv.title = '';
+    conv.lastError = { role: 'assistant', text: failure, error: true };
+    giveBack(conv, [text, waiting].filter(Boolean).join('\n'));
+    // Conversation encore vide : l'accueil ne montre pas la dernière erreur, on l'ajoute dessous.
+    if (state.conv === conv && !conv.messages.length) { messagesEl.append(assistantNode(conv.lastError)); scrollToEnd(true); }
+    return;
+  }
+  // Agent local : sa session ouverte n'a pas vu cette commande, elle lui sera donnée avec le message suivant.
+  conv.messages.push({ ...done, cliUnseen: true });
+  await saveConversation(conv);
+  giveBack(conv, waiting);
+  if (!waiting && state.conv === conv) renderConversation();
+}
+
 async function send(raw, { onQueued, meta } = {}) {
   const conv = state.conv;
   // Passages cités (saisie de l'utilisateur seulement, pas une demande venue d'une autre page) : à la suite du texte.
@@ -2267,6 +2318,18 @@ async function send(raw, { onQueued, meta } = {}) {
   if (url) return openUrl(url);
   const { skill, rest } = parseSkill(text);
   const tab = state.activeTab;
+
+  // Terminal (expérimental) : « !commande » ou « /terminal commande », tapée ici par l'utilisateur, lancée sur
+  // l'ordinateur sans passer par le modèle. Jamais pour un texte venu d'ailleurs (bouton, autre page, lien).
+  if (typed && !state.attachments.length && !quotes && !report) {
+    // Entrée pressée avant la fin du chargement : les réglages sont lus ici, pour ne pas envoyer la commande au modèle.
+    const command = bangCommand(text, state.settings || (/^!/.test(text) ? await getSettings() : null)) || (skill?.local === 'terminal' ? rest : '');
+    if (command) return runCommand(conv, text, command);
+  }
+  if (skill?.local === 'terminal') {
+    messagesEl.append(assistantNode({ role: 'assistant', text: 'Écrivez la commande à la suite, par exemple `/terminal git status` ou `!git status`. Elle doit être tapée dans la saisie, sans pièce jointe ni citation.', error: true }));
+    return scrollToEnd(true);
+  }
 
   // « /tache <texte> » : ajout immédiat à la to-do, sans passer par le modèle.
   if (skill?.local === 'todo' && rest && !state.attachments.length) {
@@ -3328,11 +3391,18 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     // Une session neuve ne connaît ni les consignes de Mia ni les échanges précédents.
     prefix = sessionPreamble(system, history.slice(0, -1), { shellWrite });
     client.primed.add(sessionId);
+    for (const m of conv.messages) delete m.cliUnseen; // l'historique les contient
   }
   // Session reprise : elle a son historique, mais pas encore les consignes ni les outils de Mia.
   if (!client.primed.has(sessionId)) {
     prefix = sessionPreamble(system, [], { shellWrite });
     client.primed.add(sessionId);
+  }
+  // Commandes de terminal lancées par l'utilisateur depuis le dernier échange (lib/terminal.js) : la session ne les a pas vues.
+  if (!resume) {
+    const unseen = conv.messages.filter((m) => m.cliUnseen);
+    if (unseen.length) prefix = [prefix, ...unseen.map((m) => m.api || m.text)].filter(Boolean).join('\n\n');
+    for (const m of unseen) delete m.cliUnseen;
   }
   if (!resume) client.tools.set(sessionId, toolsKey);
   if (resume) { addStep(msg, 'Suite, après une commande en arrière-plan'); status(`${cli} continue…`); } else status(`Demande envoyée à ${cli}, en attente de sa réponse…`);
