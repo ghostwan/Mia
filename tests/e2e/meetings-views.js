@@ -56,6 +56,9 @@ const server = http.createServer((req, res) => {
   await p.click('#week-next'); await p.waitForFunction(() => document.querySelector('#events .event .s')?.textContent === 'Point produit');
   same('jour : retour à la semaine en cours', [await num(), await p.textContent('#day-title')], [n0, "Aujourd'hui"]);
   for (const w of [380, 470]) { await p.setViewportSize({ width: w, height: 760 }); verify(`jour ${w} px : pas de débordement`, await fits()); await p.screenshot({ path: shot(`meetings-views-jour-${w}.png`) }); }
+  await p.setViewportSize({ width: 380, height: 760 });
+  same('en-tête à 380 px : « Enregistrer une réunion », sur une ligne, Actualiser en icône', await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return [document.getElementById('record').textContent, r('.brand').height < 40, r('#record').right <= innerWidth, getComputedStyle(document.querySelector('#refresh .lbl')).display, document.getElementById('refresh').getAttribute('aria-label')]; }), ['Enregistrer une réunion', true, true, 'none', 'Actualiser']);
+  await p.setViewportSize({ width: 470, height: 760 });
 
   // Passage au fil : vue retenue, salle affichée, semaine précédente à la demande.
   await p.click('#views [data-view="line"]'); await p.waitForSelector('.lrow.next'); await idle();
