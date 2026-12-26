@@ -84,11 +84,6 @@ export const HIGHLIGHTS = [
         settings: 'services/svc-m365',
       },
       {
-        icon: 'history', art: 'showcase', tint: '#6d3df5',
-        title: 'Toutes les versions, une par page',
-        text: 'Ouverte par son lien, cette page remonte jusqu’à la première version de Mia, une version par page, avec le nombre de fonctionnalités en tête. Les versions d’avant la 2.0 y sont regroupées en huit étapes.',
-      },
-      {
         icon: 'pulse', tint: '#0f9d76',
         title: 'État de Mia : ce qui marche sur cet ordinateur',
         text: 'Une page vérifie en quelques secondes les outils de Mia, Copilot CLI ou Claude Code et leurs connecteurs, le modèle, la transcription, le micro, la synchronisation et, si vous utilisez Outlook et Teams, l’accès qui sert et une vraie lecture en arrière-plan. Chaque ligne dit si tout est en ordre, et quoi faire sinon. Rien n’est modifié ; le rapport à copier ne contient ni nom ni texte de vos pages. Bouton « État de Mia », en tête des réglages.',

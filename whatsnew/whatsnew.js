@@ -83,7 +83,6 @@ const textArt = (title, widths, pill, btn) => () => div('mock', title ? el('stro
   pill ? span('pill', pill) : null, btn ? span('btn', btn) : null);
 const peopleArt = (list) => () => div('people', ...list.map(([c, ini, name, talk]) => div(`who${talk ? ' talk' : ''}`, styled(div('av', ini), `--c:${c}`), talk ? div('waves', el('i'), el('i'), el('i'), el('i')) : span('', name))));
 Object.assign(ART, {
-  showcase: cloudArt(['1.0', '1.2', '1.4', '1.6', '2.0', '2.2', '2.3']),
   // 2.0
   install: launchArt([['laptop', 'macOS', '#6d3df5'], ['laptop', 'Windows', '#257de0'], ['laptop', 'Linux', '#0f9d76']]),
   meetchat: chatArt('Qu’a-t-on décidé pour la recette ?', 'Recette le 14 janvier, portée par Alice.', 'Point projet · transcription jointe'),
