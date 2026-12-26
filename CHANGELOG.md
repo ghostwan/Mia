@@ -118,7 +118,7 @@ Première version publique de Mia. Tout ce qu'elle savait déjà faire est décr
 
 Avant la 2.0, Mia sortait une version à chaque fonctionnalité : près de deux cents, de la 0.1 à la 1.178.1, en cinq semaines. Elles sont regroupées ci-dessous en huit étapes, numérotées 1.0 à 1.7, qui décrivent chaque fonction telle qu'elle existe aujourd'hui. Ce qui a été essayé puis retiré n'y figure pas.
 
-## 1.7.0 — 15 au 16/12/2026
+## 1.7.0 — 16/12/2026
 Versions d'origine : 1.156.2 à 1.177.2.
 - To-do : priorité haute, normale ou basse sur chaque tâche, les hautes en tête de leur section ; punaise pour garder une tâche en haut de la liste ; date de création affichée ; bouton « Corriger » pour reformuler une tâche dans le chat.
 - To-do : option pour rappeler sur le nouvel onglet les tâches en retard, du jour, de priorité haute ou dues demain.
@@ -135,7 +135,7 @@ Versions d'origine : 1.156.2 à 1.177.2.
 - Expérimental : Mia ouverte dans un onglet affiche les sites qu'elle ouvre à sa gauche, en écran partagé.
 - En-tête de Mia : un clic sur « synchro en échec » relance la synchronisation.
 
-## 1.6.0 — 10 au 14/12/2026
+## 1.6.0 — 14/12/2026
 Versions d'origine : 1.143.0 à 1.156.1.
 - Suivi de sujets (expérimental) : page « Mes sujets » où chaque sujet suivi a une fiche tenue à jour par Mia à partir de vos réunions, de Confluence, de Teams, des mails et de Jira : état, avancement, ce qu'on attend de vous, ce que vous attendez et depuis quand, décisions, blocages, chaque ligne avec sa source. Un bouton ouvre le chat sur une ligne pour préparer une réponse. Mise à jour à la demande et une fois par jour.
 - Posez vos questions sur vos réunions : Mia cherche dans vos transcriptions et vos comptes rendus, ne lit que les passages utiles, et répond avec la réunion, la date et l'intervenant.
@@ -147,7 +147,7 @@ Versions d'origine : 1.143.0 à 1.156.1.
 - Chats anciens : un chat inactif depuis plus de 60 jours n'est plus envoyé au dépôt (délai réglable) ; il reste sur l'ordinateur et redevient synchronisé quand vous le reprenez.
 - Désactiver Work IQ pour Mia (réglages de l'agent local) : elle passe alors par vos onglets Outlook et Teams.
 
-## 1.5.0 — 4 au 9/12/2026
+## 1.5.0 — 09/12/2026
 Versions d'origine : 1.116.0 à 1.142.0.
 - Mettre à jour ma to-do (`/todo`) : Mia lit vos conversations Teams et vos mails du jour, vos réunions et les commentaires de vos tickets Jira, pour relever ce qu'on vous demande et ce que vous avez promis. Elle annonce d'abord les sources où elle va chercher, et s'y tient. Sans onglet Teams ou Outlook ouvert, elle en ouvre un ; si une connexion est demandée, elle attend que vous l'ayez faite.
 - To-do : bouton « Traiter avec Mia » sur chaque tâche. Mia lit la source de la tâche, propose la suite et prépare ce qui peut l'être ; toute écriture vous est soumise.
@@ -166,7 +166,7 @@ Versions d'origine : 1.116.0 à 1.142.0.
 - Nouvel onglet : raccourci « Enregistrer » vers la page d'enregistrement, à côté de ceux de la to-do et du tableau de bord. La dernière synchronisation s'affiche à côté de la version.
 - Mia a le même identifiant sur tous vos ordinateurs : vos raccourcis clavier ne sautent plus d'une copie à l'autre.
 
-## 1.4.0 — 1ᵉʳ au 3/12/2026
+## 1.4.0 — 03/12/2026
 Versions d'origine : 1.90.0 à 1.115.0.
 - Routines planifiées (expérimental) : « chaque lundi à 9 h, mes PR en attente ». Mia exécute la demande seule, en lecture seule, et dépose le résultat dans une conversation avec une notification. Modèle « Brief du jour » : les sujets prioritaires et les réunions du jour.
 - Surveiller une page (expérimental) : « préviens-moi quand ce ticket, cette PR ou ce prix change ». Mia relit la page et vous envoie une notification avec ce qui a changé.
@@ -183,7 +183,7 @@ Versions d'origine : 1.90.0 à 1.115.0.
 - Transcription : les participants venus de l'agenda s'affichent sous le nom que vous leur donnez.
 - Raccourcis clavier perdus après une réinstallation : Mia le repère et donne le lien pour les rétablir.
 
-## 1.3.0 — 29 au 30/11/2026
+## 1.3.0 — 30/11/2026
 Versions d'origine : 1.66.0 à 1.89.0.
 - Agir dans les pages (expérimental) : Mia remplit, choisit, fait défiler et clique pour vous. Chaque clic est validé, sauf sur un site auquel vous faites confiance pour la conversation ; jamais de mot de passe.
 - Voix de Mia : un bouton lit chaque réponse à voix haute, avec des voix naturelles (téléchargées une fois, puis hors ligne) ou celle de l'ordinateur.
@@ -201,7 +201,7 @@ Versions d'origine : 1.66.0 à 1.89.0.
 - Images dans les réponses : affichées au clic, jamais chargées sans votre accord.
 - Onglet Mia en pleine page : la version s'affiche à côté du nom ; un clic ouvre les nouveautés.
 
-## 1.2.0 — 27 au 28/11/2026
+## 1.2.0 — 28/11/2026
 Versions d'origine : 1.31.0 à 1.65.1.
 - Fonctions de Mia (Réglages → Fonctions & services) : la liste de tâches, le tableau de bord et chaque service (Jira, Confluence, Outlook et Teams, GitLab, BigQuery, Datadog) s'activent séparément ; sans rien cocher, Mia est un chat qui lit vos onglets.
 - Panneau propre à chaque onglet : il s'ouvre sur l'onglet où vous cliquez sur Mia et revient quand vous y retournez.
@@ -220,7 +220,7 @@ Versions d'origine : 1.31.0 à 1.65.1.
 - Tableau de bord : agenda Google au choix, fiches consultables à l'avance, notification en option.
 - Clic sur le numéro de version : les nouveautés. Explications des réglages derrière l'icône « i ».
 
-## 1.1.0 — 25 au 26/11/2026
+## 1.1.0 — 26/11/2026
 Versions d'origine : 1.17.0 à 1.30.1.
 - Publier une transcription en un clic : Mia rédige le compte rendu dans le chat et le publie sur Confluence ou Notion après votre validation. Ensuite, un résumé en cinq lignes et un fil de questions sur la réunion.
 - Skill `/reunions` : interroger ses comptes rendus.
@@ -232,7 +232,7 @@ Versions d'origine : 1.17.0 à 1.30.1.
 - Transcription : combinaisons modèle et langue, à choisir pour chaque enregistrement.
 - En-tête du chat refait, icônes homogènes.
 
-## 1.0.0 — 10 au 24/11/2026
+## 1.0.0 — 24/11/2026
 Versions d'origine : 0.1 à 1.16.0.
 - Chat par onglet et chat global : Mia lit la page, vos onglets, votre historique et vos services, et cite ses sources.
 - Modèles : GitHub Copilot par sa CLI, API Claude, GitHub Models ou tout modèle compatible OpenAI.
