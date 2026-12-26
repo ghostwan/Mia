@@ -73,7 +73,7 @@ conversation consomment, ce que le modèle relit à chaque appel, et des pistes 
 
 ### Savoir ce qui marche
 « État de Mia », en tête des réglages, vérifie en quelques secondes les outils de Mia, l'agent et ses connecteurs, la
-synchronisation et ce que Mia reconnaît dans vos onglets Teams et Outlook, sans rien modifier. Le rapport à copier ne
+synchronisation et, si vous utilisez Outlook et Teams, l'accès qui sert et une vraie lecture en arrière-plan, sans rien modifier. Le rapport à copier ne
 contient ni nom ni texte de vos pages.
 
 ### Partager avec son équipe ou ses amis
@@ -98,8 +98,8 @@ cette transcription, dites « Mia, cherche… », ou laissez-la proposer des rec
 
 Sans rien cocher, Mia reste un assistant de navigation simple. Selon vos besoins :
 
-- **Liste de tâches** : to-do alimentée depuis le chat, vos mails, Teams et vos réunions (« Mia, rappelle-moi
-  de… » dicté pendant une réunion), avec priorités, tâches en cours et « Traiter avec Mia ».
+- **Liste de tâches** : to-do alimentée depuis le chat, vos réunions (« Mia, rappelle-moi de… ») et les outils que vous
+  choisissez dans chaque profil (Outlook, Teams, Jira ; Gmail, Google Tasks, WhatsApp…), avec priorités, tâches en cours et « Traiter avec Mia ».
 - **Services** : Jira (création de tickets validée), Confluence, Outlook et Teams, GitLab, Tempo, BigQuery,
   Datadog.
 - **Connecteurs MCP** avec la CLI Copilot ou Claude Code : Work IQ (Microsoft 365), Atlassian, Notion,

@@ -46,9 +46,21 @@ export const HIGHLIGHTS = [
         settings: 'services',
       },
       {
+        icon: 'todo', tint: '#c2571a',
+        title: 'Une to-do qui connaît vos outils',
+        text: 'Mia vous demande où chercher vos tâches : Outlook, Teams et Jira au travail ; Gmail, Google Tasks, WhatsApp ou vos conversations avec Claude à la maison. Chaque profil Chrome garde ses sources, et Mia ne cherche que là.',
+        settings: 'services/todo-sources-row',
+      },
+      {
+        icon: 'plug', tint: '#2f6fe4',
+        title: 'Outlook et Teams : une seule fonction',
+        text: 'Activez-la si vous les utilisez : la carte liste les accès dans l’ordre où Mia les essaie (application Entra, Work IQ, session d’un onglet, lecture des pages en dernier recours), dit lequel sert et regroupe toutes les cases. Désactivée, Mia ne touche plus à rien de Microsoft.',
+        settings: 'services/svc-m365',
+      },
+      {
         icon: 'pulse', tint: '#0f9d76',
         title: 'État de Mia : ce qui marche sur cet ordinateur',
-        text: 'Une page vérifie en quelques secondes les outils de Mia, Copilot CLI ou Claude Code et leurs connecteurs, le modèle, la transcription, le micro, la synchronisation, et ce que Mia reconnaît dans vos onglets Teams et Outlook. Chaque ligne dit si tout est en ordre, et quoi faire sinon. Rien n’est modifié ; le rapport à copier ne contient ni nom ni texte de vos pages. Bouton « État de Mia », en tête des réglages.',
+        text: 'Une page vérifie en quelques secondes les outils de Mia, Copilot CLI ou Claude Code et leurs connecteurs, le modèle, la transcription, le micro, la synchronisation et, si vous utilisez Outlook et Teams, l’accès qui sert et une vraie lecture en arrière-plan. Chaque ligne dit si tout est en ordre, et quoi faire sinon. Rien n’est modifié ; le rapport à copier ne contient ni nom ni texte de vos pages. Bouton « État de Mia », en tête des réglages.',
       },
     ],
   },
@@ -90,14 +102,14 @@ export const HIGHLIGHTS = [
         title: 'Suivre une discussion Teams',
         text: 'Des points à éclaircir avec quelqu’un ? Suivez votre discussion en haut du chat : dès que la personne a répondu, Mia dit ce qui est tranché et ce qu’il vous reste à demander. Elle lit seulement, c’est vous qui écrivez dans Teams.',
         setting: { path: 'experimental.teamsDiscuss', experimental: true },
-        settings: 'perso/exp-teams-discuss',
+        settings: 'services/exp-teams-discuss',
       },
       {
         icon: 'pin', art: 'rooms', tint: '#d6336c', size: 'half',
         title: 'Une salle pour chaque réunion',
         text: 'Mia repère dans Outlook vos réunions récurrentes sans salle et trouve celles qui sont libres, sur un ou plusieurs sites, la même chaque semaine si possible. Elle prépare ensuite chaque réservation ; c’est vous qui envoyez.',
         setting: { path: 'experimental.rooms', experimental: true },
-        settings: 'perso/exp-rooms',
+        settings: 'services/exp-rooms',
       },
       {
         icon: 'pushpin', art: 'pins', tint: '#0b8a9e', size: 'half',
@@ -210,7 +222,7 @@ export const HIGHLIGHTS = [
         title: 'Qui parle, dans Teams',
         text: 'En réunion Teams web, Mia lit qui a la parole et apprend sa voix au passage.',
         setting: { path: 'experimental.teamsSpeaker', experimental: true },
-        settings: 'transcription/exp-teams-speaker',
+        settings: 'services/exp-teams-speaker',
       },
       {
         icon: 'translate', art: 'translate', tint: '#d6336c',

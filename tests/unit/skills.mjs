@@ -55,12 +55,33 @@ assert.deepStrictEqual([r.replaces, r.skill.local, r.skill.icon, r.skill.name, r
 assert.throws(() => upsertCustomSkill([], { id: 'vide', prompt: ' ' }));
 // /todo : réunions enregistrées par recorded_meeting_actions, sans recherche de comptes rendus.
 {
-  const { BUILTIN_SKILLS: B, skillPrompt: sp, todoSources: ts } = await import('../../lib/skills.js');
+  const { BUILTIN_SKILLS: B, skillPrompt: sp } = await import('../../lib/skills.js');
+  const { todoSources: ts, todoSourceIds: ids, suggestedSources, siteUrl, readableSources, sourcesPatch } = await import('../../lib/todosources.js');
   const todo = B.find((k) => k.id === 'todo');
-  const withCf = sp(todo, { features: { services: true }, services: { confluence: { enabled: true, baseUrl: 'https://wiki.exemple.test', meetings: 'https://wiki.exemple.test/wiki/spaces/EQ/pages/123/CR' } } });
+  const withCf = sp(todo, { features: { services: true }, services: { m365: { enabled: true }, confluence: { enabled: true, baseUrl: 'https://wiki.exemple.test', meetings: 'https://wiki.exemple.test/wiki/spaces/EQ/pages/123/CR' } } });
   assert.ok(/recorded_meeting_actions/.test(withCf) && !/recorded_meeting_transcript/.test(withCf) && !withCf.includes('ancestor = 123') && !withCf.includes('{{'), '/todo : réunions enregistrées, pas de comptes rendus');
   assert.ok(/ne réessaie pas/.test(withCf), '/todo : pas de nouvel essai après une expiration');
   assert.ok(!ts({ features: { services: true } }, { recorded: 2 }).some((x) => /Comptes rendus/.test(x)), 'sources sans comptes rendus');
+  // Réglages d'avant le choix des sources : Teams et Outlook si la fonction « Outlook et Teams » est active.
+  const ms = { m365: { enabled: true, session: false } };
+  assert.deepStrictEqual(ids({ provider: 'custom', services: ms }), ['outlook', 'teams', 'recordings', 'chats']);
+  assert.deepStrictEqual(ids({ provider: 'custom' }), ['recordings', 'chats']);
+  // Un seul interrupteur : choisir une source Microsoft l'active ; ni choisie ni vue dans ce profil, la question le coupe.
+  const pick = (x) => ({ ids: x, sites: [] });
+  assert.deepStrictEqual(sourcesPatch({}, pick(['outlook'])).services, { m365: { enabled: true } });
+  assert.deepStrictEqual(sourcesPatch({ services: ms }, pick(['gmail']), new Set(['gmail'])).services, { m365: { enabled: false } });
+  assert.strictEqual(sourcesPatch({ services: ms }, pick(['gmail']), new Set(['outlook'])).services, undefined, 'vue dans ce profil : laissée');
+  assert.strictEqual(sourcesPatch({ services: ms }, pick(['gmail'])).services, undefined, 'réglages : laissée');
+  // Profil perso : ses sources, et aucune mention des outils du travail, même version du skill modifiée avant ce réglage.
+  const home = { provider: 'custom', todoSources: { ids: ['gmail', 'gtasks', 'whatsapp', 'notion', 'chats'], sites: ['https://forum.exemple.test/a'] } };
+  const p = sp(todo, home);
+  assert.ok(/Gmail/.test(p) && /« gtasks »/.test(p) && /forum\.exemple\.test/.test(p) && !/Outlook|Teams|Jira|Confluence|\{\{/.test(p), 'profil perso : outils du travail absents');
+  assert.ok(/Notion : choisi, mais ni service ni connecteur/.test(p), 'source choisie sans accès : signalée');
+  assert.ok(/Ma version[\s\S]*Sources de ce profil[\s\S]*Gmail/.test(sp({ ...todo, prompt: 'Ma version' }, home)), 'skill modifié : sources ajoutées');
+  assert.deepStrictEqual(readableSources(home), ['gmail', 'gtasks', 'whatsapp', 'https://forum.exemple.test/a']);
+  // Cochées d'avance : outils vus, services activés ; jamais les messages privés.
+  assert.deepStrictEqual(suggestedSources({ services: { jira: { enabled: true } } }, new Set(['gmail', 'whatsapp', 'claude'])), ['jira', 'gmail', 'recordings', 'chats']);
+  assert.deepStrictEqual([siteUrl('trello.com/b/1'), siteUrl('http://x.fr'), siteUrl('javascript:alert(1)'), siteUrl('mot')], ['https://trello.com/b/1', '', '', '']);
 }
 // Import depuis le disque : SKILL.md dans son dossier, .md isolé, README ignoré dans un dossier, doublons écartés.
 {

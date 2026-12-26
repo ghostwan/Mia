@@ -128,8 +128,6 @@
           </div>
         </div>
         <div id="mcp-off-block">
-          <label class="check"><input type="checkbox" id="cli-workiq-off"> Désactiver Work IQ
-            <span class="hint">À cocher tant que votre DSI n'a pas autorisé Work IQ : Mia ne démarre pas son serveur (plugin ou connecteur GitHub), ne s'en sert plus pour l'agenda, les mails ou Teams et passe par vos onglets Outlook et Teams ouverts. Il n'est coupé que pour Mia, la CLI du terminal n'est pas modifiée. Décochez-la une fois l'autorisation obtenue.</span></label>
           <h3>Serveurs MCP utilisés par Mia</h3>
           <p class="hint" data-engine="claude" hidden>Mia lit la liste des serveurs MCP de Claude Code (<code>claude mcp list</code> : les vôtres, ceux du projet et les connecteurs claude.ai), avec l'état de chacun (connecté, non connecté, en erreur). Décochez ceux que Mia ne doit pas utiliser : leurs outils lui sont refusés. Claude Code les démarre quand même ; ils ne sont coupés que pour Mia, votre terminal n'est pas modifié.</p>
           <p class="hint" data-engine="copilot">Mia lit la liste des serveurs MCP de la CLI Copilot (les vôtres, ceux des plugins et les connecteurs GitHub). Décochez ceux que Mia ne doit pas démarrer, par exemple un serveur dont la connexion est refusée et dont la page de connexion revient sans cesse. L'état de chacun est affiché (connecté, non connecté, en erreur) : une connexion annulée apparaît en erreur. Ils ne sont coupés que pour Mia : la CLI de votre terminal n'est pas modifiée.</p>
@@ -226,8 +224,11 @@
             <span class="hint">Un bouton en haut du chat pleine page (nouvel onglet) ouvre directement la liste de tâches.</span></label>
           <label class="check" id="nt-todos-row"><input id="nt-todos" type="checkbox"> Rappeler les tâches pressantes sur le nouvel onglet
             <span class="hint">Tant qu'aucune conversation n'est lancée, le chat du nouvel onglet affiche les tâches en retard, dues aujourd'hui ou demain, et celles de priorité haute ; seulement ce qui tient dans la place libre.</span></label>
-          <label class="check"><input id="todo-tabs" type="checkbox"> Lire Teams et Outlook en arrière-plan si besoin
-            <span class="hint">Pour « Mettre à jour ma to-do » (/todo) et vos questions dans le chat, quand Work IQ ou Microsoft 365 n'est pas disponible : Mia ouvre sa propre fenêtre, réduite, y lit vos conversations et vos mails, puis la referme. Vos onglets ne bougent pas. Si une connexion est nécessaire, une notification vous le dit. Décoché : Mia lit les onglets Teams et Outlook que vous avez ouverts, et change leur page. Rien n'est envoyé ; ouvrir une conversation Teams la marque comme lue.</span></label>
+          <div id="todo-sources-row">
+            <h3>Où chercher mes tâches</h3>
+            <p class="hint">Sources de « Mettre à jour ma to-do » (/todo), pour ce profil Chrome : cochez Outlook et Teams au travail, Gmail et Google Tasks à la maison. Mia ne cherche que là. Tant que vous n'avez rien choisi, elle vous le demande à la prochaine collecte. Gmail, Google Tasks, WhatsApp, Claude et les autres sites sont lus dans un onglet en arrière-plan, avec votre session, en lecture seule ; ce texte est envoyé à votre modèle. WhatsApp : seulement le dernier message de chaque conversation, pour ne rien marquer comme lu. Jira, Confluence et Notion demandent leur service ou leur connecteur.</p>
+            <div id="todo-sources"></div>
+          </div>
           <div class="row todo-clear"><button id="todo-clear" type="button" class="small danger">Vider la to-do list</button><span id="todo-clear-ask" hidden>Vider <b id="todo-clear-n"></b> ? <button id="todo-clear-no" type="button" class="small">Annuler</button> <button id="todo-clear-yes" type="button" class="small danger">Vider</button></span><button id="todo-restore" type="button" class="small" hidden>Restaurer les tâches vidées</button><span id="todo-clear-result" class="status"></span></div>
           <p class="hint">Les tâches vidées sont marquées supprimées : elles ne reviennent ni par la synchronisation ni par une prochaine collecte /todo.</p>
         </div>
@@ -250,10 +251,6 @@
               <option value="outlook">Onglet Outlook ouvert sur le calendrier</option>
             </select>
             <span class="hint">Pour une session perso, choisissez Google : le connecteur Google doit être connecté dans la CLI Copilot (Réglages → Modèle → Connecteurs MCP).</span></label>
-          <label class="check"><input type="checkbox" id="dash-calendar"> Ouvrir Outlook en arrière-plan si besoin
-            <span class="hint">Source « onglet Outlook » : si vous n'avez pas d'onglet sur le calendrier, Mia l'ouvre dans sa propre fenêtre, réduite, lit les réunions (titre, heures, lieu, organisateur) puis la referme. Décoché, elle ne l'ouvre que si vous avez un onglet sur le calendrier dans une autre vue que Semaine, ou à votre demande (« Semaine suivante »). Les participants ne figurent pas dans la grille : seul l'organisateur est connu. Si une connexion est nécessaire, une notification vous le dit.</span></label>
-          <label class="check"><input type="checkbox" id="dash-teams"> Ouvrir Teams et Outlook en arrière-plan si besoin
-            <span class="hint">Mode Copilot CLI : quand Work IQ et Microsoft 365 ne sont pas disponibles, ou échouent, la fiche lit vos mentions et cherche le sujet de la réunion dans une fenêtre de Mia, réduite et refermée ensuite. Décoché : dans vos onglets Teams et Outlook ouverts.</span></label>
           <label>Semaine affichée et lue
             <select id="dash-weekdays">
               <option value="full">Semaine entière (lundi → dimanche)</option>
@@ -330,34 +327,77 @@
         </div>
       </div>
 
-      <div class="svc">
+      <div class="svc" id="ms-card">
         <label class="check svc-head"><input id="svc-m365" class="switch" type="checkbox"> Outlook et Teams (Microsoft 365)
-          <span class="hint"><b>Sans rien configurer</b>, Mia réutilise la session d'un onglet Teams ou Outlook déjà ouvert et connecté
-            (comme Dia) : elle n'a aucun droit de plus que ces pages, rien n'est inscrit dans votre organisation, et le jeton
-            n'est ni enregistré ni synchronisé. Laissez l'onglet ouvert et utilisez <code>/todo</code> ou le chat. Lecture seule.</span></label>
+          <span class="hint">À activer si vous utilisez Outlook ou Teams : Mia y lit vos mails, vos conversations et votre agenda, par le meilleur accès disponible parmi ceux listés ici. Désactivé (vous utilisez la suite Google, par exemple) : Mia n'ouvre, ne lit et ne vérifie plus rien de Microsoft, et Work IQ ne démarre pas pour elle. Lecture seule, sauf ce que vous validez.</span></label>
         <div class="svc-body">
-          <p class="hint keep"><button class="small" data-open="chrome-extensions">tester : « vérifie mon accès Microsoft 365 par la session »</button></p>
-          <h4>Application Entra (facultatif)</h4>
-          <p class="hint">Plus complet et plus stable (recherche entière, corps des mails, transcriptions), <b>via une application Entra</b>
-            enregistrée par vous ou votre service informatique :
-            <a href="#" data-open="entra-apps">ouvrir les inscriptions d’applications ↗</a>, type « Application monopage (SPA) », URI de redirection <code id="m365-redirect"></code> <button class="small" data-copy="m365-redirect">Copier</button>,
-            autorisations déléguées <code>User.Read</code>, <code>Mail.Read</code>, <code>Chat.Read</code>, <code>Calendars.Read</code> (agenda des réunions à venir).</p>
-          <p class="hint">Deux conditions côté entreprise : pouvoir <b>enregistrer</b> une application (parfois réservé à l'IT), et pouvoir <b>consentir</b> aux permissions.
-            <code>User.Read</code> passe toujours ; <code>Mail.Read</code>, <code>Chat.Read</code> et <code>Calendars.Read</code> sont en lecture seule mais votre organisation
-            peut exiger l'accord d'un administrateur. Microsoft vous le dira à la connexion (« Besoin de l'approbation d'un administrateur ») : il y a souvent un bouton pour la demander en un clic.</p>
-          <div id="m365-status" class="status"></div>
-          <label>Identifiant de l'application (client ID) <input id="m365-client" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000"></label>
-          <details>
-            <summary>Options avancées</summary>
-            <label>Locataire (tenant) <input id="m365-tenant" spellcheck="false" placeholder="organizations">
-              <span class="hint">Identifiant ou domaine de votre locataire si l'application est mono-locataire.</span></label>
-            <label>Autorisations demandées <input id="m365-scopes" spellcheck="false">
-              <span class="hint">Ajoutez <code>ChannelMessage.Read.All</code> pour chercher aussi dans les canaux Teams, et <code>Calendars.Read OnlineMeetings.Read OnlineMeetingTranscript.Read.All</code> pour lire les réunions et leurs transcriptions (consentement administrateur requis pour certaines). Reconnectez-vous après modification.</span></label>
-          </details>
-          <div class="row">
-            <button id="m365-connect" class="primary">Se connecter à Microsoft 365</button>
-            <button id="m365-logout" hidden>Se déconnecter</button>
+          <h4>Accès, du plus complet au dernier recours</h4>
+          <p class="hint">Mia essaie ces accès dans l'ordre et passe au suivant quand l'un manque ou échoue. Les deux premiers demandent un accord de votre organisation ; les deux derniers marchent sans rien installer, avec les droits de votre propre session.</p>
+          <p id="ms-used" class="ms-used"></p>
+          <ol id="ms-access" class="ms-access">
+            <li data-access="entra">
+              <div class="ms-head"><span class="ms-dot"></span><b>1. Application Entra</b><span class="ms-state"></span></div>
+              <p class="ms-detail"></p>
+              <details>
+                <summary>Régler l'application</summary>
+              <p class="hint">Plus complet et plus stable (recherche entière, corps des mails, transcriptions), <b>via une application Entra</b>
+                          enregistrée par vous ou votre service informatique :
+                          <a href="#" data-open="entra-apps">ouvrir les inscriptions d’applications ↗</a>, type « Application monopage (SPA) », URI de redirection <code id="m365-redirect"></code> <button class="small" data-copy="m365-redirect">Copier</button>,
+                          autorisations déléguées <code>User.Read</code>, <code>Mail.Read</code>, <code>Chat.Read</code>, <code>Calendars.Read</code> (agenda des réunions à venir).</p>
+                        <p class="hint">Deux conditions côté entreprise : pouvoir <b>enregistrer</b> une application (parfois réservé à l'IT), et pouvoir <b>consentir</b> aux permissions.
+                          <code>User.Read</code> passe toujours ; <code>Mail.Read</code>, <code>Chat.Read</code> et <code>Calendars.Read</code> sont en lecture seule mais votre organisation
+                          peut exiger l'accord d'un administrateur. Microsoft vous le dira à la connexion (« Besoin de l'approbation d'un administrateur ») : il y a souvent un bouton pour la demander en un clic.</p>
+                        <div id="m365-status" class="status"></div>
+                        <label>Identifiant de l'application (client ID) <input id="m365-client" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000"></label>
+                        <details>
+                          <summary>Options avancées</summary>
+                          <label>Locataire (tenant) <input id="m365-tenant" spellcheck="false" placeholder="organizations">
+                            <span class="hint">Identifiant ou domaine de votre locataire si l'application est mono-locataire.</span></label>
+                          <label>Autorisations demandées <input id="m365-scopes" spellcheck="false">
+                            <span class="hint">Ajoutez <code>ChannelMessage.Read.All</code> pour chercher aussi dans les canaux Teams, et <code>Calendars.Read OnlineMeetings.Read OnlineMeetingTranscript.Read.All</code> pour lire les réunions et leurs transcriptions (consentement administrateur requis pour certaines). Reconnectez-vous après modification.</span></label>
+                        </details>
+                        <div class="row">
+                          <button id="m365-connect" class="primary">Se connecter à Microsoft 365</button>
+                          <button id="m365-logout" hidden>Se déconnecter</button>
+                        </div>
+              </details>
+            </li>
+            <li data-access="workiq">
+              <div class="ms-head"><span class="ms-dot"></span><b>2. Work IQ</b><span class="ms-state"></span></div>
+              <p class="ms-detail"></p>
+              <label class="check"><input type="checkbox" id="cli-workiq-off"> Désactiver Work IQ
+                <span class="hint">À cocher tant que votre DSI n'a pas autorisé Work IQ : Mia ne démarre pas son serveur (plugin ou connecteur GitHub), ne s'en sert plus pour l'agenda, les mails ou Teams et passe à l'accès suivant. Il n'est coupé que pour Mia, la CLI du terminal n'est pas modifiée. Décochez-la une fois l'autorisation obtenue.</span></label>
+              <p class="hint">Licence Microsoft 365 Copilot requise. Installation : Réglages → Modèle → « Installer les connecteurs ».</p>
+            </li>
+            <li data-access="session">
+              <div class="ms-head"><span class="ms-dot"></span><b>3. Session d’un onglet</b><span class="ms-state"></span></div>
+              <p class="ms-detail"></p>
+              <label class="check"><input id="m365-session" type="checkbox"> Réutiliser la session d'un onglet Teams ou Outlook
+                <span class="hint">Sans rien configurer, Mia réutilise la session d'un onglet Teams ou Outlook déjà ouvert et connecté : elle n'a aucun droit de plus que ces pages, rien n'est inscrit dans votre organisation, et le jeton n'est ni enregistré ni synchronisé. Beaucoup d'organisations ne laissent dans la page qu'un jeton limité à l'annuaire : cet accès est alors indisponible.</span></label>
+            </li>
+            <li data-access="pages">
+              <div class="ms-head"><span class="ms-dot"></span><b>4. Lecture des pages</b><span class="ms-state"></span></div>
+              <p class="ms-detail"></p>
+              <label class="check"><input id="todo-tabs" type="checkbox"> To-do et chat : lire Teams et Outlook dans un onglet en arrière-plan
+                <span class="hint">Pour « Mettre à jour ma to-do » (/todo) et vos questions dans le chat, quand Work IQ ou Microsoft 365 n'est pas disponible : Mia ouvre un onglet en arrière-plan, replié dans le groupe « Mia », y lit vos conversations et vos mails, puis le referme. L'onglet que vous regardez et les vôtres ne bougent pas. Si une connexion est nécessaire, une notification et un bandeau en haut du chat vous le disent. Décoché : Mia lit les onglets Teams et Outlook que vous avez ouverts, et change leur page. Rien n'est envoyé ; ouvrir une conversation Teams la marque comme lue.</span></label>
+              <label class="check"><input type="checkbox" id="dash-calendar"> Agenda : ouvrir Outlook en arrière-plan si aucun onglet n'est sur le calendrier
+                <span class="hint">Source « onglet Outlook » : si vous n'avez pas d'onglet sur le calendrier, Mia l'ouvre dans un onglet en arrière-plan, lit les réunions (titre, heures, lieu, organisateur) puis le referme. Décoché, elle ne l'ouvre que si vous avez un onglet sur le calendrier dans une autre vue que Semaine, ou à votre demande (« Semaine suivante »). Les participants ne figurent pas dans la grille : seul l'organisateur est connu. Si une connexion est nécessaire, une notification et un bandeau en haut du chat vous le disent.</span></label>
+              <label class="check"><input type="checkbox" id="dash-teams"> Fiches de réunion : ouvrir Teams et Outlook en arrière-plan
+                <span class="hint">Mode Copilot CLI : quand Work IQ et Microsoft 365 ne sont pas disponibles, ou échouent, la fiche lit vos mentions et cherche le sujet de la réunion dans un onglet en arrière-plan, refermé ensuite. Décoché : dans vos onglets Teams et Outlook ouverts.</span></label>
+            </li>
+          </ol>
+          <p class="hint keep"><a href="#" data-open="diagnostic-page">Vérifier ces accès dans « État de Mia » ↗</a></p>
+          <h4>Fonctions propres à Teams et Outlook</h4>
+          <label class="check"><input type="checkbox" id="exp-teams-discuss"> Suivre une discussion Teams dans le chat <span class="badge">Expérimental</span>
+            <span class="hint">Un bouton sous la dernière réponse de Mia, ou « suis ma discussion avec David », affiche les messages d'une conversation Teams en haut du chat. Quand on vous répond, Mia en tient compte toute seule : ce qui est tranché, ce qu'il reste à demander. Lecture seule : vous écrivez dans Teams. Mia lit Teams dans un onglet de Chrome avec votre session, le vôtre s'il affiche déjà la conversation, sinon un onglet à elle ; ouvrir la conversation peut la marquer comme lue. Les messages lus sont envoyés au modèle, à chaque série de réponses, et gardés avec la conversation.</span></label>
+          <label class="check"><input type="checkbox" id="exp-rooms"> Trouver des salles de réunion dans Outlook <span class="badge">Expérimental</span>
+            <span class="hint">« Trouve des salles pour mes daily et mes rétros jusqu'à fin janvier », ou /salles : Mia lit votre agenda Outlook, repère les réunions récurrentes sans salle et regarde lesquelles sont libres à chaque créneau, sur un ou plusieurs sites, en une seule étape. Elle ouvre pour cela une fenêtre Outlook à elle, avec votre session : laissez-la visible, Chrome ralentit une fenêtre cachée. Ensuite, si vous le demandez, elle prépare chaque réunion avec sa salle ; c'est vous qui cliquez sur « Envoyer ». Titres, horaires et lieux des réunions trouvées sont envoyés au modèle.</span></label>
+          <div id="rooms-detail" class="sub-opts">
+            <label>Vos salles habituelles, par site <input id="rooms-sites" spellcheck="false" placeholder="Paris : PAR-Room-3. ; Lille : LIL-Room-">
+              <span class="hint">Le début du nom des salles, tel qu'il apparaît dans Outlook. Mia s'en sert quand votre demande n'en nomme pas.</span></label>
           </div>
+          <label class="check"><input type="checkbox" id="exp-teams-speaker"> Savoir qui parle grâce à l'onglet Teams <span class="badge">Expérimental</span>
+            <span class="hint">Pendant un enregistrement, si la réunion se tient dans Teams web (un onglet de ce navigateur), Mia lit dans la page le nom de la personne qui parle (sous-titres en direct s'ils sont activés, sinon l'indicateur de prise de parole) et l'utilise comme un clic sur son bouton. Quand Teams ne tranche pas (personne, plusieurs voix), la reconnaissance des voix décide. Les personnes vues dans Teams rejoignent les participants, et leur voix est apprise sur les longues prises de parole (sur cet ordinateur seulement). Ne marche pas avec l'application Teams de bureau ; une salle de réunion n'apparaît que comme un participant.</span></label>
         </div>
       </div>
 
@@ -495,8 +535,6 @@
           <span class="hint">Une deuxième ligne pour la même personne est un alias : ses voix rangées sous ce nom sont rattachées à la personne (fusionnées s'il y en a plusieurs).</span></label>
         <div class="row"><button id="people-import" type="button" class="small">Importer</button><span id="people-import-result" class="status"></span></div>
       </details>
-      <label class="check"><input type="checkbox" id="exp-teams-speaker"> Savoir qui parle grâce à l'onglet Teams <span class="badge">Expérimental</span>
-        <span class="hint">Pendant un enregistrement, si la réunion se tient dans Teams web (un onglet de ce navigateur), Mia lit dans la page le nom de la personne qui parle (sous-titres en direct s'ils sont activés, sinon l'indicateur de prise de parole) et l'utilise comme un clic sur son bouton. Quand Teams ne tranche pas (personne, plusieurs voix), la reconnaissance des voix décide. Les personnes vues dans Teams rejoignent les participants, et leur voix est apprise sur les longues prises de parole (sur cet ordinateur seulement). Ne marche pas avec l'application Teams de bureau ; une salle de réunion n'apparaît que comme un participant.</span></label>
       <label>Garder le son <input id="rec-keep-audio" type="number" min="0" max="365" style="width:5em"> jours
         <span class="hint">Après transcription, pour pouvoir « Retranscrire » (environ 115 Mo par heure, sur cet ordinateur seulement). 0 : effacé dès la transcription.</span></label>
 
@@ -655,14 +693,6 @@
       <div id="mcp-suggest-detail" class="sub-opts"><button id="mcp-suggest-reset" type="button" class="small">Proposer à nouveau les connecteurs écartés</button></div>
       <label class="check"><input type="checkbox" id="exp-propose-access"> Proposer un site ou un outil qui lui manque <span class="badge">Expérimental</span>
         <span class="hint">Quand Mia n'a pas ce qu'il faut pour finir votre demande, elle vous propose dans le chat d'accéder à un site avec votre session, d'activer une de ses fonctions, de régler un service ou d'installer un connecteur MCP. Une carte dit quoi et pourquoi ; rien n'est ouvert ni activé sans votre accord. L'accès à un site vaut pour la conversation en cours et se retire d'un clic ; Mia peut alors y lire et y remplir des champs, chaque clic restant à valider. Ce qu'elle lit est envoyé au modèle.</span></label>
-      <label class="check"><input type="checkbox" id="exp-teams-discuss"> Suivre une discussion Teams dans le chat <span class="badge">Expérimental</span>
-        <span class="hint">Un bouton sous la dernière réponse de Mia, ou « suis ma discussion avec David », affiche les messages d'une conversation Teams en haut du chat. Quand on vous répond, Mia en tient compte toute seule : ce qui est tranché, ce qu'il reste à demander. Lecture seule : vous écrivez dans Teams. Mia lit Teams dans un onglet de Chrome avec votre session, le vôtre s'il affiche déjà la conversation, sinon un onglet à elle ; ouvrir la conversation peut la marquer comme lue. Les messages lus sont envoyés au modèle, à chaque série de réponses, et gardés avec la conversation.</span></label>
-      <label class="check"><input type="checkbox" id="exp-rooms"> Trouver des salles de réunion dans Outlook <span class="badge">Expérimental</span>
-        <span class="hint">« Trouve des salles pour mes daily et mes rétros jusqu'à fin janvier », ou /salles : Mia lit votre agenda Outlook, repère les réunions récurrentes sans salle et regarde lesquelles sont libres à chaque créneau, sur un ou plusieurs sites, en une seule étape. Elle ouvre pour cela une fenêtre Outlook à elle, avec votre session : laissez-la visible, Chrome ralentit une fenêtre cachée. Ensuite, si vous le demandez, elle prépare chaque réunion avec sa salle ; c'est vous qui cliquez sur « Envoyer ». Titres, horaires et lieux des réunions trouvées sont envoyés au modèle.</span></label>
-      <div id="rooms-detail" class="sub-opts">
-        <label>Vos salles habituelles, par site <input id="rooms-sites" spellcheck="false" placeholder="Paris : PAR-Room-3. ; Lille : LIL-Room-">
-          <span class="hint">Le début du nom des salles, tel qu'il apparaît dans Outlook. Mia s'en sert quand votre demande n'en nomme pas.</span></label>
-      </div>
       <label class="check"><input type="checkbox" id="exp-page-actions"> Agir dans les pages <span class="badge">Expérimental</span>
         <span class="hint">Mia peut cliquer, remplir des champs, choisir dans des listes et faire défiler la page affichée pour vous assister pas à pas (créer un projet dans une console, remplir un formulaire…). Chaque clic vous est montré et attend votre validation ; Mia ne saisit jamais de mot de passe. Elle agit avec votre session : une page malveillante pourrait tenter de la détourner, gardez un œil sur ce qu'elle propose.</span></label>
       <label class="check"><input type="checkbox" id="exp-full-shot"> Capturer la page entière <span class="badge">Expérimental</span>

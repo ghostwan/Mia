@@ -1177,7 +1177,7 @@ async function teamsSpeaker(session, raw) {
  */
 function paintTeamsRow(session) {
   const row = $('rec-teams-row');
-  row.hidden = !(state.mia?.experimental?.teamsSpeaker || session?.teams);
+  row.hidden = !((state.mia?.experimental?.teamsSpeaker && state.mia?.services?.m365?.enabled) || session?.teams);
   $('rec-teams-on').checked = !!session?.teams;
   if (!session?.teams) $('rec-teams').textContent = 'Désactivé : vos clics et les voix décident';
 }
@@ -1401,7 +1401,7 @@ async function openRecording() {
   navigator.locks.request(recLock(meeting.id), () => new Promise((done) => { session.unlock = done; }));
   await persist();
   setupAsk(session);
-  if (state.mia?.experimental?.teamsSpeaker) startTeamsWatch(session); else paintTeamsRow(session);
+  if ((state.mia?.experimental?.teamsSpeaker && state.mia?.services?.m365?.enabled)) startTeamsWatch(session); else paintTeamsRow(session);
   $('rec-idle').hidden = true;
   $('rec-live').hidden = false;
   $('rec-live').classList.remove('paused');

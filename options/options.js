@@ -19,6 +19,7 @@ import {
 const MODULES = ['todo'];
 import { listModels, chatStream } from '../lib/providers.js';
 import { mountPresets } from '../lib/endpoints.js';
+import { sourcePicker, sourcesPatch, todoSourceIds, seenSources } from '../lib/todosources.js';
 import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill, skillsFromFiles } from '../lib/skills.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
@@ -37,6 +38,7 @@ import { testJira, testConfluence } from '../lib/tools.js';
 import { afterTranscript } from '../lib/publish.js';
 import { exclusive } from '../lib/lock.js';
 import { m365Login, m365Logout, m365Status, m365RedirectUri } from '../lib/m365.js';
+import { accessRows } from '../lib/microsoft.js';
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.js';
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
@@ -133,6 +135,14 @@ const FIELDS = [
   ['grammar-exclude', (s) => s.grammar.exclude, (v) => ({ grammar: { exclude: v.trim() } })],
   ['grammar-dictionary', (s) => (s.grammar.dictionary || []).join('\n'), (v) => ({ grammar: { dictionary: [...new Set(v.split('\n').map((w) => w.trim()).filter(Boolean))] } })],
 ];
+/** Sources de /todo : le choix de ce profil, sinon celles utilisées tant qu'il n'est pas fait. */
+async function paintTodoSources() {
+  const { node } = sourcePicker({
+    ids: todoSourceIds(settings), sites: settings.todoSources?.sites, seen: await seenSources(),
+    onChange: async (chosen) => { settings = await saveSettings(sourcesPatch(settings, chosen)); paintServices(); },
+  });
+  $('todo-sources').replaceChildren(node);
+}
 const CHECKS = [
   ['todo-tabs', 'todoTabs'],
   ['nt-todos', 'newTabTodos'],
@@ -265,7 +275,28 @@ async function refreshM365(error) {
     : limited ? 'Session détectée mais droits insuffisants (annuaire seulement) : Mia lit vos onglets. Pour l\'accès complet (mails, chats, réunions), enregistrez une application ci-dessous.'
       : 'Non connecté (ouvrez un onglet Teams ou Outlook déjà connecté, ou enregistrez une application)');
   $('m365-logout').hidden = mode !== 'app';
+  paintMicrosoft({ connected, account, mode });
 }
+
+/** Carte « Outlook et Teams » : état de chaque accès, dans l'ordre où Mia les essaie, et celui qui sert. */
+const ACCESS_STATES = { ok: 'Utilisable', off: 'Désactivé', no: 'Indisponible' };
+function paintMicrosoft(status) {
+  const rows = accessRows(settings, status);
+  for (const r of rows) {
+    const li = document.querySelector(`#ms-access [data-access="${r.id}"]`);
+    li.dataset.state = r.state;
+    li.querySelector('.ms-state').textContent = ACCESS_STATES[r.state];
+    li.querySelector('.ms-detail').textContent = r.detail;
+  }
+  const used = rows.find((r) => r.state === 'ok');
+  $('ms-used').textContent = `Accès utilisé en ce moment : ${used.label}.`;
+  for (const li of document.querySelectorAll('#ms-access li')) li.classList.toggle('used', li.dataset.access === used.id);
+  $('m365-session').checked = settings.services.m365.session !== false;
+  $('cli-workiq-off').closest('label').hidden = settings.provider !== 'copilot-cli';
+}
+$('m365-session').addEventListener('change', async (e) => { settings = await saveSettings({ services: { m365: { session: e.target.checked } } }); refreshM365(); });
+// Une case de la carte change l'état des accès : on le relit une fois le réglage enregistré.
+$('ms-card').addEventListener('change', () => setTimeout(async () => { settings = await getSettings(); refreshM365(); }, 150));
 $('m365-connect').addEventListener('click', async () => {
   try { await m365Login(); refreshM365(); } catch (e) { refreshM365(e.message); }
 });
@@ -1448,6 +1479,7 @@ async function reloadFromStorage() {
   for (const [id, read] of FIELDS) $(id).value = read(settings);
   paintPreset(); paintImages();
   for (const [id, key] of CHECKS) $(id).checked = settings[key];
+  paintTodoSources();
   for (const f of MODULES) $(`feat-${f}`).checked = feature(settings, f);
   paintServices();
   $('tabbar').checked = settings.tabBar.enabled; $('tabbar-side').value = settings.tabBar.side;
@@ -1487,6 +1519,7 @@ async function reloadFromStorage() {
     get: () => settings, save: async (patch) => { settings = await saveSettings(patch); $('test-result').textContent = ''; },
   });
   paintPreset(); paintImages();
+  paintTodoSources();
   for (const [id, key] of CHECKS) {
     $(id).checked = settings[key];
     $(id).addEventListener('change', async (e) => { settings = await saveSettings({ [key]: e.target.checked }); });

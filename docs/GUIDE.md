@@ -323,7 +323,10 @@ case **Garder l'historique de la consommation en tokens** arrête le comptage sa
 
 **État de Mia** (bouton en tête des réglages) : une page vérifie ce qui marche sur cet ordinateur, à l'ouverture puis
 à chaque clic sur **Relancer**. Chaque ligne est « En ordre », « À regarder », « En échec » ou « Non vérifié », avec ce
-qu'il faut faire et un lien vers le réglage concerné.
+qu'il faut faire et un lien vers le réglage concerné. Si la fonction « Outlook et Teams » est activée, la page dit quel accès
+sert, puis joue la lecture de dernier recours pour de vrai : Mia ouvre Teams et Outlook en arrière-plan dans sa fenêtre, lit le
+fil Activité, les conversations et la boîte de réception, puis referme. Le rapport n'en garde que des nombres. Fonction
+désactivée : aucune vérification Microsoft.
 
 - **Cet ordinateur** : outils de Mia (installés, absents, ou d'une version antérieure à relancer), Copilot CLI ou Claude
   Code (l'agent démarre et ouvre une session), ses connecteurs MCP (ceux qui sont en échec ou dont la connexion est à
@@ -652,11 +655,29 @@ Les fils privés (1 to 1) ne sont jamais proposés.
 
 Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quatre façons :
 
-- **`/todo`** (ou « Actualiser avec Mia » sur la page) — collecte dans vos mentions Teams, réunions
-  et transcriptions, tickets Jira, mentions Confluence, mails et conversations Mia. Seules les
-  tâches **nouvelles** sont ajoutées : ce qui est déjà présent, coché, archivé ou supprimé ne revient pas. Mia lit
-  aussi **toutes vos conversations Teams du jour** et **tous les mails reçus aujourd'hui**, pour y relever ce qu'on vous
-  demande et ce que vous avez promis de faire.
+- **`/todo`** (ou « Actualiser avec Mia » sur la page) — collecte ce qui vous demande une action dans **vos sources**,
+  choisies profil par profil. À la première collecte, Mia demande « Où chercher vos tâches ? » : les services activés et
+  les outils ouverts récemment dans ce profil Chrome sont déjà cochés (WhatsApp et Claude jamais, ce sont des messages
+  privés). « Plus tard » garde les sources habituelles pour cette fois. Le choix se change dans Réglages → Fonctions &
+  services → Liste de tâches → « Où chercher mes tâches ». Mia ne cherche que là et ne cite pas les autres outils.
+
+  | Source | Ce que Mia y lit | Accès |
+  |---|---|---|
+  | Mails Outlook, Teams | mails et conversations du jour, mentions, demandes sans réponse | Microsoft 365, Work IQ, sinon le web |
+  | Agenda Outlook, Google Agenda | invitations sans réponse, préparations (7 jours) | connecteur, sinon le web |
+  | Jira, Confluence | tickets, mentions, relectures | service activé ou connecteur Atlassian |
+  | Gmail | mails du jour, non lus, suivis (liste et aperçu, sans les ouvrir) | connecteur, sinon le web |
+  | Google Tasks | tâches ouvertes, reprises telles quelles | le web |
+  | WhatsApp | **dernier message** de chaque conversation récente, sans l'ouvrir (sinon l'expéditeur la verrait lue) | WhatsApp Web |
+  | Notion | tâches assignées et mentions récentes | connecteur Notion |
+  | Claude | ce que vous lui avez demandé de vous rappeler, téléphone compris | claude.ai |
+  | Autres sites | ce qui vous attend sur la page (5 adresses au plus) | le web |
+  | Mia | réunions enregistrées, conversations | — |
+
+  « Le web » : Mia ouvre la page dans un onglet en arrière-plan, avec votre session, puis le referme ; pour WhatsApp,
+  elle lit votre onglet s'il est ouvert (WhatsApp Web n'en accepte qu'un). Rien n'y est modifié. Le texte lu est envoyé
+  à votre modèle. Une tâche reprise de Google Tasks vit ensuite dans Mia : la cocher ici ne la coche pas là-bas.
+  Seules les tâches **nouvelles** sont ajoutées : ce qui est déjà présent, coché, archivé ou supprimé ne revient pas.
   Pour les réunions enregistrées par Mia, pas besoin de compte rendu : l'outil `recorded_meeting_actions` extrait de
   chaque transcription les passages utiles (ce que vous dites, ce qui vous nomme, les « je m'en occupe », « tu peux… »,
   « d'ici vendredi »), puis le modèle des comptes rendus les relit pour n'en garder que **vos** actions, reformulées
@@ -668,15 +689,15 @@ Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quat
   (Réglages → Transcription) sert à vous reconnaître. Si Work IQ ou Microsoft 365 expire, `/todo` passe aussitôt par
   Teams et Outlook sur le web, sans réessayer. Elle lit aussi les
   derniers commentaires des tickets Jira que vous suivez (`jira_search` avec `comments`).
-  Sans Work IQ ni Microsoft 365, ou quand ils ne répondent pas, Mia lit Teams et Outlook dans **sa propre fenêtre** (case
-  « Lire Teams et Outlook en arrière-plan si besoin » sous Liste de tâches, cochée par défaut), ouverte réduite, sans changer
-  ce que vous avez à l'écran, et **refermée en fin de tâche**. Vos onglets ne bougent pas. Case décochée, Mia lit les onglets que vous avez ouverts, et change leur page. Si Teams ou Outlook demande de vous
-  connecter, une **notification** vous y invite (un clic affiche la page de connexion) ; le chat le dit aussi et attend : connectez-vous, puis répondez « C'est bon » ou un message quelconque ; elle
-  reprend aussi d'elle-même dès que la connexion est faite. « Ignorer » continue sans cette source.
+  Sans Work IQ ni Microsoft 365, ou quand ils ne répondent pas, Mia lit Teams et Outlook dans un **onglet en arrière-plan**
+  (case « To-do et chat : lire Teams et Outlook en arrière-plan » de la carte Outlook et Teams, cochée par défaut), replié dans
+  un groupe « Mia » : aucune fenêtre ne surgit, l'onglet que vous regardez ne change pas. Il est **refermé en fin de tâche**, ou
+  dès que vous fermez Mia. Case décochée, Mia lit les onglets que vous avez ouverts, et change leur page. Si Teams ou Outlook
+  demande de vous connecter, le chat le dit et attend : « Se connecter » affiche la page, et vous ramène à votre onglet une fois
+  la connexion faite ; « C'est bon » ou un message quelconque fait reprendre, « Ignorer » continue sans cette source. En dehors
+  d'une réponse (agenda, fiches), une **notification** et un **bandeau** en haut du chat vous y invitent.
   Avant de chercher, Mia **annonce ses sources** (étapes « Source : … ») : seules celles réglées dans ce profil Chrome
-  sont consultées. Les connecteurs de la CLI Copilot valent pour tout l'ordinateur : sur un profil perso, coupez
-  Atlassian et Work IQ pour Mia (Réglages → Modèle, connecteurs de la CLI) et décochez l'ouverture de Teams et Outlook,
-  sinon Jira et Teams du travail restent des sources.
+  sont consultées, même si les connecteurs de la CLI Copilot, communs à tout l'ordinateur, donnent accès à d'autres.
 - **`/tache Relancer Léa sur le budget`**, depuis n'importe quel chat — ajout immédiat, sans appel au
   modèle. Dans un chat « Cette page », la page courante est enregistrée comme provenance.
   `/tache` seul demande à Mia de relever les actions de la page ou des fichiers joints.
@@ -771,6 +792,18 @@ la recherche et lit la page ; il suffit d'être connecté à Datadog dans Chrome
 l'appareil et ne sont pas synchronisées.
 
 ### Microsoft 365
+
+**Une seule fonction, « Outlook et Teams »** (Réglages → Fonctions & services). Désactivée, Mia n'a aucun outil Teams ou
+Outlook, n'ouvre aucune fenêtre, ne démarre pas Work IQ et ne propose que l'agenda Google. Activée, elle essaie ces accès
+dans l'ordre et passe au suivant quand l'un manque ou échoue ; la carte montre l'état de chacun et celui qui sert :
+
+1. **Application Entra** connectée (Microsoft Graph, le plus complet) ;
+2. **Work IQ**, connecteur de Copilot CLI ou Claude Code (licence Microsoft 365 Copilot ; case « Désactiver Work IQ ») ;
+3. **Session d'un onglet** Teams ou Outlook réutilisée pour Microsoft Graph (case à décocher si vous n'en voulez pas) ;
+4. **Lecture des pages**, dernier recours : dans un onglet en arrière-plan de Mia, ou dans vos onglets.
+
+Les fonctions propres à Teams et Outlook (discussion suivie, salles, « qui parle ») se cochent dans la même carte. Il n'y a
+pas de connecteur « Graph MCP » distinct : côté connecteurs, Microsoft 365 passe par Work IQ.
 
 Graph exige une application enregistrée dans Entra ID (*Inscriptions d'applications*) :
 
@@ -953,10 +986,10 @@ d'envoyer ». Mia repère les PDF et documents Word (.docx) affichés dans la co
 l'onglet Teams, les télécharge avec votre session SharePoint / OneDrive (si les cookies ne suffisent pas, elle ouvre
 le site en arrière-plan pour rejouer la connexion, puis referme l'onglet) et en lit le texte. Les messages qui portent
 les fichiers doivent être à l'écran (ou l'onglet « Fichiers » de la conversation) ; un PDF scanné reste illisible. `/todo` passe par ces outils quand Microsoft 365 et
-Work IQ ne répondent pas. Mia ouvre Teams et Outlook dans sa propre fenêtre, réduite, sans toucher à vos onglets, dans un
-groupe violet nommé d'après la tâche (« Mia · To-do », « Mia · Agenda » pour le tableau de bord, « Mia · Fiche », « Mia · Recherche » en cours de
-chat). Elle la referme à la fin de la réponse (si Microsoft demande une connexion, une notification vous y invite ; l'onglet se referme
-une fois la connexion faite). Une recherche dans l'onglet Outlook ou Teams que vous avez sous les yeux, demandée dans le chat, s'y fait toujours sur
+Work IQ ne répondent pas. Mia ouvre Teams et Outlook dans un onglet en arrière-plan, sans toucher aux vôtres, dans un
+groupe violet replié, nommé d'après la tâche (« Mia · To-do », « Mia · Agenda » pour le tableau de bord, « Mia · Fiche », « Mia · Recherche » en cours de
+chat). Elle le referme à la fin de la réponse. Si Microsoft demande une connexion, une notification et un bandeau en haut du chat vous y invitent ; la page
+de connexion s'ouvre à votre clic et se referme une fois la connexion faite. Seul `/salles` garde une fenêtre au premier plan, parce que vous y intervenez. Une recherche dans l'onglet Outlook ou Teams que vous avez sous les yeux, demandée dans le chat, s'y fait toujours sur
 place. La fiche de préparation d'une réunion fait de même quand Work IQ et Microsoft 365 manquent ou échouent (case « Ouvrir Teams et Outlook en
 arrière-plan si besoin » des réglages du tableau de bord, cochée par défaut). La fiche cherche aussi, par les connecteurs, les comptes rendus Confluence et
 les tickets Jira liés.
@@ -1540,7 +1573,7 @@ dimanche, ou lundi → vendredi avec le réglage *Semaine affichée et lue* sur 
 activé, cette lecture se fait en tâche de fond au chargement de Mia, puis toutes les 30 minutes. L'agenda lu reste
 affiché jusqu'à la lecture suivante réussie : actualisation automatique toutes les 30 minutes, ou bouton
 « Actualiser » (qui relit la semaine et trouve les nouvelles réunions) ; si elle échoue, l'agenda déjà lu reste
-affiché. Un onglet Outlook que vous avez déjà en vue Semaine est lu tel quel, sans y toucher. Sinon, Mia ouvre le calendrier dans sa propre fenêtre, réduite, et la referme aussitôt lue : si vous avez un onglet sur le calendrier dans une autre vue, ou si la case « Ouvrir Outlook en arrière-plan si besoin » est cochée (décochée par défaut). « Semaine suivante » de Mes réunions l'ouvre aussi, même case décochée, quand votre agenda vient d'Outlook. Le modèle extrait les réunions à partir du texte et des libellés des événements : heures, jour, lieu, organisateur ; la grille ne donne pas les participants, l'organisateur compte comme autre participant. Si Outlook demande une connexion, une notification vous y invite ; une fois connecté, l'agenda est relu tout seul. Sur la fiche d'une réunion lue ainsi, si la liste des participants est vide ou réduite à l'organisateur, Mia les lit d'elle-même à l'ouverture de la fiche (le bouton « Lire dans Outlook » sert à réessayer ; dans la fenêtre de Mia, même case décochée ; une réunion à la fois), et la fiche de préparation attend cette lecture. Mia y ouvre l'événement en grand, en lit les participants et les reporte dans la fiche et le module de transcription. Pendant la préparation, la fiche montre en direct ce que fait Mia (recherches Confluence et dépôts, outils, connecteurs de la CLI), avec une roue et la durée jusqu'à la fiche terminée, rédigée au fil de l'eau. Une réunion est « importante »
+affiché. Un onglet Outlook que vous avez déjà en vue Semaine est lu tel quel, sans y toucher. Sinon, Mia ouvre le calendrier dans un onglet en arrière-plan, et le referme aussitôt lu : si vous avez un onglet sur le calendrier dans une autre vue, ou si la case « Ouvrir Outlook en arrière-plan si besoin » est cochée (décochée par défaut). « Semaine suivante » de Mes réunions l'ouvre aussi, même case décochée, quand votre agenda vient d'Outlook. Le modèle extrait les réunions à partir du texte et des libellés des événements : heures, jour, lieu, organisateur ; la grille ne donne pas les participants, l'organisateur compte comme autre participant. Si Outlook demande une connexion, une notification et un bandeau en haut du chat vous y invitent ; une fois connecté, l'agenda est relu tout seul. Sur la fiche d'une réunion lue ainsi, si la liste des participants est vide ou réduite à l'organisateur, Mia les lit d'elle-même à l'ouverture de la fiche (le bouton « Lire dans Outlook » sert à réessayer ; dans un onglet de Mia, même case décochée ; une réunion à la fois), et la fiche de préparation attend cette lecture. Mia y ouvre l'événement en grand, en lit les participants et les reporte dans la fiche et le module de transcription. Pendant la préparation, la fiche montre en direct ce que fait Mia (recherches Confluence et dépôts, outils, connecteurs de la CLI), avec une roue et la durée jusqu'à la fiche terminée, rédigée au fil de l'eau. Une réunion est « importante »
 si elle a au moins un autre participant (réglable) et que son objet ne contient aucun des mots ignorés
 (déjeuner, focus, perso…). Lue dans l'onglet Outlook, dont la grille ne donne pas les participants, elle n'est
 pas écartée faute de participants tant que « Lire dans Outlook » ne les a pas lus.
@@ -1772,7 +1805,7 @@ Copilot et connecté en **OAuth** ; le modèle s'en sert directement et **Mia ne
 
   **Désactiver Work IQ** (case en tête de cette liste) : tant que la DSI n'a pas autorisé Work IQ, un clic coupe le plugin
   et le connecteur GitHub « Work IQ » au lancement (lus dans la CLI, listés au premier clic si besoin) et Mia ne s'en sert plus
-  (agenda, mails, Teams) : elle passe par vos onglets Outlook et Teams ouverts. Les autres connecteurs restent actifs.
+  (agenda, mails, Teams) : elle passe à l'accès suivant (session d'un onglet, puis lecture des pages). La case est dans la carte « Outlook et Teams ». Les autres connecteurs restent actifs.
 - **Atlassian** — [serveur MCP officiel](https://github.com/atlassian/atlassian-mcp-server) (Jira, Confluence, Bitbucket), OAuth 2.1.
 - **Notion** — serveur distant `mcp.notion.com/mcp`, OAuth.
 - **Google Workspace** — serveur MCP (Drive, Docs, Sheets, Agenda), OAuth.
@@ -1900,6 +1933,7 @@ lib/watch.js           surveiller une page : relevés, comparaison, résumé du 
 lib/routines.js        routines planifiées : échéances, exécution en lecture seule, conversation et modèles
 lib/tokenlog.js        historique de consommation en tokens (compteurs, périodes, pistes d'économie)
 usage/                 page « Consommation »
+lib/microsoft.js       Outlook et Teams : accès dans l'ordre (Entra, Work IQ, session, pages) et celui qui sert
 lib/diagnostic.js      État de Mia : vérifications du poste, repères des pages Teams et Outlook, rapport
 diagnostic/            page « État de Mia »
 lib/providers.js       Claude (Messages API), GitHub Models, compatible OpenAI ; CLI Copilot / Claude Code par lib/acp.js

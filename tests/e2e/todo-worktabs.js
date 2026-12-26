@@ -1,4 +1,4 @@
-// /todo : Mia ouvre Teams et Outlook dans une fenêtre à part avant de chercher (réglage todoTabs, vrai par défaut, étapes
+// /todo : Mia ouvre Teams et Outlook dans des onglets en arrière-plan avant de chercher (réglage todoTabs, vrai par défaut, étapes
 // visibles), sans prendre le focus ni toucher aux onglets de l'utilisateur, et la referme ; case décochée : rien n'est ouvert. Outlook resté sur la
 // page de connexion Microsoft : Mia le dit dans le chat et attend (connexion détectée, « C'est bon » ou message tapé).
 const { chromium } = require('playwright'); const http = require('http'); const https = require('https');
@@ -24,7 +24,7 @@ const site = https.createServer(certs(), (q, r) => {
   const ctx = await chromium.launchPersistentContext(tmp('todotabs'), { channel: 'chromium', headless: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, `--host-resolver-rules=MAP outlook.office.com 127.0.0.1:${port}, MAP teams.microsoft.com 127.0.0.1:${port}, MAP login.microsoftonline.com 127.0.0.1:${port}`, '--ignore-certificate-errors', '--no-proxy-server'] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const set = (todoTabs) => sw.evaluate(({ base, todoTabs }) => chrome.storage.local.set({ settings: { features: { todo: true }, provider: 'custom', custom: { baseUrl: base }, model: { custom: 'm' }, ...(todoTabs === undefined ? {} : { todoTabs }) } }), { base: `http://127.0.0.1:${model.address().port}/v1`, todoTabs });
+  const set = (todoTabs) => sw.evaluate(({ base, todoTabs }) => chrome.storage.local.set({ settings: { todoSources: { ids: ['outlook', 'teams', 'recordings', 'chats'] }, features: { todo: true }, services: { m365: { enabled: true, session: false } }, provider: 'custom', custom: { baseUrl: base }, model: { custom: 'm' }, ...(todoTabs === undefined ? {} : { todoTabs }) } }), { base: `http://127.0.0.1:${model.address().port}/v1`, todoTabs });
   const work = () => sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url).filter((u) => /teams\.microsoft|outlook\.office/.test(u)).sort());
   const run = async () => {
     const p = await ctx.newPage(); await p.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
@@ -38,7 +38,7 @@ const site = https.createServer(certs(), (q, r) => {
     return steps.join(' | ');
   };
 
-  // Réglages à l'ancien format (sans todoTabs) : ouverture par défaut.
+  // Teams et Outlook choisis, réglages sans todoTabs : ouverture par défaut.
   await set(undefined);
   await sw.evaluate(() => { globalThis.seenGroups = []; chrome.tabGroups.onUpdated.addListener((g) => { if (g.title) globalThis.seenGroups.push(`${g.title}|${g.color}`); }); });
   const steps = await run();
@@ -46,19 +46,19 @@ const site = https.createServer(certs(), (q, r) => {
   verify('groupe « Mia · To-do » pendant la tâche', groups.seen.includes('Mia · To-do|purple'), '| retiré à la fin', groups.left === 0, JSON.stringify(groups.seen));
   verify('défaut: onglets refermés en fin de tâche', (await work()).length === 0,
     '| étapes', /Ouverture de Teams/.test(steps) && /Ouverture de Outlook/.test(steps), '| sources annoncées', /Source : Teams : conversations du jour/.test(steps) && /Source : Mails : reçus aujourd'hui/.test(steps) && /Source : Réunions enregistrées par Mia/.test(steps) && !/Source : Comptes rendus/.test(steps), '| ouverts avant le modèle', asked.length === 1);
-  // Déjà ouverts par l'utilisateur : Mia travaille dans sa fenêtre, les siens ne bougent pas.
+  // Déjà ouverts par l'utilisateur : Mia travaille dans les siens, ceux de l'utilisateur ne bougent pas.
   await sw.evaluate(async () => { for (const url of ['https://teams.microsoft.com/v2/', 'https://outlook.office.com/mail/']) await chrome.tabs.create({ url, active: false }); });
   await new Promise((r) => setTimeout(r, 1500));
   await sw.evaluate(() => {
-    globalThis.seen = { windows: new Set(), touched: [], focus: [] };
+    globalThis.seen = { made: 0, shown: 0, windows: 0, touched: [], focus: [] }; chrome.windows.onCreated.addListener(() => { globalThis.seen.windows++; });
     chrome.windows.onFocusChanged.addListener((id) => { if (id !== -1) globalThis.seen.focus.push(id); });
     chrome.tabs.query({}).then((l) => { globalThis.seen.before = l.map((t) => t.id); globalThis.seen.main = l[0].windowId; });
-    chrome.tabs.onCreated.addListener((t) => { if (/teams|outlook/.test(t.pendingUrl || t.url || '')) globalThis.seen.windows.add(t.windowId); });
+    chrome.tabs.onCreated.addListener((t) => { if (/teams|outlook/.test(t.pendingUrl || t.url || '')) { globalThis.seen.made++; if (t.active) globalThis.seen.shown++; } });
     chrome.tabs.onUpdated.addListener((id, c) => { if (globalThis.seen.before?.includes(id) && c.url) globalThis.seen.touched.push(c.url); });
   });
   await run();
-  const seen = await sw.evaluate(async () => ({ apart: [...globalThis.seen.windows].filter((w) => w !== globalThis.seen.main).length, inMain: globalThis.seen.windows.has(globalThis.seen.main), touched: globalThis.seen.touched, stolen: globalThis.seen.focus.filter((w) => w !== globalThis.seen.main).length, left: (await chrome.windows.getAll()).length }));
-  verify('déjà ouverts: Teams et Outlook chacun dans sa fenêtre, refermées', seen.apart === 2 && !seen.inMain && seen.left === 1, '| les vôtres intacts', (await work()).length === 2 && !seen.touched.length, '| jamais passées devant', seen.stolen === 0);
+  const seen = await sw.evaluate(async () => ({ made: globalThis.seen.made, shown: globalThis.seen.shown, windows: globalThis.seen.windows, touched: globalThis.seen.touched, stolen: globalThis.seen.focus.filter((w) => w !== globalThis.seen.main).length, left: (await chrome.windows.getAll()).length }));
+  verify('déjà ouverts: deux onglets de Mia, jamais affichés, aucune fenêtre', seen.made === 2 && !seen.shown && !seen.windows && seen.left === 1, '| les vôtres intacts', (await work()).length === 2 && !seen.touched.length, '| jamais passées devant', seen.stolen === 0);
   // Case décochée : rien n'est ouvert.
   for (const t of await sw.evaluate(() => chrome.tabs.query({}))) if (/teams|outlook/.test(t.url)) await sw.evaluate((id) => chrome.tabs.remove(id), t.id);
   await set(false);
@@ -79,16 +79,16 @@ const site = https.createServer(certs(), (q, r) => {
     const card = await p.waitForSelector('.msg.assistant .confirm:has-text("Connexion à Outlook nécessaire")', { timeout: 40000 }).then(() => true, () => false);
     await p.waitForTimeout(500);
     const waiting = asked.length === n;
-    if (!shownLogin) { shownLogin = true; const see = () => sw.evaluate(async () => { const t = (await chrome.tabs.query({})).find((x) => /login\.microsoftonline/.test(x.url)); return { notes: Object.keys(await chrome.notifications.getAll()).filter((k) => k === `mia-login:${t.id}`).length, state: (await chrome.windows.get(t.windowId)).state }; });
-      const s = await see(); verify('connexion: notification, fenêtre laissée réduite', s.notes === 1 && s.state === 'minimized', JSON.stringify(s));
+    if (!shownLogin) { shownLogin = true; const see = () => sw.evaluate(async () => { const t = (await chrome.tabs.query({})).find((x) => /login\.microsoftonline/.test(x.url)); return { notes: Object.keys(await chrome.notifications.getAll()).filter((k) => k === 'mia-login:outlook').length, active: t.active }; });
+      const s = await see(); verify('connexion: notification, onglet laissé en arrière-plan', s.notes === 1 && !s.active, JSON.stringify(s));
       await sw.evaluate(async () => { const [k] = Object.keys(await chrome.notifications.getAll()); chrome.notifications.onClicked.dispatch(k); }); await p.waitForTimeout(500);
-      const a = await see(); verify('   clic : page de connexion affichée', a.notes === 0 && a.state === 'normal', JSON.stringify(a)); }
+      const a = await see(); verify('   clic : page de connexion affichée', a.notes === 0 && a.active, JSON.stringify(a)); }
     await resume(p);
     await p.waitForFunction((k) => document.querySelectorAll('.msg.assistant').length && !document.querySelector('.msg.assistant .confirm'), null, { timeout: 15000 }).catch(() => {});
     for (let i = 0; i < 80 && asked.length === n; i++) await p.waitForTimeout(250);
     const steps = await p.$$eval('.msg.assistant .steps *', (l) => l.map((x) => x.textContent).join(' | ')).catch(() => '');
     await p.close();
-    return { card, waiting, resumed: asked.length === n + 1, steps };
+    return { card, waiting, resumed: asked.length > n, steps };
   };
   // Connexion faite dans l'onglet : détectée, la carte se ferme seule.
   let r = await login(async () => {

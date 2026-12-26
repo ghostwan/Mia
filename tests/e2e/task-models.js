@@ -23,7 +23,7 @@ const server = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b +
   await withTodayAgo(sw); // dates « il y a 1 h » gardées dans la journée (liste du jour de l'enregistreur)
   const settings = () => sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
   await sw.evaluate(({ base }) => chrome.storage.local.set({
-    settings: { features: { todo: true, services: true }, todoTabs: false, provider: 'custom', custom: { baseUrl: base }, model: { custom: 'grand' },
+    settings: { features: { todo: true, services: true }, todoTabs: false, todoSources: { ids: ['chats'] }, provider: 'custom', custom: { baseUrl: base }, model: { custom: 'grand' },
       services: { confluence: { enabled: true, baseUrl: 'https://wiki.exemple.test' } } },
     recMeetings: [{ id: 'm1', title: 'Point Pin Code', status: 'done', segments: [{ t: 0, speaker: 'Erwan', text: 'TRANSCRIPTION_PIN' }], startedAt: todayAgo(3600000), durationSec: 900 }],
   }), { base: `http://127.0.0.1:${server.address().port}/v1` });
