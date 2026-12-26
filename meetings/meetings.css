@@ -24,7 +24,7 @@ main.line { max-width: 760px; gap: 12px; }
 .lrow.live { background: var(--soft); border-color: var(--accent); }
 .lrow.next { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 .lrow.off { opacity: .6; }
-.now { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 12.5px; font-weight: 600; color: var(--accent); scroll-margin: 40vh; }
+.now { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 12.5px; font-weight: 600; color: var(--accent); }
 .now::before, .now::after { content: ''; height: 1px; background: var(--accent); opacity: .45; flex: 1; }
 .now::before { flex: 0 0 14px; }
 @media (max-width: 520px) {

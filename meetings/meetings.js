@@ -24,7 +24,7 @@ const AHEAD_MAX = 2;
 const asked = new Set([0]); // semaines à lire ; les autres, déjà lues un autre jour, viennent du cache (« Actualiser » les relit)
 let loading = false; // lecture d'une semaine de plus en cours : le bouton en montre l'avancement
 let failed = 0;   // semaine suivante qui n'a pas pu être lue : le prochain clic insiste
-let placed = false; // la page s'est déjà placée sur « Maintenant »
+let placed = false; // la page ne se replace plus seule : l'agenda est affiché, ou l'utilisateur a pris la main sur le défilement
 
 async function openRow(r) {
   // Enregistrée mais pas transcrite, sans conversation : l'enregistreur termine la transcription.
@@ -78,9 +78,12 @@ function render() {
   $('line').replaceChildren(...out);
   $('older').hidden = !!q || !all.some((r) => r.start < from);
   $('later').hidden = !!q || !dashboardEnabled(settings) || (ahead >= AHEAD_MAX && !loading);
-  if (!placed && !q) { placed = true; goNow('auto'); }
+  // À l'ouverture, la page suit la réunion visée tant que le fil se remplit (agenda en cache, puis relu).
+  if (!placed && !q) goNow('auto');
 }
-const goNow = (behavior = 'smooth') => $('now')?.scrollIntoView({ block: 'center', behavior });
+/** Au milieu de la fenêtre : la réunion en cours, sinon la prochaine, sinon la ligne « Maintenant ». */
+const goNow = (behavior = 'smooth') => ($('line').querySelector('.lrow.live, .lrow.next') || $('now'))?.scrollIntoView({ block: 'center', behavior });
+for (const n of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(n, () => { placed = true; }, { passive: true });
 
 function note(text, link, id = 'note') {
   for (const n of ['note', 'later-note']) { $(n).replaceChildren(...(n === id ? [text, ...(link ? [' ', link] : [])] : [])); $(n).hidden = n !== id || !text; }
@@ -174,5 +177,5 @@ const local = async () => {
     await local(); render();
   });
   setInterval(render, 60000);
-  await readAgenda();
+  await readAgenda().finally(() => { placed = true; });
 })().catch((e) => note(e.message));
