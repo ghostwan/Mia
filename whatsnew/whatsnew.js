@@ -272,19 +272,37 @@ if (groups.length > 1) {
   // Beaucoup de versions (vitrine complète) : le numéro seul, et la barre défile.
   const links = groups.map((g, i) => el('a', { href: `#v${i}`, textContent: groups.length > 5 && !g.upcoming ? short(g.version) : label(g) }));
   nav.replaceChildren(...links); nav.hidden = false;
-  // Saut vers une version lointaine : direct. Un défilement animé traverserait des dizaines de cartes.
-  links.forEach((a, i) => a.addEventListener('click', (e) => {
-    e.preventDefault();
-    const far = Math.abs(sections[i].getBoundingClientRect().top) > 3 * innerHeight;
-    sections[i].scrollIntoView({ behavior: far ? 'instant' : 'smooth' });
-  }));
-  const io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) links.forEach((a) => { const on = a.hash === `#${e.target.id}`; a.classList.toggle('on', on); if (on) nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2 }); });
-  }, { rootMargin: '-45% 0px -50% 0px' });
-  sections.forEach((s) => io.observe(s));
-  // Revenu en haut de page : la première version.
-  addEventListener('scroll', () => { if (scrollY < 40) links.forEach((l, k) => l.classList.toggle('on', k === 0)); }, { passive: true });
-  links[0].classList.add('on');
+  const mark = (i) => links.forEach((a, k) => { a.classList.toggle('on', k === i); if (k === i) nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2 }); });
+  if (showcase) {
+    // Vitrine : une version par page (une centaine de cartes à la suite serait indigeste) ; la barre sert d'onglets.
+    const step = (dir) => el('button', { type: 'button', className: `step ${dir}` }, dir === 'prev' ? icon('prev') : null, span('to'), dir === 'next' ? icon('next') : null);
+    const [prev, next, pos] = [step('prev'), step('next'), span('pos')];
+    const pager = el('nav', { className: 'pager', ariaLabel: 'Version précédente ou suivante' }, prev, pos, next);
+    $('sections').after(pager);
+    let at = 0;
+    const show = (i, top) => {
+      at = Math.max(0, Math.min(sections.length - 1, i));
+      sections.forEach((s, k) => { s.hidden = k !== at; });
+      mark(at);
+      for (const [b, k] of [[prev, at - 1], [next, at + 1]]) { b.hidden = !groups[k]; if (groups[k]) b.querySelector('.to').textContent = label(groups[k]); }
+      pos.textContent = `${at + 1} sur ${sections.length}`;
+      if (top) scrollTo({ top: Math.max(0, nav.offsetTop - 8), behavior: 'instant' });
+      history.replaceState(null, '', at ? `#v${at}` : location.pathname + location.search);
+    };
+    links.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); show(i, scrollY > nav.offsetTop); }));
+    prev.addEventListener('click', () => show(at - 1, true));
+    next.addEventListener('click', () => show(at + 1, true));
+    show(Number(location.hash.slice(2)) || 0);
+  } else {
+    links.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); sections[i].scrollIntoView({ behavior: 'smooth' }); }));
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) mark(sections.indexOf(e.target));
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    sections.forEach((s) => io.observe(s));
+    // Revenu en haut de page : la première version.
+    addEventListener('scroll', () => { if (scrollY < 40) mark(0); }, { passive: true });
+    links[0].classList.add('on');
+  }
 }
 
 // Après une mise à jour : le lien vers la vitrine complète.

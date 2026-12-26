@@ -59,7 +59,7 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
   verify('depuis la 2.0: sections', a.sections === 2, '| navigation', a.nav === 2, '|', a.eyebrow, '| carte en tête par version', a.heroes);
   // Les cartes apparaissent en arrivant à l'écran : on fait défiler toute la page avant la capture.
   for (let y = 0; y < await all.evaluate(() => document.body.scrollHeight); y += 500) { await all.evaluate((v) => scrollTo(0, v), y); await all.waitForTimeout(120); }
-  await all.waitForFunction(() => [...document.querySelectorAll('.card')].every((c) => c.classList.contains('in')));
+  await all.waitForFunction(() => [...document.querySelectorAll('.release:not([hidden]) .card')].every((c) => c.classList.contains('in')));
   verify('   toutes les cartes apparues en défilant', true);
   await all.evaluate(() => scrollTo(0, 0)); await all.waitForTimeout(900);
   await all.screenshot({ path: shot('whatsnew.png'), fullPage: true });
@@ -86,6 +86,18 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }));
   verify('vitrine: titre', v.title === 'Mia, depuis le début' && v.eyebrow === 'Toutes les fonctionnalités', '| nombre de fonctionnalités', /fonctionnalités$/.test(v.stat) && v.cards >= 70, '| versions', v.sections >= 11 && v.nav.length === v.sections,
     '| jusqu’à la première', v.last === 'Mia 1.0' && v.nav.at(-1) === '1.0', '| une vignette par carte', v.arts, '| pas de lien vers elle-même', v.full, '| rien ne déborde', !v.overflow);
+  // Une version par page : la plus récente d'abord, la barre et « suivante » changent de page.
+  const pageOf = () => log.evaluate(() => ({ shown: [...document.querySelectorAll('.release:not([hidden])')].map((s) => s.querySelector('h2').textContent), on: document.querySelector('#versions a.on')?.textContent,
+    pos: document.querySelector('.pager .pos').textContent, prev: !document.querySelector('.pager .prev').hidden, next: document.querySelector('.pager .next .to').textContent }));
+  const first = await pageOf();
+  verify('   une version par page', first.shown.length === 1 && first.shown[0] === 'Mia 2.2', '| position', first.pos === `1 sur ${v.sections}`, '| pas de précédente', !first.prev, '| suivante annoncée', first.next === 'Mia 2.1');
+  await log.click('.pager .next');
+  const second = await pageOf();
+  verify('   suivante', second.shown.join() === 'Mia 2.1' && second.on === '2.1' && second.prev, '| adresse', await log.evaluate(() => location.hash) === '#v1');
+  await log.click('#versions a:last-child');
+  const lastPage = await pageOf();
+  verify('   onglet de la barre: première version', lastPage.shown.join() === 'Mia 1.0' && lastPage.pos === `${v.sections} sur ${v.sections}`, '| rien ne déborde', await log.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  await log.click('#versions a:first-child');
   // Un réglage présenté sur deux cartes : les deux interrupteurs suivent.
   await log.evaluate(() => document.querySelector('.toggle input[data-path="experimental.apps"]').click());
   await waitFor(log, async () => (await chrome.storage.local.get('settings')).settings?.experimental?.apps === true, null, { timeout: 5000 }).catch(() => {});
@@ -94,7 +106,7 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     return boxes.length >= 2 && boxes.every((b) => b.checked && b.closest('.toggle').textContent.trim() === 'Activé') && (await chrome.storage.local.get('settings')).settings?.experimental?.apps === true;
   }));
   for (let y = 0; y < await log.evaluate(() => document.body.scrollHeight); y += 600) { await log.evaluate((to) => scrollTo(0, to), y); await log.waitForTimeout(100); }
-  await log.waitForFunction(() => [...document.querySelectorAll('.card')].every((c) => c.classList.contains('in')));
+  await log.waitForFunction(() => [...document.querySelectorAll('.release:not([hidden]) .card')].every((c) => c.classList.contains('in')));
   await log.evaluate(() => scrollTo(0, 0)); await log.waitForTimeout(900);
   await log.screenshot({ path: shot('whatsnew-all.png'), fullPage: true });
   await log.setViewportSize({ width: 380, height: 900 });

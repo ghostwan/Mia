@@ -185,6 +185,14 @@ main { position: relative; max-width: 1040px; margin: 0 auto; padding: 8px 24px 
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 @keyframes pop { from { opacity: 0; transform: scale(.6); } }
 
+/* Vitrine : une version par page, précédente / suivante sous les cartes */
+.pager { position: relative; max-width: 1040px; margin: 8px auto 0; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pager .pos { flex: 1; text-align: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pager .step { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; box-shadow: var(--shadow); }
+.pager .step:hover { color: var(--accent); }
+.pager .step svg { width: 16px; height: 16px; }
+.pager .step[hidden] { display: inline-flex; visibility: hidden; }
 .foot { position: relative; max-width: 1040px; margin: 0 auto; padding: 28px 24px 64px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center; }
 .primary { padding: 12px 30px; border-radius: 999px; border: 0; cursor: pointer; font: inherit; font-weight: 650; color: #fff;
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #ff7ac6)); box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent); }
