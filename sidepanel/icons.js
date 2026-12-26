@@ -51,6 +51,7 @@ const PATHS = {
   quote: '<path d="M9.5 7H6a1.5 1.5 0 0 0-1.5 1.5V12A1.5 1.5 0 0 0 6 13.5h2.5V15a2.5 2.5 0 0 1-2.5 2.5M19.5 7H16a1.5 1.5 0 0 0-1.5 1.5V12a1.5 1.5 0 0 0 1.5 1.5h2.5V15a2.5 2.5 0 0 1-2.5 2.5"/>',
   checklist: '<path d="m3.5 6.5 1.5 1.5 3-3M3.5 12.5 5 14l3-3M3.5 18.5 5 20l3-3M11.5 7h9M11.5 13h9M11.5 19h9"/>',
   code: '<path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 4.5l-3 15"/>',
+  terminal: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 15h4"/>',
   branch: '<circle cx="6.5" cy="5.5" r="2"/><circle cx="6.5" cy="18.5" r="2"/><circle cx="17.5" cy="7.5" r="2"/><path d="M6.5 7.5v9M17.5 9.5a6 6 0 0 1-6 6h-5"/>',
   cap: '<path d="m2.5 9.5 9.5-5 9.5 5-9.5 5Z"/><path d="M6.5 11.5v4.5c2.8 2 8.2 2 11 0v-4.5M21.5 9.5v5"/>',
   clipboard: '<rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5V3.5h6v1M9 11h6M9 15h4"/>',
@@ -99,7 +100,7 @@ const SKILL_ICONS = {
   resumer: 'summary', expliquer: 'bulb', analyser: 'search', comparer: 'scale', recap: 'calendar', reformuler: 'pen',
   corriger: 'spell', repondre: 'reply', traduire: 'translate', tableau: 'table', sommaire: 'outline', citations: 'quote',
   actions: 'checklist', review: 'code', pr: 'branch', quiz: 'cap', todo: 'clipboard', tache: 'plus', note: 'note', compact: 'compact',
-  retenir: 'brain', salles: 'pin', reunions: 'folder', sujets: 'topics',
+  retenir: 'brain', salles: 'pin', reunions: 'folder', sujets: 'topics', terminal: 'terminal',
 };
 export const skillIcon = (skill) => (skill?.repo ? 'book' : skill?.custom ? 'zap' : SKILL_ICONS[skill?.id] || 'sparkles');
 

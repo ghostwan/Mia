@@ -120,3 +120,21 @@ export function agentEnv(base, { names = [], shell = {}, mia = {} } = {}) {
   }
   return { env, fromShell, fromMia };
 }
+
+
+// ---------- Terminal (expérimental) ----------
+const POSIX_SHELLS = /^(sh|bash|zsh|dash|ksh)$/;
+
+/**
+ * Lancement d'une commande de terminal tapée par l'utilisateur dans Mia. macOS et Linux : par son shell (ou /bin/sh
+ * si ce n'est pas un shell POSIX), le dossier courant à la fin étant écrit sur le descripteur 3 (« cd » suivi d'une
+ * commande à l'autre). Windows : par cmd.exe, sans suivi du dossier.
+ * @returns {{ command: string, args: string[], shell: boolean, tracksDir: boolean }}
+ */
+export function termSpec(command, { platform = process.platform, env = process.env } = {}) {
+  const text = String(command);
+  if (isWin(platform)) return { command: text, args: [], shell: true, tracksDir: false };
+  const wanted = env.SHELL || '';
+  const shell = POSIX_SHELLS.test(path.posix.basename(wanted)) ? wanted : '/bin/sh';
+  return { command: shell, args: ['-c', `${text}\n__mia_code=$?; pwd >&3 2>/dev/null; exit $__mia_code`], shell: false, tracksDir: true };
+}

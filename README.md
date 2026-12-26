@@ -63,6 +63,9 @@ dans Réglages → Personnalisation.
 S'il lui manque un site ou un outil pour finir votre demande, elle peut aussi vous le **proposer dans le chat** : vous
 autorisez ou refusez, pour la conversation en cours (option expérimentale, au même endroit).
 
+Une commande à lancer vite ? Tapez `!git status` dans la saisie : elle s'exécute sur votre ordinateur sans passer par le
+modèle, et sa sortie s'affiche dans la conversation (option expérimentale, au même endroit).
+
 ### Créer des pages
 ![Galerie « Mes pages » : pages créées par Mia](docs/pages.png)
 

@@ -19,7 +19,8 @@ import { mkdtempSync, rmSync, mkdirSync, statSync, readdirSync, readFileSync, wr
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { withPath, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv } from './platform.mjs';
+import { StringDecoder } from 'node:string_decoder';
+import { withPath, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec } from './platform.mjs';
 import { signalOp, stopSignal } from './signal.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
@@ -180,6 +181,7 @@ function shutdown() {
   if (stopping) return;
   stopping = true;
   for (const resolve of pendingCalls.values()) resolve({ text: 'Session interrompue.', isError: true });
+  for (const id of terms.keys()) termStop(id);
   agent?.kill();
   worker?.kill();
   speaker?.kill();
@@ -1376,12 +1378,68 @@ function diagOp() {
   };
 }
 
+// ---------- Terminal (expérimental) ----------
+// Commande tapée par l'utilisateur dans le chat de Mia (jamais par le modèle) : lancée par son shell, avec
+// l'environnement de son terminal, sans entrée clavier. La sortie part au fil de l'eau ; l'arrêt tue tout le groupe.
+const terms = new Map(); // id -> processus
+const TERM_MAX = 2 * 1024 * 1024; // au-delà, la sortie n'est plus transmise (la commande continue)
+
+function termStop(id) {
+  const child = terms.get(id);
+  if (!child?.pid) return;
+  if (process.platform === 'win32') { spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill()); return; }
+  // Le shell d'abord, puis son groupe : tué après son enfant, il lancerait la commande suivante de la ligne.
+  const kill = (sig) => { try { child.kill(sig); } catch { /* déjà terminé */ } try { process.kill(-child.pid, sig); } catch { /* groupe déjà terminé */ } };
+  kill('SIGTERM');
+  setTimeout(() => { if (terms.get(id) === child) kill('SIGKILL'); }, 2000).unref();
+}
+
+function termRun({ id, command, cwd: wanted } = {}) {
+  const fail = (error) => send({ termResult: { ok: false, id, error } });
+  if (typeof command !== 'string' || !command.trim()) return fail('Commande vide.');
+  if (terms.has(id)) return fail('Commande déjà en cours.');
+  let dir = homedir();
+  const asked = wanted ? expandHome(String(wanted)) : '';
+  try { if (asked && isAbsolute(asked) && statSync(asked).isDirectory()) dir = asked; } catch { /* dossier disparu : dossier personnel */ }
+  const base = withPath(process.env).env;
+  const env = { ...base, ...loginShellEnv(), TERM: 'dumb', PAGER: 'cat', GIT_PAGER: 'cat', NO_COLOR: '1' };
+  const spec = termSpec(command, { env });
+  let child;
+  try {
+    child = spawn(spec.command, spec.args, { cwd: dir, env, shell: spec.shell, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', spec.tracksDir ? 'pipe' : 'ignore'] });
+  } catch (e) { return fail(e.message); }
+  terms.set(id, child);
+  send({ termStarted: { id, cwd: dir, home: homedir() } });
+  let sent = 0; let after = '';
+  const forward = (stream) => {
+    const dec = new StringDecoder('utf8');
+    stream.on('data', (d) => {
+      if (sent >= TERM_MAX) return;
+      sent += d.length;
+      send({ termOut: { id, text: dec.write(d) } });
+      if (sent >= TERM_MAX) send({ termOut: { id, text: '\n[Sortie trop longue : la suite n’est plus affichée.]\n' } });
+    });
+  };
+  forward(child.stdout); forward(child.stderr);
+  child.stdio[3]?.on('data', (d) => { after += d; });
+  let done = false;
+  const finish = (r) => { if (done) return; done = true; terms.delete(id); send({ termResult: { id, ...r } }); };
+  child.on('error', (e) => finish({ ok: false, error: e.message }));
+  child.on('close', (code, signal) => {
+    let next = after.trim().split('\n').pop() || dir;
+    try { if (!statSync(next).isDirectory()) next = dir; } catch { next = dir; }
+    finish({ ok: true, code, signal: signal || '', cwd: next });
+  });
+}
+
 function onExtensionMessage(msg) {
   if (msg.speak) { if (startSpeaker()) speaker.stdin.write(`${JSON.stringify(msg.speak)}\n`); return; }
   if (msg.start) startAgent(msg.start);
   else if (msg.transcribeStart) startTranscriber(msg.transcribeStart);
   else if (msg.transcribe && worker?.stdin.writable) worker.stdin.write(`${JSON.stringify(msg.transcribe)}\n`);
   else if (msg.tools) tools = msg.tools;
+  else if (msg.term) termRun(msg.term);
+  else if (msg.termStop) termStop(msg.termStop.id);
   else if (msg.listSessions) send({ localSessions: engine === 'copilot' ? listLocalSessions() : [] });
   else if (msg.catalog) {
     catalogOp(msg.catalog).then((r) => send({ catalogResult: { ok: true, ...r } }), (e) => send({ catalogResult: { ok: false, error: e.message } }));
