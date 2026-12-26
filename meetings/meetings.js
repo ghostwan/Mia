@@ -172,7 +172,7 @@ $('go-now').addEventListener('click', () => { $('filter').value = ''; render(); 
 $('older').addEventListener('click', () => {
   // La lecture reste sur la même réunion quand les plus anciennes s'ajoutent au-dessus.
   const before = document.documentElement.scrollHeight;
-  back += 4; render();
+  back += 1; render();
   scrollBy(0, document.documentElement.scrollHeight - before);
 });
 $('later').addEventListener('click', () => readAgenda({ more: true }).catch((e) => note(e.message)));
