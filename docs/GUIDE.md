@@ -1385,7 +1385,9 @@ dans la conversation au fil de l'eau ; le bouton d'arrêt l'interrompt.
   dossier de départ est le dossier de travail de la CLI s'il est réglé, sinon votre dossier personnel ; il est
   rappelé sous chaque sortie.
 - Pas de saisie au clavier pendant la commande : mot de passe (`sudo`), éditeur ou question interactive ne marchent
-  pas. Les couleurs sont retirées ; une sortie très longue est coupée au milieu (début et fin gardés).
+  pas. `sudo` sur Mac : activez Touch ID pour `sudo` (ligne `auth sufficient pam_tid.so` dans
+  `/etc/pam.d/sudo_local`) ; la fenêtre d'empreinte s'affiche alors et la commande passe, sans mot de passe à taper.
+  Les couleurs sont retirées ; une sortie très longue est coupée au milieu (début et fin gardés).
 - La commande et sa sortie restent dans la conversation : Mia les relit à votre message suivant, comme une donnée, et
   elles sont synchronisées avec la conversation. N'y affichez pas de secret.
 - Le réglage est propre à chaque ordinateur, jamais synchronisé : le cocher ici n'ouvre pas de terminal ailleurs.
