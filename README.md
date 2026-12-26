@@ -142,6 +142,8 @@ Réglages → Expérimental.
   statut à OK ou KO) puis lui demander de le reporter dans Confluence ou Jira, corriger son texte comme dans un document.
 - **Tout en conversation** (expérimental) : un clic sur un lien, une tâche ou une réunion ouvre une conversation à son
   sujet, nourrie de son contenu, au lieu de l'élément.
+- **Réglages depuis le chat** : « active le suivi de sujets », « coupe la recherche web » ; Mia montre le changement
+  et attend votre validation. Synchronisation, jetons et autorisations de l'agent restent dans les réglages.
 - **Dicter** au lieu de taper : le micro de la barre de saisie transcrit sur votre ordinateur.
 - **Favoris et suggestions** façon Dia : quelques lettres dans le champ de Mia ouvrent le bon favori ou le bon
   site, sans appel au modèle.

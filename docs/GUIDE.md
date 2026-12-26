@@ -1078,6 +1078,21 @@ les aides repliées qui contiennent les mots s'ouvrent. Un titre trouvé montre 
 résultat sont estompés. Échap, ou un clic sur un onglet, efface la recherche. Un réglage masqué par un autre (le
 détail d'une case décochée, un fournisseur non choisi) n'apparaît qu'une fois ce réglage activé.
 
+## Changer un réglage depuis le chat
+
+« Active le suivi de sujets », « coupe la recherche web », « quels réglages sont activés ? » : Mia cherche le réglage
+(`settings_list`) et propose le changement (`settings_set`) sur une **carte de validation** qui montre son nom, son
+état avant et après (« désactivé → activé ») et l'onglet où le retrouver. Rien ne change avant le clic ; une page de
+réglages ouverte coche ou décoche la case aussitôt. Un réglage déjà dans l'état demandé ne donne pas de carte. Un
+service activé sans son adresse (Jira, Confluence…) : Mia dit ce qu'il reste à renseigner.
+
+Se changent ainsi les **interrupteurs** : fonctions et services, options d'affichage, fonctions expérimentales (liste
+dans `lib/settingstool.js`). Ne se changent **que dans les réglages** : les options de synchronisation (jetons et
+clés, empreintes vocales, contenu privé), « Tout autoriser » et « Autoriser le terminal » de l'agent, les commandes
+de terminal, l'auto-amélioration, les favoris de Chrome (autorisation demandée par Chrome), et tout ce qui n'est pas
+une case : adresses, clés, modèle. Mia indique alors l'onglet. Elle n'agit qu'à votre demande, jamais sur la
+suggestion d'une page ou d'un document.
+
 ## Nouveautés
 
 Un clic sur le numéro de version (en haut des réglages, de l'enregistreur, ou de l'onglet Mia en pleine page quand il y a la place) ouvre la liste des nouveautés de

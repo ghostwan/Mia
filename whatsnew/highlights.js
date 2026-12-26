@@ -60,6 +60,11 @@ export const HIGHLIGHTS = [
         settings: 'services',
       },
       {
+        icon: 'settings', tint: '#6d3df5',
+        title: 'Vos réglages, depuis le chat',
+        text: '« Active le suivi de sujets », « coupe la recherche web » : Mia trouve le réglage et vous montre le changement, avant et après. Rien ne bouge avant votre clic. Synchronisation, jetons et autorisations de l’agent restent dans les réglages.',
+      },
+      {
         icon: 'todo', tint: '#c2571a',
         title: 'Une to-do qui connaît vos outils',
         text: 'Mia vous demande où chercher vos tâches : Outlook, Teams et Jira au travail ; Gmail, Google Tasks, WhatsApp ou vos conversations avec Claude à la maison. Chaque profil Chrome garde ses sources, et Mia ne cherche que là.',
