@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
   // 1. Activer : carte avec le réglage, avant → après ; rien n'est écrit avant le clic.
   await ask('Active le suivi de sujets', ['settings_set', { setting: 'experimental.topics', enabled: true }]);
   await panel.waitForSelector('.confirm');
-  verify('1. outils et consigne présents:', tools.includes('settings_list') && tools.includes('settings_set'), '| prompt:', /settings_set/.test(system));
+  verify('1. outils et consigne présents:', tools.includes('settings_list') && tools.includes('settings_set'), '| prompt:', /settings_set/.test(system), '| un réglage n\'est pas une modification du code:', /n'est pas une modification de ton code/.test(system));
   same('   carte: titre', await panel.textContent('.confirm strong'), 'Activer ce réglage de Mia ?');
   same('   carte: champs', await fields(), ['Réglage=Suivi de sujets (expérimental)', 'Changement=désactivé → activé', 'Où le retrouver=Réglages → Personnalisation']);
   verify('   champs en lecture seule:', await panel.$$eval('.confirm label input', (is) => is.every((i) => i.readOnly)), '| bouton:', await panel.textContent('.confirm .primary') === 'Activer');
