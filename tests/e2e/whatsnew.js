@@ -91,9 +91,11 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     pos: document.querySelector('.pager .pos').textContent, prev: !document.querySelector('.pager .prev').hidden, next: document.querySelector('.pager .next .to').textContent }));
   const first = await pageOf();
   verify('   une version par page', first.shown.length === 1 && first.shown[0] === 'Mia 2.2', '| position', first.pos === `1 sur ${v.sections}`, '| pas de précédente', !first.prev, '| suivante annoncée', first.next === 'Mia 2.1');
+  await log.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await log.click('.pager .next');
   const second = await pageOf();
-  verify('   suivante', second.shown.join() === 'Mia 2.1' && second.on === '2.1' && second.prev, '| adresse', await log.evaluate(() => location.hash) === '#v1');
+  verify('   suivante', second.shown.join() === 'Mia 2.1' && second.on === '2.1' && second.prev, '| adresse', await log.evaluate(() => location.hash) === '#v1',
+    '| remonte au début de la version', await log.evaluate(() => { const r = document.querySelector('.release:not([hidden]) h2').getBoundingClientRect(); return r.top > 40 && r.top < 200; }));
   await log.click('#versions a:last-child');
   const lastPage = await pageOf();
   verify('   onglet de la barre: première version', lastPage.shown.join() === 'Mia 1.0' && lastPage.pos === `${v.sections} sur ${v.sections}`, '| rien ne déborde', await log.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));

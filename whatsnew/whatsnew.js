@@ -279,16 +279,18 @@ if (groups.length > 1) {
     const pager = el('nav', { className: 'pager', ariaLabel: 'Version précédente ou suivante' }, prev, pos, next);
     $('sections').after(pager);
     let at = 0;
+    // Haut de la page de version, sous la barre collée (dont offsetTop suit le défilement : on mesure le contenu).
+    const head = () => Math.max(0, $('sections').getBoundingClientRect().top + scrollY - nav.offsetHeight - 8);
     const show = (i, top) => {
       at = Math.max(0, Math.min(sections.length - 1, i));
       sections.forEach((s, k) => { s.hidden = k !== at; });
       mark(at);
       for (const [b, k] of [[prev, at - 1], [next, at + 1]]) { b.hidden = !groups[k]; if (groups[k]) b.querySelector('.to').textContent = label(groups[k]); }
       pos.textContent = `${at + 1} sur ${sections.length}`;
-      if (top) scrollTo({ top: Math.max(0, nav.offsetTop - 8), behavior: 'instant' });
+      if (top) scrollTo({ top: head(), behavior: 'instant' });
       history.replaceState(null, '', at ? `#v${at}` : location.pathname + location.search);
     };
-    links.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); show(i, scrollY > nav.offsetTop); }));
+    links.forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); show(i, scrollY > head()); }));
     prev.addEventListener('click', () => show(at - 1, true));
     next.addEventListener('click', () => show(at + 1, true));
     show(Number(location.hash.slice(2)) || 0);
