@@ -6,7 +6,7 @@ import { renderMarkdown } from '../lib/markdown.js';
 
 const TRIES = 40;
 const BLOCKS = '.task-text, p, li, h1, h2, h3, h4, h5, h6';
-const SKIP = '.visual, .table-report, .copy-code, textarea'; // ajouts du panneau, absents du texte de la réponse
+const SKIP = '.visual, .table-report, .copy-code, .run-code, textarea'; // ajouts du panneau, absents du texte de la réponse
 
 let active = null; // édition ouverte : { block, body, text, commit, picked (passage sélectionné puis réécrit : [début, fin]) }
 

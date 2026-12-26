@@ -150,6 +150,10 @@ main { flex: 1; overflow-y: auto; padding: 14px max(12px, calc((100% - var(--cha
 .code-head { display: flex; justify-content: space-between; align-items: center; padding: 3px 8px 3px 10px; font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .code-head button { background: none; border: 0; color: var(--muted); font-size: 11.5px; }
 .code-head button:hover { color: var(--text); }
+.code-head > span { margin-right: auto; }
+.code-head .run-code { color: var(--accent); font-weight: 600; }
+/* Bloc à lancer : la commande s'affiche en entier, rien ne reste caché derrière un défilement. */
+.code.runnable pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .code pre { margin: 0; padding: 10px; overflow-x: auto; background: var(--code); }
 .code pre code { background: none; padding: 0; }
 :root { --viz-surface: #fff; --viz-text: #1c1b22; --viz-muted: #666270; --viz-grid: #e9e6f0; --viz-axis: #c3bfce;
