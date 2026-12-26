@@ -84,7 +84,7 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     nav: [...document.querySelectorAll('#versions a')].map((a) => a.textContent), last: document.querySelector('.release:last-child h2').textContent,
     arts: [...document.querySelectorAll('.card .art')].every((a) => !a.querySelector(':scope > .big')), full: document.getElementById('showcase').hidden,
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }));
-  verify('vitrine: titre', v.title === 'Mia, depuis le début' && v.eyebrow === 'Toutes les fonctionnalités', '| nombre de fonctionnalités', /fonctionnalités$/.test(v.stat) && v.cards >= 70, '| versions', v.sections >= 11 && v.nav.length === v.sections,
+  verify('vitrine: titre', v.title === 'Quoi de neuf dans Mia' && v.eyebrow === 'Mia 2.2', '| nombre de fonctionnalités', /fonctionnalités$/.test(v.stat) && v.cards >= 70, '| versions', v.sections >= 11 && v.nav.length === v.sections,
     '| jusqu’à la première', v.last === 'Mia 1.0' && v.nav.at(-1) === '1.0', '| une vignette par carte', v.arts, '| pas de lien vers elle-même', v.full, '| rien ne déborde', !v.overflow);
   // Une version par page : la plus récente d'abord, la barre et « suivante » changent de page.
   const pageOf = () => log.evaluate(() => ({ shown: [...document.querySelectorAll('.release:not([hidden])')].map((s) => s.querySelector('h2').textContent), on: document.querySelector('#versions a.on')?.textContent,

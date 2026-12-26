@@ -85,8 +85,8 @@ export const HIGHLIGHTS = [
       },
       {
         icon: 'history', art: 'showcase', tint: '#6d3df5',
-        title: 'Tout ce que Mia sait faire, depuis le début',
-        text: 'Ouverte par son lien, cette page présente toutes les fonctionnalités de Mia depuis sa création, version après version. Les versions d’avant la 2.0 y sont regroupées en huit étapes.',
+        title: 'Toutes les versions, une par page',
+        text: 'Ouverte par son lien, cette page remonte jusqu’à la première version de Mia, une version par page, avec le nombre de fonctionnalités en tête. Les versions d’avant la 2.0 y sont regroupées en huit étapes.',
       },
       {
         icon: 'pulse', tint: '#0f9d76',

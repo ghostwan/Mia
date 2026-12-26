@@ -1119,8 +1119,8 @@ comprise) s'y active directement par son interrupteur « Activer », sans passer
 réglages » mène au bon réglage.
 
 **Tout ce que Mia sait faire** : ouverte par le lien « Quoi de neuf » de l'onglet Mia en pleine page (à côté de la
-version, quand il y a la place) ou de la page des nouveautés, la même page devient la vitrine de toutes les
-fonctionnalités de Mia depuis sa création, une version par page (la barre des versions sert d'onglets, avec
+version, quand il y a la place) ou de la page des nouveautés, la même page présente la version installée puis remonte
+jusqu'à la première version de Mia, une version par page (la barre des versions sert d'onglets, avec
 « précédente » et « suivante » sous les cartes), avec leur nombre en tête. Les versions d'avant la 2.0
 (près de deux cents en cinq semaines) y sont regroupées en huit étapes, 1.0 à 1.7 ; seules figurent les fonctions que
 Mia a toujours. Un réglage présenté sur plusieurs cartes s'active partout à la fois. Après une mise à jour, un lien en

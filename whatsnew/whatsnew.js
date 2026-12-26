@@ -221,13 +221,12 @@ const [settings, log] = await Promise.all([getSettings(), changelog()]);
 const entryOf = (g) => (g.upcoming ? log.find((r) => /^Prochaine version/.test(r.title))
   : log.find((r) => r.version && cmpVersion(r.version, g.version) === 0) || log.find((r) => /^Prochaine version/.test(r.title)));
 
-// Ouverte à la main (sans version précédente) : la vitrine de tout ce que Mia sait faire, depuis sa création.
+// Ouverte à la main (sans version précédente) : toutes les versions, une par page, la plus récente d'abord.
+// L'en-tête reste celui d'un « quoi de neuf » : la version installée et ce qu'elle apporte.
 const showcase = !from;
-$('title').textContent = showcase ? 'Mia, depuis le début' : groups[0]?.upcoming ? 'Quoi de neuf dans Mia' : `Mia ${short(current)}`;
-$('eyebrow').textContent = showcase ? 'Toutes les fonctionnalités' : `Mise à jour installée · depuis la ${short(from)}`;
-$('tagline').textContent = showcase ? 'Tout ce que Mia sait faire, version après version, depuis sa création. Activez sur place ce qui vous tente.'
-  : groups[0]?.tagline || 'Pas de point fort à présenter pour cette version : le détail est dans toutes les nouveautés.';
-document.title = showcase ? 'Mia — toutes les fonctionnalités' : document.title;
+$('title').textContent = showcase || groups[0]?.upcoming ? 'Quoi de neuf dans Mia' : `Mia ${short(current)}`;
+$('eyebrow').textContent = showcase ? `Mia ${short(current)}` : `Mise à jour installée · depuis la ${short(from)}`;
+$('tagline').textContent = groups[0]?.tagline || 'Pas de point fort à présenter pour cette version : le détail est dans toutes les nouveautés.';
 
 // Mise à jour : le nombre de nouveautés (puces du changelog). Vitrine : le nombre de fonctionnalités présentées.
 const cards = groups.flatMap((g) => g.items);
@@ -245,7 +244,7 @@ const sections = groups.map((g, i) => {
   return el('section', { className: 'release', id: `v${i}` },
     div('rhead', el('h2', { textContent: label(g) }), entry?.date ? span('when', entry.date) : null,
       entry?.bullets ? el('a', { className: 'count', href: '../changelog/changelog.html', textContent: `${entry.bullets} nouveautés en détail` }) : null,
-      g.tagline && (showcase || (groups.length > 1 && i > 0)) ? el('p', { textContent: g.tagline }) : null),
+      g.tagline && groups.length > 1 && i > 0 ? el('p', { textContent: g.tagline }) : null),
     div('grid', ...items.map((it) => card(it, settings))));
 });
 $('sections').replaceChildren(...sections);
