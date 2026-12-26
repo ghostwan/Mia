@@ -105,6 +105,8 @@ Sans rien cocher, Mia reste un assistant de navigation simple. Selon vos besoins
 
 - **Liste de tâches** : to-do alimentée depuis le chat, vos réunions (« Mia, rappelle-moi de… ») et les outils que vous
   choisissez dans chaque profil (Outlook, Teams, Jira ; Gmail, Google Tasks, WhatsApp…), avec priorités, tâches en cours et « Traiter avec Mia ».
+  Les tâches pressantes se cochent depuis l'onglet de Mia, avec une note sur ce que vous en avez tiré ; « rappelle-moi demain
+  à 14 h de… » crée un rappel dans votre agenda, qui prévient aussi sur le téléphone.
 - **Services** : Jira (création de tickets validée), Confluence, Outlook et Teams, GitLab, Tempo, BigQuery,
   Datadog.
 - **Connecteurs MCP** avec la CLI Copilot ou Claude Code : Work IQ (Microsoft 365), Atlassian, Notion,
@@ -293,6 +295,7 @@ Mia le font d'eux-mêmes (règle de `CLAUDE.md`), sans vous bloquer : votre copi
 
 Les nouveautés de chaque version sont dans les [notes de version](https://github.com/ghostwan/Mia/releases)
 et dans Mia (clic sur le numéro de version dans les réglages). Après chaque nouvelle version, une page « Quoi de
-neuf » en présente les points forts et permet d'activer sur place une fonction présentée.
+neuf » en présente les points forts et permet d'activer sur place une fonction présentée ; ouverte depuis l'onglet de
+Mia, elle remonte version par version jusqu'à la première.
 
 Mia est distribuée sous la [licence Apache 2.0](LICENSE).

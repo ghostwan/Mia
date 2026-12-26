@@ -52,7 +52,7 @@ for (const it of HIGHLIGHTS.flatMap((g) => g.items)) {
   if (it.setting) assert.equal(typeof it.setting.path.split('.').reduce((o, k) => o?.[k], DEFAULT_SETTINGS), 'boolean', `réglage ${it.setting.path} inconnu`);
 }
 // Vitrine (sans version précédente) : toutes les versions, de la plus récente à la première.
-const every = highlightsFor('2.3.0.31');
+const every = highlightsFor('2.4.0');
 assert.equal(every.at(-1).version, '1.0.0'); assert.ok(every.length >= 13 && every.flatMap((g) => g.items).length >= 100);
 if (!/^## Prochaine version/m.test(md)) assert.ok(!HIGHLIGHTS.some((g) => g.version === 'next'), "release faite : donner son numéro au groupe 'next' de whatsnew/highlights.js");
 console.log('whatsnew: ok');
