@@ -131,6 +131,19 @@ label.check.svc-head { margin: 0; padding: 11px 0; font-weight: 600; flex-wrap: 
 .svc-mode input.switch:not(:checked) { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .svc-mode .svc-body { border-top-color: color-mix(in srgb, var(--accent) 25%, var(--line)); }
 .mode-what { margin: -4px 0 12px 42px; font-size: 13px; }
+.ms-used { margin: 6px 0 2px; font-size: 13px; font-weight: 600; }
+.ms-access { list-style: none; margin: 6px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ms-access li { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 0; }
+.ms-access li.used { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.ms-head { display: flex; align-items: center; gap: 8px; }
+.ms-head b { min-width: 0; }
+.ms-state { flex: none; margin-left: auto; }
+.ms-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: .5; }
+[data-state="ok"] .ms-dot { background: var(--ok, #1a7f4b); opacity: 1; }
+.ms-state { font-size: 12px; color: var(--muted); }
+[data-state="ok"] .ms-state { color: var(--ok, #1a7f4b); }
+.ms-detail { margin: 2px 0 0 16px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ms-access li > label.check, .ms-access li > details, .ms-access li > p.hint { margin-left: 16px; }
 .svc-body { border-top: 1px solid var(--line); padding: 2px 0 10px; }
 .svc-body > label:first-child, .svc-body > p:first-child { margin-top: 10px; }
 .sub-opts { margin-left: 26px; }

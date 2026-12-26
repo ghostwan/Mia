@@ -9,7 +9,7 @@ import {
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
 import { getAllSkills, skillPrompt, builtinSkill } from '../lib/skills.js';
-import { todoSources, todoSourceIds, seenSources, suggestedSources, sourcePicker } from '../lib/todosources.js';
+import { todoSources, todoSourceIds, seenSources, suggestedSources, sourcePicker, sourcesPatch } from '../lib/todosources.js';
 import { icon, drawnIcon, iconPath, skillIcon } from './icons.js';
 import { CUSTOM_GLYPH, ICON_TEXT_MAX, badgeUrl, cleanIcon, drawIcon, reviewIcon, iconText } from '../lib/convicon.js';
 import { canMark, getTabMarks, iconFor, saveTabIcon, removeTabIcon, iconShown, ICON_BLOCKED } from '../lib/tabmarks.js';
@@ -45,7 +45,7 @@ import { quickToday } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
 import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation } from '../lib/publish.js';
-import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle } from '../lib/worktabs.js';
+import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle, track, LOGINS, getLogins, loginLabel, showLogin, forgetLogin } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
 import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
@@ -352,7 +352,7 @@ function widgetCtx(conv, msg, n, active) {
   const source = settings?.dashboard?.source;
   return {
     active, last: active && !conv.abort && conv.messages.at(-1) === msg,
-    calendars: source === 'google' ? ['google'] : ['m365', 'outlook', 'workiq'].includes(source) ? ['outlook'] : ['outlook', 'google'],
+    calendars: source === 'google' || !serviceOn(settings, 'm365') ? ['google'] : ['m365', 'outlook', 'workiq'].includes(source) ? ['outlook'] : ['outlook', 'google'],
     change: (src) => {
       const index = conv.messages.indexOf(msg);
       const before = msg.text;
@@ -2335,7 +2335,7 @@ async function askTodoSources(conv, signal) {
       const chosen = picker.value();
       if (!chosen) return;
       ok.disabled = true;
-      await saveSettings({ todoSources: chosen });
+      await saveSettings(sourcesPatch(state.settings, chosen, seen));
       state.settings = await getSettings(); // avec les connecteurs de la CLI, absents du retour de saveSettings
       finish();
     });
@@ -2360,11 +2360,11 @@ async function openWorkTabs(msg, paint, { conv, signal } = {}) {
   const recorded = recMeetings.filter((m) => !m.todoScanned && m.status === 'done' && m.startedAt > Date.now() - 14 * 86400000 && m.segments?.length).length;
   for (const source of todoSources(state.settings || {}, { recorded })) addStep(msg, `Source : ${source}`);
   paint();
-  if (state.settings?.todoTabs === false) return;
-  // Microsoft 365 ou Work IQ disponible : pas d'onglet d'avance ; s'il tombe en panne, les outils d'onglet en ouvrent
+  if (state.settings?.todoTabs === false || !serviceOn(state.settings, 'm365')) return;
+  // Microsoft Graph (application ou session d'un onglet) ou Work IQ attendu : pas d'onglet d'avance ; s'il tombe en panne, les outils d'onglet en ouvrent
   // un à la demande (lib/context.js). Dans tous les cas, ceux que Mia ouvre sont refermés en fin de tâche.
   const st = state.settings || {};
-  if (serviceOn(st, 'm365') || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
+  if (st.services?.m365?.session !== false || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
   const login = [];
   const wanted = todoSourceIds(st);
   await Promise.all(['teams', 'outlook'].filter((kind) => wanted.includes(kind)).map(async (kind) => {
@@ -2417,7 +2417,7 @@ function waitForLogin(conv, msg, login, signal) {
     // Affiche le prochain onglet encore sur la page de connexion.
     show.addEventListener('click', async () => {
       const next = login.find((l) => !connected.has(l.tabId)) || login[0];
-      await showTab(next.tabId);
+      await showLogin(next.kind);
     });
     skip.addEventListener('click', () => finish(false));
     ok.addEventListener('click', () => finish(true));
@@ -2478,6 +2478,24 @@ async function compactConversation(conv, skill, focus) {
   await followUpPrecisions(conv, { stopped: !!msg.error });
 }
 
+// ---------- Connexion demandée par une page que Mia lit (lib/worktabs.js) ----------
+// Bandeau en haut du chat, en plus de la notification, que le système peut masquer. Une réponse qui attend a déjà sa carte.
+async function renderLogins() {
+  const box = $('login-note');
+  const list = (await getLogins()).filter((l) => !l.held);
+  box.replaceChildren(...list.map(({ kind }) => {
+    const label = loginLabel(kind);
+    const go = el('button', { className: 'go', textContent: 'Se connecter' });
+    const x = el('button', { className: 'icon', title: 'Pas maintenant', ariaLabel: `Masquer : reconnexion à ${label}` }, icon('x'));
+    go.addEventListener('click', () => showLogin(kind));
+    x.addEventListener('click', () => forgetLogin(kind));
+    return el('div', { className: 'line' }, icon('external'), el('span', { className: 't', textContent: `${label} : session expirée`, title: `Mia ne peut plus lire ${label}` }), go, x);
+  }));
+  box.hidden = !list.length;
+}
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'session' && changes[LOGINS]) renderLogins(); });
+renderLogins();
+
 // ---------- Discussion Teams suivie (expérimental, lib/teamschat.js) ----------
 // Carte en haut du fil : les messages lus dans l'onglet Teams, au fur et à mesure. Une réponse suivie d'un silence fait
 // répondre Mia, sans outils (un message reçu ne doit rien pouvoir déclencher). Le suivi vit avec ce panneau ; la conversation
@@ -2491,6 +2509,7 @@ const discussTabs = async () => (await chrome.storage.session.get(DISCUSS_KEY))[
 async function noteDiscussTab(id, entry) {
   const all = await discussTabs();
   if (entry) all[id] = entry; else delete all[id];
+  if (entry?.own && entry.tabId != null) await track(entry.tabId, { keep: true });
   await chrome.storage.session.set({ [DISCUSS_KEY]: all });
 }
 

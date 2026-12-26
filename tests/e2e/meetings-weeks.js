@@ -1,4 +1,4 @@
-// Mes réunions, semaines suivantes : lue dans Outlook par la fenêtre de Mia (illisible puis relue), en échec, vide, réaffichée à
+// Mes réunions, semaines suivantes : lue dans Outlook par un onglet de Mia (illisible puis relue), en échec, vide, réaffichée à
 // l'ouverture, gardée en entier.
 const { chromium } = require('playwright');
 const http = require('http'); const https = require('https');
@@ -44,7 +44,7 @@ const server = http.createServer((req, res) => {
   const next = async () => { await p.click('#later'); await ready(); };
   await p.goto(url); await ready();
 
-  // Outlook : lu dans la fenêtre de Mia, refermée ensuite. Semaine suivante hors d'atteinte : la page dit pourquoi, le bouton reste.
+  // Outlook : lu dans un onglet de Mia, refermé ensuite. Semaine suivante hors d'atteinte : la page dit pourquoi, le bouton reste.
   const mine = await sw.evaluate(async () => (await chrome.windows.getAll()).map((w) => w.id).join());
   const alone = async () => mine === await sw.evaluate(async () => (await chrome.windows.getAll()).map((w) => w.id).join());
   await next();
@@ -67,10 +67,10 @@ const server = http.createServer((req, res) => {
   button = true;
   answer = () => JSON.stringify({ events: [{ id: 'a1', subject: 'Atelier 1', start: new Date(at(1, 2)).toISOString(), end: new Date(at(1, 2) + 3600000).toISOString(), organizer: 'Camille Martin' }] });
   const seen = ctx.waitForEvent('page'); await p.click('#later'); const win = await seen;
-  const shown = await p.evaluate(async () => { const all = await chrome.tabs.query({}); return { apart: all.find((t) => /outlook/.test(t.url || t.pendingUrl || ''))?.windowId !== all.find((t) => /meetings\.html/.test(t.url)).windowId }; });
-  verify('Outlook : fenêtre à part', shown.apart);
+  const shown = await p.evaluate(async () => { const all = await chrome.tabs.query({}); return { hidden: all.find((t) => /outlook/.test(t.url || t.pendingUrl || ''))?.active === false }; });
+  verify('Outlook : onglet en arrière-plan', shown.hidden);
   await ready();
-  verify('Outlook : semaine suivante lue et affichée', (await titles()).includes('Atelier 1') && asks.length === 1 && asks[0].includes('Atelier 1') && !asks[0].includes('Atelier 0'), '| fenêtre refermée', win.isClosed() && await alone());
+  verify('Outlook : semaine suivante lue et affichée', (await titles()).includes('Atelier 1') && asks.length === 1 && asks[0].includes('Atelier 1') && !asks[0].includes('Atelier 0'), '| onglet refermé', win.isClosed() && await alone());
 
   // Semaines déjà lues : réaffichées à l'ouverture, sans relecture.
   await p.evaluate(async (weeks) => {

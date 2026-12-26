@@ -41,9 +41,10 @@ assert.ok(!o.searchParams.has('body'));
 // Agenda de l'utilisateur, d'après les réglages existants (aucun nouveau réglage).
 assert.equal(R.reminderCalendar({}), '');
 assert.equal(R.reminderCalendar({ dashboard: { source: 'google' } }), 'google');
-assert.equal(R.reminderCalendar({ dashboard: { source: 'workiq' } }), 'outlook');
+assert.equal(R.reminderCalendar({ dashboard: { source: 'workiq' }, services: { m365: { enabled: true } } }), 'outlook');
+assert.equal(R.reminderCalendar({ dashboard: { source: 'workiq' } }), '', 'Outlook et Teams non utilisés : pas d’agenda Outlook');
 assert.equal(R.reminderCalendar({ dashboard: { source: 'auto' }, services: { m365: { enabled: true } } }), 'outlook');
-const seen = (name) => ({ provider: 'copilot-cli', dashboard: { source: 'auto' }, mcpSeen: [{ name, label: name, status: 'connected' }] });
+const seen = (name) => ({ provider: 'copilot-cli', services: { m365: { enabled: /work/i.test(name), session: false } }, dashboard: { source: 'auto' }, mcpSeen: [{ name, label: name, status: 'connected' }] });
 assert.equal(R.reminderCalendar(seen('google-calendar')), 'google');
 assert.equal(R.reminderCalendar(seen('Work IQ')), 'outlook');
 assert.equal(R.reminderCalendar({ provider: 'copilot-cli', dashboard: { source: 'auto' } }), '', 'connecteurs inconnus : on ne devine pas');

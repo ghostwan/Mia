@@ -68,7 +68,7 @@ const site = https.createServer(certs(), (q, r) => {
   verify('Claude : liste avec liens', /Rappel cadeau de Jules → https:\/\/claude\.ai\/chat\/42/.test(list), '| conversation', /acheter un cadeau/.test(await read({ source: 'claude', open: 'https://claude.ai/chat/42' })), '| autre site refusé', /doit être une adresse de Claude/.test(await read({ source: 'claude', open: 'https://exemple.test/' })));
   verify('source non choisie : refusée', /absente de ce profil/.test(await read({ source: 'gcal' })));
   await p.evaluate(async () => (await import('/lib/worktabs.js')).closeOpenedWorkTabs());
-  verify('fenêtres de Mia refermées', (await opened()).length === 0, '| WhatsApp de l’utilisateur laissé', !mine.isClosed());
+  verify('onglets de Mia refermés', (await opened()).length === 0, '| WhatsApp de l’utilisateur laissé', !mine.isClosed());
   loggedOut = true;
   verify('déconnecté : signalé', /demande une connexion/.test(await read({ source: 'gtasks' })));
 

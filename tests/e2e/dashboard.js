@@ -77,7 +77,7 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
 
   // Module de transcription intégré, pré-rempli.
   const frame = page.frames().find((f) => f.url().includes('record/recorder.html'));
-  await frame.waitForFunction(() => document.getElementById('rec-title').value);
+  await frame.waitForFunction(() => document.getElementById('rec-title').value && document.getElementById('people').value);
   const rec = await frame.evaluate(() => ({ title: document.getElementById('rec-title').value, people: document.getElementById('people').value, embed: document.body.classList.contains('embed'), list: getComputedStyle(document.getElementById('meetings').closest('section')).display }));
   verify('transcription: titre', rec.title === 'Point roadmap avec le produit', '| participants', rec.people === 'Erwan\nCamille\nPaul', '| affichage intégré', rec.embed && rec.list === 'none');
   await page.screenshot({ path: shot('dashboard-meeting.png'), fullPage: true });
@@ -201,11 +201,11 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
     '| onglet Outlook refermé', (await sw.evaluate(() => chrome.tabs.query({ url: 'https://outlook.office.com/*' }))).length === 0);
   await pm.close();
 
-  // Teams pour la fiche : dans la fenêtre de Mia, réutilisé ensuite ; rien si décoché.
-  const teams = (on) => ext.evaluate(async (open) => { const { ensureTeamsTab } = await import('/lib/dashboard.js'); const t = await ensureTeamsTab({ dashboard: { openTeams: open } }); return t ? { id: t.id, apart: t.windowId !== (await chrome.tabs.getCurrent()).windowId } : null; }, on);
+  // Teams pour la fiche : dans un onglet de Mia, réutilisé ensuite ; rien si décoché.
+  const teams = (on) => ext.evaluate(async (open) => { const { ensureTeamsTab } = await import('/lib/dashboard.js'); const t = await ensureTeamsTab({ dashboard: { openTeams: open } }); return t ? { id: t.id, hidden: !t.active } : null; }, on);
   const tOff = await teams(false);
   const t1 = await teams(true); const t2 = await teams(true);
-  verify('onglet Teams: décoché rien', tOff === null, '| dans une fenêtre à part', !!t1?.apart, '| réutilisé', t2?.id === t1?.id,
+  verify('onglet Teams: décoché rien', tOff === null, '| en arrière-plan', !!t1?.hidden, '| réutilisé', t2?.id === t1?.id,
     '| un seul', (await sw.evaluate(() => chrome.tabs.query({ url: 'https://teams.microsoft.com/*' }))).length === 1);
 
   // Préparation : les étapes de Mia remontent en direct (en cours, puis terminées).

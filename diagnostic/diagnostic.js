@@ -8,7 +8,7 @@ import { planChecks, runDiagnostic, reportText, summary, GROUPS, STATES } from '
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c != null && c !== '')); return n; };
 const ICONS = { ok: 'check', warn: 'alert', fail: 'x', off: 'minus', run: 'refresh' };
-const TABS = { model: 'Réglages du modèle', sync: 'Réglages de synchronisation', transcription: 'Réglages de transcription' };
+const TABS = { services: 'Réglages d’Outlook et Teams', model: 'Réglages du modèle', sync: 'Réglages de synchronisation', transcription: 'Réglages de transcription' };
 const browser = () => {
   const b = navigator.userAgentData?.brands?.find((x) => /chrome|chromium|edge|firefox/i.test(x.brand) && !/not/i.test(x.brand));
   return [b ? `${b.brand} ${b.version}` : (navigator.userAgent.match(/(Firefox|Chrome)\/\d+/) || [''])[0].replace('/', ' '), navigator.userAgentData?.platform || navigator.platform].filter(Boolean).join(' · ');

@@ -49,6 +49,8 @@ const { EXT, ID, tmp, shot, waitFor } = require('../lib');
 
   await o.check('input[name=provider][value=copilot-cli]');
   check('Work IQ : désactivation décochée par défaut :', !(await o.isChecked('#cli-workiq-off')));
+  // La case vit dans la carte « Outlook et Teams » (Fonctions & services), visible une fois la fonction activée.
+  await o.evaluate(() => { location.hash = '#services'; }); await o.check('#svc-m365'); await o.waitForSelector('#cli-workiq-off', { state: 'visible' });
   await o.check('#cli-workiq-off');
   await waitFor(o, async () => (await chrome.storage.local.get('settings')).settings.copilotCli?.workiqOff === true);
   check('Work IQ désactivé : réglage enregistré :', true);
