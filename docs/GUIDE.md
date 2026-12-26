@@ -1641,7 +1641,9 @@ routines, Mia accepte ses lectures et refuse toute écriture (personne n'est là
 C'est une seule page, dans Mia normale comme dans « Tout en conversation », avec deux vues à choisir en haut ; la dernière
 choisie est retenue. Seul le clic sur une réunion change avec le mode : dans Mia normale, il ouvre l'onglet de la réunion (sa
 fiche, rédigée à l'avance si elle ne l'est pas encore) ; en mode Conversation, sa conversation. Les anciennes adresses du
-tableau de bord y mènent toujours.
+tableau de bord y mènent toujours. En haut, **Enregistrer une réunion** sert aux réunions hors agenda : il ouvre
+l'enregistreur (Mia normale) ou une conversation prête à enregistrer (mode Conversation) ; une réunion de l'agenda
+s'enregistre depuis sa fiche ou sa conversation.
 
 - **Jour par jour** (vue par défaut dans Mia normale) : pour chaque réunion du jour, sa salle, ses participants et « fiche
   prête », « fiche à HH:MM » ou « ignorée ». Les réunions déjà connues s'affichent tout de suite ; « Actualiser » les garde à
