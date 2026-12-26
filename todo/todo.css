@@ -78,9 +78,6 @@ h2.pinned { color: var(--accent); }
 .note-btns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 5px; }
 .note-btns button { padding: 2px 10px; font-size: 12.5px; }
 .note-btns .note-save { background: var(--accent); border-color: var(--accent); color: #fff; }
-.note-info { margin-top: 4px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.note-info.busy::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 6px; border: 1.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: note-spin .8s linear infinite; vertical-align: -1px; }
-@keyframes note-spin { to { transform: rotate(360deg); } }
 
 /* Panneau étroit (~380 px) : en-tête sur une ligne, boutons des tâches resserrés */
 h1, #count, #refresh { white-space: nowrap; }

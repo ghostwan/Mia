@@ -237,7 +237,7 @@ function taskRow(todo, title, why, level, go) {
   const open = el('button', { className: 'nt-todo-go', title: `${title}\n${why}` }, el('span', { className: 'nt-todo-title', textContent: title }), el('small', { textContent: why }));
   open.addEventListener('click', go);
   const undo = el('button', { className: 'nt-todo-undo', textContent: 'Annuler', hidden: true });
-  // Note de clôture (facultative) : ce qu'on a obtenu ou appris ; gardée sur la tâche, Mia en retient l'essentiel.
+  // Note de clôture (facultative) : ce qu'on a obtenu ou appris ; gardée sur la tâche, relue par Mia quand le sujet revient.
   const note = el('button', { className: 'nt-todo-note', textContent: 'Note', hidden: true, title: 'Noter ce que vous avez obtenu ou appris : Mia s’en servira quand le sujet reviendra' });
   const field = el('input', { className: 'nt-todo-field', hidden: true, maxLength: 2000, placeholder: 'Obtenu ou appris ? Entrée pour garder', ariaLabel: `Note sur la tâche : ${title}` });
   const line = el('div', { className: `nt-todo nt-task ${level}` }, el('label', { className: 'nt-todo-check' }, box), open, field, note, undo);
@@ -259,7 +259,6 @@ function taskRow(todo, title, why, level, go) {
     try { await setTodoNote(todo.id, text); } catch (err) { later(HOME_UNDO_MS); return showBanner(`La note n'a pas pu être enregistrée : ${err.message}`); }
     note.hidden = true;
     line.querySelector('small').textContent = 'note gardée';
-    if (!todo.private && state.settings?.memoryEnabled) chrome.runtime.sendMessage({ type: 'mia:todo-note', id: todo.id }).catch(() => {});
     later(2500);
   });
   const paint = () => {
@@ -2960,7 +2959,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
       tabs: await chrome.tabs.query({}), // la liste complète n'est donnée au modèle qu'en chat global
       activeTabId: state.activeTab?.id,
       tools: toolkit.names, chat: true,
-      // Dernière demande : les notes de tâches traitées qui s'y rapportent sont jointes au prompt.
+      // Dernière demande : les tâches de la to-do qui s'y rapportent (état, note) sont jointes au prompt.
       ask: conv.messages.findLast((m) => m.role === 'user')?.text || '', person: !!conv.personName,
     });
     let tools = toolkit.defs;

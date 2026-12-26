@@ -729,12 +729,12 @@ Chaque tâche affiche sa date de création (« créée mar. 15 déc. », l'heure
 décision, contact, piège). Dans la to-do, le champ s'ouvre sous la tâche cochée : Entrée enregistre, Maj + Entrée passe à
 la ligne, Échap ou un clic ailleurs (champ vide) renonce. À l'accueil, « Note » apparaît à côté d'« Annuler ». Une tâche
 faite sans note garde un bouton « Ajouter une note » ; un clic sur une note la rouvre, et la vider la retire. Dans le chat,
-dire « j'ai fini telle tâche, voilà ce qu'il en ressort » coche la tâche et garde la note. Ce que Mia en fait :
-la note reste sur la tâche (synchronisée, visible dans `todo.md`, trouvée par la recherche de la to-do) ; elle n'est pas
-envoyée avec chaque message, seulement quand votre demande partage au moins deux mots significatifs avec la tâche ou sa note
-(trois notes au plus), et Mia peut aussi chercher dans toutes les notes (`todo_notes`). Si la mémoire est activée, Mia en
-tire en plus les faits durables (trois au plus, un appel au modèle par note enregistrée) et affiche ce qu'elle a mémorisé ;
-la note d'une tâche issue d'un 1 to 1 n'alimente jamais la mémoire.
+dire « j'ai fini telle tâche, voilà ce qu'il en ressort » coche la tâche et garde la note. La note reste sur la tâche
+(synchronisée, visible dans `todo.md`, trouvée par la recherche de la to-do) ; elle n'entre pas dans la mémoire de Mia.
+**Mia et vos tâches dans le chat** : à chaque message, Mia reçoit les tâches de la to-do qui partagent au moins deux mots
+significatifs avec votre demande (cinq au plus), avec leur état (faite et quand, en cours, à faire et son échéance) et leur
+note. Elle sait ainsi qu'un sujet est déjà traité et ce qui en est ressorti, sans recevoir toute la liste. Une demande
+formulée avec d'autres mots que la tâche ne la fait pas remonter : Mia peut alors chercher dans les notes (`todo_notes`).
 **Rappel sur le nouvel onglet** (case « Rappeler les tâches pressantes sur le nouvel onglet », décochée par défaut) :
 tant qu'aucune conversation n'est lancée, le chat du nouvel onglet affiche « À ne pas oublier » : les tâches en retard,
 dues aujourd'hui, de priorité haute, puis dues demain, 5 au plus et seulement ce qui tient dans la place libre (le reste

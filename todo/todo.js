@@ -29,25 +29,13 @@ async function openTalk(todo) {
   await openContext(todoContext(todo));
 }
 
-// Note de clôture : ce qu'on a obtenu ou appris en traitant la tâche. noteEdit = saisie en cours (gardée d'un rendu à
-// l'autre), noteInfo = ce que Mia en a retenu, affiché sous la note.
+// Note de clôture : ce qu'on a obtenu ou appris en traitant la tâche. noteEdit = saisie en cours (gardée d'un rendu à l'autre).
 let noteEdit = null;
-let noteInfo = null;
 
 async function saveNote(todo, text) {
   noteEdit = null;
   const note = cleanNote(text);
-  if (note === (todo.note || '')) return render();
-  noteInfo = null;
-  await setTodoNote(todo.id, note);
-  // Mémoire active : Mia tire de la note les faits durables (service worker), et dit lesquels.
-  if (!note || todo.private || !settings?.memoryEnabled) return render();
-  noteInfo = { id: todo.id, text: 'Note gardée. Mia en retient l’essentiel…', busy: true };
-  render();
-  const r = await chrome.runtime.sendMessage({ type: 'mia:todo-note', id: todo.id }).catch((e) => ({ error: e.message }));
-  noteInfo = { id: todo.id, text: r?.error ? `Note gardée sur la tâche. Mémoire non mise à jour : ${r.error}`
-    : r?.added?.length ? `Mémorisé : ${r.added.join(' · ')}`
-      : r?.full ? 'Note gardée sur la tâche. Mémoire pleine : rien de plus n’est retenu.' : 'Note gardée sur la tâche ; rien de durable à mémoriser.' };
+  if (note !== (todo.note || '')) await setTodoNote(todo.id, note);
   render();
 }
 
@@ -144,7 +132,7 @@ function row(todo) {
   if (todo.details) main.append(el('div', { className: 'details', textContent: todo.details }));
   main.append(meta);
   if (todo.done) {
-    const edit = () => { noteEdit = { id: todo.id, text: todo.note || '' }; noteInfo = null; render(); };
+    const edit = () => { noteEdit = { id: todo.id, text: todo.note || '' }; render(); };
     if (noteEdit?.id === todo.id) main.append(noteEditor(todo));
     else if (todo.note) {
       const shown = el('button', { type: 'button', className: 'note-text', title: 'Modifier la note' }, icon('note'), el('span', { textContent: todo.note }));
@@ -155,7 +143,6 @@ function row(todo) {
       add.addEventListener('click', edit);
       meta.append(add);
     }
-    if (noteInfo?.id === todo.id && noteEdit?.id !== todo.id) main.append(el('div', { className: `note-info${noteInfo.busy ? ' busy' : ''}`, textContent: noteInfo.text, role: 'status' }));
   }
 
   const del = el('button', { className: 'del', title: 'Supprimer (ne sera pas rajoutée par une prochaine collecte)' });

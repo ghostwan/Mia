@@ -17,7 +17,6 @@ import { reloadMia, rememberTabs, reopenTabs } from './lib/reload.js';
 import { checkUpdate, applyUpdate, presentUpdate, openUpdatePage, updateState, pendingOf } from './lib/selfupdate.js';
 import { initSwitcher } from './lib/switcher.js';
 import { checkGrammar } from './lib/grammar.js';
-import { rememberNote } from './lib/todonotes.js';
 import { checkDueWatches, getWatches } from './lib/watch.js';
 import { getRoutines, dueRoutines, runRoutine } from './lib/routines.js';
 import { isDevMode } from './lib/selfimprove.js';
@@ -466,15 +465,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     }).then(() => reply({ ok: true }), (e) => reply({ error: e.message }));
     return true;
   }
-});
-
-// ---------- Note de clôture d'une tâche → mémoire ----------
-// La page to-do ou l'accueil vient d'enregistrer une note : le modèle en tire les faits durables (lib/todonotes.js).
-// Fait ici pour aboutir même si la page se ferme ; la réponse dit ce qui a été retenu.
-chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== 'mia:todo-note' || typeof msg.id !== 'string' || !sender.url?.startsWith(chrome.runtime.getURL(''))) return;
-  rememberNote(msg.id).then(reply, (e) => reply({ added: [], error: e.message }));
-  return true;
 });
 
 // ---------- Actions en ligne (bulle de sélection) ----------
