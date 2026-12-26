@@ -251,6 +251,7 @@ réouverture, « Relancer » la reprend. Une réponse interrompue garde ce qui �
 **Dicter** : le micro de la barre de saisie transcrit ce que vous dites avec le moteur de transcription de Mia
 (local par défaut : le son ne quitte pas l'ordinateur, voir *Transcription locale*). Le texte s'insère au fil
 de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez. Votre lexique de transcription s'y applique.
+La dictée a son propre modèle et sa propre langue (Réglages → Transcription, « Dictée dans le chat ») : sans choix, elle suit la combinaison par défaut des réunions, donc le dernier choix fait dans l'enregistreur.
 Le moteur se prépare dès le survol du micro et reste prêt entre deux dictées. La première fois, un onglet demande l'accès au micro.
 
 **Liens de vos messages** : une adresse `http(s)` écrite dans un message envoyé est cliquable ; elle ouvre la page dans un onglet.

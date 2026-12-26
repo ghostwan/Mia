@@ -44,6 +44,12 @@ const { EXT, ID, tmp, shot } = require('../lib');
   check('combinaison supprimée :', !(await stored()).combos.some((c) => c.language === 'de'));
   await p.screenshot({ path: shot('asr-combos-reglages.png'), fullPage: true });
 
+  // Dictée du chat : sa propre combinaison, choisie dans les réglages (vide = celle par défaut).
+  check('dictée : « comme les réunions » par défaut :', (await p.inputValue('#asr-dictation')) === '' && !(await stored()).dictationComboId);
+  await p.selectOption('#asr-dictation', 'nemo-parakeet-tdt-0.6b-v3|');
+  await p.waitForFunction(() => chrome.storage.local.get('settings').then((s) => s.settings.transcription.dictationComboId === 'nemo-parakeet-tdt-0.6b-v3|'));
+  await p.locator('#asr-dictation').scrollIntoViewIfNeeded();
+  await p.screenshot({ path: shot('combos-dictee.png') });
   // Enregistreur 🎙 : la même liste ; le choix devient la combinaison par défaut.
   await p.goto(`chrome-extension://${ID}/record/recorder.html`);
   await p.waitForSelector('#rec-combo option', { state: 'attached' });
@@ -52,6 +58,7 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await p.selectOption('#rec-combo', 'onnx-community/whisper-large-v3-turbo|fr');
   await p.waitForTimeout(300);
   check('choix retenu comme combinaison par défaut :', (await stored()).model === 'onnx-community/whisper-large-v3-turbo');
+  check('dictée : son choix ne suit pas l\'enregistreur :', (await stored()).dictationComboId === 'nemo-parakeet-tdt-0.6b-v3|');
   check('erreurs de page :', errors.length === 0 || errors);
   await ctx.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });
