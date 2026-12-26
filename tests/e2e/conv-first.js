@@ -64,6 +64,14 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   check('accueil : réunion récente et tâche prioritaire :', rows.includes('Rétro sprint') && rows.includes('Relire la spec hors ligne') && !rows.includes('Autre tâche'));
   await p.screenshot({ path: shot('conv-first-accueil-470.png') });
 
+  // Case de la tâche : faite puis rouverte sur place, sans ouvrir de conversation.
+  const isDone = (id) => sw.evaluate(async (id) => !!(await chrome.storage.local.get('todos')).todos.find((t) => t.id === id).done, id);
+  const doneIs = async (id, want) => { for (let i = 0; i < 50 && await isDone(id) !== want; i++) await p.waitForTimeout(50); return await isDone(id) === want; };
+  await p.click('.nt-task[data-id=t1] .nt-todo-check');
+  check('accueil : tâche cochée :', await doneIs('t1', true) && await p.isVisible('.nt-task.done .nt-todo-undo') && !(await convs()).some((c) => c.contexts?.length));
+  await p.click('.nt-task[data-id=t1] .nt-todo-undo');
+  check('accueil : Annuler la rouvre :', await doneIs('t1', false));
+
   // Lien collé : lu, résumé, sans ouvrir la page.
   await send(p, `${base}/spec?utm_source=mail`); await answered(p, 1);
   check('lien : contenu lu et envoyé :', last().includes('MARQUEUR_SPEC') && last().includes('Imprègne-toi') && !last().includes("ce qu'on attend de moi"));
@@ -114,6 +122,10 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   await todo.bringToFront(); await todo.waitForSelector('.treat:has-text("Reprendre")'); await todo.click('.title.talk:has-text("Relire")');
   await t.waitForFunction(() => !document.hidden);
   check('tâche : second clic, même onglet :', ctx.pages().length === pages && (await convs()).filter((c) => c.contexts?.[0].kind === 'todo').length === 1);
+  await p.bringToFront(); await p.click('#btn-new'); await p.waitForSelector('.nt-talk .nt-todo');
+  check('accueil : conversation de tâche à reprendre, avec sa case :', /à reprendre/.test(await p.textContent('.nt-task[data-id=t1]')));
+  await p.click('.nt-task[data-id=t1] .nt-todo-check'); await doneIs('t1', true); await p.click('.nt-task[data-id=t1] .nt-todo-undo');
+  check('accueil : rouverte, toujours en cours :', await doneIs('t1', false) && !!(await sw.evaluate(async () => (await chrome.storage.local.get('todos')).todos.find((x) => x.id === 't1').doing)));
   await t.click('#context .pin-text:has-text("Marquer faite")'); await t.waitForSelector('#context .ctx-done');
   check('tâche : marquée faite depuis la conversation :', await sw.evaluate(async () => (await chrome.storage.local.get('todos')).todos.find((x) => x.id === 't1').done));
 

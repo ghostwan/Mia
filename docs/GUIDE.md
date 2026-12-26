@@ -728,7 +728,9 @@ Chaque tâche affiche sa date de création (« créée mar. 15 déc. », l'heure
 **Rappel sur le nouvel onglet** (case « Rappeler les tâches pressantes sur le nouvel onglet », décochée par défaut) :
 tant qu'aucune conversation n'est lancée, le chat du nouvel onglet affiche « À ne pas oublier » : les tâches en retard,
 dues aujourd'hui, de priorité haute, puis dues demain, 5 au plus et seulement ce qui tient dans la place libre (le reste
-est annoncé, « + 2 · toute la to-do »). Un clic ouvre la to-do.
+est annoncé, « + 2 · toute la to-do »). La **case** à gauche marque la tâche faite sans quitter l'onglet : la ligne reste barrée cinq
+secondes, avec « Annuler ». Un clic sur le reste de la ligne ouvre la to-do. En mode Conversation, l'accueil a les mêmes
+cases (tâches pressantes et conversations de tâche à reprendre) ; le reste de la ligne ouvre la conversation de la tâche.
 **Priorité** (drapeau, tâches ouvertes) : un clic passe de normale à haute (pastille rouge « Haute »), puis basse, puis
 normale ; dans chaque section, les tâches hautes passent en premier, puis par échéance. `/todo` la fixe quand elle est
 claire (urgence, quelqu'un qui attend, échéance proche) ; Mia la change aussi sur demande dans le chat.

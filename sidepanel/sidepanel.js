@@ -210,13 +210,7 @@ function newTabTodos() {
     more.addEventListener('click', open);
     const head = el('div', { className: 'nt-todos-head' }, el('h3', { textContent: 'À ne pas oublier' }), more);
     // 5 au plus, même sur un grand écran : un rappel, pas la liste.
-    const rows = list.slice(0, 5).map(({ todo, why, level }) => {
-      const b = el('button', { className: `nt-todo ${level}`, title: `${todo.title}\n${why}` }, icon(level === 'high' ? 'flag' : 'calendar'),
-        el('span', { className: 'nt-todo-title', textContent: todo.title }), el('small', { textContent: why }));
-      b.dataset.id = todo.id;
-      b.addEventListener('click', open);
-      return b;
-    });
+    const rows = list.slice(0, 5).map(({ todo, why, level }) => taskRow(todo, todo.title, why, level, open));
     box.replaceChildren(head, ...rows);
     box.hidden = false;
     // Place libre seulement : on retire les dernières tâches tant que l'accueil défile ; sans place, rien.
@@ -229,11 +223,47 @@ function newTabTodos() {
   return [box];
 }
 
+/** L'accueil est-il affiché (aucune conversation lancée) ? */
+const onHome = () => !state.conv?.messages.length && !state.conv?.live;
+
+/**
+ * Tâche de l'accueil : la case la marque faite sans quitter l'onglet, le reste de la ligne l'ouvre (`go`). Cochée, la
+ * ligne reste barrée quelques secondes avec « Annuler » : l'accueil attend homeUndo avant de se redessiner.
+ */
+const HOME_UNDO_MS = 5000;
+let homeUndo = 0;
+function taskRow(todo, title, why, level, go) {
+  const box = el('input', { type: 'checkbox', title: 'Marquer comme faite', ariaLabel: `Marquer comme faite : ${title}` });
+  const open = el('button', { className: 'nt-todo-go', title: `${title}\n${why}` }, el('span', { className: 'nt-todo-title', textContent: title }), el('small', { textContent: why }));
+  open.addEventListener('click', go);
+  const undo = el('button', { className: 'nt-todo-undo', textContent: 'Annuler', hidden: true });
+  const line = el('div', { className: `nt-todo nt-task ${level}` }, el('label', { className: 'nt-todo-check' }, box), open, undo);
+  line.dataset.id = todo.id;
+  const paint = () => {
+    line.classList.toggle('done', box.checked);
+    open.disabled = box.checked;
+    undo.hidden = !box.checked;
+    box.title = box.checked ? 'Rouvrir' : 'Marquer comme faite';
+  };
+  box.addEventListener('change', async () => {
+    clearTimeout(homeUndo);
+    homeUndo = setTimeout(() => { homeUndo = 0; if (onHome()) renderEmpty(); }, HOME_UNDO_MS);
+    paint();
+    // Rouverte : elle retrouve aussi son état « en cours » ou épinglé, retiré quand on la coche.
+    try { await updateTodo(todo.id, box.checked ? { done: true } : { done: false, doing: todo.doing || null, pinned: todo.pinned || null }); } catch (e) {
+      box.checked = !box.checked; paint();
+      showBanner(`La tâche n'a pas pu être enregistrée : ${e.message}`);
+    }
+  });
+  undo.addEventListener('click', () => { box.click(); box.focus(); });
+  return line;
+}
+
 // Fenêtre redimensionnée : le rappel des tâches se recalcule pour la nouvelle place libre.
 let ntResize = 0;
 window.addEventListener('resize', () => {
   clearTimeout(ntResize);
-  ntResize = setTimeout(() => { if (document.querySelector('.nt-todos') && !state.conv?.messages.length && !state.conv?.live) renderEmpty(); }, 150);
+  ntResize = setTimeout(() => { if (document.querySelector('.nt-todos') && onHome()) renderEmpty(); }, 150);
 });
 
 function userNode(msg) {
@@ -1295,8 +1325,14 @@ function talkHome() {
         .map((m) => [meetingContext(m), m]).filter(([ctx]) => fresh(ctx) && !contextConv(ctx, convs)).slice(0, 2)
         .map(([ctx, m]) => row('mic', ctx.title, `réunion · ${when(m.startedAt)}`, 'today', () => startContext(ctx))) : []),
       ...(convFirst(state.settings, 'todos') && feature(state.settings, 'todo') ? reminders(todos).filter(({ todo }) => fresh(todoContext(todo))).slice(0, 3)
-        .map(({ todo, why, level }) => row(level === 'high' ? 'flag' : 'todo', todo.title, why, level, async () => { if (!todo.doing) await startTodo(todo.id); await startContext(todoContext(todo)); })) : []),
-      ...recent.map((c) => row(CONTEXT_KINDS[c.contexts[0].kind].icon, c.title || c.contexts[0].title, `à reprendre · ${when(c.updatedAt || Date.now())}`, '', () => showConversation(c))),
+        .map(({ todo, why, level }) => taskRow(todo, todo.title, why, level, async () => { if (!todo.doing) await startTodo(todo.id); await startContext(todoContext(todo)); })) : []),
+      ...recent.map((c) => {
+        const { kind, ref, title } = c.contexts[0];
+        // Conversation d'une tâche encore ouverte : la tâche se coche ici aussi.
+        const todo = kind === 'todo' && feature(state.settings, 'todo') && todos.find((t) => t.id === ref);
+        const args = [c.title || title, `à reprendre · ${when(c.updatedAt || Date.now())}`, '', () => showConversation(c)];
+        return todo ? taskRow(todo, ...args) : row(CONTEXT_KINDS[kind].icon, ...args);
+      }),
     ];
     if (!rows.length || !box.isConnected) return;
     box.replaceChildren(...rows);
@@ -4664,7 +4700,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.favorites) paintFavStar();
     if (changes.todos && state.conv?.contexts?.some((c) => c.kind === 'todo')) renderContext();
     // Rappel des tâches du nouvel onglet : suit la to-do tant que l'accueil est affiché.
-    if (changes.todos && state.fullPage && (state.settings?.newTabTodos || convFirst(state.settings)) && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
+    if (changes.todos && !homeUndo && state.fullPage && (state.settings?.newTabTodos || convFirst(state.settings)) && onHome()) renderEmpty();
     const before = changes.settings?.oldValue; const after = changes.settings?.newValue;
     const providerChanged = after && JSON.stringify([before?.provider, before?.anthropic, before?.models, before?.custom, before?.taskModels?.default])
       !== JSON.stringify([after.provider, after.anthropic, after.models, after.custom, after.taskModels?.default]);

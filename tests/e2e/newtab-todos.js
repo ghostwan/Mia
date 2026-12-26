@@ -9,7 +9,7 @@ const { EXT, ID, tmp, shot } = require('../lib');
   const errors = [];
   const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const todos = [
-    { id: 'a', title: 'Envoyer le budget révisé', source: 'mail', due: day(-2), createdAt: 1 },
+    { id: 'a', title: 'Envoyer le budget révisé', source: 'mail', due: day(-2), pinned: 5, createdAt: 1 },
     { id: 'b', title: 'Valider la PR #42', source: 'teams', priority: 'high', createdAt: 2 },
     { id: 'c', title: 'Préparer la démo', source: 'manuel', due: day(0), createdAt: 3 },
     { id: 'd', title: 'Relire la spec', source: 'manuel', due: day(1), createdAt: 4 },
@@ -47,8 +47,27 @@ const { EXT, ID, tmp, shot } = require('../lib');
   check('reste annoncé :', /^\+ \d+/.test(await p.$eval('.nt-todos-all', (b) => b.textContent)));
   await p.screenshot({ path: shot('newtab-todos-380.png') });
 
+  // Case : marque la tâche faite sur place, sans ouvrir la to-do ; « Annuler » la rouvre, épingle comprise.
+  await p.setViewportSize({ width: 470, height: 900 });
+  await p.waitForFunction(() => document.querySelectorAll('.nt-todo').length === 4);
+  const stored = (id) => sw.evaluate(async (id) => (await chrome.storage.local.get('todos')).todos.find((t) => t.id === id), id);
+  const until = async (id, done) => { for (let i = 0; i < 50 && !!(await stored(id)).done !== done; i++) await p.waitForTimeout(50); return stored(id); };
+  const pages = ctx.pages().length;
+  await p.click('.nt-todo[data-id=a] .nt-todo-check');
+  check('cochée → faite :', (await until('a', true)).done === true);
+  check('ligne barrée, encore là, avec Annuler :', await p.isVisible('.nt-todo.done[data-id=a] .nt-todo-undo') && await fits());
+  await p.screenshot({ path: shot('newtab-todos-cochee-470.png') });
+  await p.click('.nt-todo[data-id=a] .nt-todo-undo');
+  const back = await until('a', false);
+  check('Annuler → rouverte, toujours épinglée :', !back.done && !back.doneAt && back.pinned === 5 && !(await p.$('.nt-todo.done')));
+  await p.click('.nt-todo[data-id=b] .nt-todo-check');
+  await until('b', true);
+  await p.waitForFunction(() => !document.querySelector('.nt-todo[data-id=b]'), null, { timeout: 10000 });
+  check('après le délai : retirée, les autres restent :', (await ids()) === 'acd');
+  check('cocher n\'ouvre aucune page :', ctx.pages().length === pages);
+
   // Clic → page to-do.
-  const [todoPage] = await Promise.all([ctx.waitForEvent('page'), p.click('.nt-todo')]);
+  const [todoPage] = await Promise.all([ctx.waitForEvent('page'), p.click('.nt-todo-go')]);
   await todoPage.waitForLoadState();
   check('clic → page to-do :', todoPage.url().includes('/todo/'));
 
