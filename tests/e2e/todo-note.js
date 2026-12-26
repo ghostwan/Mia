@@ -1,6 +1,6 @@
 // Note de clôture d'une tâche : en la cochant (page to-do, accueil), on note ce qu'on a obtenu ou appris. La note reste
-// sur la tâche, Mia en tire les faits durables pour sa mémoire, et la retrouve quand une demande s'y rapporte
-// (prompt du chat, outil todo_notes) ; todo_done accepte aussi une note.
+// sur la tâche (rien n'est ajouté à la mémoire, aucun appel au modèle). Mia reçoit les tâches proches de la demande en
+// cours, avec leur état et leur note (prompt du chat), cherche dans les notes (todo_notes) ; todo_done accepte une note.
 const { chromium } = require('playwright');
 const { EXT, ID, tmp, shot, verify, same } = require('../lib');
 const http = require('http');
@@ -11,8 +11,7 @@ const server = http.createServer((req, res) => {
     if (req.url === '/v1/models') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ data: [{ id: 'mock-1' }] })); }
     if (req.url === '/v1/chat/completions') {
       const r = JSON.parse(body); requests.push(r);
-      const sys = String(r.messages[0].content);
-      const text = /vient de terminer une tâche/.test(sys) ? '<memoire>Le budget du projet Alpha est validé par la direction financière, pas par le comité produit.</memoire>' : 'Réponse.';
+      const text = 'Réponse.';
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);
       return res.end('data: [DONE]\n\n');
@@ -29,6 +28,7 @@ const server = http.createServer((req, res) => {
   await sw.evaluate((base) => chrome.storage.local.set({ settings: { features: { todo: true, services: false }, newTabTodos: true, provider: 'custom', custom: { baseUrl: base }, model: { custom: 'mock-1' } },
     todos: [{ id: 't1', title: 'Faire valider le budget du projet Alpha', source: 'manuel', createdAt: Date.now() },
       { id: 't2', title: 'Relancer le fournisseur Zeta', source: 'manuel', priority: 'high', createdAt: Date.now() },
+      { id: 't4', title: 'Préparer la démo du projet Gamma', source: 'manuel', due: '2031-01-15', createdAt: Date.now() },
       { id: 't3', title: 'Ancienne tâche faite', source: 'manuel', done: true, doneAt: Date.now(), createdAt: Date.now() }] }), base);
   const errors = [];
   const stored = (id) => sw.evaluate(async (id) => (await chrome.storage.local.get('todos')).todos.find((t) => t.id === id), id);
@@ -44,13 +44,11 @@ const server = http.createServer((req, res) => {
   await page.keyboard.type('Validation par la direction financière (pas le comité produit), délai 5 jours.');
   await page.screenshot({ path: shot('todo-note-saisie-470.png') });
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => /^Mémorisé/.test(document.querySelector('.note-info')?.textContent || ''), null, { timeout: 15000 });
+  await page.waitForSelector('.note-text');
   const t1 = await stored('t1');
   verify('note gardée sur la tâche', /direction financière/.test(t1.note) && t1.noteAt > 0, '| affichée', /direction financière/.test(await page.$eval('.note-text', (e) => e.textContent)));
   const mem = await sw.evaluate(async () => (await chrome.storage.local.get('memories')).memories || []);
-  same('fait durable ajouté à la mémoire', mem.map((m) => m.text), ['Le budget du projet Alpha est validé par la direction financière, pas par le comité produit.']);
-  const ask = requests.find((r) => /vient de terminer une tâche/.test(r.messages[0].content));
-  verify('extraction : tâche et note envoyées, sans outil', /budget du projet Alpha/.test(ask.messages[1].content) && /délai 5 jours/.test(ask.messages[1].content) && !ask.tools?.length);
+  verify('rien ajouté à la mémoire', mem.length === 0, '| aucun appel au modèle', requests.length === 0);
   verify('sans débordement à 470 px', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.screenshot({ path: shot('todo-note-470.png') });
   await page.setViewportSize({ width: 380, height: 800 });
@@ -90,13 +88,19 @@ const server = http.createServer((req, res) => {
     const kit = await getToolkit(s, {});
     const sys = (ask) => buildSystemPrompt(s, { tools: kit.names, global: true, ask });
     const lie = await sys('Qui doit valider le budget du projet Alpha ?');
+    const ouverte = await sys('Où en est la démo du projet Gamma ?');
+    const sansNote = await sys('Que disait l’ancienne tâche faite ?');
     const loin = await sys('Résume-moi cette page sur les fleurs');
     const done = await kit.run('todo_done', { id: 't3', note: 'Le gabarit est dans le dossier partagé Modèles' });
-    return { lie: /laissées en terminant des tâches/.test(lie) && /direction financière/.test(lie) && !/Zeta livre/.test(lie), loin: /laissées en terminant des tâches/.test(loin),
+    const has = (t) => /Tâches de la to-do de l'utilisateur qui semblent liées/.test(t);
+    return { lie: has(lie) && /- faite le [^\n]*budget du projet Alpha[^\n]*direction financière/.test(lie) && !/Zeta livre/.test(lie), loin: has(loin),
+      ouverte: /- à faire, échéance 2031-01-15 · « Préparer la démo du projet Gamma »/.test(ouverte), sansNote: /- faite le [^\n]*« Ancienne tâche faite »\n|- faite le [^\n]*« Ancienne tâche faite »$/.test(sansNote),
+      sources: /todo_notes\)/.test(lie),
       done, found: await kit.run('todo_notes', { query: 'gabarit' }), none: await kit.run('todo_notes', { query: 'licorne' }), all: await kit.run('todo_notes', {}),
       md: renderTodosMarkdown(await getTodos()) };
   });
-  verify('prompt : note jointe à une demande liée', out.lie, '| absente d’une demande sans rapport', !out.loin);
+  verify('prompt : tâche faite et sa note jointes à une demande liée', out.lie, '| rien pour une demande sans rapport', !out.loin);
+  verify('prompt : tâche ouverte avec son état', out.ouverte, '| tâche faite sans note', out.sansNote, '| notes citées parmi les sources de recherche', out.sources);
   verify('todo_done avec note', /note gardée/.test(out.done), '| todo_notes la retrouve', /dossier partagé Modèles/.test(out.found) && !/Zeta/.test(out.found));
   verify('todo_notes : rien sur un autre sujet', /Aucune note/.test(out.none), '| sans mots-clés : toutes', /Zeta livre/.test(out.all) && /direction financière/.test(out.all));
   verify('todo.md : note sous la tâche faite', /- \[x\] Relancer le fournisseur Zeta[^\n]*\n {2}- Note : Zeta livre le 12/.test(out.md));
