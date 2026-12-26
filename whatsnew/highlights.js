@@ -62,7 +62,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'settings', tint: '#6d3df5',
         title: 'Vos réglages, depuis le chat',
-        text: '« Active le suivi de sujets », « coupe la recherche web » : Mia trouve le réglage et vous montre le changement, avant et après. Rien ne bouge avant votre clic. Synchronisation, jetons et autorisations de l’agent restent dans les réglages.',
+        text: '« Active le suivi de sujets », « mets le chat en large », « utilise le français pour la dictée » : Mia trouve le réglage et vous montre le changement, avant et après. Rien ne bouge avant votre clic. Synchronisation, jetons et autorisations de l’agent restent dans les réglages.',
       },
       {
         icon: 'todo', tint: '#c2571a',

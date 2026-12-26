@@ -14,7 +14,7 @@ import {
   getSettings, saveSettings, getMemories, addMemories, updateMemory, deleteMemory, clearMemories,
   getCustomSkills, saveCustomSkills, saveSkillEnv, feature, SERVICES, serviceOn, saveMcpSeen, mcpSeenAt, TASK_MODELS, taskModel, defaultModel,
 } from '../lib/storage.js';
-import { SWITCHES, switchOn } from '../lib/settingstool.js';
+import { SWITCHES, VALUES, switchOn, valueOf } from '../lib/settingstool.js';
 
 // Modules à case propre ; les services de travail ont chacun leur interrupteur (SERVICES).
 const MODULES = ['todo'];
@@ -1290,14 +1290,19 @@ for (const [id, key] of [['fav-mia', 'mia'], ['fav-history', 'history'], ['fav-a
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ favorites: { [key]: e.target.checked } }); paintLabs(); });
 }
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.favorites) renderFavorites(); });
-// Interrupteur changé ailleurs (depuis le chat : lib/settingstool.js) pendant que cette page est ouverte : ses cases suivent.
+// Réglage changé ailleurs (depuis le chat : lib/settingstool.js) pendant que cette page est ouverte : ses cases et ses
+// champs suivent (sauf le champ en cours de saisie).
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local' || !changes.settings || !settings) return;
   const fresh = await getSettings();
-  const moved = SWITCHES.filter((s) => $(s.box) && $(s.box).checked !== switchOn(fresh, s));
-  if (!moved.length) return;
+  const boxes = SWITCHES.filter((s) => $(s.box) && $(s.box).checked !== switchOn(fresh, s));
+  const fields = VALUES.filter((s) => $(s.box) && 'value' in $(s.box) && document.activeElement !== $(s.box) && $(s.box).value !== String(valueOf(fresh, s) ?? ''));
+  const combo = fresh.transcription.comboId !== settings.transcription.comboId;
+  if (!boxes.length && !fields.length && !combo) return;
   settings = fresh;
-  for (const s of moved) $(s.box).checked = switchOn(fresh, s);
+  for (const s of boxes) $(s.box).checked = switchOn(fresh, s);
+  for (const s of fields) $(s.box).value = String(valueOf(fresh, s) ?? '');
+  if (combo) combosUi.refresh(fresh);
   paintLabs();
 });
 $('dashboard-open').addEventListener('click', (e) => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/dashboard.html') }); });
