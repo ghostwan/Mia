@@ -1350,6 +1350,27 @@ L'accord pour un site vaut pour ce nom de site exact et pour la conversation en 
 le rappelle et sa croix le retire. Un refus n'arrête pas la réponse : Mia continue avec ce qu'elle a. Exemple : « où en est ma
 commande de chaussures ? ». Ce qui est lu sur le site est envoyé au modèle.
 
+### Signal
+
+Réglages → Fonctions & services → **Signal** (*Expérimental*, désactivé). Signal n'a pas de version web (contrairement
+à WhatsApp) : Mia passe par [signal-cli](https://github.com/AsamK/signal-cli), un logiciel libre non officiel.
+
+- **Installer** signal-cli sur l'ordinateur (macOS : `brew install signal-cli` ; il demande Java), puis « Vérifier ».
+- **Associer** : « Associer à mon téléphone » affiche un QR code ; sur le téléphone, Signal → Paramètres → Appareils
+  associés → Associer un nouvel appareil. Mia devient un appareil lié, comme Signal Desktop : **le téléphone reste
+  l'appareil principal**, rien n'y change, et il continue de recevoir tous vos messages. Mia ne lance jamais les
+  commandes qui enregistrent le numéro ailleurs ou retirent un appareil. Pour dissocier : Appareils associés, sur le
+  téléphone. À faire sur chaque ordinateur.
+- **Lire** : « qu'est-ce que j'ai reçu sur Signal ? », « résume ma conversation avec Léa ». Mia ne voit que les
+  messages arrivés **depuis l'association** (pas l'historique), textes seulement. Aucun accusé de lecture n'est envoyé.
+- **Écrire** : « réponds à Léa que j'arrive à 19 h ». Une carte montre le destinataire et le message, que vous pouvez
+  retoucher ; rien ne part sans « Envoyer ».
+- **To-do** : une fois la fonction activée, « Signal » se coche dans les sources de `/todo`.
+- **Vos données** : les messages relevés sont gardés sur cet ordinateur seulement (`~/.mia/signal`, 90 jours au
+  plus), jamais synchronisés ; ceux que Mia lit sont envoyés à votre modèle.
+- **À savoir** : Signal dissocie un appareil lié resté 30 jours sans relever ses messages (seule Mia est alors à
+  réassocier, le téléphone n'est pas touché).
+
 ### Suivre une discussion Teams
 
 Réglages → Personnalisation → **Suivre une discussion Teams dans le chat** (*Expérimental*, décochée). Mia vous a préparé ce

@@ -443,6 +443,19 @@
           </label>
         </div>
       </div>
+
+      <div class="svc">
+        <label class="check svc-head"><input type="checkbox" class="switch" id="exp-signal"> Signal <span class="badge">Expérimental</span>
+          <span class="hint">« Qu'est-ce que j'ai reçu sur Signal ? », « réponds à Léa que j'arrive à 19 h » : Mia lit vos conversations Signal et prépare vos messages ; rien ne part sans votre validation, message affiché. Signal peut aussi devenir une source de la to-do. Signal n'a pas de version web : Mia passe par signal-cli, un logiciel libre non officiel à installer sur cet ordinateur (macOS : brew install signal-cli), associé à votre compte comme un appareil lié, à la manière de Signal Desktop : votre téléphone reste l'appareil principal et rien n'y change. Elle ne voit que les messages arrivés depuis l'association ; ils sont gardés sur cet ordinateur seulement (90 jours au plus), et ceux que Mia lit sont envoyés à votre modèle. Aucun accusé de lecture n'est envoyé. À faire sur chaque ordinateur ; pour dissocier : Signal sur le téléphone → Appareils associés.</span></label>
+        <div class="svc-body" id="signal-detail">
+          <div class="row"><button id="signal-link" type="button">Associer à mon téléphone</button><button id="signal-check" type="button" class="small">Vérifier</button></div>
+          <span id="signal-status" class="hint keep"></span>
+          <div id="signal-qr" hidden>
+            <div id="signal-qr-code"></div>
+            <p>Sur votre téléphone : Signal → Paramètres → Appareils associés → Associer un nouvel appareil, puis scannez ce code. Il reste valable quelques minutes.</p>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="tabpane" data-tab="transcription">

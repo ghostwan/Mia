@@ -33,6 +33,13 @@ export const HIGHLIGHTS = [
         settings: 'perso/exp-action-list',
       },
       {
+        icon: 'chat', tint: '#3a76f0',
+        title: 'Signal dans Mia',
+        text: 'Demandez ce que vous avez reçu sur Signal, ou faites préparer une réponse : rien ne part sans votre validation. Mia s’associe à votre compte par un QR code, comme Signal Desktop, avec signal-cli ; votre téléphone reste l’appareil principal.',
+        setting: { path: 'experimental.signal', experimental: true },
+        settings: 'services/exp-signal',
+      },
+      {
         icon: 'calendar', tint: '#257de0',
         title: 'Des créneaux de réunion à cliquer',
         text: '« Trouve-moi 30 minutes avec Paul » : Mia affiche les créneaux. Choisissez-en un, puis faites créer la réunion ou ouvrez-la déjà remplie dans Outlook ou Google Agenda.',

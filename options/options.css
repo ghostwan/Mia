@@ -258,3 +258,9 @@ button.secret-eye svg.i { width: 17px; height: 17px; fill: none; stroke: current
 .todo-src label input { width: auto; flex: none; margin: 0; }
 .todo-src .todo-src-sites { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
 .todo-src [aria-invalid="true"] { border-color: var(--danger); }
+
+/* Signal : QR code d'association (toujours sombre sur clair, pour le téléphone). */
+#signal-qr { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+#signal-qr[hidden] { display: none; }
+#signal-qr-code svg { display: block; width: 200px; height: 200px; border-radius: 8px; }
+#signal-qr p { margin: 0; font-size: 12.5px; color: var(--muted); max-width: 300px; }

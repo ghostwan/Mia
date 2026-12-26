@@ -20,6 +20,7 @@ import { tmpdir, homedir } from 'node:os';
 import { join, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withPath, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv } from './platform.mjs';
+import { signalOp, stopSignal } from './signal.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
 const relPath = (from, to) => relative(from, to).split(sep).join('/');
@@ -182,6 +183,7 @@ function shutdown() {
   agent?.kill();
   worker?.kill();
   speaker?.kill();
+  stopSignal();
   server.close();
   try { if (cwd && ephemeralCwd) rmSync(cwd, { recursive: true, force: true }); } catch { /* dossier temporaire déjà supprimé */ }
   setTimeout(() => process.exit(0), 200);
@@ -1398,6 +1400,9 @@ function onExtensionMessage(msg) {
   }
   else if (msg.tabIcon) {
     try { send({ tabIconResult: { ok: true, ...tabIconOp(msg.tabIcon) } }); } catch (e) { send({ tabIconResult: { ok: false, error: e.message } }); }
+  }
+  else if (msg.signal) {
+    signalOp(msg.signal, send).then((r) => send({ signalResult: { ok: true, ...r } }), (e) => send({ signalResult: { ok: false, error: e.message } }));
   }
   else if (msg.diag) {
     try { send({ diagResult: { ok: true, ...diagOp() } }); } catch (e) { send({ diagResult: { ok: false, error: e.message } }); }

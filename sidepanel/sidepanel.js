@@ -2354,7 +2354,7 @@ async function send(raw, { onQueued, meta } = {}) {
  */
 async function askTodoSources(conv, signal) {
   const seen = await seenSources();
-  const picker = sourcePicker({ ids: suggestedSources(state.settings, seen), seen });
+  const picker = sourcePicker({ ids: suggestedSources(state.settings, seen), seen, settings: state.settings });
   await new Promise((resolve) => {
     if (signal.aborted) return resolve();
     const msg = conv.live;

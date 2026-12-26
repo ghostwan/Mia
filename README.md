@@ -44,6 +44,8 @@ Un tableau de suivi se remplit dans la conversation (statuts, notes), puis Mia l
 
 Des questions à poser à un collègue ? Suivez votre discussion Teams en haut du chat (expérimental, lecture seule) : Mia tient compte de ses réponses et vous dit ce qu'il reste à demander.
 
+Sur Signal ? Mia lit vos conversations et prépare vos réponses, envoyées après votre validation (expérimental, avec signal-cli ; votre téléphone reste l'appareil principal).
+
 Des réunions récurrentes sans salle ? Mia les repère dans Outlook, trouve les salles libres à chaque date et prépare les réservations (expérimental) ; vous cliquez sur « Envoyer ».
 
 Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je travaille sur l'appli Android »).

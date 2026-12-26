@@ -28,6 +28,7 @@ import { addRevealButtons } from '../lib/secretfield.js';
 import { initSettingsSearch } from './search.js';
 import { pickVoice, localVoices } from '../lib/meetask.js';
 import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
+import { signalStatus, signalLink } from '../lib/signal.js';
 import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES } from '../lib/routines.js';
 import { appsDir, listApps, openApp, stopApp, approvalPatch, shortcutPatch } from '../lib/apps.js';
 import { isDevMode, detectSelfDir, selfRepo, chosenSelfDir, chooseSelfDir } from '../lib/selfimprove.js';
@@ -138,7 +139,7 @@ const FIELDS = [
 /** Sources de /todo : le choix de ce profil, sinon celles utilisées tant qu'il n'est pas fait. */
 async function paintTodoSources() {
   const { node } = sourcePicker({
-    ids: todoSourceIds(settings), sites: settings.todoSources?.sites, seen: await seenSources(),
+    ids: todoSourceIds(settings), sites: settings.todoSources?.sites, seen: await seenSources(), settings,
     onChange: async (chosen) => { settings = await saveSettings(sourcesPatch(settings, chosen)); paintServices(); },
   });
   $('todo-sources').replaceChildren(node);
@@ -859,6 +860,9 @@ function paintLabs() {
   $('exp-mcp-suggest').checked = !!settings.experimental?.mcpSuggest;
   $('mcp-suggest-detail').hidden = !settings.experimental?.mcpSuggest || !settings.mcpSuggestHidden?.length;
   $('exp-watch').checked = !!settings.experimental?.watch;
+  $('exp-signal').checked = !!settings.experimental?.signal;
+  $('signal-detail').hidden = !settings.experimental?.signal;
+  paintSignal();
   $('exp-routines').checked = !!settings.experimental?.routines;
   $('routines-detail').hidden = !settings.experimental?.routines;
   $('exp-topics').checked = !!settings.experimental?.topics;
@@ -929,7 +933,7 @@ for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], [
 for (const key of CONV_FIRST) {
   $(`conv-${key}`).addEventListener('change', async (e) => { settings = await saveSettings({ convFirst: { [key]: e.target.checked } }); });
 }
-for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-action-list', 'actionList'], ['exp-slots', 'slots'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-action-list', 'actionList'], ['exp-slots', 'slots'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-signal', 'signal'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
   $(id).addEventListener('change', async (e) => {
     // Tout en conversation : (re)coché, Mia part en mode Conversation, même si l'en-tête était resté sur Normal.
     settings = await saveSettings({ experimental: { [key]: e.target.checked }, ...(key === 'convFirst' ? { convFirst: { on: true } } : {}) });
@@ -1055,6 +1059,60 @@ async function renderWatches() {
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.watches) renderWatches(); });
 // Applications locales : liste lue par l'hôte natif, autorisation app par app (empreinte de app.json).
 let appsShown = '';
+// Signal (expérimental, lib/signal.js) : état de signal-cli sur cet ordinateur, association par QR code.
+let signalShown = null; let signalLinking = null;
+async function paintSignal(force = false) {
+  const on = !!settings.experimental?.signal;
+  const changed = signalShown !== on;
+  if (changed && signalShown !== null) paintTodoSources(); // la source « Signal » n'est proposée que fonction activée
+  signalShown = on;
+  if (!on) { signalLinking?.stop(); signalLinking = null; $('signal-qr').hidden = true; return; }
+  if (!changed && !force) return;
+  const status = $('signal-status');
+  status.textContent = 'Vérification de signal-cli…';
+  const s = await signalStatus();
+  if (!settings.experimental?.signal) return;
+  $('signal-link').disabled = !s.installed;
+  $('signal-link').textContent = s.account ? 'Associer à nouveau' : 'Associer à mon téléphone';
+  status.textContent = s.host === false ? s.error
+    : !s.installed ? `signal-cli est introuvable sur cet ordinateur${s.problem ? ` (${s.problem})` : ''}. Installez-le (macOS : brew install signal-cli), puis cliquez sur « Vérifier ».`
+      : s.account ? `Associé au compte ${s.account} · signal-cli ${s.version} · ${s.messages} message(s) gardé(s) sur cet ordinateur.`
+        : `signal-cli ${s.version} est installé. Il reste à l'associer à votre téléphone.`;
+}
+/** QR code (lignes de « 0 » et « 1 ») en SVG, toujours sombre sur clair pour rester lisible par un téléphone. */
+function qrSvg(rows) {
+  const n = rows.length + 8; const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${n} ${n}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', "QR code d'association Signal");
+  const bg = document.createElementNS(NS, 'rect'); bg.setAttribute('width', n); bg.setAttribute('height', n); bg.setAttribute('fill', '#fff');
+  const dots = document.createElementNS(NS, 'path'); dots.setAttribute('fill', '#000');
+  dots.setAttribute('d', rows.map((row, y) => [...row].map((d, x) => (d === '1' ? `M${x + 4} ${y + 4}h1v1h-1z` : '')).join('')).join(''));
+  svg.append(bg, dots);
+  return svg;
+}
+$('signal-check').addEventListener('click', () => paintSignal(true));
+$('signal-link').addEventListener('click', async () => {
+  signalLinking?.stop();
+  const status = $('signal-status');
+  status.textContent = 'Demande du QR code à signal-cli…';
+  const link = signalLinking = signalLink((rows) => {
+    if (signalLinking !== link) return;
+    $('signal-qr-code').replaceChildren(qrSvg(rows)); $('signal-qr').hidden = false;
+    status.textContent = 'En attente du scan sur votre téléphone…';
+  });
+  try {
+    const { account } = await link.promise;
+    if (signalLinking !== link) return;
+    status.textContent = `Associé au compte ${account}.`;
+    $('signal-qr').hidden = true; signalLinking = null;
+    paintSignal(true);
+  } catch (e) {
+    if (signalLinking !== link) return;
+    $('signal-qr').hidden = true; signalLinking = null;
+    status.textContent = e.message;
+  }
+});
+
 async function renderApps() {
   if (!settings.experimental?.apps) return;
   const shown = `${appsDir(settings)}|${JSON.stringify(settings.apps?.approved || {})}`;
