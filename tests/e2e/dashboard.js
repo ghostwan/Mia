@@ -57,11 +57,11 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   // Échec : l'état de l'agenda, sinon rien ne dit pourquoi aucun onglet ne s'ouvre.
   if (JSON.stringify(first) !== '["e1"]') console.log('DIAGNOSTIC', JSON.stringify({ first, calls: calls.length, ms: Date.now() - T0, ...(await sw.evaluate(async () => ({ ...(await chrome.storage.local.get(['settings', 'dashboardAgenda', 'dashboardOpened'])), tabs: (await chrome.tabs.query({})).map((t) => `${t.status} ${t.url}`) }))) }));
   verify('activé: réunion importante seule', JSON.stringify(first) === '["e1"]');
-  const sheet = () => ctx.pages().find((x) => /dashboard\.html\?event=/.test(x.url()));
+  const sheet = () => ctx.pages().find((x) => /meetings\.html\?event=/.test(x.url()));
   for (let i = 0; i < 50 && !sheet(); i++) await ext.waitForTimeout(100);
   const page = sheet(); page.on('pageerror', (e) => errors.push(e.message));
   await page.waitForLoadState();
-  verify('   onglet sur mesure:', page.url().endsWith('dashboard.html?event=e1'));
+  verify('   onglet sur mesure:', page.url().endsWith('meetings/meetings.html?event=e1'));
   verify('   une seule fois:', (await due()).length === 0, '| agenda gardé en cache (un seul appel)', calls.filter((c) => JSON.stringify(c).includes('<calendrier>')).length === 1);
 
   await page.waitForFunction(() => /OBJECTIF_TEST/.test(document.getElementById('m-prep').textContent));
@@ -115,7 +115,7 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
     '| fiche rédigée', calls.length === before + 1 && !!(await sw.evaluate(async () => (await chrome.storage.local.get('dashboardPreps')).dashboardPreps.e1?.text)));
 
   // Fiche déjà consultée par l'utilisateur : préparée mais plus ouverte d'elle-même.
-  const seenPage = await ctx.newPage(); await seenPage.goto(`chrome-extension://${ID}/dashboard/dashboard.html?event=e1`);
+  const seenPage = await ctx.newPage(); await seenPage.goto(`chrome-extension://${ID}/meetings/meetings.html?event=e1`);
   await seenPage.waitForFunction(() => document.getElementById('m-subject').textContent.length > 0);
   const seen = await sw.evaluate(async () => (await chrome.storage.local.get('dashboardSeen')).dashboardSeen || {});
   await seenPage.close();
@@ -134,7 +134,7 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   const o = await day.evaluate(() => ({ url: location.search, title: document.getElementById('day-title').textContent, n: document.querySelectorAll('#events .event').length, href: document.querySelector('#events .event').getAttribute('href') }));
   verify('   semaine lue en une fois: aucun nouvel appel', calls.filter((c) => JSON.stringify(c).includes('<calendrier>')).length === weekCalls,
     '| onglet Outlook de l’utilisateur laissé en vue Jour', (await outlook.evaluate(() => location.pathname)) === '/calendar/view/day');
-  verify('   autre jour:', o.n === 1, '| adresse', o.url === `?day=${otherKey}`, '| titre', o.title !== "Aujourd'hui", JSON.stringify(o.title),
+  verify('   autre jour:', o.n === 1, '| adresse', o.url === `?view=day&day=${otherKey}`, '| titre', o.title !== "Aujourd'hui", JSON.stringify(o.title),
     '| lien de la réunion', o.href.endsWith(`?event=w1&day=${otherKey}`), '| gardé en cache', !!(await sw.evaluate(async (k) => (await chrome.storage.local.get('dashboardAgendaDays')).dashboardAgendaDays?.[k], other.toDateString())));
   await day.screenshot({ path: shot('dashboard-week.png') });
   const wPage = await ctx.newPage(); wPage.on('pageerror', (e) => errors.push(e.message));
@@ -144,7 +144,7 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   await wPage.close();
   await day.click('#week .wday.today');
   await day.waitForFunction(() => document.querySelectorAll('#events .event').length === 3);
-  verify('   retour à aujourd\'hui:', await day.evaluate(() => location.search === '' && document.getElementById('day-title').textContent === "Aujourd'hui"));
+  verify('   retour à aujourd\'hui:', await day.evaluate(() => location.search === '?view=day' && document.getElementById('day-title').textContent === "Aujourd'hui"));
 
   // Actualisation en échec : l'agenda déjà lu reste affiché.
   failAgenda = true;
@@ -169,10 +169,10 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
 
   // Barre des jours décochée dans les réglages : masquée, et ?day= ramène à aujourd'hui.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, dashboard: { week: false } } }); });
-  await day.goto(`chrome-extension://${ID}/dashboard/dashboard.html?day=${otherKey}`);
+  await day.goto(`chrome-extension://${ID}/meetings/meetings.html?day=${otherKey}`);
   await day.waitForFunction(() => document.querySelectorAll('#events .event').length === 3);
-  verify('semaine décochée: barre masquée', await day.evaluate(() => document.getElementById('week').hidden && !document.querySelector('#week .wday')),
-    '| aujourd\'hui', await day.evaluate(() => location.search === '' && document.getElementById('day-title').textContent === "Aujourd'hui"));
+  verify('semaine décochée: barre masquée', await day.evaluate(() => document.getElementById('weeknav').hidden && !document.querySelector('#week .wday')),
+    '| aujourd\'hui', await day.evaluate(() => location.search === '?view=day' && document.getElementById('day-title').textContent === "Aujourd'hui"));
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, dashboard: { week: true } } }); });
 
   // Aucun onglet Outlook : avec l'option cochée, Mia en ouvre un, lit les libellés des événements puis le referme.
@@ -188,7 +188,7 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
 
   // Bouton « Lire dans Outlook » : ouvre l'événement en grand, le modèle en lit les participants, la fiche et la transcription suivent.
   const pm = await ctx.newPage(); pm.on('pageerror', (e) => errors.push(e.message));
-  await pm.goto(`chrome-extension://${ID}/dashboard/dashboard.html?event=e1`);
+  await pm.goto(`chrome-extension://${ID}/meetings/meetings.html?event=e1`);
   await pm.waitForSelector('#m-people span');
   verify('participants déjà connus: pas de bouton', await pm.$eval('#m-read-people', (b) => b.hidden));
   await sw.evaluate(async () => { const { dashboardAgenda } = await chrome.storage.local.get('dashboardAgenda'); dashboardAgenda.events = dashboardAgenda.events.map((e) => (e.id === 'e1' ? { ...e, attendees: [] } : e)); await chrome.storage.local.set({ dashboardAgenda }); });

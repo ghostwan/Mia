@@ -23,6 +23,8 @@ const { EXT, ID, tmp, shot, verify, same } = require('../lib');
   const ready = () => p.waitForFunction(() => document.querySelector('.lrow.next') && !document.getElementById('refresh').disabled && !document.getElementById('progress').textContent);
   // Écart entre le milieu de la carte et celui de la fenêtre.
   const off = (title) => p.evaluate((title) => { const r = [...document.querySelectorAll('.lrow')].find((x) => x.querySelector('.s').textContent === title).getBoundingClientRect(); return Math.round(Math.abs((r.top + r.bottom) / 2 - innerHeight / 2)); }, title);
+  // Une semaine de plus : son agenda est lu avant l'affichage.
+  const older = async () => { const n = await p.$$eval('.lweek', (l) => l.length); await p.click('#older'); await p.waitForFunction((n) => document.querySelectorAll('.lweek').length > n && !document.getElementById('older').disabled, n); };
   const open = async (live) => { await seed(live); await p.goto(`chrome-extension://${ID}/meetings/meetings.html`); await ready(); };
 
   await open(false);
@@ -47,7 +49,7 @@ const { EXT, ID, tmp, shot, verify, same } = require('../lib');
   await sw.evaluate(async () => { const { recMeetings } = await chrome.storage.local.get('recMeetings'); recMeetings.push({ id: 'mx', title: 'Passée de plus', startedAt: Date.now() - 3600000, durationSec: 600, status: 'done', segments: [{ t: 0, speaker: 'Zoé', text: 'x' }] }); await chrome.storage.local.set({ recMeetings }); });
   await p.waitForFunction(() => [...document.querySelectorAll('.lrow .s')].some((x) => x.textContent === 'Passée de plus'));
   verify('défilement libre : la page ne se replace pas seule', (await off('Prochaine')) > 200, await off('Prochaine'));
-  await p.click('#older');
+  await older();
   const w = await weeks();
   verify('semaines : un intertitre à chaque changement de semaine, dans l’ordre', /^Semaine dernière,Cette semaine/.test(w.join()) && new Set(w).size === w.length, w.join());
   verify('semaines : chaque intertitre précède les jours de sa semaine', await p.evaluate(() => [...document.querySelectorAll('.lweek')].every((x) => x.nextElementSibling?.classList.contains('lday'))));
@@ -58,7 +60,7 @@ const { EXT, ID, tmp, shot, verify, same } = require('../lib');
   await p.screenshot({ path: shot('meetings-center-semaines-470.png') });
   const more = await starts();
   verify('« plus anciennes » : une semaine de plus, sans ramener la page', more.length > first.length && more.some((t) => t < monday) && more.every((t) => t >= monday - 7 * 86400000) && (await off('Prochaine')) > 200, more.length);
-  await p.click('#older');
+  await older();
   verify('« plus anciennes », deuxième clic : la semaine d’avant, avec sa date', /^Semaine du \d+ \S+$/.test((await weeks())[0]) && (await starts()).every((t) => t >= monday - 14 * 86400000), (await weeks())[0]);
   await p.click('#go-now'); await p.waitForFunction(() => { const r = document.querySelector('.lrow.next').getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - innerHeight / 2) <= 2; });
   verify('« Maintenant » : retour sur la prochaine réunion', (await off('Prochaine')) <= 2);

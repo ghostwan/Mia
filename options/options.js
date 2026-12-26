@@ -3,7 +3,7 @@ import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { checkShortcuts, forgetLostShortcuts } from '../lib/shortcuts.js';
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { gitlabUser } from '../lib/gitlab.js';
-import { ensureCombos, mountComboManager, withCombo } from '../lib/asrcombos.js';
+import { ensureCombos, mountComboManager, withCombo, combosOf, comboText } from '../lib/asrcombos.js';
 import { getVoices, forgetVoice, renameVoice } from '../lib/voices.js';
 import { nameParts, sameName } from '../lib/people.js';
 import { parseLexicon, formatLexicon } from '../lib/lexicon.js';
@@ -1305,7 +1305,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (combo) combosUi.refresh(fresh);
   paintLabs();
 });
-$('dashboard-open').addEventListener('click', (e) => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/dashboard.html') }); });
+$('dashboard-open').addEventListener('click', (e) => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('meetings/meetings.html?view=day') }); });
 
 // ---------- Transcription ----------
 
@@ -1512,7 +1512,16 @@ for (const id of ['person-full', 'person-nick']) $(id).addEventListener('keydown
 $('person-full').addEventListener('input', () => $('person-full').setCustomValidity(''));
 
 const combosUi = mountComboManager({ list: 'asr-combos', catalogue: 'asr-catalogue', name: 'asr-combo-name', model: 'asr-combo-model', language: 'asr-combo-language', add: 'asr-combo-add', error: 'asr-combo-error' },
-  (s) => { settings = s; });
+  (s) => { settings = s; paintDictationCombo(); });
+
+// Combinaison de la dictée du chat : vide = celle par défaut ; une combinaison supprimée y revient.
+function paintDictationCombo() {
+  const list = combosOf(settings);
+  const current = list.some((c) => c.id === settings.transcription.dictationComboId) ? settings.transcription.dictationComboId : '';
+  const option = (value, textContent) => Object.assign(document.createElement('option'), { value, textContent, selected: value === current });
+  $('asr-dictation').replaceChildren(option('', 'Comme les réunions (combinaison par défaut)'), ...list.map((c) => option(c.id, comboText(c))));
+}
+$('asr-dictation').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { dictationComboId: e.target.value } }); });
 
 function showAsrEngine() {
   $('asr-local').hidden = false; // toujours utile : l'enregistreur transcrit avec le modèle local, quel que soit le moteur de la dictée
@@ -1563,6 +1572,7 @@ async function reloadFromStorage() {
   $('publish-after').value = afterTranscript(settings);
   $('lexicon-enabled').checked = settings.transcription.lexicon?.enabled !== false;
   combosUi.refresh(settings);
+  paintDictationCombo();
   showAsrEngine();
   paintLabs();
   await Promise.all([renderMemories(), renderSkills(), renderPeople(), refreshGithubSync()]);
@@ -1759,6 +1769,7 @@ async function reloadFromStorage() {
   chrome.storage.onChanged.addListener((c) => { if (c.recSettings) paintRec(); });
   settings = await ensureCombos();
   combosUi.refresh(settings);
+  paintDictationCombo();
   showAsrEngine();
   $('m365-redirect').textContent = m365RedirectUri();
   paintLabs();

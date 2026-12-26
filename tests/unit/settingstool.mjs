@@ -148,8 +148,16 @@ assert.strictEqual((await getSettings()).speech.speed, 1.1, 'vitesse enregistré
 // Dictée en français : la combinaison par défaut change, modèle et langue recopiés (lib/asrcombos.js).
 const combos = [{ id: 'nemo-parakeet-tdt-0.6b-v3|', name: 'Rapide, langue automatique', model: 'nemo-parakeet-tdt-0.6b-v3', language: '' }, { id: 'nemo-canary-1b-v2|fr', name: 'Français imposé', model: 'nemo-canary-1b-v2', language: 'fr' }, { id: 'nemo-canary-1b-v2|en', name: 'Anglais imposé (Canary)', model: 'nemo-canary-1b-v2', language: 'en' }];
 store = { settings: { features: { todo: false }, transcription: { combos, comboId: combos[0].id, model: combos[0].model, language: '' } } };
-assert.deepStrictEqual(searchSettings('dictée', await getSettings()).map((s) => s.key), ['transcription.comboId']);
-assert.match(await T.settings_list.run({ query: 'dictée' }), /- transcription\.comboId — Transcription et dictée : modèle et langue par défaut : Rapide, langue automatique — nemo-parakeet-tdt-0\.6b-v3 \[choix : .*nemo-canary-1b-v2\|fr = Français imposé/);
+assert.deepStrictEqual(searchSettings('dictée', await getSettings()).map((s) => s.key), ['transcription.dictationComboId']);
+assert.match(await T.settings_list.run({ query: 'dictée' }), /- transcription\.dictationComboId — Dictée dans le chat : modèle et langue : Comme les réunions \(combinaison par défaut\) \[choix : .*nemo-canary-1b-v2\|fr = Français imposé/);
+// Dictée en français : sa propre combinaison, celle des réunions ne bouge pas ; « comme les réunions » la vide.
+assert.strictEqual((await T.settings_set.confirm({ setting: 'transcription.dictationComboId', value: 'français' })).fields[1].show(), 'Comme les réunions (combinaison par défaut) → Français imposé — nemo-canary-1b-v2 (fr)');
+await set('transcription.dictationComboId', 'français');
+assert.deepStrictEqual([(await getSettings()).transcription.dictationComboId, (await getSettings()).transcription.comboId], ['nemo-canary-1b-v2|fr', combos[0].id]);
+await set('transcription.dictationComboId', 'comme les réunions');
+assert.strictEqual((await getSettings()).transcription.dictationComboId, '');
+store.settings.transcription.dictationComboId = 'supprimee|xx';
+assert.strictEqual(await T.settings_set.confirm({ setting: 'transcription.dictationComboId', value: '' }), undefined, 'combinaison supprimée : lue comme celle des réunions');
 assert.strictEqual((await T.settings_set.confirm({ setting: 'transcription.comboId', value: 'français' })).fields[1].show(), 'Rapide, langue automatique — nemo-parakeet-tdt-0.6b-v3 → Français imposé — nemo-canary-1b-v2 (fr)');
 await set('transcription.comboId', 'français');
 const tr = (await getSettings()).transcription;

@@ -8,7 +8,7 @@ globalThis.chrome = { storage: { local: {
   set: async (o) => Object.assign(store, structuredClone(o)),
 } } };
 
-const { ensureCombos, migrateCombos, defaultCombo, withCombo, comboKey } = await import('../../lib/asrcombos.js');
+const { ensureCombos, migrateCombos, defaultCombo, dictationCombo, withCombo, comboKey } = await import('../../lib/asrcombos.js');
 
 // Ancien format : Canary en anglais réglé dans les réglages, deux combinaisons dans l'enregistreur 🎙
 // (dont une en double avec la liste de départ, une autre propre à l'enregistreur).
@@ -48,3 +48,21 @@ assert.deepEqual([withCombo(local, fresh.combos[1]).transcription.model, withCom
 const api = { transcription: { ...local.transcription, engine: 'api' } };
 assert.equal(withCombo(api).transcription.language, 'de');
 console.log('ok');
+
+// Dictée du chat : sa propre combinaison, qui ne suit pas celle par défaut (changée par l'enregistreur).
+{
+  const combos = [{ id: 'nemo-parakeet-tdt-0.6b-v3|', name: 'Rapide', model: 'nemo-parakeet-tdt-0.6b-v3', language: '' },
+    { id: 'nemo-canary-1b-v2|fr', name: 'Français', model: 'nemo-canary-1b-v2', language: 'fr' },
+    { id: 'nemo-canary-1b-v2|en', name: 'Anglais', model: 'nemo-canary-1b-v2', language: 'en' }];
+  const base = { engine: 'local', combos, comboId: 'nemo-canary-1b-v2|en', model: 'nemo-canary-1b-v2', language: 'en' };
+  // Enregistrement sans le champ (versions précédentes) ou champ vide : la dictée suit celle par défaut, comme avant.
+  assert.equal(dictationCombo({ transcription: base }).id, 'nemo-canary-1b-v2|en');
+  assert.equal(dictationCombo({ transcription: { ...base, dictationComboId: '' } }).id, 'nemo-canary-1b-v2|en');
+  const fixed = { transcription: { ...base, dictationComboId: 'nemo-canary-1b-v2|fr' } };
+  assert.equal(dictationCombo(fixed).id, 'nemo-canary-1b-v2|fr', 'la dictée garde sa combinaison');
+  assert.equal(withCombo(fixed, dictationCombo(fixed)).transcription.language, 'fr');
+  assert.equal(defaultCombo(fixed).id, 'nemo-canary-1b-v2|en', 'celle par défaut ne change pas');
+  // Combinaison supprimée de la liste : retour à celle par défaut.
+  assert.equal(dictationCombo({ transcription: { ...base, dictationComboId: 'disparue|fr' } }).id, 'nemo-canary-1b-v2|en');
+  console.log('dictée : combinaison propre, repli sur celle par défaut');
+}

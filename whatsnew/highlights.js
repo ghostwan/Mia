@@ -33,6 +33,13 @@ export const HIGHLIGHTS = [
         settings: 'perso/exp-action-list',
       },
       {
+        icon: 'timeline', tint: '#6d3df5',
+        title: 'Mes réunions, en fil ou jour par jour',
+        text: 'Une seule page pour votre agenda : toutes vos réunions à la suite, ou la journée avec sa semaine. Remontez aux semaines passées, avancez vers les suivantes ; un clic ouvre la fiche de la réunion, ou sa conversation.',
+        setting: { path: 'experimental.dashboard' },
+        settings: 'services/exp-dashboard',
+      },
+      {
         icon: 'chat', tint: '#3a76f0',
         title: 'Signal dans Mia',
         text: 'Demandez ce que vous avez reçu sur Signal, ou faites préparer une réponse : rien ne part sans votre validation. Mia s’associe à votre compte par un QR code, comme Signal Desktop, avec signal-cli ; votre téléphone reste l’appareil principal.',

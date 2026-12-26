@@ -12,22 +12,81 @@
   <header class="top">
     <span class="brand"><span class="logo">✦</span><span class="name">Mia</span> <small>mes réunions</small></span>
     <span class="spacer"></span>
+    <a id="to-day" href="meetings.html?view=day" hidden>← Aujourd'hui</a>
     <span id="progress" class="muted small" role="status"></span>
-    <button id="refresh" class="ghost" title="Relire l’agenda">Actualiser</button>
-    <button id="record" class="primary">Enregistrer</button>
+    <button id="refresh" class="ghost" title="Relire l’agenda" hidden>Actualiser</button>
+    <button id="record" class="primary" hidden>Enregistrer</button>
   </header>
 
   <main class="line">
-    <p id="off" class="note" hidden>Cette page fait partie de « Tout en conversation » (expérimental) : activez-la, avec ses réunions, dans Réglages → Fonctions &amp; services, puis choisissez le mode « Conversation » dans l'en-tête de Mia.</p>
-    <div class="line-tools">
-      <input id="filter" type="search" placeholder="Chercher un titre ou une personne…" aria-label="Chercher une réunion" autocomplete="off">
-      <button id="go-now" class="ghost">Maintenant</button>
-    </div>
-    <p id="note" class="note" hidden></p>
-    <button id="older" class="ghost more">Réunions plus anciennes</button>
-    <div id="line"></div>
-    <p id="later-note" class="note" role="status" hidden></p>
-    <button id="later" class="ghost more" hidden>Semaine suivante</button>
+    <!-- Deux vues des mêmes réunions : le fil (passées, maintenant, à venir) et le jour par jour. -->
+    <nav id="views" class="views" role="tablist" aria-label="Vue des réunions" hidden>
+      <button type="button" role="tab" data-view="line" title="Toutes vos réunions à la suite : passées, maintenant, à venir">Fil</button>
+      <button type="button" role="tab" data-view="day" title="Les réunions d’un jour, semaine par semaine">Jour par jour</button>
+    </nav>
+
+    <!-- Fil -->
+    <section id="line-view" hidden>
+      <div class="line-tools">
+        <input id="filter" type="search" placeholder="Chercher un titre ou une personne…" aria-label="Chercher une réunion" autocomplete="off">
+        <button id="go-now" class="ghost">Maintenant</button>
+      </div>
+      <p id="note" class="note" hidden></p>
+      <button id="older" class="ghost more">Semaine précédente</button>
+      <div id="line"></div>
+      <p id="later-note" class="note" role="status" hidden></p>
+      <button id="later" class="ghost more" hidden>Semaine suivante</button>
+    </section>
+
+    <!-- Jour par jour -->
+    <section id="day" hidden>
+      <div class="row day-head">
+        <h1 id="day-title">Aujourd'hui</h1>
+        <span class="spacer"></span>
+        <span id="source" class="muted small"></span>
+      </div>
+      <div id="weeknav" class="weeknav">
+        <button id="week-prev" type="button" class="ghost" title="Semaine précédente" aria-label="Semaine précédente"></button>
+        <nav id="week" class="week" aria-label="Jours de la semaine"></nav>
+        <button id="week-next" type="button" class="ghost" title="Semaine suivante" aria-label="Semaine suivante"></button>
+        <span id="week-num" class="muted small"></span>
+      </div>
+      <p id="day-note" class="note" hidden></p>
+      <div id="events" class="events"></div>
+    </section>
+
+    <!-- Onglet sur mesure d'une réunion -->
+    <section id="meeting" hidden>
+      <div class="hero">
+        <div>
+          <p id="m-when" class="muted"></p>
+          <h1 id="m-subject"></h1>
+          <p id="m-meta" class="muted small"></p>
+        </div>
+        <div class="hero-actions">
+          <span id="m-countdown" class="pill"></span>
+          <a id="m-join" class="button primary" target="_blank" rel="noopener" hidden>Rejoindre</a>
+          <button id="m-chat" class="button">Discuter avec Mia</button>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <div class="row"><h2>Préparation</h2><span class="spacer"></span><button id="m-prep-again" class="ghost small">Refaire</button></div>
+          <div id="m-prep" class="prep"></div>
+        </article>
+        <aside class="card">
+          <div class="row"><h2>Participants</h2><span class="spacer"></span><button id="m-read-people" class="ghost small" hidden>Lire dans Outlook</button></div>
+          <div id="m-people" class="chips"></div>
+          <p id="m-people-note" class="muted small" hidden></p>
+          <div id="m-desc-box" hidden><h2>Description</h2><p id="m-desc" class="desc"></p></div>
+        </aside>
+      </div>
+      <article class="card">
+        <div class="row"><h2>Transcription</h2><span class="spacer"></span><a id="m-rec-open" class="small" target="_blank">Ouvrir à part ↗</a></div>
+        <p class="muted small">Titre et participants pré-remplis depuis l'invitation. Le son et le texte restent sur cet ordinateur.</p>
+        <iframe id="m-rec" title="Enregistrement de la réunion" allow="microphone; display-capture"></iframe>
+      </article>
+    </section>
   </main>
   <script type="module" src="meetings.js"></script>
   <script src="../content/switcher.js"></script><!-- sélecteur d'onglets (⌥ Tab) aussi dans les pages de Mia -->

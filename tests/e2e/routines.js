@@ -86,14 +86,14 @@ const server = http.createServer((req, res) => {
     return { error: res.error, text: conversations.find((c) => c.routineId === t.id)?.messages.at(-1).text || '', convId: t.convId };
   });
   const sent = calls.at(-1).messages.find((m) => m.role === 'user').content;
-  verify('brief: agenda transmis', /Point produit/.test(sent) && /dashboard\/dashboard\.html\?event=ev1/.test(sent), '| sans erreur', !brief.error);
-  verify('   lien de préparation dans le résultat', /\[Préparer\]\(chrome-extension:\/\/[a-p]{32}\/dashboard\/dashboard\.html\?event=ev1\)/.test(brief.text));
+  verify('brief: agenda transmis', /Point produit/.test(sent) && /meetings\/meetings\.html\?event=ev1/.test(sent), '| sans erreur', !brief.error);
+  verify('   lien de préparation dans le résultat', /\[Préparer\]\(chrome-extension:\/\/[a-p]{32}\/meetings\/meetings\.html\?event=ev1\)/.test(brief.text));
 
   // Conversation ouverte en pleine page (clic sur la notification) : le lien de préparation est cliquable.
   const full = await ctx.newPage(); full.on('pageerror', (e) => errors.push(e.message));
   await full.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html?conv=${encodeURIComponent(brief.convId)}`);
   await full.waitForSelector('.msg.assistant');
-  verify('pleine page: lien de préparation', await full.locator('.msg.assistant a[href*="dashboard/dashboard.html?event=ev1"]').count() === 1);
+  verify('pleine page: lien de préparation', await full.locator('.msg.assistant a[href*="meetings/meetings.html?event=ev1"]').count() === 1);
 
   // Réglages : liste, formulaire, modèles restants.
   await page.reload();

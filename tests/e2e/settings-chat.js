@@ -86,10 +86,17 @@ const server = http.createServer((req, res) => {
   await opt.waitForFunction(() => document.getElementById('fullpage-width').value === 'wide');
   verify('   page de réglages: liste sur « Large »', await opt.inputValue('#fullpage-width') === 'wide');
 
-  // 7. « Dictée en français » : la combinaison modèle + langue par défaut change (celles créées à l'installation).
+  // 7. « Dictée en français » : la dictée prend sa propre combinaison (celles créées à l'installation), puis celle des réunions change.
   await ask('Utilise le français pour la dictée', ['settings_list', { query: 'dictée' }]); await done();
-  verify('7. dictée: réglage trouvé avec ses choix', /- transcription\.comboId — .*\[choix : .*\|fr = /.test(toolResult), toolResult);
-  await ask('Oui', ['settings_set', { setting: 'transcription.comboId', value: 'nemo-canary-1b-v2|fr' }]);
+  verify('7. dictée: réglage trouvé avec ses choix', /- transcription\.dictationComboId — .*\[choix : .*\|fr = /.test(toolResult), toolResult);
+  await ask('Oui', ['settings_set', { setting: 'transcription.dictationComboId', value: 'français' }]);
+  await panel.waitForSelector('.confirm');
+  verify('   dictée: carte', /^Changement=Comme les réunions .* → Français imposé .*\(fr\)$/.test((await fields())[1]), (await fields())[1]);
+  await panel.click('.confirm .primary'); await done();
+  verify('   dictée: enregistrée, réunions inchangées', (await stored()).transcription.dictationComboId === 'nemo-canary-1b-v2|fr' && (await stored()).transcription.language !== 'fr');
+  await opt.waitForFunction(() => document.getElementById('asr-dictation').value === 'nemo-canary-1b-v2|fr');
+  verify('   page de réglages: liste « Dictée dans le chat » à jour', true);
+  await ask('Et les réunions', ['settings_set', { setting: 'transcription.comboId', value: 'nemo-canary-1b-v2|fr' }]);
   await panel.waitForSelector('.confirm');
   verify('   carte: avant → après', /^Changement=.+ → .*\(fr\)$/.test((await fields())[1]), (await fields())[1]);
   await panel.click('.confirm .primary'); await done();

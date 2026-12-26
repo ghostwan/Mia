@@ -237,11 +237,11 @@
         <label class="check svc-head"><input type="checkbox" class="switch" id="exp-dashboard"> Tableau de bord des réunions
           <span class="hint">Mia lit votre agenda du jour et, quelques minutes avant une réunion importante, prépare une fiche (comptes rendus et documents
             liés) et un onglet avec ses informations et le module de transcription pré-rempli avec les participants. Les réunions à venir et
-            leurs fiches se consultent à l'avance depuis le tableau de bord (icône agenda dans l'en-tête de Mia).</span></label>
+            leurs fiches se consultent à l'avance dans « Mes réunions » (icône dans l'en-tête de Mia), en fil ou jour par jour.</span></label>
         <div class="svc-body" id="dashboard-detail">
-          <p class="hint keep"><a href="#" id="dashboard-open">Voir le tableau de bord du jour ↗</a></p>
+          <p class="hint keep"><a href="#" id="dashboard-open">Ouvrir Mes réunions ↗</a></p>
           <label class="check" id="nts-dashboard-row"><input id="nts-dashboard" type="checkbox"> Raccourci sur le chat du nouvel onglet
-          <span class="hint">Un bouton en haut du chat pleine page (nouvel onglet) ouvre directement le tableau de bord.</span></label>
+          <span class="hint">Un bouton en haut du chat pleine page (nouvel onglet) ouvre directement « Mes réunions ».</span></label>
           <label>Agenda
             <select id="dash-source">
               <option value="auto">Automatique (Microsoft 365, puis Work IQ, puis Google, puis onglet Outlook)</option>
@@ -258,7 +258,7 @@
             </select>
             <span class="hint">Jours de la barre de la semaine et de la lecture de l'agenda (Work IQ, Google, onglet Outlook en vue Semaine ou Semaine de travail). Un week-end affiché reste lisible.</span></label>
           <label class="check"><input type="checkbox" id="dash-week"> Afficher les autres jours de la semaine
-            <span class="hint">Une barre lundi → dimanche au-dessus de la liste affiche les réunions d'un autre jour. Décochée, le tableau de bord ne montre que la journée en cours.</span></label>
+            <span class="hint">Une barre lundi → dimanche au-dessus de la liste affiche les réunions d'un autre jour. Décochée, la vue « Jour par jour » de Mes réunions ne montre que la journée en cours.</span></label>
           <label class="check"><input type="checkbox" id="dash-open"> Ouvrir l'onglet de la réunion automatiquement</label>
           <label class="check"><input type="checkbox" id="dash-notify"> Me prévenir par une notification quand la fiche est prête</label>
           <label>Préparer la fiche … minutes avant <input id="dash-lead" type="number" min="1" max="120" step="1"></label>
@@ -488,6 +488,9 @@
         </div>
         <p id="asr-combo-error" class="error small"></p>
         <p class="hint">Tout modèle géré par onnx-asr convient. La langue n'est prise en compte que par Canary et Whisper ; Parakeet la devine seul. Un modèle est téléchargé la première fois qu'il sert (le test ou le premier enregistrement prend alors plus de temps).</p>
+        <label>Dictée dans le chat
+          <select id="asr-dictation"></select>
+          <span class="hint">Modèle et langue du micro de la barre de saisie. « Comme les réunions » suit la combinaison par défaut, qui change quand vous en choisissez une autre dans l'enregistreur : après une réunion transcrite en anglais, la dictée passerait en anglais. Choisissez ici une combinaison fixe pour l'éviter.</span></label>
         <h3>Modèles proposés</h3>
         <div id="asr-catalogue"></div>
         <h3>Lexique</h3>
