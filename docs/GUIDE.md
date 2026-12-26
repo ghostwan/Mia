@@ -652,11 +652,29 @@ Les fils privés (1 to 1) ne sont jamais proposés.
 
 Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quatre façons :
 
-- **`/todo`** (ou « Actualiser avec Mia » sur la page) — collecte dans vos mentions Teams, réunions
-  et transcriptions, tickets Jira, mentions Confluence, mails et conversations Mia. Seules les
-  tâches **nouvelles** sont ajoutées : ce qui est déjà présent, coché, archivé ou supprimé ne revient pas. Mia lit
-  aussi **toutes vos conversations Teams du jour** et **tous les mails reçus aujourd'hui**, pour y relever ce qu'on vous
-  demande et ce que vous avez promis de faire.
+- **`/todo`** (ou « Actualiser avec Mia » sur la page) — collecte ce qui vous demande une action dans **vos sources**,
+  choisies profil par profil. À la première collecte, Mia demande « Où chercher vos tâches ? » : les services activés et
+  les outils ouverts récemment dans ce profil Chrome sont déjà cochés (WhatsApp et Claude jamais, ce sont des messages
+  privés). « Plus tard » garde les sources habituelles pour cette fois. Le choix se change dans Réglages → Fonctions &
+  services → Liste de tâches → « Où chercher mes tâches ». Mia ne cherche que là et ne cite pas les autres outils.
+
+  | Source | Ce que Mia y lit | Accès |
+  |---|---|---|
+  | Mails Outlook, Teams | mails et conversations du jour, mentions, demandes sans réponse | Microsoft 365, Work IQ, sinon le web |
+  | Agenda Outlook, Google Agenda | invitations sans réponse, préparations (7 jours) | connecteur, sinon le web |
+  | Jira, Confluence | tickets, mentions, relectures | service activé ou connecteur Atlassian |
+  | Gmail | mails du jour, non lus, suivis (liste et aperçu, sans les ouvrir) | connecteur, sinon le web |
+  | Google Tasks | tâches ouvertes, reprises telles quelles | le web |
+  | WhatsApp | **dernier message** de chaque conversation récente, sans l'ouvrir (sinon l'expéditeur la verrait lue) | WhatsApp Web |
+  | Notion | tâches assignées et mentions récentes | connecteur Notion |
+  | Claude | ce que vous lui avez demandé de vous rappeler, téléphone compris | claude.ai |
+  | Autres sites | ce qui vous attend sur la page (5 adresses au plus) | le web |
+  | Mia | réunions enregistrées, conversations | — |
+
+  « Le web » : Mia ouvre la page dans sa propre fenêtre, réduite, avec votre session, puis la referme ; pour WhatsApp,
+  elle lit votre onglet s'il est ouvert (WhatsApp Web n'en accepte qu'un). Rien n'y est modifié. Le texte lu est envoyé
+  à votre modèle. Une tâche reprise de Google Tasks vit ensuite dans Mia : la cocher ici ne la coche pas là-bas.
+  Seules les tâches **nouvelles** sont ajoutées : ce qui est déjà présent, coché, archivé ou supprimé ne revient pas.
   Pour les réunions enregistrées par Mia, pas besoin de compte rendu : l'outil `recorded_meeting_actions` extrait de
   chaque transcription les passages utiles (ce que vous dites, ce qui vous nomme, les « je m'en occupe », « tu peux… »,
   « d'ici vendredi »), puis le modèle des comptes rendus les relit pour n'en garder que **vos** actions, reformulées
@@ -674,9 +692,7 @@ Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quat
   connecter, une **notification** vous y invite (un clic affiche la page de connexion) ; le chat le dit aussi et attend : connectez-vous, puis répondez « C'est bon » ou un message quelconque ; elle
   reprend aussi d'elle-même dès que la connexion est faite. « Ignorer » continue sans cette source.
   Avant de chercher, Mia **annonce ses sources** (étapes « Source : … ») : seules celles réglées dans ce profil Chrome
-  sont consultées. Les connecteurs de la CLI Copilot valent pour tout l'ordinateur : sur un profil perso, coupez
-  Atlassian et Work IQ pour Mia (Réglages → Modèle, connecteurs de la CLI) et décochez l'ouverture de Teams et Outlook,
-  sinon Jira et Teams du travail restent des sources.
+  sont consultées, même si les connecteurs de la CLI Copilot, communs à tout l'ordinateur, donnent accès à d'autres.
 - **`/tache Relancer Léa sur le budget`**, depuis n'importe quel chat — ajout immédiat, sans appel au
   modèle. Dans un chat « Cette page », la page courante est enregistrée comme provenance.
   `/tache` seul demande à Mia de relever les actions de la page ou des fichiers joints.

@@ -681,3 +681,11 @@ footer { position: relative; }
 .unanswered button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
 .unanswered button svg.i { width: 14px; height: 14px; }
 .unanswered button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* Sources de /todo (lib/todosources.js, carte du chat et réglages) */
+.todo-src { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; margin: 6px 0; }
+.todo-src label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 400; color: var(--text); cursor: pointer; min-width: 0; }
+.todo-src label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.todo-src label input { width: auto; flex: none; margin: 0; }
+.todo-src .todo-src-sites { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+.todo-src [aria-invalid="true"] { border-color: var(--danger); }

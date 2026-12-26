@@ -555,7 +555,7 @@ chrome.notifications.onClicked.addListener((id) => {
   showTab(Number(id.slice(LOGIN_NOTE.length)));
 });
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
-  if (info.status !== 'complete' || !/^https:\/\/(teams|outlook)\./.test(tab.url || '')) return;
+  if (info.status !== 'complete' || !/^https:/.test(tab.url || '')) return;
   if (await loginDone(tab) !== 'outlook') return;
   await chrome.storage.session.remove('agendaFailed');
   if (dashboardEnabled(await getSettings())) todayEvents().catch((e) => console.warn('Agenda après connexion', e.message));

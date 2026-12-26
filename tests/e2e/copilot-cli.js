@@ -350,6 +350,6 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
     verify('   chat : modèle du sélecteur', /^Tour 1\./.test(first.trim()) && !/--model/.test(first),
       '| /todo : CLI lancée avec son modèle', /^Tour 1\./.test(todo.trim()) && /--model claude-y/.test(todo) && /Historique: true/.test(todo),
       '| retour au chat : première CLI gardée, historique repris', /^Tour 2\./.test(again.trim()) && !/--model/.test(again) && /Historique: true/.test(again));
-  }, { features: { todo: true }, todoTabs: false, taskModels: { todo: { 'copilot-cli': 'claude-y' } } });
+  }, { features: { todo: true }, todoTabs: false, todoSources: { ids: ['chats'] }, taskModels: { todo: { 'copilot-cli': 'claude-y' } } });
   server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

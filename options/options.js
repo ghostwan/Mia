@@ -19,6 +19,7 @@ import {
 const MODULES = ['todo'];
 import { listModels, chatStream } from '../lib/providers.js';
 import { mountPresets } from '../lib/endpoints.js';
+import { sourcePicker, todoSourceIds, seenSources } from '../lib/todosources.js';
 import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill, skillsFromFiles } from '../lib/skills.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
@@ -133,6 +134,14 @@ const FIELDS = [
   ['grammar-exclude', (s) => s.grammar.exclude, (v) => ({ grammar: { exclude: v.trim() } })],
   ['grammar-dictionary', (s) => (s.grammar.dictionary || []).join('\n'), (v) => ({ grammar: { dictionary: [...new Set(v.split('\n').map((w) => w.trim()).filter(Boolean))] } })],
 ];
+/** Sources de /todo : le choix de ce profil, sinon celles utilisées tant qu'il n'est pas fait. */
+async function paintTodoSources() {
+  const { node } = sourcePicker({
+    ids: todoSourceIds(settings), sites: settings.todoSources?.sites, seen: await seenSources(),
+    onChange: async (todoSources) => { settings = await saveSettings({ todoSources }); },
+  });
+  $('todo-sources').replaceChildren(node);
+}
 const CHECKS = [
   ['todo-tabs', 'todoTabs'],
   ['nt-todos', 'newTabTodos'],
@@ -1448,6 +1457,7 @@ async function reloadFromStorage() {
   for (const [id, read] of FIELDS) $(id).value = read(settings);
   paintPreset(); paintImages();
   for (const [id, key] of CHECKS) $(id).checked = settings[key];
+  paintTodoSources();
   for (const f of MODULES) $(`feat-${f}`).checked = feature(settings, f);
   paintServices();
   $('tabbar').checked = settings.tabBar.enabled; $('tabbar-side').value = settings.tabBar.side;
@@ -1487,6 +1497,7 @@ async function reloadFromStorage() {
     get: () => settings, save: async (patch) => { settings = await saveSettings(patch); $('test-result').textContent = ''; },
   });
   paintPreset(); paintImages();
+  paintTodoSources();
   for (const [id, key] of CHECKS) {
     $(id).checked = settings[key];
     $(id).addEventListener('change', async (e) => { settings = await saveSettings({ [key]: e.target.checked }); });

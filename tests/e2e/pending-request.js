@@ -8,7 +8,7 @@ const PORT = 9334;
 (async () => {
   const ctx = await chromium.launchPersistentContext(tmp('pending'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, `--remote-debugging-port=${PORT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  await sw.evaluate(() => chrome.storage.local.set({ settings: { features: { todo: true }, provider: 'custom', custom: { baseUrl: 'http://127.0.0.1:8799/v1' }, model: { custom: 'm' } } }));
+  await sw.evaluate(() => chrome.storage.local.set({ settings: { todoSources: { ids: ['chats'] }, features: { todo: true }, provider: 'custom', custom: { baseUrl: 'http://127.0.0.1:8799/v1' }, model: { custom: 'm' } } }));
   // Onglet Mia en pleine page (nouvel onglet) déjà ouvert : il ne doit pas prendre la demande du panneau.
   const full = await ctx.newPage(); await full.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`); await full.waitForTimeout(800);
   const todo = await ctx.newPage(); await todo.goto(`chrome-extension://${ID}/todo/todo.html`); await todo.waitForTimeout(800);

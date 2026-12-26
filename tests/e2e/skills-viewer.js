@@ -24,7 +24,7 @@ const server = http.createServer((req, res) => {
   const ctx = await chromium.launchPersistentContext(tmp('profile'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 440, height: 800 } });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
-  await sw.evaluate((b) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: b + '/v1' }, model: { custom: 'mock-1' } } }), base);
+  await sw.evaluate((b) => chrome.storage.local.set({ settings: { todoSources: { ids: ['recordings', 'chats'] }, provider: 'custom', custom: { baseUrl: b + '/v1' }, model: { custom: 'mock-1' } } }), base);
   const errors = [];
   const panel = await ctx.newPage();
   panel.on('pageerror', (e) => errors.push('panel ' + e.message));

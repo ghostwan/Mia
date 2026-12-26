@@ -24,7 +24,7 @@ const site = https.createServer(certs(), (q, r) => {
   const ctx = await chromium.launchPersistentContext(tmp('todotabs'), { channel: 'chromium', headless: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, `--host-resolver-rules=MAP outlook.office.com 127.0.0.1:${port}, MAP teams.microsoft.com 127.0.0.1:${port}, MAP login.microsoftonline.com 127.0.0.1:${port}`, '--ignore-certificate-errors', '--no-proxy-server'] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  const set = (todoTabs) => sw.evaluate(({ base, todoTabs }) => chrome.storage.local.set({ settings: { features: { todo: true }, provider: 'custom', custom: { baseUrl: base }, model: { custom: 'm' }, ...(todoTabs === undefined ? {} : { todoTabs }) } }), { base: `http://127.0.0.1:${model.address().port}/v1`, todoTabs });
+  const set = (todoTabs) => sw.evaluate(({ base, todoTabs }) => chrome.storage.local.set({ settings: { todoSources: { ids: ['outlook', 'teams', 'recordings', 'chats'] }, features: { todo: true }, provider: 'custom', custom: { baseUrl: base }, model: { custom: 'm' }, ...(todoTabs === undefined ? {} : { todoTabs }) } }), { base: `http://127.0.0.1:${model.address().port}/v1`, todoTabs });
   const work = () => sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url).filter((u) => /teams\.microsoft|outlook\.office/.test(u)).sort());
   const run = async () => {
     const p = await ctx.newPage(); await p.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
@@ -38,7 +38,7 @@ const site = https.createServer(certs(), (q, r) => {
     return steps.join(' | ');
   };
 
-  // Réglages à l'ancien format (sans todoTabs) : ouverture par défaut.
+  // Teams et Outlook choisis, réglages sans todoTabs : ouverture par défaut.
   await set(undefined);
   await sw.evaluate(() => { globalThis.seenGroups = []; chrome.tabGroups.onUpdated.addListener((g) => { if (g.title) globalThis.seenGroups.push(`${g.title}|${g.color}`); }); });
   const steps = await run();

@@ -8,7 +8,8 @@ import {
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
-import { getAllSkills, skillPrompt, todoSources, builtinSkill } from '../lib/skills.js';
+import { getAllSkills, skillPrompt, builtinSkill } from '../lib/skills.js';
+import { todoSources, todoSourceIds, seenSources, suggestedSources, sourcePicker } from '../lib/todosources.js';
 import { icon, drawnIcon, iconPath, skillIcon } from './icons.js';
 import { CUSTOM_GLYPH, ICON_TEXT_MAX, badgeUrl, cleanIcon, drawIcon, reviewIcon, iconText } from '../lib/convicon.js';
 import { canMark, getTabMarks, iconFor, saveTabIcon, removeTabIcon, iconShown, ICON_BLOCKED } from '../lib/tabmarks.js';
@@ -2272,6 +2273,8 @@ async function send(raw, { onQueued, meta } = {}) {
     ctx = { blocks: '', labels: [] };
     if (!reading.signal.aborted) console.warn('Contexte indisponible', e);
   }
+  // Première collecte de ce profil : où chercher ? (Jamais supposé : les outils diffèrent d'un profil à l'autre.)
+  if (skill?.id === 'todo' && !state.settings?.todoSources && !reading.signal.aborted) await askTodoSources(conv, reading.signal);
   if (reading.signal.aborted) {
     conv.abort = null; conv.live = null;
     conv.messages.splice(conv.messages.indexOf(asked), 1);
@@ -2310,6 +2313,43 @@ async function send(raw, { onQueued, meta } = {}) {
 }
 
 /**
+ * Première collecte /todo de ce profil : carte « Où chercher vos tâches ? », outils reconnus cochés d'avance. Le choix
+ * est enregistré ; « Plus tard » garde les sources d'avant pour cette fois, et Mia redemandera.
+ */
+async function askTodoSources(conv, signal) {
+  const seen = await seenSources();
+  const picker = sourcePicker({ ids: suggestedSources(state.settings, seen), seen });
+  await new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const msg = conv.live;
+    const finish = () => {
+      signal.removeEventListener('abort', finish);
+      msg.confirmNode = null; msg.status = 'Lecture du contexte…';
+      renderLive(conv);
+      resolve();
+    };
+    const later = el('button', { textContent: 'Plus tard', title: 'Garder les sources habituelles pour cette fois' });
+    const ok = el('button', { className: 'primary', textContent: 'Valider' });
+    later.addEventListener('click', finish);
+    ok.addEventListener('click', async () => {
+      const chosen = picker.value();
+      if (!chosen) return;
+      ok.disabled = true;
+      await saveSettings({ todoSources: chosen });
+      state.settings = await getSettings(); // avec les connecteurs de la CLI, absents du retour de saveSettings
+      finish();
+    });
+    signal.addEventListener('abort', finish);
+    msg.status = 'En attente de votre choix…';
+    msg.confirmNode = el('div', { className: 'confirm' },
+      el('strong', { textContent: 'Où chercher vos tâches ?' }),
+      el('p', { className: 'note', textContent: 'Pour ce profil Chrome seulement. Ce que Mia y lit est envoyé à votre modèle. À changer quand vous voulez dans Réglages → Liste de tâches.' }),
+      picker.node, el('div', { className: 'confirm-bar' }, later, ok));
+    renderLive(conv);
+  });
+}
+
+/**
  * /todo : annonce d'abord les sources consultées (étapes visibles), puis ouvre Teams et Outlook dans la fenêtre de
  * Mia (réglage todoTabs, vrai par défaut). Si l'un reste sur la page de connexion Microsoft,
  * Mia le dit dans le chat et attend que l'utilisateur s'y connecte (voir waitForLogin).
@@ -2326,7 +2366,8 @@ async function openWorkTabs(msg, paint, { conv, signal } = {}) {
   const st = state.settings || {};
   if (serviceOn(st, 'm365') || (st.provider === 'copilot-cli' && cliConnector(st, 'workiq'))) return;
   const login = [];
-  await Promise.all(['teams', 'outlook'].map(async (kind) => {
+  const wanted = todoSourceIds(st);
+  await Promise.all(['teams', 'outlook'].filter((kind) => wanted.includes(kind)).map(async (kind) => {
     const step = addStep(msg, `Ouverture de ${WORK_TABS[kind].label} en arrière-plan`, { state: 'run' });
     paint();
     const r = await ensureWorkTab(kind).catch(() => null);
