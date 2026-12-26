@@ -164,7 +164,7 @@ function newTabShortcuts() {
   const want = state.settings?.newTabShortcuts || {};
   const list = [
     want.todo && feature(state.settings, 'todo') && ['todo', 'To-do', 'todo', todoPageUrl()],
-    want.dashboard && state.settings?.experimental?.dashboard && (convFirst(state.settings, 'meetings') ? ['dashboard', 'Mes réunions', 'timeline', meetingsUrl()] : ['dashboard', 'Tableau de bord', 'calendar', meetingsUrl()]),
+    want.dashboard && state.settings?.experimental?.dashboard && ['dashboard', 'Mes réunions', 'timeline', meetingsUrl()],
     want.record && ['record', 'Enregistrer', 'mic', chrome.runtime.getURL('record/recorder.html')],
   ].filter(Boolean);
   const apps = appShortcuts(state.settings);
@@ -4886,8 +4886,8 @@ const openPage = async (url) => {
   const [open] = await chrome.tabs.query({ url: `${url.split('?')[0]}*` });
   if (open) { await chrome.tabs.update(open.id, { active: true }); chrome.windows.update(open.windowId, { focused: true }); } else chrome.tabs.create({ url });
 };
-// Tout en conversation : le fil des réunions remplace le tableau de bord, et enregistrer ouvre une conversation.
-const meetingsUrl = () => chrome.runtime.getURL(convFirst(state.settings, 'meetings') ? 'meetings/meetings.html' : 'dashboard/dashboard.html');
+// Mes réunions : la même page dans les deux modes (fil ou jour par jour). Tout en conversation : enregistrer ouvre une conversation.
+const meetingsUrl = () => chrome.runtime.getURL('meetings/meetings.html');
 const recordMeeting = () => (!convFirst(state.settings, 'meetings') ? openPage(chrome.runtime.getURL('record/recorder.html')) : state.fullPage ? startFreeMeeting() : openContext(freeMeetingContext()));
 $('btn-dash').addEventListener('click', () => openPage(meetingsUrl()));
 $('btn-topics').addEventListener('click', () => openPage(chrome.runtime.getURL('topics/topics.html')));
@@ -4954,9 +4954,8 @@ function applyDiaMode() {
   const on = (f) => feature(state.settings, f);
   const line = convFirst(state.settings, 'meetings');
   $('btn-dash').hidden = !state.settings?.experimental?.dashboard && !line;
-  $('btn-dash').title = line ? 'Mes réunions : passées, en cours et à venir, chacune avec sa conversation' : 'Tableau de bord : réunions du jour et fiches de préparation';
-  $('btn-dash').ariaLabel = line ? 'Mes réunions' : 'Tableau de bord';
-  $('btn-dash').replaceChildren(icon(line ? 'timeline' : 'calendar'));
+  $('btn-dash').title = line ? 'Mes réunions : passées, en cours et à venir, chacune avec sa conversation' : 'Mes réunions : votre agenda, en fil ou jour par jour, et les fiches de préparation';
+  $('btn-dash').replaceChildren(icon('timeline'));
   $('btn-record').title = line ? 'Enregistrer une réunion dans une nouvelle conversation' : 'Enregistrer une réunion (transcription à coller dans le chat)';
   $('btn-topics').hidden = !state.settings?.experimental?.topics;
   // Traduction de la page (expérimental) : un clic traduit l'onglet affiché, un autre revient à l'original.

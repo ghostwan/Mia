@@ -1,16 +1,16 @@
-// Mes réunions (tout en conversation, expérimental) : passées, en cours et à venir sur un même fil. Un clic ouvre la
-// conversation de la réunion : on la prépare, on l'enregistre, puis on revient sur ce qui s'est dit, au même endroit.
-import { getSettings, getConversations } from '../lib/storage.js';
+// Mes réunions : une seule page pour Mia normale et « Tout en conversation ». Deux vues des mêmes réunions, le fil (passées,
+// en cours et à venir à la suite, ce fichier) et le jour par jour (day.js), plus la fiche d'une réunion (sheet.js). Seul ce
+// qu'ouvre un clic change avec le mode : la fiche de la réunion, ou sa conversation (`openEvent` de ui.js, `openRow` ici).
+import { getSettings, getConversations, saveSettings } from '../lib/storage.js';
 import { dashboardEnabled, isImportant, weekDays, weeksAgenda } from '../lib/dashboard.js';
+import { m365Status } from '../lib/m365.js';
 import { convFirst, openContext, openConversation, freeMeetingContext, linkMeeting } from '../lib/convcontext.js';
 import { meetingLine, matchesLine } from '../lib/meetingline.js';
 import { icon } from '../sidepanel/icons.js';
+import { $, el, hm, DAY, midnight, openEvent } from './ui.js';
+import { showDay } from './day.js';
+import { showMeeting } from './sheet.js';
 
-const $ = (id) => document.getElementById(id);
-const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c != null && c !== '')); return n; };
-const hm = (t) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(t);
-const DAY = 86400000;
-const midnight = (t) => new Date(t).setHours(0, 0, 0, 0);
 const dayName = (t) => {
   const n = Math.round((midnight(t) - midnight(Date.now())) / DAY);
   if (n >= -1 && n <= 1) return ['Hier', "Aujourd'hui", 'Demain'][n + 1];
@@ -31,7 +31,10 @@ const weekTitle = (t) => {
 };
 
 let settings = null; let events = []; let meetings = []; let convs = [];
-let back = 0;     // semaines passées affichées, en plus de celle en cours (« Réunions plus anciennes »)
+let back = 0;     // semaines passées affichées, en plus de celle en cours (« Semaine précédente »)
+let past = [];    // leur agenda : lu en cache, ou directement avec Microsoft 365
+let direct = false; // Microsoft 365 connecté : l'agenda passé se lit sans modèle, aussi loin qu'on veut
+const BACK_CACHE = 2; // semaines passées gardées en cache (`keepsDay` de lib/sync.js)
 let ahead = 0;    // semaines suivantes affichées
 const AHEAD_MAX = 2;
 const asked = new Set([0]); // semaines à lire ; les autres, déjà lues un autre jour, viennent du cache (« Actualiser » les relit)
@@ -39,9 +42,13 @@ let loading = false; // lecture d'une semaine de plus en cours : le bouton en mo
 let failed = 0;   // semaine suivante qui n'a pas pu être lue : le prochain clic insiste
 let placed = false; // la page ne se replace plus seule : l'agenda est affiché, ou l'utilisateur a pris la main sur le défilement
 
+const talk = () => convFirst(settings, 'meetings');
 async function openRow(r) {
+  const recorder = () => chrome.tabs.create({ url: chrome.runtime.getURL(`record/recorder.html?meeting=${encodeURIComponent(r.meeting.id)}`) });
   // Enregistrée mais pas transcrite, sans conversation : l'enregistreur termine la transcription.
-  if (!r.conv && r.meeting && !r.meeting.segments?.length) return chrome.tabs.create({ url: chrome.runtime.getURL(`record/recorder.html?meeting=${encodeURIComponent(r.meeting.id)}`) });
+  if (!r.conv && r.meeting && !r.meeting.segments?.length) return recorder();
+  // Mia normale : la transcription d'une réunion enregistrée, sinon la fiche de la réunion (ou sa conversation, s'il ne reste qu'elle).
+  if (!talk()) return r.meeting?.segments?.length ? recorder() : r.event ? openEvent(settings, r.event) : r.conv ? openConversation(r.conv.id) : null;
   // Enregistrée à part (enregistreur) alors que la réunion avait déjà sa conversation : elle l'y rejoint.
   if (r.conv && r.meeting?.segments?.length) await linkMeeting(r.meeting.id, r.conv.id);
   return r.conv ? openConversation(r.conv.id) : openContext(r.ctx);
@@ -54,11 +61,16 @@ function rowNode(r, now, next) {
   const state = live ? ['enregistrement', 'ready'] : when === 'live' ? ['en cours', 'ready']
     : r.meeting && r.meeting.status !== 'done' ? ['à transcrire', ''] : r === next && r.start - now < 90 * 60000 ? [`dans ${Math.max(1, Math.round((r.start - now) / 60000))} min`, ''] : null;
   const who = r.people?.length ? r.people.slice(0, 4).join(', ') + (r.people.length > 4 ? ` et ${r.people.length - 4} autres` : '') : '';
+  const room = r.event?.location || '';
   const mark = (on, name, title) => (on ? el('span', { className: 'on', title }, icon(name, 'ico')) : null);
   const b = el('button', { type: 'button', className: `lrow ${when}${r === next ? ' next' : ''}${r.event && !r.meeting && !r.conv && !isImportant(r.event, settings) ? ' off' : ''}`,
-    title: r.conv ? 'Reprendre la conversation de cette réunion' : r.start > now ? 'Préparer cette réunion avec Mia' : 'Parler de cette réunion avec Mia' },
+    title: !talk() ? (r.meeting?.segments?.length ? 'Ouvrir la transcription de cette réunion' : r.event ? 'Ouvrir la fiche de cette réunion' : 'Reprendre la conversation de cette réunion')
+      : r.conv ? 'Reprendre la conversation de cette réunion' : r.start > now ? 'Préparer cette réunion avec Mia' : 'Parler de cette réunion avec Mia' },
   el('span', { className: 't', textContent: hm(r.start) }),
-  el('span', { className: 'what' }, el('span', { className: 's', textContent: r.title }), who ? el('span', { className: 'who muted small', textContent: who, title: r.people.join(', ') }) : null),
+  el('span', { className: 'what' }, el('span', { className: 's', textContent: r.title }),
+    room || who ? el('span', { className: 'meta muted small' },
+      room ? el('span', { className: 'room', title: room }, icon('pin', 'ico'), el('span', { textContent: room })) : null,
+      who ? el('span', { className: 'who', textContent: who, title: r.people.join(', ') }) : null) : null),
   el('span', { className: 'marks' }, state ? el('span', { className: `badge ${state[1]}`, textContent: state[0] }) : null,
     mark(r.meeting?.segments?.length, 'mic', 'Transcrite'), mark(r.conv, 'chat', 'Conversation commencée')));
   b.dataset.key = r.key;
@@ -96,7 +108,7 @@ function render() {
   if (!q && !nowDone) { if (day !== midnight(now)) open(now); box.append(nowLine()); }
   if (q && !rows.length) out.push(el('p', { className: 'muted', textContent: 'Aucune réunion ne correspond.' }));
   $('line').replaceChildren(...out);
-  $('older').hidden = !!q || !all.some((r) => r.start < from);
+  $('older').hidden = !!q || !(all.some((r) => r.start < from) || (dashboardEnabled(settings) && (direct || back < BACK_CACHE)));
   $('later').hidden = !!q || !dashboardEnabled(settings) || (ahead >= AHEAD_MAX && !loading);
   // À l'ouverture, la page suit la réunion visée tant que le fil se remplit (agenda en cache, puis relu).
   if (!placed && !q) goNow('auto');
@@ -138,7 +150,6 @@ async function readAgenda({ refresh = false, more = false } = {}) {
   const target = more ? ++ahead : 0;
   if (more) asked.add(target);
   loading = more;
-  const past = (await weeksAgenda([week(-1)], { read: false })).events;
   // Semaines suivantes déjà lues : affichées d'emblée.
   while (ahead < AHEAD_MAX && !(await weeksAgenda([week(ahead + 1)], { read: false })).unread.length) ahead += 1;
   const shown = Array.from({ length: ahead + 1 }, (_, i) => i);
@@ -169,33 +180,74 @@ async function readAgenda({ refresh = false, more = false } = {}) {
 
 $('filter').addEventListener('input', render);
 $('go-now').addEventListener('click', () => { $('filter').value = ''; render(); goNow(); });
-$('older').addEventListener('click', () => {
-  // La lecture reste sur la même réunion quand les plus anciennes s'ajoutent au-dessus.
-  const before = document.documentElement.scrollHeight;
-  back += 1; render();
-  scrollBy(0, document.documentElement.scrollHeight - before);
+$('older').addEventListener('click', async () => {
+  // Une semaine de plus : son agenda (en cache, ou lu directement avec Microsoft 365), ses enregistrements et ses conversations.
+  $('older').disabled = true; $('older').textContent = 'Lecture de la semaine précédente…';
+  try {
+    if (dashboardEnabled(settings)) {
+      const got = await weeksAgenda([Date.now() - (back + 1) * 7 * DAY], { read: 'direct' }).catch(() => ({ events: [] }));
+      past = [...got.events, ...past]; events = [...got.events, ...events];
+    }
+    // La lecture reste sur la même réunion quand les plus anciennes s'ajoutent au-dessus.
+    const before = document.documentElement.scrollHeight;
+    back += 1; render();
+    scrollBy(0, document.documentElement.scrollHeight - before);
+  } finally { $('older').disabled = false; $('older').textContent = 'Semaine précédente'; }
 });
 $('later').addEventListener('click', () => readAgenda({ more: true }).catch((e) => note(e.message)));
-$('refresh').addEventListener('click', () => readAgenda({ refresh: true }).catch((e) => note(e.message)));
-$('record').addEventListener('click', () => openContext(freeMeetingContext()));
+$('refresh').addEventListener('click', () => (view === 'day' ? showDay({ refresh: true }) : readAgenda({ refresh: true }).catch((e) => note(e.message))));
+// Enregistrer hors agenda : une conversation prête à enregistrer, ou l'enregistreur (Mia normale).
+$('record').addEventListener('click', () => (talk() ? openContext(freeMeetingContext()) : chrome.tabs.create({ url: chrome.runtime.getURL('record/recorder.html') })));
 
 const local = async () => {
   const { recMeetings = [] } = await chrome.storage.local.get('recMeetings');
   [meetings, convs] = [recMeetings, await getConversations().catch(() => [])];
 };
+
+// ---------- Vues : le fil ou le jour par jour ----------
+const VIEWS = ['line', 'day'];
+let view = null; let lineStarted = false;
+async function show(v, { keep = false } = {}) {
+  view = v;
+  for (const b of $('views').children) b.setAttribute('aria-selected', String(b.dataset.view === v));
+  $('line-view').hidden = v !== 'line'; $('day').hidden = v !== 'day';
+  if (v === 'day') { if (keep) history.replaceState(null, '', 'meetings.html?view=day'); return showDay(); }
+  if (keep) history.replaceState(null, '', 'meetings.html?view=line');
+  document.title = 'Mia — mes réunions';
+  if (lineStarted) { render(); return goNow('auto'); }
+  lineStarted = true;
+  render();
+  setInterval(() => { if (view === 'line') render(); }, 60000);
+  await readAgenda().finally(() => { placed = true; });
+}
+for (const b of $('views').children) {
+  b.addEventListener('click', () => {
+    if (b.dataset.view === view) return;
+    // Vue choisie : retenue pour la prochaine ouverture (réglage synchronisé).
+    saveSettings({ dashboard: { view: b.dataset.view } }).catch(() => {});
+    show(b.dataset.view, { keep: true }).catch((e) => note(e.message));
+  });
+}
+
 (async () => {
   settings = await getSettings();
   // Mode Normal ou Conversation choisi dans une autre page de Mia : la page suit.
   chrome.storage.onChanged.addListener(async (ch, area) => {
-    if (area === 'local' && ch.settings && convFirst(await getSettings(), 'meetings') !== convFirst(settings, 'meetings')) location.reload();
+    if (area !== 'local' || !ch.settings) return;
+    const next = await getSettings();
+    if (convFirst(next, 'meetings') !== talk() || dashboardEnabled(next) !== dashboardEnabled(settings)) location.reload();
   });
-  if (!convFirst(settings, 'meetings')) { $('off').hidden = false; for (const n of document.querySelectorAll('.line-tools, .more, .top button')) n.hidden = true; return; }
+  const params = new URLSearchParams(location.search);
+  // Fiche d'une réunion : page large, sans les vues.
+  if (params.get('event')) { document.querySelector('main').classList.remove('line'); return showMeeting(params.get('event')); }
+  for (const id of ['views', 'refresh', 'record']) $(id).hidden = false;
+  direct = ['auto', 'm365'].includes(settings.dashboard?.source || 'auto') && !!(await m365Status().catch(() => ({}))).connected;
   await local();
-  render();
   chrome.storage.onChanged.addListener(async (ch, area) => {
     if (area !== 'local' || !(ch.recMeetings || ch.conversations)) return;
-    await local(); render();
+    await local(); if (lineStarted) render();
   });
-  setInterval(render, 60000);
-  await readAgenda().finally(() => { placed = true; });
+  // Vue : celle de l'adresse, sinon la dernière choisie, sinon le fil en conversation et le jour par jour dans Mia normale.
+  const asked = params.get('view') || (params.get('day') ? 'day' : settings.dashboard?.view);
+  await show(VIEWS.includes(asked) ? asked : talk() ? 'line' : 'day');
 })().catch((e) => note(e.message));

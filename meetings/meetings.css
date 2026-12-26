@@ -1,5 +1,19 @@
-/* Fil des réunions : passées en haut, « Maintenant », puis à venir. Base commune : dashboard/dashboard.css. */
+/* Mes réunions : le fil (passées en haut, « Maintenant », puis à venir), le jour par jour et la fiche. Base commune : dashboard/dashboard.css. */
 main.line { max-width: 760px; gap: 12px; }
+#line-view { display: flex; flex-direction: column; gap: 12px; }
+main.line #day { gap: 12px; }
+/* Choix de la vue : deux onglets accolés. */
+.views { display: inline-flex; align-self: flex-start; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.views button { border: 0; background: none; padding: 5px 14px; border-radius: 9px; color: var(--muted); white-space: nowrap; }
+.views button[aria-selected="true"] { background: var(--soft); color: var(--accent); font-weight: 600; }
+/* Jour par jour : titre du jour, puis la semaine entre ses deux flèches et son numéro. */
+.day-head h1 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-head #source { flex: none; }
+.weeknav { display: flex; align-items: center; gap: 6px; }
+.weeknav .week { flex: 1; min-width: 0; }
+.weeknav > button { flex: none; padding: 8px 4px; align-self: stretch; }
+.weeknav > button .ico { width: 16px; height: 16px; }
+.weeknav #week-num { flex: none; min-width: 26px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .line-tools { display: flex; gap: 8px; position: sticky; top: 0; z-index: 3; padding: 8px 0; background: var(--bg); }
 .line-tools input { flex: 1; min-width: 0; font: inherit; color: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); outline: none; }
 .line-tools input:focus { border-color: var(--accent); }
@@ -16,7 +30,12 @@ main.line { max-width: 760px; gap: 12px; }
 .lrow:hover { border-color: var(--accent); filter: none; }
 .lrow .t { font-variant-numeric: tabular-nums; color: var(--muted); }
 .lrow .what { min-width: 0; }
-.lrow .s, .lrow .who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow .s { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Salle (avec son repère) puis personnes, sur une ligne : chacune se coupe si la place manque. */
+.lrow .meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lrow .room { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 55%; color: var(--text); }
+.lrow .room span, .lrow .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow .who { flex: 1 1 0; min-width: 0; }
 .lrow .s { font-weight: 600; }
 .lrow .marks { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
 .lrow .marks .ico { width: 16px; height: 16px; }
@@ -33,5 +52,8 @@ main.line { max-width: 760px; gap: 12px; }
 .now::before { flex: 0 0 14px; }
 @media (max-width: 520px) {
   .top { padding: 0 12px; gap: 6px; } .top button { padding: 6px 10px; font-size: 13px; } main.line { padding: 12px; }
+  .event { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; } .event .t { line-height: 1.3; } .event .t .sep { display: none; } .event .t .end { display: block; font-size: 12.5px; }
+  .event .meta { gap: 8px; } .event .room { flex: 0 1 auto; } .event .who { flex: 0 2 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .day-head { flex-wrap: wrap; row-gap: 2px; } .wday { padding: 6px 2px 10px; } .weeknav { gap: 3px; }
   .brand .name { display: none; } .lrow { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; padding: 9px 10px; } .badge { padding: 2px 7px; }
 }

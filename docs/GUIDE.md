@@ -177,7 +177,7 @@ En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave
   conversation. Limites : pages internes de Chrome exclues, et un site qui interdit les images intégrées garde son icône si les outils de Mia (hôte natif) ne sont pas
   installés (avec eux, l'image est écrite dans le dossier de Mia, `icons/onglets/`, et s'affiche) ; la couleur du chat lui-même, la même pour
   toutes les conversations, se choisit dans *Réglages → Personnalisation → Couleur des conversations*) et depuis la barre d'adresse (`mia` + espace + question). En pleine page, des boutons de raccourci
-  vers la **To-do**, le **Tableau de bord** ou la page d'**enregistrement** des réunions peuvent s'afficher au-dessus du chat :
+  vers la **To-do**, **Mes réunions** ou la page d'**enregistrement** des réunions peuvent s'afficher au-dessus du chat :
   case « Raccourci sur le chat du nouvel onglet » sous chaque fonction activée (Réglages, onglet Transcription pour
   l'enregistrement ; décochée par défaut). Vos **applications locales** y ont aussi leur bouton, app par app (voir
   « Applications locales »).
@@ -1316,11 +1316,10 @@ qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrase
   Pour une réunion hors agenda, le micro de l'en-tête ouvre une conversation prête à enregistrer.
   **Rejoindre**, en haut de la conversation, ouvre la réunion en ligne dans un nouvel onglet, jusqu'à une heure après la fin prévue.
   Pour enregistrer aussi les autres, rejoignez-la dans le navigateur et cochez « Capter aussi le son d'un onglet » (Options du bloc).
-- **Mes réunions** : l'icône à la place du tableau de bord ouvre le fil de vos réunions, passées en haut, « Maintenant », puis à
-  venir (cette semaine, et deux de plus par « Semaine suivante », en bas du fil ; une fois lues, elles se réaffichent d'emblée et « Actualiser » les relit, sauf avec Microsoft 365, où il faut recliquer ; si une semaine ne peut pas être lue, Mia dit pourquoi). Les réunions passées sont en retrait (carte sans fond, titre grisé), celles à venir
-  en carte pleine avec l'heure en violet, celle en cours est teintée. La page s'ouvre sur la réunion en cours, sinon sur la prochaine, au milieu de la fenêtre ; le défilement reste libre, et « Maintenant » y ramène. Côté passé, le fil montre la semaine en cours (depuis lundi) ; « Réunions plus anciennes », en haut, ajoute une semaine de plus à chaque clic. Chaque semaine commence par un intertitre au-dessus d'un filet (« Semaine dernière », « Cette semaine », « Semaine prochaine », sinon « Semaine du 7 décembre ») avec son numéro à droite (S52, numérotation ISO). Un micro signale une transcription, une bulle une conversation commencée ;
-  un clic l'ouvre. La recherche porte sur les titres et les personnes, dans tout l'historique. Les réunions à venir demandent le
-  **Tableau de bord des réunions**, qui lit votre agenda ; sans lui, le fil montre ce que vous avez enregistré.
+- **Mes réunions** : la même page que dans Mia normale (voir [Tableau de bord des réunions](#tableau-de-bord-des-réunions)), avec ses
+  deux vues, « Fil » et « Jour par jour ». Seul le clic change : il ouvre la conversation de la réunion au lieu de sa fiche. Un
+  micro signale une transcription, une bulle une conversation commencée. Les réunions à venir demandent le **Tableau de bord des
+  réunions**, qui lit votre agenda ; sans lui, le fil montre ce que vous avez enregistré.
 - **De quoi on parle** : une ligne en haut du fil rappelle l'élément. Un clic l'ouvre ; « Quoi de neuf ? » relit la page et dit ce
   qui a changé depuis la dernière lecture ; « Marquer faite » coche la tâche.
 - **Ajouter un élément** : collez un autre lien dans la conversation, seul ou dans une question (« et par rapport à https://… ? »).
@@ -1637,14 +1636,30 @@ pas écartée faute de participants tant que « Lire dans Outlook » ne les a pa
 Il suffit que Work IQ ou Google soit connecté dans la CLI de cet ordinateur. Pour l'agenda, les fiches et les
 routines, Mia accepte ses lectures et refuse toute écriture (personne n'est là pour la valider). Pendant la lecture, une animation indique les secondes écoulées.
 
-La **liste du jour** s'ouvre par l'icône agenda de l'en-tête du chat (ou *Réglages → Fonctions & services → Voir le
-tableau de bord du jour*) : pour chaque réunion, sa salle, ses participants et « fiche prête », « fiche à HH:MM » ou
-« ignorée ». Un clic ouvre l'onglet de la réunion à tout moment, et rédige la fiche à l'avance si elle ne l'est pas
-encore. Les réunions déjà connues du jour s'affichent tout de suite ; « Actualiser » les garde à l'écran et ne les
-remplace qu'à l'arrivée de l'agenda à jour. La **barre de la semaine** (lundi → dimanche, aujourd'hui marqué d'un
-point) affiche les réunions d'un autre jour, lues à la même source (et gardées en cache) ; l'adresse retient le jour
-(`?day=AAAA-MM-JJ`). Elle se masque en décochant « Afficher les autres jours de la semaine » dans les réglages du
-tableau de bord : seule la journée en cours s'affiche alors.
+**Mes réunions** s'ouvre par son icône dans l'en-tête du chat (ou *Réglages → Fonctions & services → Ouvrir Mes réunions*).
+C'est une seule page, dans Mia normale comme dans « Tout en conversation », avec deux vues à choisir en haut ; la dernière
+choisie est retenue. Seul le clic sur une réunion change avec le mode : dans Mia normale, il ouvre l'onglet de la réunion (sa
+fiche, rédigée à l'avance si elle ne l'est pas encore) ; en mode Conversation, sa conversation. Les anciennes adresses du
+tableau de bord y mènent toujours.
+
+- **Jour par jour** (vue par défaut dans Mia normale) : pour chaque réunion du jour, sa salle, ses participants et « fiche
+  prête », « fiche à HH:MM » ou « ignorée ». Les réunions déjà connues s'affichent tout de suite ; « Actualiser » les garde à
+  l'écran et ne les remplace qu'à l'arrivée de l'agenda à jour. La **barre de la semaine** (lundi → dimanche, aujourd'hui
+  marqué d'un point) affiche un autre jour, lu à la même source ; les **flèches** de part et d'autre passent à la semaine
+  précédente ou suivante, dont le numéro s'affiche à droite (S52). L'adresse retient le jour (`?view=day&day=AAAA-MM-JJ`). Une
+  semaine passée ne se lit pas dans l'onglet Outlook (seules la semaine en cours et les suivantes s'y atteignent) : Mia le dit.
+  La barre se masque en décochant « Afficher les autres jours de la semaine » : seule la journée en cours s'affiche alors.
+- **Fil** (vue par défaut en mode Conversation) : toutes vos réunions à la suite, passées en haut, « Maintenant », puis à venir,
+  avec les réunions enregistrées et celles qui ont une conversation. Chaque carte donne l'heure, le titre, la salle et les
+  personnes ; les réunions passées sont en retrait (carte sans fond, titre grisé), celles à venir en carte pleine avec l'heure
+  en violet, celle en cours est teintée. La page s'ouvre sur la réunion en cours, sinon sur la prochaine, au milieu de la
+  fenêtre ; le défilement reste libre, et « Maintenant » y ramène. Chaque semaine commence par un intertitre (« Semaine
+  dernière », « Cette semaine », « Semaine prochaine », sinon « Semaine du 7 décembre ») avec son numéro à droite. Côté passé, le
+  fil montre la semaine en cours ; « Semaine précédente », en haut, en ajoute une à chaque clic (agenda gardé deux semaines,
+  ou relu sans limite avec Microsoft 365 ; au-delà, seulement ce qui a été enregistré ou discuté). « Semaine suivante », en
+  bas, ajoute jusqu'à deux semaines à venir ; une fois lues, elles se réaffichent d'emblée et « Actualiser » les relit, sauf
+  avec Microsoft 365, où il faut recliquer ; si une semaine ne peut pas être lue, Mia dit pourquoi. La recherche porte sur les
+  titres et les personnes, dans tout l'historique. Dans Mia normale, une réunion enregistrée ouvre sa transcription.
 
 ### Favoris rapides
 

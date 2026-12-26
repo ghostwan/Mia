@@ -117,9 +117,9 @@ Toute écriture vers un service (ticket, page, publication) vous est soumise ava
 ![Liste de tâches de Mia](docs/todo.png)
 
 ### Préparer vos réunions
-![Tableau de bord : les réunions du jour, la prochaine avec sa fiche prête](docs/dashboard.png)
+![Mes réunions, vue jour par jour : les réunions du jour, la prochaine avec sa fiche prête](docs/dashboard.png)
 
-Le tableau de bord lit votre agenda (Microsoft 365, Work IQ, Google Agenda ou votre onglet Outlook) et, quelques
+« Mes réunions » (en fil ou jour par jour) lit votre agenda (Microsoft 365, Work IQ, Google Agenda ou votre onglet Outlook) et, quelques
 minutes avant chaque réunion, prépare sa fiche : objectif, ce qu'on sait déjà (comptes rendus, tickets,
 messages), participants et points à aborder. Un clic lance l'enregistrement avec les bons participants.
 

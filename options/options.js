@@ -1289,7 +1289,7 @@ for (const [id, key] of [['fav-mia', 'mia'], ['fav-history', 'history'], ['fav-a
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ favorites: { [key]: e.target.checked } }); paintLabs(); });
 }
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.favorites) renderFavorites(); });
-$('dashboard-open').addEventListener('click', (e) => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/dashboard.html') }); });
+$('dashboard-open').addEventListener('click', (e) => { e.preventDefault(); chrome.tabs.create({ url: chrome.runtime.getURL('meetings/meetings.html?view=day') }); });
 
 // ---------- Transcription ----------
 

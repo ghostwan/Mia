@@ -542,7 +542,7 @@ chrome.notifications.onClicked.addListener(async (id) => {
   }
   // L'onglet de la réunion s'il est déjà ouvert, sinon on l'ouvre (ouverture automatique décochée).
   const url = meetingPageUrl(id.slice(4));
-  const [tab] = await chrome.tabs.query({ url: chrome.runtime.getURL('dashboard/dashboard.html*') }).then((tabs) => tabs.filter((t) => t.url === url));
+  const [tab] = await chrome.tabs.query({ url: chrome.runtime.getURL('meetings/meetings.html*') }).then((tabs) => tabs.filter((t) => t.url === url));
   if (tab) { chrome.tabs.update(tab.id, { active: true }); chrome.windows.update(tab.windowId, { focused: true }); }
   else chrome.tabs.create({ url });
   chrome.notifications.clear(id);

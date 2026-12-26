@@ -306,11 +306,11 @@ function model(req, res, body) {
   await dash.setViewportSize({ width: 1100, height: 760 });
   // Horloge figée à 10 h 40 : la revue d'architecture de 11 h est imminente, quelle que soit l'heure de la capture.
   await dash.clock.setFixedTime(new Date(new Date(now).setHours(10, 40, 0, 0)));
-  await dash.goto(ext('dashboard/dashboard.html'));
+  await dash.goto(ext('meetings/meetings.html?view=day'));
   await dash.waitForSelector('.event');
   await dash.waitForTimeout(800);
   await shot(dash, 'dashboard.png');
-  await dash.goto(ext('dashboard/dashboard.html?event=e2'));
+  await dash.goto(ext('meetings/meetings.html?event=e2'));
   await dash.waitForFunction(() => (document.getElementById('m-prep')?.dataset.text || '').length > 50);
   await dash.waitForTimeout(500);
   await shot(dash, 'meeting-prep.png');

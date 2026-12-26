@@ -158,11 +158,11 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   await p.waitForFunction(() => document.querySelector('.empty h2')?.textContent === 'Que cherchez-vous ?');
   check('mode Normal : en-tête et accueil habituels :', await head() === 'off' && !(await p.$('.nt-talk')) && await fits());
   await todo.waitForFunction(() => document.querySelector('.todo') && !document.querySelector('.title.talk'));
-  await meet.waitForSelector('#off', { state: 'visible' });
+  await meet.waitForSelector('#day', { state: 'visible' }); // même page dans Mia normale : jour par jour par défaut
   await send(p, `${base}/normal`); await answered(p, 1);
   check('mode Normal : adresse envoyée telle quelle :', !last().includes('MARQUEUR_SPEC'));
   await p.click('#btn-new'); await p.click('#talk-mode [data-talk="on"]'); await p.waitForSelector('.nt-talk .nt-todo');
-  await todo.waitForSelector('.title.talk'); await meet.waitForSelector('#record', { state: 'visible' });
+  await todo.waitForSelector('.title.talk'); await meet.waitForSelector('#line-view', { state: 'visible' });
   check('retour au mode Conversation :', await head() === 'on');
   for (const w of [380, 470, 1100]) { await p.setViewportSize({ width: w, height: 700 }); await p.waitForTimeout(200); check(`en-tête ${w} px :`, await fits()); await p.screenshot({ path: shot(`conv-first-mode-${w}.png`) }); }
 
