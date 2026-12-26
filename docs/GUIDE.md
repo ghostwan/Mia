@@ -1371,10 +1371,16 @@ la saisie, tapez `!` suivi de la commande (`!git status`), ou `/terminal git sta
 ordinateur, avec vos droits et l'environnement de votre terminal, **sans passer par le modèle**. Sa sortie s'affiche
 dans la conversation au fil de l'eau ; le bouton d'arrêt l'interrompt.
 
+- **Bouton « Lancer »** : quand une réponse de Mia contient une commande (bloc `bash`, `sh`, `zsh`, `shell`…), le
+  bloc porte « Lancer » à côté de « Copier ». Un clic exécute la commande telle qu'elle est affichée (plusieurs
+  lignes comprises ; l'invite `$` en tête de ligne est retirée), comme si vous l'aviez tapée, sans toucher à ce que
+  vous êtes en train d'écrire. Le bloc s'affiche alors en entier, sans défilement horizontal : relisez la commande
+  avant de cliquer, surtout si la réponse s'appuie sur une page web ou un document. Le bouton n'apparaît qu'une fois
+  la réponse terminée, et pas sur les autres langages (Python, JavaScript…).
 - Il faut une vraie commande : rien n'est interprété. Pour partir d'une phrase (« installe signal-cli avec
   Homebrew »), demandez-le à Mia en mode Copilot CLI ou Claude Code, avec l'option « terminal et fichiers ».
-- Seul ce que vous tapez dans la saisie est lancé : jamais un bouton, un lien, une demande venue d'une autre page ou
-  une réponse du modèle. Avec une pièce jointe ou une citation, le message part au modèle.
+- Rien n'est lancé sans un geste de votre part : ce que vous tapez dans la saisie, ou votre clic sur « Lancer ».
+  Jamais un lien, une demande venue d'une autre page ou une réponse du modèle à elle seule. Avec une pièce jointe ou une citation, le message part au modèle.
 - `cd` est suivi d'une commande à l'autre dans la conversation (macOS et Linux), jusqu'à la fermeture du panneau. Le
   dossier de départ est le dossier de travail de la CLI s'il est réglé, sinon votre dossier personnel ; il est
   rappelé sous chaque sortie.

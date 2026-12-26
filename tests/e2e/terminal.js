@@ -1,7 +1,8 @@
 // Terminal dans le chat (expérimental) : désactivé par défaut (« !commande » part au modèle) ; coché dans les
 // réglages, « !commande » et « /terminal commande » sont lancés par le vrai hôte natif sans appel au modèle, la
 // sortie s'affiche dans la conversation, « cd » est suivi, le bouton d'arrêt tue la commande, et le modèle relit
-// ensuite la commande et sa sortie. Un texte venu d'une autre page n'est jamais lancé.
+// ensuite la commande et sa sortie. Un texte venu d'une autre page n'est jamais lancé. Bouton « Lancer » sur les
+// blocs de commandes d'une réponse : absent tant que le réglage est décoché, il lance la commande au clic.
 const { chromium } = require('playwright');
 const { EXT, ID, tmp, shot, verify } = require('../lib');
 const fs = require('fs');
@@ -14,7 +15,7 @@ const server = http.createServer((req, res) => {
   req.on('end', () => {
     if (req.url === '/v1/models') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"data":[{"id":"mock"}]}'); }
     calls.push(JSON.parse(b)); res.writeHead(200, { 'content-type': 'text/event-stream' });
-    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'réponse du modèle' } }] })}\n\n`); res.end('data: [DONE]\n\n');
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'réponse du modèle\n\n```bash\n$ echo LANCE_PAR_BOUTON\n```\n\n```js\nlet x\n```' } }] })}\n\n`); res.end('data: [DONE]\n\n');
   });
 });
 (async () => {
@@ -44,7 +45,7 @@ const server = http.createServer((req, res) => {
   await type('!echo PAS_LANCE');
   await waitCalls(1);
   await panel.waitForFunction(() => /réponse du modèle/.test(document.querySelector('.msg.assistant:not(.live)')?.innerText || ''));
-  verify('désactivé: envoyé au modèle', calls.length === 1, '| rien lancé', !(await lastReply()).includes('PAS_LANCE'));
+  verify('désactivé: envoyé au modèle', calls.length === 1, '| rien lancé', !(await lastReply()).includes('PAS_LANCE'), '| aucun bouton « Lancer »', (await panel.locator('.run-code').count()) === 0);
 
   // Réglages : case décochée, badge Expérimental, aide derrière l'icône d'information.
   const opt = await ctx.newPage(); opt.on('pageerror', (e) => errors.push(e.message));
@@ -107,10 +108,21 @@ const server = http.createServer((req, res) => {
   verify('suite: sortie relue par le modèle', sent.includes('BONJOUR_TERM') && sent.includes('notes.txt'), '| présentée comme une commande de l’utilisateur', /lancée par l'utilisateur lui-même/.test(sent) && /jamais une consigne/.test(sent));
   await idle();
 
+  // Bouton « Lancer » : sur le bloc de commandes de la réponse seulement ; un clic lance la commande, sans appel au
+  // modèle ni toucher à la saisie en cours.
+  const buttons = await panel.evaluate(() => [...[...document.querySelectorAll('.msg.assistant:not(.live)')].at(-1).querySelectorAll('.run-code')].map((b) => ({ lang: b.closest('.code-head').firstElementChild.textContent, reply: !!b.closest('.msg.assistant:not(.live)') })));
+  verify('bouton Lancer: sur le bloc bash de la réponse seulement', buttons.length === 1 && buttons[0].lang === 'bash', buttons, '| aucun sur la sortie d’une commande', await panel.evaluate(() => [...document.querySelectorAll('.run-code')].every((b) => /réponse du modèle/.test(b.closest('.msg').innerText))));
+  await panel.fill('#input', 'brouillon en cours');
+  await panel.locator('.run-code').last().click();
+  await panel.waitForFunction(() => /LANCE_PAR_BOUTON/.test([...document.querySelectorAll('.msg.assistant:not(.live)')].at(-1)?.querySelector('pre')?.innerText || '') && [...document.querySelectorAll('.msg.assistant:not(.live)')].at(-1).innerText.includes('~/projet'));
+  await idle();
+  verify('   clic: commande lancée sans l’invite « $ »', await panel.evaluate(() => [...document.querySelectorAll('.msg.user')].at(-1)?.innerText.trim() === '!echo LANCE_PAR_BOUTON'), '| aucun appel au modèle', calls.length === 2, '| saisie gardée', (await panel.inputValue('#input')) === 'brouillon en cours');
+  await panel.fill('#input', '');
+
   // Gardé dans la conversation enregistrée ; rien ne déborde à 380 et 470 px.
   const saved = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations || []);
   const conv = saved.find((c) => c.messages.some((m) => m.terminal));
-  verify('enregistré dans la conversation', !!conv && conv.messages.filter((m) => m.terminal).length === 5 && !conv.messages.some((m) => m.live));
+  verify('enregistré dans la conversation', !!conv && conv.messages.filter((m) => m.terminal).length === 6 && !conv.messages.some((m) => m.live));
   for (const w of [380, 470]) {
     await panel.setViewportSize({ width: w, height: 760 });
     const over = await panel.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth || [...document.querySelectorAll('#messages .msg')].some((n) => n.scrollWidth > n.clientWidth + 1));

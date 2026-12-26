@@ -56,7 +56,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'terminal', tint: '#3d4756',
         title: 'Une commande de terminal, sans quitter Mia',
-        text: 'Tapez « !git status » dans la saisie : la commande s’exécute sur votre ordinateur sans passer par le modèle, et sa sortie s’affiche dans la conversation. Mia la relit à votre message suivant.',
+        text: 'Tapez « !git status » dans la saisie : la commande s’exécute sur votre ordinateur sans passer par le modèle, et sa sortie s’affiche dans la conversation. Mia vous propose une commande ? Un clic sur « Lancer » l’exécute. Elle relit la sortie à votre message suivant.',
         setting: { path: 'experimental.terminal', experimental: true },
         settings: 'perso/exp-terminal',
       },

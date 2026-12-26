@@ -1,7 +1,7 @@
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { chatTurn, listModels } from '../lib/providers.js';
 import { getToolkit, splitSide } from '../lib/tools.js';
-import { bangCommand, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
+import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
@@ -892,6 +892,15 @@ function assistantNode(msg, { streaming = false } = {}) {
   body.innerHTML = renderMarkdown(msg.text || '', { tasks, visuals: true });
   if (!msg.error) showVisuals(body, { find: (id) => visualOf(state.conv, msg, id), writing: streaming, widget: (n) => widgetCtx(state.conv, msg, n, tasks) });
   if (tasks) { enableTasks(body, state.conv, msg); enableTables(body, state.conv, msg); enableTexts(body, state.conv, msg); }
+  // Terminal (expérimental) : bouton « Lancer » sur les commandes d'une réponse terminée (jamais pendant l'écriture,
+  // ni sur la sortie d'une commande).
+  if (tasks && !msg.error && !msg.terminal && terminalOn(state.settings)) {
+    for (const code of body.querySelectorAll('.code.shell')) {
+      if (!blockCommand(code.querySelector('code').textContent)) continue;
+      code.classList.add('runnable');
+      code.querySelector('.copy-code').before(el('button', { className: 'run-code', type: 'button', textContent: 'Lancer', title: 'Lancer cette commande sur cet ordinateur ; sa sortie s’affiche dans la conversation' }));
+    }
+  }
   const node = el('div', { className: `msg assistant${msg.error ? ' error' : ''}${streaming ? ' live' : ''}` });
   const steps = stepNodes(msg);
   if (steps.length === 1) node.append(el('div', { className: 'steps' }, ...steps));
@@ -1827,6 +1836,14 @@ function renderLive(conv) {
 }
 
 messagesEl.addEventListener('click', async (e) => {
+  // « Lancer » : la commande du bloc, telle qu'affichée, part au terminal sur ce clic de l'utilisateur.
+  const run = e.target.closest('.run-code');
+  if (run) {
+    const conv = state.conv;
+    const command = blockCommand(run.closest('.code').querySelector('code').textContent);
+    if (!command || conv.abort || !terminalOn(state.settings) || !run.closest('.msg.assistant:not(.live)')) return;
+    return runCommand(conv, `!${command}`, command, { typed: false });
+  }
   const btn = e.target.closest('.copy-code');
   if (!btn) return;
   await navigator.clipboard.writeText(btn.closest('.code').querySelector('code').textContent);
@@ -2248,8 +2265,11 @@ function giveBack(conv, text) {
 // ---------- Terminal (expérimental) ----------
 const termDirs = new Map(); // id de conversation → dossier courant du terminal (« cd » suivi d'une commande à l'autre), jamais enregistré
 
-/** Lance la commande par l'hôte natif : sortie affichée au fil de l'eau, bouton d'arrêt, résultat gardé dans la conversation. */
-async function runCommand(conv, text, command) {
+/**
+ * Lance la commande par l'hôte natif : sortie affichée au fil de l'eau, bouton d'arrêt, résultat gardé dans la conversation.
+ * `typed` faux : commande venue du bouton « Lancer » d'un bloc de code, la saisie en cours n'est pas touchée.
+ */
+async function runCommand(conv, text, command, { typed = true } = {}) {
   const asked = { role: 'user', text };
   const live = { role: 'assistant', text: '', steps: [], status: `Commande en cours : ${command.split('\n')[0].slice(0, 80)}` };
   const untitled = !conv.title;
@@ -2259,7 +2279,8 @@ async function runCommand(conv, text, command) {
   conv.lastError = null;
   conv.abort = new AbortController();
   const { signal } = conv.abort;
-  input.value = ''; autosize(); renderChips();
+  if (typed) { input.value = ''; autosize(); }
+  renderChips();
   if (state.conv === conv) renderConversation();
   if (state.mode === 'page') await bindConvToTab(conv, state.activeTab);
   let raw = '';
@@ -2283,7 +2304,7 @@ async function runCommand(conv, text, command) {
     conv.messages.splice(conv.messages.indexOf(asked), 1);
     if (untitled) conv.title = '';
     conv.lastError = { role: 'assistant', text: failure, error: true };
-    giveBack(conv, [text, waiting].filter(Boolean).join('\n'));
+    giveBack(conv, [typed && text, waiting].filter(Boolean).join('\n'));
     // Conversation encore vide : l'accueil ne montre pas la dernière erreur, on l'ajoute dessous.
     if (state.conv === conv && !conv.messages.length) { messagesEl.append(assistantNode(conv.lastError)); scrollToEnd(true); }
     return;

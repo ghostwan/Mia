@@ -1,7 +1,7 @@
 // Terminal du chat (expérimental) : reconnaissance de « !commande », sortie nettoyée et bornée, message gardé dans
 // la conversation, lancement selon le système, échanges avec l'hôte (arrêt, hôte trop ancien), non synchronisé.
 import assert from 'node:assert';
-import { bangCommand, cleanOutput, clipOutput, fenced, shortDir, outcome, terminalMessage, liveOutput, runTerminal } from '../../lib/terminal.js';
+import { isShellLang, blockCommand, bangCommand, cleanOutput, clipOutput, fenced, shortDir, outcome, terminalMessage, liveOutput, runTerminal } from '../../lib/terminal.js';
 import { termSpec } from '../../native/platform.mjs';
 import { renderMarkdown } from '../../lib/markdown.js';
 import { mergeState } from '../../lib/sync.js';
@@ -14,6 +14,13 @@ assert.strictEqual(bangCommand('!echo a\necho b', on), 'echo a\necho b', 'plusie
 assert.strictEqual(bangCommand('!', on), '');
 assert.strictEqual(bangCommand('!!important', on), '', '« !! » reste un message');
 assert.strictEqual(bangCommand('Super ! git status', on), '', 'seulement en tête du message');
+
+// Bouton « Lancer » : langages de shell seulement, invite « $ » retirée, le reste tel quel.
+assert.ok(['bash', 'sh', ' zsh ', 'Shell', 'console'].every(isShellLang) && !['', 'js', 'python', 'bashrc', 'powershell'].some(isShellLang));
+assert.strictEqual(blockCommand('brew upgrade --cask\n'), 'brew upgrade --cask');
+assert.strictEqual(blockCommand('$ brew update\n$ brew upgrade'), 'brew update\nbrew upgrade', 'invite retirée');
+assert.strictEqual(blockCommand('echo $HOME\n$ ls'), 'echo $HOME\n$ ls', 'pas une session de terminal : rien n’est retiré');
+assert.strictEqual(blockCommand('  \n'), '');
 
 assert.strictEqual(cleanOutput('\x1b[32mvert\x1b[0m\r\nfin'), 'vert\nfin', 'couleurs retirées');
 assert.strictEqual(cleanOutput('10 %\r50 %\r100 %\nok'), '100 %\nok', 'barre d’avancement : dernier état');

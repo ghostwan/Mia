@@ -19,12 +19,13 @@ const src = [
 ].join('\n');
 let html = renderMarkdown(src);
 assert.ok(!html.includes('```'), 'aucune clôture affichée en texte');
-assert.strictEqual(count(html, /<div class="code">/g), 1);
+assert.strictEqual(count(html, /<div class="code shell">/g), 1, 'bloc de commandes repéré (bouton « Lancer » du chat)');
+assert.ok(!renderMarkdown('```js\nx\n```').includes('shell'), 'un autre langage n’est pas une commande');
 assert.ok(html.includes('<span>bash</span>') && html.includes('copy-code'), 'langage et bouton Copier');
 assert.ok(html.includes('<pre><code>signal-cli link -n &quot;MacBook&quot;\n  --verbose &lt;x&gt;</code></pre>'), 'retrait de l’ouverture retiré, le reste gardé, contenu échappé');
 assert.strictEqual(count(html, /<ul>/g), 1, 'une seule liste : le bloc ne la coupe pas');
 assert.strictEqual(count(html, /<li>/g), 2);
-assert.ok(/<li><strong>Lier un appareil<\/strong>[^]*<div class="code">[^]*<\/div>La commande affiche un lien\.<\/li>/.test(html), 'bloc dans la puce, suivi de sa ligne de texte');
+assert.ok(/<li><strong>Lier un appareil<\/strong>[^]*<div class="code shell">[^]*<\/div>La commande affiche un lien\.<\/li>/.test(html), 'bloc dans la puce, suivi de sa ligne de texte');
 assert.ok(html.endsWith('<p>Fin.</p>'));
 
 // Contenu qui ressemble à du Markdown : jamais interprété.
