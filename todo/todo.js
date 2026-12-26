@@ -35,9 +35,16 @@ function row(todo) {
 
   const meta = el('div', { className: 'meta' },
     el('span', { className: `badge ${todo.source}`, textContent: SOURCES[todo.source] || todo.source }));
-  // Priorité : pastille seulement si elle n'est pas normale (tâches ouvertes).
-  const prio = priorityOf(todo);
-  if (!todo.done && prio !== 'normal') meta.prepend(el('span', { className: `prio ${prio}`, textContent: PRIORITIES[prio] }));
+  // Priorité (tâches ouvertes) : un bouton par niveau, pour l'atteindre en un clic (la tâche change de place aussitôt).
+  if (!todo.done) {
+    const prio = priorityOf(todo);
+    const set = el('span', { className: 'prio-set', role: 'group', ariaLabel: 'Priorité' }, ...Object.entries(PRIORITIES).map(([id, label]) => {
+      const b = el('button', { type: 'button', className: `prio ${id}${id === prio ? ' on' : ''}`, textContent: label, title: `Priorité ${label.toLowerCase()}`, ariaPressed: String(id === prio) });
+      if (id !== prio) b.addEventListener('click', () => updateTodo(todo.id, { priority: id }));
+      return b;
+    }));
+    meta.prepend(set);
+  }
   // Date de création (champ createdAt, absent de très anciennes tâches : rien n'est affiché).
   if (todo.createdAt) meta.append(el('span', { className: 'created', textContent: `créée ${dayFmt.format(todo.createdAt)}`, title: new Date(todo.createdAt).toLocaleString('fr-FR') }));
   if (todo.sourceLabel) meta.append(el('span', { textContent: todo.sourceLabel }));
@@ -84,11 +91,7 @@ function row(todo) {
     // Épingler : en haut de la liste, sans passer « en cours ».
     const pin = el('button', { className: `pin${todo.pinned ? ' on' : ''}`, title: todo.pinned ? 'Désépingler' : 'Épingler en haut de la liste (sans la passer en cours)' }, icon('pushpin'));
     pin.addEventListener('click', () => pinTodo(todo.id, !todo.pinned));
-    // Priorité : un clic passe normale → haute → basse → normale.
-    const NEXT = { normal: 'high', high: 'low', low: 'normal' };
-    const flag = el('button', { className: `flag ${prio}`, title: `Priorité ${PRIORITIES[prio].toLowerCase()} (clic : ${PRIORITIES[NEXT[prio]].toLowerCase()})` }, icon('flag'));
-    flag.addEventListener('click', () => updateTodo(todo.id, { priority: NEXT[prio] }));
-    acts.append(flag, pin, fix, doing, treat);
+    acts.append(pin, fix, doing, treat);
     meta.append(acts);
   }
 

@@ -731,8 +731,8 @@ dues aujourd'hui, de priorité haute, puis dues demain, 5 au plus et seulement c
 est annoncé, « + 2 · toute la to-do »). La **case** à gauche marque la tâche faite sans quitter l'onglet : la ligne reste barrée cinq
 secondes, avec « Annuler ». Un clic sur le reste de la ligne ouvre la to-do. En mode Conversation, l'accueil a les mêmes
 cases (tâches pressantes et conversations de tâche à reprendre) ; le reste de la ligne ouvre la conversation de la tâche.
-**Priorité** (drapeau, tâches ouvertes) : un clic passe de normale à haute (pastille rouge « Haute »), puis basse, puis
-normale ; dans chaque section, les tâches hautes passent en premier, puis par échéance. `/todo` la fixe quand elle est
+**Priorité** (boutons « Haute / Normale / Basse », tâches ouvertes) : un clic donne directement le niveau voulu ;
+dans chaque section, les tâches hautes passent en premier, puis par échéance. `/todo` la fixe quand elle est
 claire (urgence, quelqu'un qui attend, échéance proche) ; Mia la change aussi sur demande dans le chat.
 **Épingler** (punaise, tâches ouvertes) : la tâche remonte en haut, dans la section « Épinglées », sans passer « en cours » ;
 un second clic la remet dans sa section. Une tâche cochée n'est plus épinglée.

@@ -32,15 +32,22 @@ const { EXT, ID, tmp, shot, verify } = require('../lib');
   await page.click('.todo:has-text("Préparer la démo") .doing.on');
   await page.waitForFunction(() => document.querySelector('#list h2').textContent === 'En cours · 1');
   verify('« Arrêter » : la tâche quitte la section', !(await page.$eval('.todo:has-text("Préparer la démo")', (e) => e.classList.contains('doing'))));
-  // Priorité : le drapeau passe normale → haute → basse ; haute en tête de sa section, avec sa pastille.
-  await page.click('.todo:has-text("Préparer la démo") .flag');
-  await page.waitForSelector('.todo:has-text("Préparer la démo") .prio.high');
+  // Priorité : un bouton par niveau ; de normale à basse en un clic, sans passer par haute.
+  await page.click('.todo:has-text("Préparer la démo") .prio.low');
+  await page.waitForSelector('.todo:has-text("Préparer la démo") .prio.low.on');
+  const low = await sw.evaluate(async () => (await chrome.storage.local.get('todos')).todos.find((t) => t.title === 'Préparer la démo').priority);
+  verify('priorité basse en un clic :', low === 'low');
+  for (const w of [380, 470]) {
+    await page.setViewportSize({ width: w, height: 700 });
+    verify(`priorité ${w} px : sans débordement :`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.prio-set')].every((s) => s.getBoundingClientRect().height < 24)));
+    await page.screenshot({ path: shot(`todo-priorite-${w}.png`) });
+  }
+  await page.click('.todo:has-text("Préparer la démo") .prio.high');
+  await page.waitForSelector('.todo:has-text("Préparer la démo") .prio.high.on');
   const high = await sw.evaluate(async () => (await chrome.storage.local.get('todos')).todos.find((t) => t.title === 'Préparer la démo').priority);
-  await page.click('.todo:has-text("Préparer la démo") .flag');
-  await page.waitForSelector('.todo:has-text("Préparer la démo") .prio.low');
-  await page.click('.todo:has-text("Préparer la démo") .flag');
-  await page.waitForFunction(() => !document.querySelector('.todo .prio'));
-  verify('priorité : haute puis basse puis normale', high === 'high');
+  await page.click('.todo:has-text("Préparer la démo") .prio.normal');
+  await page.waitForSelector('.todo:has-text("Préparer la démo") .prio.normal.on');
+  verify('priorité : haute puis normale', high === 'high');
   // Tri : dans une même section, la haute passe avant une échéance plus proche.
   await sw.evaluate(async () => { const { todos } = await chrome.storage.local.get('todos');
     todos.push({ id: 'p1', title: 'Tâche basse', source: 'manuel', priority: 'low', createdAt: Date.now() + 2 }, { id: 'p2', title: 'Tâche haute', source: 'manuel', priority: 'high', createdAt: 1 });

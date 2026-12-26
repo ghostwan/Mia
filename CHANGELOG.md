@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- To-do : la priorité se choisit en un clic, avec trois boutons « Haute », « Normale » et « Basse » sur chaque tâche. Avant, il fallait passer par « Haute » pour arriver à « Basse », et la tâche changeait de place entre les deux.
 - Cochez vos tâches directement dans l'onglet de Mia : chaque tâche rappelée à l'accueil a maintenant sa case, en mode Normal comme en mode Conversation. La ligne reste barrée quelques secondes, avec « Annuler » en cas d'erreur. Cliquer sur le reste de la ligne ouvre toujours la to-do, ou la conversation de la tâche.
 - To-do selon vos outils : à la première collecte (`/todo`), Mia demande où chercher vos tâches et coche d'avance les outils reconnus dans ce profil. Au travail, Outlook, Teams, Jira et Confluence ; à la maison, Gmail, Google Agenda, Google Tasks, WhatsApp, Notion, vos conversations avec Claude, ou un autre site de votre choix. Mia ne cherche plus que là, et ne parle plus des outils que vous n'utilisez pas. WhatsApp : elle lit seulement le dernier message de chaque conversation, pour ne rien marquer comme lu. À changer dans Réglages → Fonctions & services → Liste de tâches.
 - Réponses à cliquer : quand il lui manque une précision, Mia propose deux à cinq choix au lieu d'une question à laquelle répondre par écrit. Un clic envoie le vôtre (ou plusieurs, puis « Valider »). Vous pouvez toujours répondre autre chose dans la saisie.

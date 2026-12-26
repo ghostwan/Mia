@@ -52,17 +52,19 @@ h2.doing { color: var(--accent); }
 #archives h3 { font-size: 13px; margin: 16px 0 6px; }
 
 /* Épingler une tâche en haut de la liste */
-.meta .pin, .meta .flag, .meta .fix { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 20px; padding: 0; border-radius: 999px; color: var(--muted); background: none; border: 1px solid var(--line); }
-.meta .pin .i, .meta .flag .i, .meta .fix .i { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.meta .pin:hover, .meta .pin.on, .meta .flag:hover, .meta .fix:hover { color: var(--accent); border-color: var(--accent); }
+.meta .pin, .meta .fix { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 20px; padding: 0; border-radius: 999px; color: var(--muted); background: none; border: 1px solid var(--line); }
+.meta .pin .i, .meta .fix .i { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.meta .pin:hover, .meta .pin.on, .meta .fix:hover { color: var(--accent); border-color: var(--accent); }
 h2.pinned { color: var(--accent); }
 
-/* Priorité : pastille (haute / basse) et bouton drapeau */
-.prio { border-radius: 6px; padding: 0 7px; font-weight: 600; font-size: 11.5px; white-space: nowrap; }
-.prio.high { background: #fde2e1; color: #b42318; } .prio.low { background: var(--line); color: var(--muted); }
-.meta .flag.high { color: #b42318; border-color: #b42318; } .meta .flag.high .i { fill: currentColor; }
-.meta .flag.low { border-style: dashed; }
-@media (prefers-color-scheme: dark) { .prio.high { background: #5a1d1a; color: #ffb4ab; } .meta .flag.high { color: #ffb4ab; border-color: #ffb4ab; } }
+/* Priorité : un bouton par niveau, le niveau actuel coloré */
+.prio-set { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.prio-set .prio { border: 0; border-radius: 0; background: none; padding: 0 8px; font-size: 11.5px; line-height: 18px; color: var(--muted); white-space: nowrap; }
+.prio-set .prio + .prio { border-left: 1px solid var(--line); }
+.prio-set .prio:hover, .prio-set .prio:focus-visible { background: var(--soft); color: var(--accent); outline: none; }
+.prio-set .prio.on { font-weight: 600; cursor: default; background: var(--line); color: var(--text); }
+.prio-set .prio.high.on { background: #fde2e1; color: #b42318; }
+@media (prefers-color-scheme: dark) { .prio-set .prio.high.on { background: #5a1d1a; color: #ffb4ab; } }
 
 /* Panneau étroit (~380 px) : en-tête sur une ligne, boutons des tâches resserrés */
 h1, #count, #refresh { white-space: nowrap; }
