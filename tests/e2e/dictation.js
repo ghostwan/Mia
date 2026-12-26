@@ -46,6 +46,17 @@ const { EXT, ID, FIX, tmp, shot, verify } = require('../lib');
   verify('5. deuxième dictée : moteur réutilisé', launchCount() === 1);
   verify('4b. vaguelette masquée à l\'arrêt', await page.isHidden('#dictate-wave'));
   verify('4. arrêtée, rien envoyé', !(await page.locator('.msg.user').count()), '| texte dicté gardé dans la saisie', /^Note : Parole \d+\./.test(await page.inputValue('#input')));
+  // Combinaison propre à la dictée : l'enregistreur a laissé l'anglais par défaut, la dictée reste en français.
+  await sw.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    const combos = [{ id: 'nemo-canary-1b-v2|en', name: 'Anglais', model: 'nemo-canary-1b-v2', language: 'en' }, { id: 'nemo-canary-1b-v2|fr', name: 'Français', model: 'nemo-canary-1b-v2', language: 'fr' }];
+    await chrome.storage.local.set({ settings: { ...settings, transcription: { engine: 'local', combos, comboId: combos[0].id, model: combos[0].model, language: 'en', dictationComboId: combos[1].id } } });
+  });
+  await page.fill('#input', '');
+  await page.click('#btn-dictate'); await page.waitForSelector('#btn-dictate.on');
+  await page.waitForFunction(() => /Parole/.test(document.getElementById('input').value), null, { timeout: 30000 });
+  verify('6. dictée avec sa propre combinaison (français), pas celle par défaut (anglais)', /^\(fr\) Parole/.test(await page.inputValue('#input')), await page.inputValue('#input'));
+  await page.click('#btn-dictate'); await page.waitForSelector('#btn-dictate:not(.on):not(.busy)', { timeout: 30000 });
   verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); process.exit(0);
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

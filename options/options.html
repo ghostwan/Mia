@@ -488,6 +488,9 @@
         </div>
         <p id="asr-combo-error" class="error small"></p>
         <p class="hint">Tout modèle géré par onnx-asr convient. La langue n'est prise en compte que par Canary et Whisper ; Parakeet la devine seul. Un modèle est téléchargé la première fois qu'il sert (le test ou le premier enregistrement prend alors plus de temps).</p>
+        <label>Dictée dans le chat
+          <select id="asr-dictation"></select>
+          <span class="hint">Modèle et langue du micro de la barre de saisie. « Comme les réunions » suit la combinaison par défaut, qui change quand vous en choisissez une autre dans l'enregistreur : après une réunion transcrite en anglais, la dictée passerait en anglais. Choisissez ici une combinaison fixe pour l'éviter.</span></label>
         <h3>Modèles proposés</h3>
         <div id="asr-catalogue"></div>
         <h3>Lexique</h3>

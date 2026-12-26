@@ -1,0 +1,51 @@
+// Rendu Markdown : bloc de code clôturé en retrait sous une puce de liste (affiché comme un bloc, dans la puce),
+// sans déplacer les numéros de ligne des cases à cocher ni toucher aux blocs en début de ligne.
+import assert from 'node:assert';
+import { renderMarkdown } from '../../lib/markdown.js';
+
+const count = (html, re) => (html.match(re) || []).length;
+const src = [
+  'Lance l’une de ces commandes :',
+  '',
+  '- **Lier un appareil** (le plus simple) :',
+  '  ```bash',
+  '  signal-cli link -n "MacBook"',
+  '    --verbose <x>',
+  '  ```',
+  '  La commande affiche un lien.',
+  '- **Enregistrer un numéro** : `signal-cli register`.',
+  '',
+  'Fin.',
+].join('\n');
+let html = renderMarkdown(src);
+assert.ok(!html.includes('```'), 'aucune clôture affichée en texte');
+assert.strictEqual(count(html, /<div class="code">/g), 1);
+assert.ok(html.includes('<span>bash</span>') && html.includes('copy-code'), 'langage et bouton Copier');
+assert.ok(html.includes('<pre><code>signal-cli link -n &quot;MacBook&quot;\n  --verbose &lt;x&gt;</code></pre>'), 'retrait de l’ouverture retiré, le reste gardé, contenu échappé');
+assert.strictEqual(count(html, /<ul>/g), 1, 'une seule liste : le bloc ne la coupe pas');
+assert.strictEqual(count(html, /<li>/g), 2);
+assert.ok(/<li><strong>Lier un appareil<\/strong>[^]*<div class="code">[^]*<\/div>La commande affiche un lien\.<\/li>/.test(html), 'bloc dans la puce, suivi de sa ligne de texte');
+assert.ok(html.endsWith('<p>Fin.</p>'));
+
+// Contenu qui ressemble à du Markdown : jamais interprété.
+html = renderMarkdown('1. Étape\n   ```\n   - pas une puce\n   # pas un titre\n   | a | b |\n   ```\n2. Suite');
+assert.ok(html.includes('<code>- pas une puce\n# pas un titre\n| a | b |</code>') && !/<h1|<table/.test(html));
+assert.strictEqual(count(html, /<ol>/g), 1, 'la numérotation continue après le bloc');
+assert.strictEqual(count(html, /<li>/g), 2);
+
+// Réponse en cours d'écriture (bloc pas encore fermé) et bloc en retrait hors liste.
+html = renderMarkdown('- a\n  ```sh\n  ls');
+assert.ok(html.includes('<code>ls</code>') && !html.includes('```'));
+html = renderMarkdown('Texte\n\n  ```\n  x\n  ```\n\nAprès');
+assert.ok(html.includes('<p>Texte</p><div class="code">') && html.includes('<code>x</code>') && html.endsWith('<p>Après</p>'));
+
+// Cases à cocher : leur numéro de ligne dans le texte d'origine ne bouge pas.
+html = renderMarkdown('- [ ] un\n  ```\n  code\n  ```\n- [x] deux\n\n```js\nz\n```\n\n- [ ] trois', { tasks: true });
+assert.deepStrictEqual([...html.matchAll(/data-line="(\d+)"/g)].map((m) => m[1]), ['0', '4', '10']);
+assert.strictEqual(count(html, /<div class="code">/g), 2);
+
+// Blocs en début de ligne : inchangés ; un bloc en retrait ne devient jamais un graphique ou un widget.
+assert.ok(renderMarkdown('```js\nconst a = 1;\n```').includes('<span>js</span>'));
+html = renderMarkdown('- voir\n  ```graphique\n  {"type":"barres"}\n  ```', { visuals: true });
+assert.ok(!html.includes('<figure') && html.includes('<span>graphique</span>'));
+console.log('markdown OK');

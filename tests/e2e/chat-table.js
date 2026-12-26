@@ -118,7 +118,9 @@ const check = (label, ok) => { console.log(label, !!ok); if (!ok) { console.erro
   await cell(2, 1).hover(); const box = await del.boundingBox();
   check('corbeille au bord de la ligne survolée, dans le panneau', box.x >= 0 && box.y < other && await fits());
   await p.screenshot({ path: shot('chat-table-row-380.png') });
+  const unmarked = await text();
   await status(3).click(); // changement pas encore signalé, sous la ligne supprimée : il la suit
+  await until(async () => (await text()) !== unmarked); // l'enregistrement du clic suit de peu : l'attendre avant de noter le texte
   const marked = await text();
   await cell(2, 1).hover(); await del.click();
   check('ligne supprimée, les autres intactes', (await rows()) === 2 && await until(async () => (await text()) === marked.split('\n').toSpliced(5, 1).join('\n')));

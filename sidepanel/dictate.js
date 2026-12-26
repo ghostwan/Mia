@@ -1,13 +1,17 @@
 // Dictée dans la saisie du chat : le micro est transcrit par le moteur de transcription de Mia
 // (local par défaut : le son ne quitte pas la machine). Le texte s'insère au fil des pauses, sans envoyer.
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
-import { withCombo } from '../lib/asrcombos.js';
+import { withCombo, dictationCombo } from '../lib/asrcombos.js';
 import { applyLexicon } from '../lib/lexicon.js';
 
 const RATE = 16000;     // trames de 100 ms (record/pcm-worklet.js)
 const MAX_FRAMES = 250; // 25 s : un morceau plus long est transcrit même sans pause
 const LIMIT_MS = 5 * 60 * 1000;
 const IDLE_MS = 5 * 60 * 1000; // moteur gardé chargé entre deux dictées (le modèle local met plusieurs secondes à charger)
+
+// Réglages du moteur pour la dictée : sa propre combinaison modèle + langue, qui ne suit pas le dernier choix
+// de l'enregistreur (une réunion transcrite en anglais ne fait pas dicter en anglais).
+const forDictation = (settings) => withCombo(settings, dictationCombo(settings));
 
 // Moteur de transcription partagé : lancé au survol du micro ou au premier clic, réutilisé tant que les
 // réglages de transcription ne changent pas, arrêté après IDLE_MS sans dictée.
@@ -48,7 +52,7 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
   setState('off');
   button.addEventListener('click', () => (rec ? stop() : start()));
   // Préchargement : le survol (ou le focus clavier) du micro lance le moteur, prêt quand on clique.
-  const prewarm = async () => { if (!rec) idle(transcriberFor(withCombo(await getSettings()))); };
+  const prewarm = async () => { if (!rec) idle(transcriberFor(forDictation(await getSettings()))); };
   button.addEventListener('pointerenter', prewarm);
   button.addEventListener('focus', prewarm);
 
@@ -97,7 +101,7 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
       onError("Autorisez le micro dans l'onglet qui vient de s'ouvrir, puis recliquez sur le micro.");
       return;
     }
-    const transcriber = transcriberFor(withCombo(await getSettings()));
+    const transcriber = transcriberFor(forDictation(await getSettings()));
     const ctx = new AudioContext({ sampleRate: RATE });
     const session = { stream, ctx, transcriber, frames: [], speech: 0, silence: 0, noise: 0.01, queue: Promise.resolve(), failed: false };
     rec = session;
