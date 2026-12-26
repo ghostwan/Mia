@@ -37,7 +37,7 @@ enableImagePreviews(); // images des réponses : chargées au clic seulement
 cleanSelectionCopy('.msg .body, .msg .bubble');
 import { docxToText } from '../lib/docx.js';
 import { pdfToText } from '../lib/pdf.js';
-import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo } from '../lib/todos.js';
+import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo, setTodoNote } from '../lib/todos.js';
 import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, splitLinks, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, joinUrlOf, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
 import { openBeside } from '../lib/splitview.js';
 import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussTime, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion } from '../lib/teamschat.js';
@@ -237,17 +237,41 @@ function taskRow(todo, title, why, level, go) {
   const open = el('button', { className: 'nt-todo-go', title: `${title}\n${why}` }, el('span', { className: 'nt-todo-title', textContent: title }), el('small', { textContent: why }));
   open.addEventListener('click', go);
   const undo = el('button', { className: 'nt-todo-undo', textContent: 'Annuler', hidden: true });
-  const line = el('div', { className: `nt-todo nt-task ${level}` }, el('label', { className: 'nt-todo-check' }, box), open, undo);
+  // Note de clôture (facultative) : ce qu'on a obtenu ou appris ; gardée sur la tâche, Mia en retient l'essentiel.
+  const note = el('button', { className: 'nt-todo-note', textContent: 'Note', hidden: true, title: 'Noter ce que vous avez obtenu ou appris : Mia s’en servira quand le sujet reviendra' });
+  const field = el('input', { className: 'nt-todo-field', hidden: true, maxLength: 2000, placeholder: 'Obtenu ou appris ? Entrée pour garder', ariaLabel: `Note sur la tâche : ${title}` });
+  const line = el('div', { className: `nt-todo nt-task ${level}` }, el('label', { className: 'nt-todo-check' }, box), open, field, note, undo);
   line.dataset.id = todo.id;
+  const later = (ms) => { clearTimeout(homeUndo); homeUndo = setTimeout(() => { homeUndo = 0; if (onHome()) renderEmpty(); }, ms); };
+  const closeField = () => { field.hidden = true; open.hidden = false; note.hidden = undo.hidden = !box.checked; };
+  note.addEventListener('click', () => {
+    clearTimeout(homeUndo); homeUndo = -1; // saisie en cours : l'accueil ne se redessine pas
+    open.hidden = note.hidden = true; field.hidden = false; undo.hidden = false;
+    field.focus();
+  });
+  field.addEventListener('keydown', async (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); field.value = ''; closeField(); later(HOME_UNDO_MS); return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const text = field.value.trim();
+    closeField();
+    if (!text) return later(HOME_UNDO_MS);
+    try { await setTodoNote(todo.id, text); } catch (err) { later(HOME_UNDO_MS); return showBanner(`La note n'a pas pu être enregistrée : ${err.message}`); }
+    note.hidden = true;
+    line.querySelector('small').textContent = 'note gardée';
+    if (!todo.private && state.settings?.memoryEnabled) chrome.runtime.sendMessage({ type: 'mia:todo-note', id: todo.id }).catch(() => {});
+    later(2500);
+  });
   const paint = () => {
     line.classList.toggle('done', box.checked);
     open.disabled = box.checked;
     undo.hidden = !box.checked;
+    note.hidden = !box.checked;
+    if (!box.checked) { field.hidden = true; field.value = ''; open.hidden = false; }
     box.title = box.checked ? 'Rouvrir' : 'Marquer comme faite';
   };
   box.addEventListener('change', async () => {
-    clearTimeout(homeUndo);
-    homeUndo = setTimeout(() => { homeUndo = 0; if (onHome()) renderEmpty(); }, HOME_UNDO_MS);
+    later(HOME_UNDO_MS);
     paint();
     // Rouverte : elle retrouve aussi son état « en cours » ou épinglé, retiré quand on la coche.
     try { await updateTodo(todo.id, box.checked ? { done: true } : { done: false, doing: todo.doing || null, pinned: todo.pinned || null }); } catch (e) {
@@ -2936,6 +2960,8 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
       tabs: await chrome.tabs.query({}), // la liste complète n'est donnée au modèle qu'en chat global
       activeTabId: state.activeTab?.id,
       tools: toolkit.names, chat: true,
+      // Dernière demande : les notes de tâches traitées qui s'y rapportent sont jointes au prompt.
+      ask: conv.messages.findLast((m) => m.role === 'user')?.text || '', person: !!conv.personName,
     });
     let tools = toolkit.defs;
     const messages = [
