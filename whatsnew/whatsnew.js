@@ -91,14 +91,14 @@ Object.assign(ART, {
   // 1.7
   prio: rowsArt('Aujourd’hui', [['Relire le contrat', 'ko', 'haute · en retard'], ['Répondre à Paul', 'ok', 'faite'], ['Réserver la salle', 'todo', 'basse']]),
   crask: () => div('mock', el('strong', { textContent: 'Publier le compte rendu ?' }), cloudArt(['Confluence', 'Notion', 'Non'])()),
-  fixsrc: () => div('mock tr', span('src', 'Joff présente la roadmap'), span('arrow', ''), span('dst', 'Jofre présente la roadmap')),
+  fixsrc: () => div('mock tr', span('src', 'Mael présente la roadmap'), span('arrow', ''), span('dst', 'Maelle présente la roadmap')),
   autofav: fieldsArt('', [['confl', 'Accueil de Confluence', true], ['ama', 'amazon.fr'], ['dai', 'Daily, salle Teams']]),
   recdays: rowsArt('Mardi 15', [['09:30', 'ok', 'Daily'], ['11:00', 'ok', 'Point projet'], ['15:00', 'todo', 'Comité, à transcrire']]),
   splitview: () => div('mock browser', div('page', styled(div('line'), 'width:60%'), div('line'), styled(div('line'), 'width:85%'), div('line')), div('side', div('bub me'), div('bub'), styled(div('bub'), 'width:80%'))),
   // 1.6
   topics: rowsArt('Paiement en ligne · implémentation', [['On m’attend', 'ko', 'valider la spec · 8 j'], ['J’attends', 'todo', 'retour sécurité · 3 j'], ['Décision', 'ok', 'prestataire choisi']]),
   askmeet: chatArt('Qui devait relancer le fournisseur ?', 'Bruno, d’ici vendredi.', 'Comité du 12/12 · Bruno'),
-  lexicon: fieldsArt('Lexique', [['ZIA', 'ZI, the eye'], ['Jofre', 'Joff, Geoff']]),
+  lexicon: fieldsArt('Lexique', [['ZHA', 'ZH, the hache'], ['Maelle', 'Mael']]),
   syncmeet: chipsArt([['#0f9d76', 'check', 'Daily · sauvegardée'], ['#0f9d76', 'check', 'Point projet · sauvegardée'], ['#e8710a', 'refresh', 'Comité · en cours']]),
   people2: peopleArt([['#0f9d76', 'AL', 'Alice', false], ['#e8710a', 'BM', 'Bruno', false], ['#6d3df5', 'CS', 'Chloé', false]]),
   restore: () => div('mock', el('strong', { textContent: 'Avez-vous déjà un dépôt Mia ?' }), cloudArt(['Oui, restaurer', 'Nouvelle installation'])()),

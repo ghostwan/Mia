@@ -365,7 +365,7 @@ function editSegment(meeting, seg, text, edit, row) {
   input.addEventListener('blur', () => finish(true));
 }
 
-/** Sous la prise de parole corrigée : « Ajouter au lexique : « ZI » → « ZIA » », sauf ce que le lexique remplace déjà. */
+/** Sous la prise de parole corrigée : « Ajouter au lexique : « ZH » → « ZHA » », sauf ce que le lexique remplace déjà. */
 function proposeLexicon(row, learned, meeting) {
   const lexicon = () => state.mia?.transcription?.lexicon;
   const texts = state.meetings.flatMap((m) => m.segments.map((s) => s.text));

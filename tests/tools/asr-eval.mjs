@@ -4,7 +4,7 @@
 // Chaque fichier est une transcription au format « Télécharger (.txt) » de l'enregistreur (heures « [mm:ss] » et « Nom : » ignorés).
 // Rend, par transcription : le taux d'erreur de mots (WER), et pour chaque terme du lexique, combien de ses occurrences de la
 // référence sont retrouvées — brutes, puis après application du lexique. Le fichier de lexique a le format des réglages
-// (« ZIA = ZI, the eye », un terme par ligne) ; sans lui, seul le WER est calculé.
+// (« ZHA = ZH, the hache », un terme par ligne) ; sans lui, seul le WER est calculé.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

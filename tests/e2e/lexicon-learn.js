@@ -7,8 +7,8 @@ const { EXT, ID, tmp, shot, withTodayAgo, waitFor } = require('../lib');
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   await withTodayAgo(sw); // dates « il y a 1 h » gardées dans la journée (liste du jour de l'enregistreur)
   const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error('ECHEC', label); process.exitCode = 1; } };
-  await sw.evaluate(() => chrome.storage.local.set({ recMeetings: [{ id: 'm1', title: 'Point ZIA', startedAt: todayAgo(3600e3), status: 'done', durationSec: 600,
-    segments: [{ t: 0, speaker: '', text: 'On avance sur ZI cette semaine.' }, { t: 20, speaker: '', text: 'Le ZI est en retard sur le planning.' }, { t: 40, speaker: '', text: 'Merci à tous.' }] }] }));
+  await sw.evaluate(() => chrome.storage.local.set({ recMeetings: [{ id: 'm1', title: 'Point ZHA', startedAt: todayAgo(3600e3), status: 'done', durationSec: 600,
+    segments: [{ t: 0, speaker: '', text: 'On avance sur ZH cette semaine.' }, { t: 20, speaker: '', text: 'Le ZH est en retard sur le planning.' }, { t: 40, speaker: '', text: 'Merci à tous.' }] }] }));
   const errors = [];
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
   await p.setViewportSize({ width: 470, height: 800 });
@@ -22,25 +22,25 @@ const { EXT, ID, tmp, shot, withTodayAgo, waitFor } = require('../lib');
     await p.locator('#view-transcript textarea.seg-input').fill(text);
     await p.press('#view-transcript textarea.seg-input', 'Enter');
   };
-  await edit(0, 'On avance sur ZIA cette semaine.');
+  await edit(0, 'On avance sur ZHA cette semaine.');
   await p.waitForSelector('.lex-learn');
   const bar = await p.textContent('.lex-learn');
-  check('proposition « ZI » → « ZIA », avec le nombre d\'autres occurrences :', /« ZI » → « ZIA »/.test(bar) && /encore dans 1 prise/.test(bar));
+  check('proposition « ZH » → « ZHA », avec le nombre d\'autres occurrences :', /« ZH » → « ZHA »/.test(bar) && /encore dans 1 prise/.test(bar));
   const m = (await sw.evaluate(() => chrome.storage.local.get('recMeetings'))).recMeetings[0];
-  check('texte corrigé, texte du moteur gardé dans raw, date de modification posée :', m.segments[0].text === 'On avance sur ZIA cette semaine.' && m.segments[0].raw === 'On avance sur ZI cette semaine.' && !!m.updatedAt);
-  check('autres prises de parole intactes :', m.segments[1].text === 'Le ZI est en retard sur le planning.' && m.segments[1].raw === undefined);
+  check('texte corrigé, texte du moteur gardé dans raw, date de modification posée :', m.segments[0].text === 'On avance sur ZHA cette semaine.' && m.segments[0].raw === 'On avance sur ZH cette semaine.' && !!m.updatedAt);
+  check('autres prises de parole intactes :', m.segments[1].text === 'Le ZH est en retard sur le planning.' && m.segments[1].raw === undefined);
   await p.screenshot({ path: shot('lexicon-learn-470.png') });
   check('la barre ne déborde pas à 470 px :', await p.$eval('.lex-learn', (b) => b.scrollWidth <= b.clientWidth + 1));
 
   await p.click('.lex-learn button:has-text("Ajouter")');
   await waitFor(p, async () => ((await chrome.storage.local.get('settings')).settings?.transcription?.lexicon?.entries || []).length === 1);
   const lex = (await sw.evaluate(() => chrome.storage.local.get('settings'))).settings.transcription.lexicon;
-  check('ajouté au lexique :', lex.entries[0].term === 'ZIA' && lex.entries[0].variants.join() === 'ZI' && lex.enabled !== false);
+  check('ajouté au lexique :', lex.entries[0].term === 'ZHA' && lex.entries[0].variants.join() === 'ZH' && lex.enabled !== false);
   check('réglages de l\'enregistreur intacts (recSettings non écrasé) :', !(await sw.evaluate(async () => (await chrome.storage.local.get('recSettings')).recSettings?.transcription)));
 
   await p.waitForSelector('.lex-learn', { state: 'detached', timeout: 7000 }); // le message de confirmation disparaît seul
   // Même correction ailleurs : déjà dans le lexique, rien n'est reproposé. Echap annule.
-  await edit(1, 'Le ZIA est en retard sur le planning.');
+  await edit(1, 'Le ZHA est en retard sur le planning.');
   await p.waitForTimeout(300);
   check('déjà dans le lexique : pas de nouvelle proposition :', (await p.$$('.lex-learn')).length === 0);
   await p.locator('#view-transcript p').nth(2).locator('.seg-edit').click();

@@ -26,7 +26,7 @@ assert.match(asked, /1\. « Orion » → « Oryon »[\s\S]*Réunion mtg-1/);
 // Évident : sans appel au modèle. Un nom, un sigle ou un numéro : le modèle tranche.
 const clear = (a, b) => learnFixes(a, b).map((f) => f.clear).join();
 for (const [a, b, want] of [['une fautte', 'une faute', 'true'], ['un ticket jira', 'un ticket Jira', 'true'], ['sur Omni Plus ici', 'sur OmniPlus ici', 'true'],
-  ['sur Android ici', 'sur iOS ici', 'false'], ['vu Joff ici', 'vu Jofre ici', 'false'], ['sur iOS17 ici', 'sur iOS18 ici', 'false'], ['sur Canal ici', 'sur Canal+ ici', 'false']]) assert.equal(clear(a, b), want, `${a} → ${b}`);
+  ['sur Android ici', 'sur iOS ici', 'false'], ['vu Mael ici', 'vu Maelle ici', 'false'], ['sur iOS17 ici', 'sur iOS18 ici', 'false'], ['sur Canal ici', 'sur Canal+ ici', 'false']]) assert.equal(clear(a, b), want, `${a} → ${b}`);
 
 const one = await addMeetingNote('mtg-1', 'A'); const two = await addMeetingNote('mtg-1', 'B');
 assert.ok(two.at > one.at && two.count === 2 && store.recMeetings[0].updatedAt >= two.at);

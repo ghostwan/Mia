@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const { EXT, tmp, shot, verify, same } = require('../lib');
 const http = require('http');
 
-const REPLY = '## Daily de Joff\n\nVu avec **Joff**, estimations pour OmniPlus Next, voir [Joff](https://doc.test/Joff) lundi\nSuite.\n\n- Un point\n- [ ] Relancer Joff\n\n| Qui | Quoi |\n|---|---|\n| Joff | MR |';
+const REPLY = '## Daily de Mael\n\nVu avec **Mael**, estimations pour OmniPlus Security, voir [Mael](https://doc.test/Mael) lundi\nSuite.\n\n- Un point\n- [ ] Relancer Mael\n\n| Qui | Quoi |\n|---|---|\n| Mael | MR |';
 const requests = [];
 const sorts = []; // appels de tri d'une correction
 let verdict = () => '{"lexique":[1]}'; // ce que le modèle répond au tri (null : erreur)
@@ -64,16 +64,16 @@ const server = http.createServer((req, res) => {
   const dbl = async (word, n) => { const { x, y } = await at(word, n); await p.mouse.dblclick(x, y); await p.waitForSelector('.text-edit'); };
   const click = async (word, n) => { const { x, y } = await at(word, n); await p.mouse.click(x, y); await p.waitForSelector('.text-edit'); };
 
-  // Mot en gras : double-clic, frappe, Entrée ; l'adresse du lien et les autres « Joff » ne bougent pas.
-  await dbl('Joff', 1);
+  // Mot en gras : double-clic, frappe, Entrée ; l'adresse du lien et les autres « Mael » ne bougent pas.
+  await dbl('Mael', 1);
   await p.waitForSelector('#quote-bar:not([hidden])');
   same('sélection : « Citer » seul', await p.$$eval('#quote-bar:not([hidden]) button', (b) => b.map((x) => x.textContent).join()), 'Citer');
-  await p.keyboard.type('Jofre');
+  await p.keyboard.type('Maelle');
   await p.screenshot({ path: shot('chat-edit-380.png') });
   await p.keyboard.press('Enter');
-  const FIXED = REPLY.replace('**Joff**', '**Jofre**');
+  const FIXED = REPLY.replace('**Mael**', '**Maelle**');
   verify('mot en gras corrigé, lui seul', await becomes(FIXED));
-  verify('lexique appris sans rien demander', await learned('Jofre<Joff'), /Retenu pour vos transcriptions : « Joff » → « Jofre »/.test(await p.textContent('#fix-note')), !(await p.locator('#fix-note button').count()));
+  verify('lexique appris sans rien demander', await learned('Maelle<Mael'), /Retenu pour vos transcriptions : « Mael » → « Maelle »/.test(await p.textContent('#fix-note')), !(await p.locator('#fix-note button').count()));
   verify('380 px : rien ne déborde', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.screenshot({ path: shot('chat-edit-note-380.png') });
 
@@ -85,16 +85,16 @@ const server = http.createServer((req, res) => {
   await dbl('OmniPlus'); await p.keyboard.type('Zut'); await p.keyboard.press('Control+z');
   verify('Ctrl+Z en cours de frappe : la frappe seule', (await p.textContent('.text-edit')).includes('OmniPlus') || (await p.textContent('.text-edit')).includes('Zu'));
   await p.keyboard.type('Rien'); await p.keyboard.press('Escape');
-  verify('Échap : rien ne change', (await text()) === REPLY, (await p.textContent('.msg.assistant p')).includes('OmniPlus Next'));
+  verify('Échap : rien ne change', (await text()) === REPLY, (await p.textContent('.msg.assistant p')).includes('OmniPlus Security'));
 
   // Expression sélectionnée en entier : retenue en entier, signe compris.
   await click('OmniPlus');
   await p.evaluate(() => {
-    const n = [...document.querySelector('.text-edit').childNodes].find((x) => x.data?.includes('OmniPlus Next'));
-    const i = n.data.indexOf('OmniPlus Next'); window.getSelection().setBaseAndExtent(n, i, n, i + 13);
+    const n = [...document.querySelector('.text-edit').childNodes].find((x) => x.data?.includes('OmniPlus Security'));
+    const i = n.data.indexOf('OmniPlus Security'); window.getSelection().setBaseAndExtent(n, i, n, i + 17);
   });
-  await p.keyboard.type('Home + Next'); await p.keyboard.press('Enter');
-  verify('expression entière : texte et lexique', await becomes(REPLY.replace('OmniPlus Next', 'Home + Next')), await learned('Home + Next<OmniPlus Next'));
+  await p.keyboard.type('Home + Security'); await p.keyboard.press('Enter');
+  verify('expression entière : texte et lexique', await becomes(REPLY.replace('OmniPlus Security', 'Home + Security')), await learned('Home + Security<OmniPlus Security'));
   await p.keyboard.press('Control+z'); await becomes(REPLY); await learned('');
 
   // Une date : seul le texte change. Un clic ailleurs garde.
@@ -120,7 +120,7 @@ const server = http.createServer((req, res) => {
 
   // Mise en forme cassée : refusée, texte rendu.
   await dbl('OmniPlus'); await p.keyboard.type('**gras**'); await p.keyboard.press('Enter');
-  verify('mise en forme changée : refusé et dit', await until(() => p.isVisible('#banner')), (await text()) === NOW, (await p.textContent('.msg.assistant p')).includes('OmniPlus Next'));
+  verify('mise en forme changée : refusé et dit', await until(() => p.isVisible('#banner')), (await text()) === NOW, (await p.textContent('.msg.assistant p')).includes('OmniPlus Security'));
 
   // Lien : il s'ouvre toujours.
   const [tab] = await Promise.all([ctx.waitForEvent('page'), p.locator('.msg.assistant a').click()]); await tab.close();
@@ -131,7 +131,7 @@ const server = http.createServer((req, res) => {
   await p.fill('#input', 'Suite ?'); await p.press('#input', 'Enter');
   await until(() => requests.length === 1);
   const sent = JSON.stringify(requests[0].messages.at(-1).content);
-  verify('signalé à Mia', sent.includes('« lundi » corrigé en « mardi »'), !sent.includes('Appeler'), !sent.includes('Jofre'));
+  verify('signalé à Mia', sent.includes('« lundi » corrigé en « mardi »'), !sent.includes('Appeler'), !sent.includes('Maelle'));
   await p.waitForSelector('.msg.live .body:has-text("Noté.")'); // le fil descend au premier texte : pas pendant le clic
   await dbl('OmniPlus'); await p.keyboard.type('Omni');
   open(); await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);

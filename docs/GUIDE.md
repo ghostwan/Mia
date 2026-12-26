@@ -208,8 +208,8 @@ votre message suivant.
 
 Mia en tire aussi ce qu'il faut pour ne pas refaire l'erreur, sans question ; une ligne au-dessus de la saisie le dit, et `⌘Z` l'annule avec la
 correction. Un court appel au modèle tranche, avec la phrase et le passage de la transcription :
-- **mal écrit ou mal entendu** (« Joff » → « Jofre ») : ajouté au *lexique de transcription*, donc corrigé dans toutes les transcriptions. Une
-  expression sélectionnée puis réécrite est retenue en entier (« OmniPlus Next » → « Home + Next ») ;
+- **mal écrit ou mal entendu** (« Mael » → « Maelle ») : ajouté au *lexique de transcription*, donc corrigé dans toutes les transcriptions. Une
+  expression sélectionnée puis réécrite est retenue en entier (« OmniPlus Security » → « Home + Security ») ;
 - **mal compris** (« Android » → « iOS », un autre responsable, une autre date) : **précision** gardée avec la réunion dont parle la conversation, relue
   à chaque fois. Sans réunion, ou dans une conversation privée, la correction reste dans la réponse ;
 - **reformulé** : la réponse seulement.
@@ -601,7 +601,7 @@ elle en supprime un à votre demande (`cr_delete`, après confirmation, aussi da
 Quand Mia cite une réunion enregistrée, le lien ouvre sa transcription.
 
 **Corriger ce que Mia a compris d'une réunion** : corrigez un nom ou un terme directement dans sa réponse, ou dites à
-Mia ce qui est faux (*Citer* joint le passage). Un nom ou un terme mal transcrit (« Joff » → « Jofre ») entre dans le **lexique de transcription** (`transcript_fix`) : toutes les
+Mia ce qui est faux (*Citer* joint le passage). Un nom ou un terme mal transcrit (« Mael » → « Maelle ») entre dans le **lexique de transcription** (`transcript_fix`) : toutes les
 transcriptions, passées et futures, sont lues corrigées. Un contresens (« ce n'est pas le live stream qui est abandonné ») devient une
 **précision** gardée avec la réunion (`meeting_note`, synchronisée) : elle accompagne désormais chaque lecture de sa transcription
 (questions, recherche, comptes rendus) et prime sur elle. Les précisions s'affichent aussi dans la réunion, sur la page d'enregistrement
@@ -904,15 +904,15 @@ renforcer » sous 3 échantillons, recherche dès 6 personnes.
 ### Lexique de transcription
 
 Réglages › Transcription › **Lexique** (actif par défaut, vide au départ) : vos projets, acronymes et noms, avec ce que le
-moteur écrit à la place, une ligne par terme : `ZIA = ZI, zi a, the eye`. Un terme seul (`Jira`) rétablit sa casse.
+moteur écrit à la place, une ligne par terme : `ZHA = ZH, zh a, the hache`. Un terme seul (`Jira`) rétablit sa casse.
 Le remplacement ignore la casse, tolère les espaces et ne touche jamais le milieu d'un mot. Il s'applique aux nouvelles
 transcriptions (le texte du moteur reste dans `raw`) et à ce que Mia relit ou cherche dans les anciennes, sans les
-modifier : compléter le lexique corrige donc aussi l'existant, et chercher « ZIA » retrouve ce qui avait été écrit « ZI ».
+modifier : compléter le lexique corrige donc aussi l'existant, et chercher « ZHA » retrouve ce qui avait été écrit « ZH ».
 Il est synchronisé avec les réglages (dépôt GitHub). Pas de correction approximative automatique : on ajoute les variantes
 vues.
 
 **Apprendre de vos corrections** : dans l'enregistreur, le crayon à côté d'une prise de parole permet de corriger son texte
-(Entrée valide, Échap annule). Si vous avez remplacé un passage (`ZI` → `ZIA`), Mia propose « Ajouter au lexique » en indiquant
+(Entrée valide, Échap annule). Si vous avez remplacé un passage (`ZH` → `ZHA`), Mia propose « Ajouter au lexique » en indiquant
 dans combien d'autres prises de parole ce passage apparaît (elles seraient toutes corrigées) ; rien n'est ajouté sans votre
 clic. Le texte du moteur reste dans `raw`.
 

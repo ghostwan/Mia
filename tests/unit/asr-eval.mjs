@@ -8,13 +8,13 @@ assert.strictEqual(wer('un deux trois quatre', 'un deux quatre'), 0.25, 'une sup
 assert.strictEqual(wer('un deux', 'un trois quatre'), 1, 'une substitution + une insertion sur 2 mots');
 assert.strictEqual(wer('', ''), 0);
 
-const ref = 'On avance sur ZIA. Le ticket Jira de ZIA est validé. Merci.';
-const hyp = 'On avance sur ZI. Le ticket Jira de the eye est validé. Merci.';
-assert.strictEqual(termRecall(ref, hyp, 'ZIA'), 0, 'aucune des 2 occurrences retrouvée');
+const ref = 'On avance sur ZHA. Le ticket Jira de ZHA est validé. Merci.';
+const hyp = 'On avance sur ZH. Le ticket Jira de the hache est validé. Merci.';
+assert.strictEqual(termRecall(ref, hyp, 'ZHA'), 0, 'aucune des 2 occurrences retrouvée');
 assert.strictEqual(termRecall(ref, hyp, 'Jira'), 1);
 assert.strictEqual(termRecall(ref, hyp, 'Absent'), null, 'terme absent de la référence : ignoré');
-const lexicon = { enabled: true, entries: parseLexicon('ZIA = ZI, the eye\nJira') };
+const lexicon = { enabled: true, entries: parseLexicon('ZHA = ZH, the hache\nJira') };
 const r = evaluate(ref, hyp, lexicon);
 assert.ok(r.wer > 0 && r.werLexicon === 0, 'le lexique ramène le WER à 0 ici');
-assert.deepStrictEqual(r.terms.map((t) => [t.term, t.raw, t.lexicon]), [['ZIA', 0, 1], ['Jira', 1, 1]]);
+assert.deepStrictEqual(r.terms.map((t) => [t.term, t.raw, t.lexicon]), [['ZHA', 0, 1], ['Jira', 1, 1]]);
 console.log('asr-eval : OK');
