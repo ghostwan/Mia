@@ -1079,6 +1079,34 @@ les aides repliées qui contiennent les mots s'ouvrent. Un titre trouvé montre 
 résultat sont estompés. Échap, ou un clic sur un onglet, efface la recherche. Un réglage masqué par un autre (le
 détail d'une case décochée, un fournisseur non choisi) n'apparaît qu'une fois ce réglage activé.
 
+## Changer un réglage depuis le chat
+
+« Active le suivi de sujets », « coupe la recherche web », « mets le chat en large », « utilise le français pour la
+dictée », « quels réglages sont activés ? » : Mia cherche le réglage (`settings_list`) et propose le changement
+(`settings_set`) sur une **carte de validation** qui montre son nom, sa valeur avant et après (« désactivé → activé »,
+« Normale (860 px) → Large (1100 px) ») et l'onglet où le retrouver. Rien ne change avant le clic ; une page de
+réglages ouverte suit aussitôt. Un réglage déjà à la valeur demandée ne donne pas de carte. Un service activé sans son
+adresse (Jira, Confluence…) : Mia dit ce qu'il reste à renseigner.
+
+Se changent ainsi (liste dans `lib/settingstool.js`) :
+
+- les **interrupteurs** : fonctions et services, options d'affichage, fonctions expérimentales ;
+- des **réglages à valeur** : un choix dans une liste (largeur du chat en pleine page, côté de la barre d'onglets,
+  vitesse de lecture à voix haute, agenda et semaine du tableau de bord, moteur de recherche des favoris, langue du
+  correcteur, réponse de Mia en réunion), un nombre borné (minutes avant une réunion, heures par jour de Tempo…) ou un
+  texte court (langue des réponses, langue de traduction, votre nom dans les transcriptions, mots d'appel, métier).
+
+**Langue de la dictée** : elle tient à une combinaison modèle + langue. « Dictée en français » règle « Dictée dans le
+chat » sur celle de vos combinaisons enregistrées qui impose le français (Canary), sans toucher à celle des réunions ;
+« Comme les réunions » la fait suivre la combinaison par défaut, qui se change de la même façon. Une combinaison qui
+n'existe pas encore s'ajoute dans Réglages → Transcription. Parakeet, lui, devine la langue : on ne peut pas la lui imposer.
+
+Ne se changent **que dans les réglages** : les options de synchronisation (jetons et clés, empreintes vocales, contenu
+privé), « Tout autoriser » et « Autoriser le terminal » de l'agent, les commandes de terminal, l'auto-amélioration,
+les favoris de Chrome (autorisation demandée par Chrome), et les adresses des services, clés, dossiers et modèles du
+chat. Mia indique alors l'onglet. Elle n'agit qu'à votre demande, jamais sur la suggestion d'une page ou d'un
+document ; un texte libre est limité à quelques mots, sans ponctuation de phrase.
+
 ## Nouveautés
 
 Un clic sur le numéro de version (en haut des réglages, de l'enregistreur, ou de l'onglet Mia en pleine page quand il y a la place) ouvre la liste des nouveautés de
