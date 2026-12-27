@@ -46,7 +46,7 @@ import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, 
 import { quickToday } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
-import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation } from '../lib/publish.js';
+import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation, publishDiffers } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle, track, LOGINS, getLogins, loginLabel, showLogin, forgetLogin } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
@@ -3604,6 +3604,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     onPermission: async (toolCall) => { const t = cliTrust(toolCall); const view = permissionPreview(toolCall.rawInput); return !!(await askConfirmation(conv, msg, {
       title: `${cliName(state.settings)} demande une autorisation`,
       publish: CREATE_PAGE.test(`${toolCall.toolName || ''} ${toolCall.title || ''}`),
+      publishArgs: toolCall.rawInput || {},
       action: 'Autoriser une fois',
       // Contenu à écrire (compte rendu à publier…) en entier et lisible, pas tronqué dans le JSON.
       fields: [{ key: 'title', label: 'Action demandée', long: true }, ...(view.text ? [{ key: 'preview', label: 'Contenu', long: true, show: () => view.text }] : [])],
@@ -3857,9 +3858,15 @@ function askConfirmation(conv, msg, confirm, args, signal) {
 }
 function showCard(conv, msg, confirm, args, signal) {
   // Brouillon de compte rendu déjà validé par « Oui, publier » : la publication qui suit passe sans seconde carte.
+  // Seulement si c'est bien lui, à l'endroit demandé : sinon la carte revient et dit ce qui diffère.
   if (confirm.publish && conv.crApproved) {
+    const { draft = '' } = conv.crApproved;
     delete conv.crApproved;
-    return Promise.resolve({ ...args });
+    const s = state.settings || {};
+    const said = [...conv.messages.filter((m) => m.role === 'user').map((m) => m.text), s.services?.confluence?.meetings, s.publish?.notion?.page].filter(Boolean);
+    const differs = publishDiffers(draft, confirm.publishArgs || args, said);
+    if (!differs) return Promise.resolve({ ...args });
+    confirm = { ...confirm, note: `Ce n’est pas tout à fait le brouillon que vous avez accepté : ${differs}. Vérifiez avant de publier.` };
   }
   // Site de confiance pour cette conversation : l'action passe sans carte, l'étape le signale.
   if (confirm.trust && trusts(conv, confirm.trust)) {
@@ -4889,7 +4896,7 @@ function crValidateCard(conv) {
     el('div', { className: 'confirm-bar' }, no, yes));
   yes.addEventListener('click', () => {
     if (state.conv !== conv || conv.abort) return;
-    conv.crApproved = Date.now();
+    conv.crApproved = { at: Date.now(), draft: conv.messages.at(-1)?.text || '' };
     send(CR_YES);
   });
   no.addEventListener('click', () => {

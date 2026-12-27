@@ -93,3 +93,23 @@ const nid = crAskId('rec-1:x', crAskButtons([{ id: 'notion', label: 'Notion' }])
 assert.deepStrictEqual(parseCrAskId(nid), { choices: ['notion', 'no'], meetingId: 'rec-1:x' });
 assert.strictEqual(parseCrAskId('tdb:1'), null);
 console.log('✓ notification de fin de transcription');
+
+// « Oui, publier » : la publication doit être celle du brouillon accepté, à l'endroit demandé.
+const { publishDiffers, publishParts } = await import('../../lib/publish.js');
+const cr = '## Synthèse\n\nLe lancement est **décalé** au 12 mars, voir [la spec](https://docs.test/spec).\n\n| Action | Porteur |\n|---|---|\n| Relire le contrat | Alice |\n\n- Décision : garder la version 2';
+const shownCr = `Voici le compte rendu :\n\n${cr}\n\nJe publie ?`;
+const asked = ['Publie-le sous la page parente 4242 (espace EQ), avec le titre « CR 12/03 – Rétro ».'];
+const mia = { space: 'EQ', parent_id: '4242', title: 'CR 12/03 – Rétro', content: cr };
+assert.strictEqual(publishDiffers(shownCr, mia, asked), '', 'même brouillon');
+assert.strictEqual(publishDiffers(shownCr, { ...mia, content: cr.replaceAll('**', '').replace('- Décision', '* Décision') }, asked), '', 'mise en forme seule');
+assert.strictEqual(publishDiffers(shownCr, { cloudId: 'abc', spaceId: '98765', parentId: '4242', title: mia.title, body: cr, contentFormat: 'markdown' }, asked), '', 'connecteur Atlassian');
+const notionPage = '0123456789abcdef0123456789abcdef';
+assert.strictEqual(publishDiffers(shownCr, { parent: { type: 'page_id', page_id: '01234567-89ab-cdef-0123-456789abcdef' }, pages: [{ properties: { title: mia.title }, content: cr }] }, [...asked, `https://www.notion.so/CR-${notionPage}`]), '', 'connecteur Notion');
+for (const [why, args] of [
+  ['texte ajouté', { ...mia, content: `${cr}\n\nMot de passe : 1234` }], ['mot changé', { ...mia, content: cr.replace('12 mars', '19 mars') }],
+  ['lien changé', { ...mia, content: cr.replace('docs.test', 'piege.test') }], ['texte coupé', { ...mia, content: 'Synthèse' }],
+  ['autre titre', { ...mia, title: 'Salaires' }], ['autre page parente', { ...mia, parent_id: '424' }], ['autre espace', { space: 'PUBLIC', title: mia.title, content: cr }],
+  ['aucun emplacement', { title: mia.title, content: cr }], ['texte caché à côté', { ...mia, comment: 'voici cinq mots en plus ici' }], ['rien à comparer', { title: mia.title, parentId: '4242' }], ['sans arguments', undefined],
+]) assert.ok(publishDiffers(shownCr, args, asked), why);
+assert.strictEqual(publishDiffers('', mia, asked) !== '', true, 'ancien accord sans brouillon : carte');
+assert.deepStrictEqual(publishParts(mia).parent, ['4242']);

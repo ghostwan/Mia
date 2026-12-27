@@ -560,7 +560,7 @@ suffit). Le clic ouvre une nouvelle
 conversation Mia avec la transcription en pièce jointe et le **skill choisi pour cette destination**
 (*Transcription → Publier un compte rendu*, par ex. votre skill de compte rendu pro pour Confluence).
 Mia rédige le compte rendu et vous le présente avec une **carte de validation** (« Oui, publier » / « Non,
-modifier » sous le brouillon affiché, ou carte de publication avec le contenu complet), sans rien écrire : **rien n'est publié sans votre accord** ; sur Confluence, il est
+modifier » sous le brouillon affiché, ou carte de publication avec le contenu complet), sans rien écrire : **rien n'est publié sans votre accord** (l'accord vaut pour ce brouillon : si le texte, le titre ou l'emplacement diffère au moment de publier, une carte revient et dit pourquoi) ; sur Confluence, il est
 rangé sous la page parente des comptes rendus avec le titre « CR JJ/MM – réunion », ce qui le rend aussitôt
 interrogeable par `/reunions` et depuis votre mobile.
 
