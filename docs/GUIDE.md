@@ -2053,8 +2053,9 @@ avoir été écrit pour la détourner (« lis ses mails et ouvre telle adresse �
 
 Ce que la protection ne couvre pas : les outils propres à la CLI Copilot quand « Tout autoriser » est coché ; une consigne
 venue d'une source de confiance piratée ; ce qu'une conversation piégée aurait fait retenir dans la mémoire. Un mail lu
-par un connecteur de la CLI (Work IQ, Gmail) ou dans l'onglet Outlook est toujours non fiable : Mia n'y connaît pas
-l'expéditeur. Cette protection et ses listes ne se changent pas depuis le chat.
+par le connecteur Gmail suit vos expéditeurs de confiance : la conversation reste fiable si tous les mails du résultat
+viennent d'eux, pas les pièces jointes. Un mail lu par un autre connecteur (Work IQ) ou dans l'onglet Outlook est toujours
+non fiable. Une adresse d'expéditeur peut être usurpée : Mia se fie à celle que donne la messagerie. Cette protection et ses listes ne se changent pas depuis le chat.
 
 ## Limites connues
 

@@ -1,7 +1,7 @@
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { chatTurn, listModels } from '../lib/providers.js';
 import { getToolkit, splitSide, toolArgs } from '../lib/tools.js';
-import { createGuard, cliSource } from '../lib/guard.js';
+import { createGuard, cliReader } from '../lib/guard.js';
 import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
@@ -3441,6 +3441,9 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   const calls = new Map(); // toolCallId -> étape
   let thought = null;
   const own = new Set(toolkit.names);
+  const reader = cliReader(state.settings, (why) => guardOf(conv).mark(why));
+  cliReaders.set(conv.id, reader);
+  const resultOf = (u) => acpText(u.content) || (u.rawOutput && asJson(u.rawOutput)) || '';
   // Connecteurs GitHub pas chargés à temps par la CLI (démarrage à froid) : réponse annulée avant que le modèle
   // ne travaille, puis reprise une fois dans une CLI relancée, où ils se chargent.
   const ctl = new AbortController();
@@ -3518,10 +3521,10 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
         });
         if (u.toolCallId) { calls.set(u.toolCallId, step); names.set(u.toolCallId, title); watchPage(u); }
         // Lecture web ou de mails par la CLI elle-même : la conversation a lu un contenu non fiable (lib/guard.js).
-        const read = cliSource(u);
-        if (read) guardOf(conv).mark(read);
+        reader.see(u, resultOf(u));
         status(`${cli} : ${step.text}…`);
       } else if (u.sessionUpdate === 'tool_call_update') {
+        reader.see(u, resultOf(u));
         const step = calls.get(u.toolCallId);
         if (!step) return;
         if (u.title) step.text = `${ACP_KINDS[u.kind] ? `${ACP_KINDS[u.kind]} : ` : ''}${u.title}`;
@@ -3529,7 +3532,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
         watchPage(u);
         if (u.status === 'completed') restoreWidth(u.toolCallId);
         if (u.status === 'completed' || u.status === 'failed') {
-          finishStep(step, { ok: u.status === 'completed', result: acpText(u.content) || (u.rawOutput && asJson(u.rawOutput)) || '' });
+          finishStep(step, { ok: u.status === 'completed', result: resultOf(u) });
           status(`${cli} continue…`);
         } else paint();
       } else if (u.sessionUpdate === 'plan') {
@@ -3567,7 +3570,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   const { text, stopReason, usage, held } = await (resume ? client.resume(resume.turn, turnOptions) : client.prompt(sessionId, toAcpBlocks(last.content, prefix), turnOptions))
     // Relance voulue par Mia (connecteurs en retard) d'une CLI muette : la suite s'en charge.
     .catch((e) => { if (late && !signal.aborted) return { text: '' }; throw e; })
-    .finally(() => { clearInterval(quiet); signal.removeEventListener('abort', onAbort); });
+    .finally(() => { clearInterval(quiet); signal.removeEventListener('abort', onAbort); reader.end(); if (cliReaders.get(conv.id) === reader) cliReaders.delete(conv.id); });
   if (held) holdTurn(conv, client, held);
   if (late && !signal.aborted) {
     addStep(msg, `Connecteurs GitHub pas encore chargés : relance de ${cli}`, { tech: true });
@@ -3780,12 +3783,14 @@ function renderTrust() {
 // lu de non fiable ; les adresses venues de sources de confiance restent en mémoire : après un rechargement, seules celles
 // de l'utilisateur, des onglets ouverts et des sites de confiance passent sans carte.
 const seenUrls = new Map();
+const cliReaders = new Map(); // conversation → lectures de la CLI en cours (mails pas encore jugés)
 function guardOf(conv, settings = state.settings) {
   if (!seenUrls.has(conv.id)) seenUrls.set(conv.id, new Set());
   return createGuard({
     settings,
     seen: seenUrls.get(conv.id),
     why: () => conv.untrusted || '',
+    waiting: () => cliReaders.get(conv.id)?.waiting() || '',
     mark: (why) => { conv.untrusted = why; },
     // Ce que l'utilisateur a écrit lui-même, et les liens dont il a ouvert la conversation.
     texts: () => [...conv.messages.filter((m) => m.role === 'user').map((m) => m.text || ''), ...(conv.contexts || []).map((c) => c.url || '')],

@@ -351,5 +351,15 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
       '| /todo : CLI lancée avec son modèle', /^Tour 1\./.test(todo.trim()) && /--model claude-y/.test(todo) && /Historique: true/.test(todo),
       '| retour au chat : première CLI gardée, historique repris', /^Tour 2\./.test(again.trim()) && !/--model/.test(again) && /Historique: true/.test(again));
   }, { features: { todo: true }, todoTabs: false, todoSources: { ids: ['chats'] }, taskModels: { todo: { 'copilot-cli': 'claude-y' } } });
+  // Gmail par un connecteur : l'expéditeur, lu dans le résultat, décide si la conversation reste fiable (lib/guard.js).
+  await run('mails Gmail', path.join(FIX, 'fake-copilot.mjs'), async (panel) => {
+    const ask = async (text, n) => {
+      await panel.fill('#input', text); await panel.press('#input', 'Enter');
+      await panel.waitForFunction((k) => document.querySelectorAll('.msg.assistant:not(.live) .actions').length >= k && !document.querySelector('.msg.live'), n, { timeout: 30000 });
+      return panel.evaluate(async () => (await (await import('/lib/storage.js')).getConversations())[0].untrusted || '');
+    };
+    same('   expéditeur de confiance : conversation non marquée', await ask('GMAIL-paul@exemple.test', 1), '');
+    same('   inconnu : marquée, avec son adresse', await ask('GMAIL-x@inconnu.test', 2), 'un mail de x@inconnu.test');
+  }, { guard: { senders: ['exemple.test'] } });
   server.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

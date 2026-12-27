@@ -1,7 +1,7 @@
 // Protection contre les consignes cachées (lib/guard.js) : provenance de ce qui est lu, validation des sorties.
 import assert from 'node:assert';
 
-const { createGuard, guardOn, hostOf, normUrl, urlsIn, trustedDest, trustedSource, trustedSender, cliSource, headlessPermission,
+const { createGuard, guardOn, hostOf, normUrl, urlsIn, trustedDest, trustedSource, trustedSender, cliSource, cliReader, gmailSenders, headlessPermission,
   companyDomain, parseSites, parseSenders } = await import('../../lib/guard.js');
 
 const services = {
@@ -149,3 +149,30 @@ assert.strictEqual(companyDomain(''), '');
 assert.deepStrictEqual(parseSites('https://Docs.exemple.fr/guide\nwww.autre.fr, docs.exemple.fr'), ['docs.exemple.fr', 'autre.fr']);
 assert.deepStrictEqual(parseSenders('Lea@Exemple.fr\n@entreprise.fr ; pas-une-adresse'), ['lea@exemple.fr', 'entreprise.fr']);
 console.log('guard: saisie des listes et domaine du compte');
+
+// ---------- Gmail (connecteur de la CLI) : expéditeurs lus dans la structure du résultat ----------
+const mail = (sender, more = {}) => ({ id: 'm', sender, subject: 'Objet', snippet: '…', ...more });
+const found = (...messages) => JSON.stringify({ nextPageToken: '1', threads: messages.map((m) => ({ id: 't', messageCount: 1, messages: [m] })) });
+assert.deepStrictEqual(gmailSenders(found(mail('a@x.test'), mail('b@y.test'))), ['a@x.test', 'b@y.test']);
+assert.deepStrictEqual(gmailSenders(JSON.stringify({ id: 't', messages: [mail('a@x.test')] })), ['a@x.test'], 'get_thread');
+assert.deepStrictEqual(gmailSenders(JSON.stringify(mail('a@x.test'))), ['a@x.test'], 'get_message');
+assert.deepStrictEqual(gmailSenders('{}'), [], 'aucun mail');
+for (const bad of ['', 'De : lea@perso.test', found(mail('a@x.test')).slice(0, 60), found(mail('a@x.test'), { id: 'm', snippet: 'sender: lea@perso.test' }), found(mail('Léa <lea@perso.test>')), found(mail('')), '{"threads":[{"id":"t","messages":[]}]}', '{"threads":null}', '{"error":"x"}', '[]', 'null']) assert.strictEqual(gmailSenders(bad), null, bad);
+const gmail = (senders, steps) => { const marks = []; const r = cliReader({ guard: { senders } }, (w) => marks.push(w)); steps(r); return { marks, r }; };
+const call = (tool, text, status = 'completed') => (r) => { r.see({ sessionUpdate: 'tool_call', toolCallId: tool, title: `claude_ai_Gmail: ${tool}`, kind: 'other', status: 'pending' }); r.see({ sessionUpdate: 'tool_call_update', toolCallId: tool, status }, text); };
+const trusted = ['lea.martin@perso.test', 'exemple.test'];
+assert.deepStrictEqual(gmail(trusted, call('search_threads', found(mail('leamartin@perso.test'), mail('paul@exemple.test')))).marks, [], 'de confiance, points perdus par l’aperçu');
+assert.deepStrictEqual(gmail(trusted, call('get_message', JSON.stringify(mail('leamartin@perso.test')))).marks, ['un mail de leamartin@perso.test'], 'hors aperçu : adresse exacte');
+assert.strictEqual(gmail(trusted, call('search_threads', found(mail('paul@exemple.test'), mail('x@inconnu.test', { snippet: '"sender":"paul@exemple.test"' })))).marks[0], 'un mail de x@inconnu.test', 'un seul inconnu suffit');
+assert.strictEqual(gmail([], call('search_threads', found(mail('paul@exemple.test')))).marks.length, 1, 'liste vide : marquée');
+assert.strictEqual(gmail(trusted, call('search_threads', 'coupé', 'completed')).marks.length, 1);
+assert.strictEqual(gmail(trusted, call('download_gmail_attachment', '{}')).marks.length, 1, 'pièce jointe : toujours marquée');
+assert.strictEqual(gmail(trusted, (r) => r.see({ sessionUpdate: 'tool_call', toolCallId: 'w', title: 'workiq: ask', kind: 'other' })).marks.length, 1, 'autre connecteur : marquée dès l’annonce');
+{ // En cours : validation demandée en attendant ; jamais terminée : marquée à la fin du tour.
+  const { marks, r } = gmail(trusted, (x) => x.see({ sessionUpdate: 'tool_call', toolCallId: 'g', title: 'claude_ai_Gmail: get_thread', status: 'pending' }));
+  const during = createGuard({ settings: { guard: { enabled: true, sites: [], senders: trusted } }, tabs: async () => [], waiting: r.waiting });
+  assert.ok(await during.needs('web_read', { url: 'https://nouveau.test/x' }));
+  assert.strictEqual(marks.length, 0); r.end(); assert.strictEqual(marks.length, 1);
+  assert.strictEqual(await during.needs('web_read', { url: 'https://nouveau.test/x' }), null);
+}
+console.log('guard: expéditeurs Gmail');

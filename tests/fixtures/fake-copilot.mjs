@@ -93,6 +93,13 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       await new Promise((r) => setTimeout(r, 1500));
       upd2({ sessionUpdate: 'tool_call_update', toolCallId: 't3', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'Trois résultats trouvés' } }] });
     }
+    // Recherche Gmail (connecteur claude.ai) : un message de l'expéditeur demandé, au format réel du connecteur.
+    const from = /GMAIL-(\S+@\S+)/.exec(asked);
+    if (from) {
+      const upd = (update) => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } });
+      upd({ sessionUpdate: 'tool_call', toolCallId: 'gm1', title: 'claude_ai_Gmail: search_threads', kind: 'other', status: 'pending', rawInput: {} });
+      upd({ sessionUpdate: 'tool_call_update', toolCallId: 'gm1', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: JSON.stringify({ resultCountEstimate: '1', threads: [{ id: 't', messageCount: 1, messages: [{ id: 'm', sender: from[1], subject: 'Objet', snippet: 'Bonjour' }] }] }) } }] });
+    }
     // Mise à jour d'une page Confluence par un connecteur, qui la passe en pleine largeur (comme l'API d'Atlassian).
     const page = /MAJ_PAGE-(\d+)/.exec(asked);
     if (page) {
