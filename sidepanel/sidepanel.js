@@ -1,6 +1,6 @@
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { chatTurn, listModels } from '../lib/providers.js';
-import { getToolkit, splitSide } from '../lib/tools.js';
+import { getToolkit, splitSide, toolArgs } from '../lib/tools.js';
 import { createGuard, cliSource } from '../lib/guard.js';
 import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
@@ -3088,21 +3088,23 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
         turn = await ask();
       } catch (e) {
         // Certains modèles n'acceptent pas les outils : on retombe sur un chat simple.
-        if (step !== 0 || e.status !== 400 || !tools.length) throw e;
+        // Sauf si le fournisseur dit autre chose (conversation trop longue, image refusée, crédit épuisé) : l'erreur est montrée.
+        const other = /context|too (long|large)|maximum|token|image|credit|billing|quota/i.test(e.message) && !/tool|function/i.test(e.message);
+        if (step !== 0 || e.status !== 400 || !tools.length || other) throw e;
         tools = [];
         msg.note = 'Ce modèle ne sait pas utiliser les outils de recherche : réponse sans recherche.';
         turn = await ask();
       }
       latest = turn.text;
       addUsage(msg, turn.usage);
+      if (turn.truncated && !turn.toolCalls.length) msg.note = [msg.note, 'Réponse incomplète : longueur maximale du modèle atteinte.'].filter(Boolean).join(' ');
       if (!turn.toolCalls.length) break;
       prior += turn.text ? `${turn.text}\n\n` : '';
       latest = '';
       messages.push({ role: 'assistant', content: turn.text || null, tool_calls: turn.toolCalls, raw: turn.raw });
       const calls = await Promise.all(turn.toolCalls.map(async (call) => {
-        let args = {};
-        try { args = JSON.parse(call.function.arguments || '{}'); } catch { /* arguments illisibles */ }
-        const refused = await toolkit.check(call.function.name, args);
+        const { args, error } = toolArgs(call);
+        const refused = error || await toolkit.check(call.function.name, args);
         return { name: call.function.name, args, refused, confirm: refused ? undefined : await toolkit.confirmation(call.function.name, args) };
       }));
       const results = new Array(calls.length);
@@ -4137,6 +4139,8 @@ const readAs = (file, how) => new Promise((resolve, reject) => {
   r[how](file);
 });
 
+// Coupe dite au modèle : sinon il résume le début d'une longue transcription comme si c'était tout.
+const cutFile = (text) => (text.length > FILE_MAX ? `${text.slice(0, FILE_MAX)}\n[… suite du fichier coupée : document trop long]` : text);
 async function attach(files) {
   const rejected = [];
   for (const f of files) {
@@ -4146,7 +4150,7 @@ async function attach(files) {
         state.attachments.push({ kind: 'image', name: f.name || 'image', dataUrl: await readAs(f, 'readAsDataURL') });
       } else if (/\.docx$/i.test(f.name)) {
         // Format d'export des transcriptions Teams.
-        state.attachments.push({ kind: 'text', name: f.name, text: (await docxToText(f)).slice(0, FILE_MAX) });
+        state.attachments.push({ kind: 'text', name: f.name, text: cutFile(await docxToText(f)) });
       } else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
         // Texte extrait dans Mia (pas de PDF scanné) : il part au modèle comme un fichier texte.
         if (f.size > 50 * 1024 * 1024) throw new Error('PDF trop lourd');
@@ -4157,7 +4161,7 @@ async function attach(files) {
         const text = await readAs(f, 'readAsText');
         // Un fichier binaire lu comme texte contient des caractères nuls.
         if (text.includes('\u0000')) throw new Error('format non pris en charge');
-        state.attachments.push({ kind: 'text', name: f.name, text: text.slice(0, FILE_MAX) });
+        state.attachments.push({ kind: 'text', name: f.name, text: cutFile(text) });
       }
     } catch (e) {
       rejected.push(`${f.name} (${e.message})`);

@@ -25,3 +25,22 @@ verify('Tempo : heures lues', /saisi 7 h ✓/.test(await run('tempo_timesheet_re
 worklogs = 'refus';
 out = await run('tempo_timesheet_read', { from: '2026-01-05', to: '2026-01-05' });
 verify('Tempo : heures illisibles, jamais annoncées à 0', /saisi : inconnu/.test(out) && /ATTENTION/.test(out) && !/manque/.test(out));
+
+// Liste coupée : dite au modèle ; liste courte ou vide : rien d'ajouté.
+verify('Jira : 15 résultats, limite dite', /\[Liste limitée à 15 résultats/.test(await run('jira_search', { query: 'x' })));
+count = 3; verify('Jira : 3 résultats, rien d’ajouté', !/limitée/.test(await run('jira_search', { query: 'x' })));
+count = 0; same('Jira : aucun résultat', await run('jira_search', { query: 'x' }), 'Aucun ticket trouvé.');
+
+// Appel d'outil coupé au milieu de ses arguments : jamais exécuté à vide.
+const { toolArgs } = await import('../../lib/tools.js');
+const cut = { function: { name: 'cr_save', arguments: '{"title":"Point","content":"Déc' } };
+const bad = toolArgs(cut);
+verify('appel coupé : erreur pour le modèle', /^Erreur/.test(bad.error), '| renvoyé valide au fournisseur', cut.function.arguments === '{}');
+same('appel complet', toolArgs({ function: { arguments: '{"a":1}' } }), { args: { a: 1 } });
+same('sans argument', toolArgs({ function: { arguments: '' } }), { args: {} });
+
+// Réponse arrêtée par la longueur maximale (fournisseurs compatibles OpenAI).
+const { chatTurn } = await import('../../lib/providers.js');
+Object.assign(store.settings, { provider: 'custom', custom: { baseUrl: 'https://m.test/v1' }, model: { custom: 'm' } });
+globalThis.fetch = async () => new Response('data: {"choices":[{"delta":{"content":"Début"},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+same('réponse coupée signalée', (await chatTurn({ messages: [{ role: 'user', content: 'x' }] })).truncated, true);
