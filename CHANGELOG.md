@@ -2,6 +2,7 @@
 
 ## Prochaine version
 - Tableaux des réponses à partir de quatre lignes : cliquez sur un en-tête pour trier (nombres, montants et dates compris), sur la loupe sous le tableau pour filtrer les lignes, sur la flèche pour enregistrer ce qui est affiché en CSV, prêt pour Excel. Rien n'est redemandé au modèle. À couper dans Réglages → Personnalisation si besoin.
+- Expérimental, « Montrer les tickets et merge requests en carte » (Réglages → Personnalisation) : demandez où en est un ticket, Mia affiche son statut, son porteur et le dernier commentaire. Avec le service Jira, la carte est lue en direct ; changez le statut ou prenez le ticket en deux clics, le second pour confirmer. Avec un connecteur, les boutons transmettent la demande à Mia. Les merge requests GitLab montrent relecteurs, pipeline et conflits, en lecture seule.
 
 ## 2.4.0 — 26/12/2026
 - « Quoi de neuf » remonte jusqu'à la première version de Mia : ouverte par son lien (onglet Mia, page des nouveautés), elle présente la version installée puis toutes les précédentes, une version par page, avec une vignette par fonction et de quoi activer sur place celles qui se règlent. Les versions d'avant la 2.0, près de deux cents en cinq semaines, y sont regroupées en huit étapes (1.0 à 1.7), reprises dans ces notes de version. Après une mise à jour, la page ne montre toujours que ce qui est arrivé depuis la vôtre, avec un lien vers toutes les versions.

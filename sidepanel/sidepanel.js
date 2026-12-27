@@ -54,7 +54,8 @@ import { appShortcuts, openApp } from '../lib/apps.js';
 import { showVisuals, slug as fileSlug } from './visuals.js';
 import { enableLiveTables } from './livetable.js';
 import { placeVisuals, plainVisuals, docsOf } from '../lib/visuals.js';
-import { setWidget, widgetBlocks, plainWidget } from '../lib/widgets.js';
+import { setWidget, widgetBlocks, plainWidget, ticketName } from '../lib/widgets.js';
+import { canRead, readTicket, moveTicket, assignToMe } from '../lib/ticketcard.js';
 import { captureFullPage } from '../lib/fullshot.js';
 import { messageParts, contextTokens } from '../lib/tokenlog.js';
 import { saveRequestLog, getRequestLog, apiMessages, toolList, clipLog, contentText } from '../lib/requestlog.js';
@@ -401,6 +402,27 @@ function enableTasks(body, conv, msg) {
 // ---------- Widgets des réponses (sidepanel/widgets.js) ----------
 // Même principe que les cases : ce qui est changé dans un widget récrit son bloc dans le texte de la réponse, et Mia
 // l'apprend au message suivant (widgetsNote), sauf si le clic envoie lui-même le message (choix, envoi d'un brouillon).
+// Cartes de ticket lues il y a peu : un fil redessiné ne relit pas le service à chaque fois.
+const TICKET_FRESH = 60000;
+const ticketReads = new Map(); // nom → { at, read: promesse }
+function ticketLive(settings, t) {
+  if (!settings || !canRead(settings, t)) return null;
+  const name = ticketName(t);
+  const kept = () => { const r = ticketReads.get(name); return r && Date.now() - r.at < TICKET_FRESH ? r : null; };
+  return {
+    recent: !!kept(),
+    read: (fresh) => {
+      const old = !fresh && kept();
+      if (old) return old.read;
+      const read = readTicket(settings, t);
+      ticketReads.set(name, { at: Date.now(), read });
+      read.catch(() => ticketReads.delete(name));
+      return read;
+    },
+    move: (id) => moveTicket(settings, t.key, id),
+    assign: () => assignToMe(settings, t.key),
+  };
+}
 function widgetCtx(conv, msg, n, active) {
   const settings = state.settings;
   const mine = (t) => t.index === conv.messages.indexOf(msg) && t.widget === n;
@@ -425,6 +447,7 @@ function widgetCtx(conv, msg, n, active) {
     redraw: () => { if (state.conv === conv) renderConversation({ stay: true }); },
     todo: feature(settings, 'todo') ? (items) => addTodos(items, { source: 'chat', convId: conv.id }) : null,
     ticket: serviceOn(settings, 'jira'),
+    ticketLive: (t) => ticketLive(settings, t),
   };
 }
 

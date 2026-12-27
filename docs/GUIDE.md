@@ -1620,6 +1620,11 @@ donne du texte simple.
   vos services ou connecteurs. Un clic en choisit un : **Créer la réunion** le demande à Mia (qui vous fait valider), le
   lien **Outlook** ou **Google Agenda** ouvre l'événement déjà rempli, que vous enregistrez vous-même. Le lien proposé suit
   l'agenda du tableau de bord ; sans réglage, les deux.
+- **Ticket ou merge request** (*Expérimental*, décochée) : « où en est PROJ-12 ? » affiche statut, porteur, échéance et dernier
+  commentaire. Avec le service **Jira**, la carte est lue en direct (la flèche ronde relit) et propose les changements de statut
+  possibles pour vous et **Me l'assigner** ; un second clic confirme avant toute écriture. Un changement qui demande de remplir un
+  champ s'ouvre dans Jira. Les merge requests **GitLab** montrent relecteurs, pipeline et conflits, en lecture seule. Sans ces
+  services, avec un connecteur, la carte montre ce que Mia a lu ; ses boutons lui envoient la demande.
 
 ### Trier, filtrer et exporter un tableau
 

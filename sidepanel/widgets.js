@@ -1,9 +1,10 @@
-// Affichage des widgets d'une réponse (lib/widgets.js) : choix, liste d'actions, brouillon, créneaux. Posés comme les visuels
+// Affichage des widgets d'une réponse (lib/widgets.js) : choix, liste d'actions, brouillon, créneaux, ticket. Posés comme les visuels
 // dans une `<figure class="visual">` ; ce que l'utilisateur change est récrit dans le bloc par `ctx.change`.
 import { icon } from './icons.js';
 import {
   parseChoices, choicesSrc, choicesAnswer, parseActions, actionsSrc, actionTodo, actionTicket, dayLabel,
   parseDraft, draftSrc, draftType, draftText, draftAsk, draftMailto, parseSlots, slotDay, slotHours, slotAsk, slotLinks,
+  parseTicket, ticketSrc, ticketName, ticketAsk,
 } from '../lib/widgets.js';
 
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c !== null && c !== false && c !== undefined)); return n; };
@@ -153,12 +154,67 @@ function slots(fig, src, ctx) {
   fig.append(head('calendar', w.title || 'Créneaux', el('span', { className: 'w-count', textContent: about, title: about })), el('div', { className: 'w-slots' }, ...buttons), bar);
 }
 
-const SHOW = { choices, actions, draft, slots };
-const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['checklist', 'Mia liste les actions…'], draft: ['pen', 'Mia rédige le brouillon…'], slots: ['calendar', 'Mia prépare les créneaux…'] };
+// ---------- Ticket ou merge request ----------
+function ticket(fig, src, ctx) {
+  const said = parseTicket(src);
+  let t = { ...said, moves: [] };
+  let busy = ''; let problem = ''; let asking = null; // confirmation ouverte : { text, action, run }
+  const live = ctx.active && ctx.ticketLive?.(said);
+  /** Lit l'état en direct ; `fresh` : sans la mémoire de quelques secondes. */
+  const load = async (fresh) => {
+    busy = 'Lecture en direct…'; problem = ''; paint();
+    try { t = { ...t, ...(await live.read(fresh)) }; if (!/^https?:\/\//i.test(t.url || '')) t.url = said.url; } catch (e) { problem = e.message || String(e); }
+    busy = ''; paint();
+  };
+  const write = async (what, run) => {
+    asking = null; busy = what; problem = ''; paint();
+    try { await run(); } catch (e) { busy = ''; problem = e.message || String(e); return paint(); }
+    await load(true);
+    // Le changement entre dans le bloc : gardé avec la conversation, et signalé à Mia au message suivant.
+    ctx.change(ticketSrc({ ...t, facts: t.facts || [], actions: said.actions }));
+  };
+  const button = (text, run, className = 'w-link') => { const b = el('button', { type: 'button', className, textContent: text, disabled: !!busy }); b.addEventListener('click', run); return b; };
+  const ask = (text, action, run) => { asking = { text, action, run }; paint(); fig.querySelector('.w-main')?.focus(); };
+  const bar = () => {
+    if (asking) return [el('span', { className: 'w-hint w-ask', textContent: asking.text }), button('Annuler', () => { asking = null; paint(); }), button(asking.action, asking.run, 'w-main')];
+    if (busy) return [el('span', { className: 'w-hint', role: 'status', textContent: busy })];
+    const name = ticketName(t);
+    const direct = t.live && t.kind === 'issue' ? [
+      ...t.moves.slice(0, 8).map((m) => (m.form && t.url ? Object.assign(link(t.url, m.name, 'external'), { title: 'Demande de remplir un champ : à faire dans Jira' })
+        : button(m.name, () => ask(`Passer ${name} de « ${t.status} » à « ${m.to} » dans Jira ?`, 'Confirmer', () => write('Changement de statut…', () => live.move(m.id)))))),
+      !t.mine && button('Me l’assigner', () => ask(`Vous assigner ${name} dans Jira${t.who ? `, à la place de ${t.who}` : ''} ?`, 'Confirmer', () => write('Assignation…', () => live.assign()))),
+    ] : [];
+    const viaMia = (!live || problem) && ctx.active ? said.actions.map((a) => button(a, () => ctx.send(ticketAsk(said, a)))) : [];
+    return [problem && el('span', { className: 'w-hint w-problem', textContent: problem }), ...direct, ...viaMia].filter(Boolean);
+  };
+  const paint = () => {
+    const name = ticketName(t);
+    const go = t.url ? el('a', { className: 'w-name', href: t.url, target: '_blank', rel: 'noopener noreferrer', textContent: name, title: `Ouvrir ${name}` }) : el('span', { className: 'w-name', textContent: name });
+    go.addEventListener('click', (e) => e.stopPropagation()); // ouvre la page, même quand les liens ouvrent une conversation
+    const facts = [t.who || (t.live && 'Personne'), t.priority, t.due && `pour le ${dayLabel(t.due)}`, ...(t.facts || [])].filter(Boolean);
+    const buttons = bar();
+    fig.replaceChildren(
+      el('div', { className: 'w-head' }, icon(t.kind === 'mr' ? 'merge' : 'flag'), go, t.status && el('span', { className: `w-status ${t.tone || ''}`, textContent: t.status, title: t.status }),
+        el('span', { className: 'visual-tools' }, live && Object.assign(tool('refresh', 'Relire maintenant', () => load(true)), { disabled: !!busy }))),
+      el('div', { className: 'w-ticket' }, ...[
+        t.title && el('div', { className: 'w-title', textContent: t.title }),
+        facts.length && el('div', { className: 'w-facts', textContent: facts.join(' · ') }),
+        t.comment && el('div', { className: 'w-comment', title: t.comment.text }, el('b', { textContent: [t.comment.who, t.comment.at && dayLabel(t.comment.at)].filter(Boolean).join(', ') || 'Commentaire' }), ` ${t.comment.text}`),
+      ].filter(Boolean)),
+      ...(buttons.length ? [el('div', { className: 'w-bar w-moves' }, ...buttons)] : []));
+  };
+  paint();
+  // Dernière réponse : l'état du moment. Plus haut dans le fil, ce qui avait été dit, à relire d'un clic.
+  if (live && (ctx.last || live.recent)) load(false);
+}
+
+const SHOW = { choices, actions, draft, slots, ticket };
+const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['checklist', 'Mia liste les actions…'], draft: ['pen', 'Mia rédige le brouillon…'], slots: ['calendar', 'Mia prépare les créneaux…'], ticket: ['flag', 'Mia prépare la carte…'] };
 
 /**
  * Remplit un widget. `ctx` : active (réponse terminée et gardée), last (dernier message de la conversation), writing,
- * change(src), send(texte), fill(texte), warn(texte), redraw(), todo(tâches) et ticket (absents sans le module), calendars.
+ * change(src), send(texte), fill(texte), warn(texte), redraw(), todo(tâches) et ticket (absents sans le module), calendars,
+ * ticketLive(ticket) : { read, move, assign, recent } quand Mia lit elle-même le service, null sinon.
  */
 export function showWidget(fig, src, ctx) {
   const kind = fig.dataset.kind;
