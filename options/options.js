@@ -401,6 +401,10 @@ async function refreshGithubSync(message) {
   status.textContent = error ? `✗ ${error}`
     : !ready ? 'Non configurée : renseignez le dépôt et le jeton.'
       : st.lastSync && st.repo === gh.repo ? `✓ Synchronisé le ${fmt.format(st.lastSync)} avec ${st.repo}${st.commit ? ` (commit ${st.commit.slice(0, 7)})` : ''}${typeof st.apps === 'number' ? ` · ${st.apps} application${st.apps > 1 ? 's' : ''} locale${st.apps > 1 ? 's' : ''}` : ''}${st.appsError ? ` · applications locales non synchronisées : ${st.appsError}` : ''}` : '✓ Configurée — première synchronisation en attente';
+  // Clés non reprises : l'adresse du service a changé sur un autre ordinateur (lib/sync.js, KEY_TARGET).
+  const keys = $('gh-sync-keys');
+  keys.hidden = !st.keysCleared?.length;
+  keys.textContent = keys.hidden ? '' : `Clé à ressaisir sur cet ordinateur (${st.keysCleared.join(', ')}) : l’adresse du service a changé sur un autre ordinateur, l’ancienne clé ne lui a pas été envoyée.`;
   $('gh-sync-now').disabled = !ready;
 }
 $('gh-chat-days').addEventListener('change', async (e) => {

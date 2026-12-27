@@ -72,3 +72,14 @@ await both();
 verify('6. state.json : mêmes rubriques qu\'avant:', Object.keys(file('state.json')).every((k) => ['settings', 'shortcuts', 'skillOrder', 'stamps', 'tombstones', 'version'].includes(k)), file('state.json').version === 1);
 verify('   ni base ni champ nouveau dans le dépôt, aucun secret:', !('fields' in file('state.json')) && !('fieldsBase' in file('state.json')), typeof file('state.json').stamps.settings === 'number', !leaked(), !JSON.stringify(B.store.githubSyncCache).includes('"token":"t"'));
 verify('   toujours stable:', stat.commits === commits, snap() === before);
+
+// Adresse d'un service changée sur A : la clé de B ne part pas vers elle, et l'état le dit jusqu'à la ressaisie.
+await on(B, async () => { await st.saveSettings({ custom: { baseUrl: 'https://un.test/v1', apiKey: 'CLE-B' } }); await githubSync(); }); await wait();
+await on(A, githubSync); await wait();
+await on(A, async () => { await st.saveSettings({ custom: { baseUrl: 'https://deux.test/v1' } }); await githubSync(); }); await wait();
+status = await on(B, githubSync);
+verify('clé : adresse reçue, clé retirée:', B.store.settings.custom.baseUrl === 'https://deux.test/v1', B.store.settings.custom.apiKey === '', !/CLE-B/.test(raw('state.json')));
+same('   dit dans l\'état', status.keysCleared, ['Compatible OpenAI']);
+same('   toujours dit à la synchronisation suivante', (await on(B, githubSync)).keysCleared, ['Compatible OpenAI']);
+await on(B, () => st.saveSettings({ custom: { apiKey: 'CLE-B2' } }));
+same('   ressaisie : plus rien à dire', (await on(B, githubSync)).keysCleared, undefined);

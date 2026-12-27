@@ -1808,7 +1808,8 @@ affiche la valeur saisie, pour la vérifier.
 À savoir :
 
 - **Jamais synchronisés** : jetons et clés (Copilot, Claude, GitHub, Microsoft 365, clé d'API). Chaque
-  ordinateur se connecte lui-même à ces services.
+  ordinateur se connecte lui-même à ces services. Si l'adresse d'un service change sur un ordinateur, la clé des autres ne
+  la suit pas : Mia vous demande de la ressaisir (notification, et réglages de synchronisation).
 - Les conversations voyagent **sans le contenu brut des pages ni les images** : sur un autre
   ordinateur vous retrouvez les échanges, et la page est relue au message suivant.
 - **Propres à chaque ordinateur**, jamais synchronisés : le dossier de travail de l'agent, le dossier des applications

@@ -291,6 +291,15 @@ async function updateFromHere() {
   const s = await applyUpdate();
   if (s.message) openUpdatePage(); // pas faite : la page dit pourquoi
 }
+// Synchronisation qui attend quelque chose de l'utilisateur (clé à ressaisir, applications disparues) : dit une fois, à
+// l'apparition ; un clic ouvre les réglages de synchronisation, où cela se règle.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.githubSyncStatus) return;
+  const { oldValue: was = {}, newValue: now = {} } = changes.githubSyncStatus;
+  const keys = (now.keysCleared || []).filter((k) => !was.keysCleared?.includes(k));
+  if (keys.length) chrome.notifications.create('sync-note:keys', { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Clé à ressaisir sur cet ordinateur', message: `${keys.join(', ')} : l’adresse du service a changé sur un autre ordinateur. L’ancienne clé ne lui a pas été envoyée.` });
+});
+chrome.notifications.onClicked.addListener((id) => { if (id.startsWith('sync-note:')) { chrome.notifications.clear(id); chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#sync') }); } });
 chrome.notifications.onClicked.addListener((id) => { if (id === 'self-update') { chrome.notifications.clear(id); openUpdatePage(); } });
 chrome.notifications.onButtonClicked.addListener((id, index) => { if (id === 'self-update') { chrome.notifications.clear(id); if (index === 0) updateFromHere(); else openUpdatePage(); } });
 

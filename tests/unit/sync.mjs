@@ -192,6 +192,18 @@ if (toFiles) {
   verify('    autorisations : pas envoyées:', !sent.remote.settings.copilotCli.allowAll, !sent.remote.settings.copilotCli.shellWrite, !sent.remote.settings.apps.approved.suivi);
   const got = mergeState({ settings: { ...A.settings, copilotCli: { allowAll: false }, apps: { approved: { ici: 'h2' } } }, syncStamps: { settings: T } }, { settings: { ...A.settings, ...rights }, stamps: { settings: T + 50 } }, T + 51);
   verify('    pas reçues d\'une version d\'avant, celles d\'ici gardées:', !got.local.settings.copilotCli.allowAll, !got.local.settings.copilotCli.shellWrite, JSON.stringify(got.local.settings.apps.approved) === '{"ici":"h2"}');
+  {
+  // Clé et adresse du service : une adresse venue d'ailleurs n'emporte pas la clé d'ici.
+  const { lostKeys, stillMissing } = await import('../../lib/sync.js');
+  const mine = { custom: { baseUrl: 'https://a.test/v1', apiKey: 'CLE-ICI' }, services: { gitlab: { baseUrl: 'https://git.test/', token: 'tok' }, datadog: { site: 'app.datadoghq.eu', apiKey: 'dd', appKey: 'da' } }, images: { service: 'gemini', apiKey: 'img' } };
+  const take = (theirs, extras) => mergeState({ settings: mine, syncStamps: { settings: T } }, { settings: theirs, stamps: { settings: T + 5 } }, T + 6, { extras }).local.settings;
+  let r = take({ custom: { baseUrl: 'https://b.test/v1', apiKey: '' }, services: { gitlab: { baseUrl: 'https://git.test' }, datadog: { site: 'https://app.datadoghq.eu/' } }, images: { service: 'openai' } });
+  verify('44. adresse changée ailleurs : clé pas reprise:', r.custom.apiKey === '', r.images.apiKey === '', '| même serveur, écrit autrement : clé gardée:', r.services.gitlab.token === 'tok', r.services.datadog.apiKey === 'dd', r.services.datadog.appKey === 'da');
+  same('    services à ressaisir', lostKeys(mine, r), ['Compatible OpenAI', 'génération d’images']);
+  same('    encore manquants après ressaisie', stillMissing(['Compatible OpenAI', 'génération d’images'], { ...r, custom: { apiKey: 'x' } }), ['génération d’images']);
+  verify('    adresse vide ailleurs : clé gardée:', take({ custom: { baseUrl: '' } }).custom.apiKey === 'CLE-ICI', '| passage en http : clé pas reprise:', take({ custom: { baseUrl: 'http://a.test/v1' } }).custom.apiKey === '');
+  verify('    option jetons : clé déposée avec la nouvelle adresse reprise:', take({ custom: { baseUrl: 'https://b.test/v1', apiKey: 'CLE-B' } }, { secrets: true }).custom.apiKey === 'CLE-B', take({ custom: { baseUrl: 'https://a.test/v1', apiKey: 'CLE-B' } }, { secrets: true }).custom.apiKey === 'CLE-ICI');
+  }
   // Valeur par défaut ajoutée par une nouvelle version (jamais échangée) : pas un changement fait ici.
   const { DEFAULT_SETTINGS } = await import('../../lib/storage.js');
   const filled = { settings: { ...DEFAULT_SETTINGS, ...A.settings }, syncStamps: { settings: T + 5 } };
