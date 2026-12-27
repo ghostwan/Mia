@@ -186,6 +186,12 @@ if (toFiles) {
     '| chemins locaux ni envoyés ni perdus:', !JSON.stringify(b.remote).includes('/home/b'), b.remote.settings.experimental.terminal === '', b.local.settings.copilotCli.workdir === '/home/b', b.local.settings.experimental.terminal === true);
   a2 = mergeState({ settings: { ...A.settings, copilotCli: { workdir: '/home/a' } }, syncStamps: a.local.syncStamps }, b.remote, T + 30, { fieldsBase: a.fieldsBase });
   verify('    reçu ailleurs : dossier et jeton d\'ici gardés:', a2.local.settings.copilotCli.workdir === '/home/a', a2.local.settings.services.gitlab.token === 'tok-local', a2.local.settings.model.anthropic === 'sonnet');
+  // Autorisations de l'agent et apps approuvées : ni envoyées ni reçues, même déposées par une version d'avant ; gardées ici.
+  const rights = { copilotCli: { allowAll: true, shellWrite: true }, apps: { approved: { suivi: 'h1' } } };
+  const sent = mergeState({ settings: { ...A.settings, ...rights }, syncStamps: { settings: T + 40 } }, { stamps: {} }, T + 40);
+  verify('    autorisations : pas envoyées:', !sent.remote.settings.copilotCli.allowAll, !sent.remote.settings.copilotCli.shellWrite, !sent.remote.settings.apps.approved.suivi);
+  const got = mergeState({ settings: { ...A.settings, copilotCli: { allowAll: false }, apps: { approved: { ici: 'h2' } } }, syncStamps: { settings: T } }, { settings: { ...A.settings, ...rights }, stamps: { settings: T + 50 } }, T + 51);
+  verify('    pas reçues d\'une version d\'avant, celles d\'ici gardées:', !got.local.settings.copilotCli.allowAll, !got.local.settings.copilotCli.shellWrite, JSON.stringify(got.local.settings.apps.approved) === '{"ici":"h2"}');
   // Valeur par défaut ajoutée par une nouvelle version (jamais échangée) : pas un changement fait ici.
   const { DEFAULT_SETTINGS } = await import('../../lib/storage.js');
   const filled = { settings: { ...DEFAULT_SETTINGS, ...A.settings }, syncStamps: { settings: T + 5 } };

@@ -189,7 +189,7 @@ globalThis.chrome = A;
   write(join(old, 'ancienne/index.html'), 'ancienne');
   const appsOn = (dir) => ({ experimental: { apps: true }, apps: { dir, approved: { suivi: 'h1' } } });
   const D = device({ settings: { ...github({ voices: false, private: false, full: false, secrets: false }), ...appsOn('~/workspace/projects/personal/mia-data/apps') } });
-  const E = device({ settings: { ...github({ voices: false, private: false, full: false, secrets: false }), ...appsOn('~/.mia/applications') } });
+  const E = device({ settings: { ...github({ voices: false, private: false, full: false, secrets: false }), ...appsOn('~/.mia/applications'), apps: { dir: '~/.mia/applications', approved: {} } } });
   D.runtime = { connectNative: nativePort(homeD) }; E.runtime = { connectNative: nativePort(homeE) };
   for (const k of Object.keys(refs)) delete refs[k]; // dépôt neuf
   const appsTree = () => Object.keys(trees[commits[refs.main].tree]).filter((p) => p.startsWith('apps/')).sort().join();
@@ -204,7 +204,7 @@ globalThis.chrome = A;
 
   globalThis.chrome = E;
   await githubSync();
-  ok('11. second ordinateur : apps reçues, autorisations aussi :', read(join(dirE, 'suivi/data/donnees.json')) === '[1,2]' && read(join(dirE, 'ancienne/app.json'))?.includes('Ancienne') && E.store.settings.apps.approved.suivi === 'h1');
+  ok('11. second ordinateur : apps reçues, à autoriser ici (autorisation ni envoyée ni reçue) :', read(join(dirE, 'suivi/data/donnees.json')) === '[1,2]' && read(join(dirE, 'ancienne/app.json'))?.includes('Ancienne') && !E.store.settings.apps.approved.suivi && D.store.settings.apps.approved.suivi === 'h1' && !file('state.json').settings.apps?.approved?.suivi);
   write(join(dirE, 'suivi/index.html'), '<h1>Suivi v2</h1>');
   fs.rmSync(join(dirE, 'suivi/data/donnees.json'));
   write(join(dirE, 'nouvelle/app.json'), '{"name":"Nouvelle","static":true,"url":"http://localhost:4803"}');

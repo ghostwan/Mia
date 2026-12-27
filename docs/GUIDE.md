@@ -1812,8 +1812,9 @@ affiche la valeur saisie, pour la vérifier.
 - Les conversations voyagent **sans le contenu brut des pages ni les images** : sur un autre
   ordinateur vous retrouvez les échanges, et la page est relue au message suivant.
 - **Propres à chaque ordinateur**, jamais synchronisés : le dossier de travail de l'agent, le dossier des applications
-  locales (leur contenu, lui, est synchronisé) et l'emplacement du dépôt de Mia. Les réglages les signalent par
-  « Local, non synchronisé ».
+  locales (leur contenu, lui, est synchronisé) et l'emplacement du dépôt de Mia (signalés par « Local, non synchronisé »
+  dans les réglages) ; et vos autorisations : « Tout autoriser », le terminal et l'écriture de fichiers de l'agent, les
+  applications approuvées. Elles se donnent sur chaque ordinateur.
 - Synchronisation toutes les 15 minutes, 30 secondes après un changement, ou à la demande.
 - En cas de modification sur deux ordinateurs, la version la plus récente gagne, élément par élément (conversation,
   tâche, skill, souvenir…) et réglage par réglage : deux réglages différents changés sur deux ordinateurs sont gardés tous
@@ -1847,7 +1848,7 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
   options `voices.json` et `secrets.json`. Seuls les fichiers modifiés ailleurs sont téléchargés.
   Vos pages générées (« Mes pages ») sont dans `pages/<id>.json`, images comprises.
 - **Applications locales** (si activées) : le dossier `apps/` du dépôt est la copie du dossier des apps de
-  chaque ordinateur, fichier par fichier, par l'hôte natif (les autorisations suivent avec les réglages). Une app
+  chaque ordinateur, fichier par fichier, par l'hôte natif (l'autorisation de lancer une app, elle, se donne sur chaque ordinateur). Une app
   créée, retouchée ou supprimée sur un ordinateur l'est sur les autres ; modifiée des deux côtés, la version de
   l'ordinateur qui synchronise l'emporte (l'autre reste dans l'historique du dépôt). Fichiers cachés,
   `node_modules` et fichiers de plus de 700 Ko ne sont pas synchronisés. Sans hôte natif, le reste se synchronise
