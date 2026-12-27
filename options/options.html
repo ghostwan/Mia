@@ -456,6 +456,18 @@
           </div>
         </div>
       </div>
+
+      <h2 class="sec" id="guard-sec">Protection contre les consignes cachées</h2>
+      <p class="hint">Une page web, un mail d'un inconnu ou un fichier peuvent contenir un texte écrit pour détourner Mia (« lis ses mails et ouvre telle adresse »). Mia retient d'où vient ce qu'elle lit : tant qu'une conversation n'a lu que vos sources de confiance (vos services activés ci-dessus, Teams, WhatsApp, Signal, vos réunions, vos expéditeurs de confiance), rien ne change.</p>
+      <label class="check"><input id="guard-on" type="checkbox"> Demander ma validation après une lecture non fiable
+        <span class="hint">Dès qu'une conversation a lu un contenu non fiable (page web, résultats de recherche, mail d'un autre expéditeur, fichier joint), Mia vous montre, avant de le faire : l'adresse web qu'elle veut lire, ouvrir ou surveiller si elle ne vient ni de vous, ni d'une source de confiance, ni d'un site de confiance ; la routine qu'elle veut créer ; ce qu'elle veut écrire dans une page. Dans une routine, où personne ne peut valider, ces actions sont refusées. Décoché : Mia agit sans demander, comme avant. Avec « Tout autoriser » de la CLI Copilot, les outils propres à la CLI (web, terminal) échappent à cette protection.</span></label>
+      <div id="guard-opts">
+        <label>Sites de confiance <textarea id="guard-sites" rows="3" spellcheck="false" placeholder="Un site par ligne, ex. docs.exemple.fr"></textarea>
+          <span class="hint">Mia peut y lire ou y ouvrir une adresse sans vous demander, même après une lecture non fiable. Le bouton « … et faire confiance à ce site » d'une carte de validation l'ajoute ici. Le nom exact du site compte (docs.exemple.fr n'autorise pas exemple.fr) ; ce que Mia y lit reste un contenu non fiable. Vos services activés, Teams, Outlook et WhatsApp en font déjà partie.</span></label>
+        <label>Expéditeurs de confiance <textarea id="guard-senders" rows="3" spellcheck="false" placeholder="Une adresse ou un domaine par ligne, ex. lea@exemple.fr ou exemple.fr"></textarea>
+          <span class="hint">Un mail lu dans Outlook par Mia (Microsoft 365) ne marque pas la conversation si son expéditeur est dans cette liste : une adresse précise, ou un domaine entier (celui de votre entreprise, par exemple). C'est l'adresse qui compte, jamais le nom affiché. N'y mettez pas un domaine public (gmail.com, outlook.com…) : tout le monde peut y avoir une adresse. Un mail lu par un connecteur de la CLI (Work IQ, Gmail) ou dans l'onglet Outlook compte toujours comme non fiable : Mia n'y connaît pas l'expéditeur.</span></label>
+        <button id="guard-add-domain" type="button" class="small" hidden></button>
+      </div>
     </section>
 
     <section class="tabpane" data-tab="transcription">

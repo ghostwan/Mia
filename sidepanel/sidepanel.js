@@ -1,6 +1,7 @@
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { chatTurn, listModels } from '../lib/providers.js';
 import { getToolkit, splitSide } from '../lib/tools.js';
+import { createGuard, cliSource } from '../lib/guard.js';
 import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
@@ -1194,6 +1195,7 @@ async function readContexts(conv, message, ctxs, msg, paint, { load = loadContex
     if (got.error) step.text += ` — ${got.error}`;
     if (got.request) message.api = got.request;
     if (got.blocks) blocks.push(got.blocks);
+    if (ctx.kind === 'link' && !got.error) guardOf(conv).notePages([ctx.url]); // page lue : provenance (lib/guard.js)
     if (got.joinUrl) ctx.url = got.joinUrl;
     if (got.people) ctx.people = got.people; // participants lus à l'instant : l'enregistreur les reprend
     if (got.private) conv.private = true; // tâche issue d'un 1 to 1 : la conversation reste sur cet ordinateur
@@ -2412,6 +2414,10 @@ async function send(raw, { onQueued, meta } = {}) {
   let ctx;
   try {
     ctx = await orStop(gatherContext(skill, from), reading.signal);
+    // Provenance de ce qui est joint (lib/guard.js) : une page hors des sources de confiance ou un fichier marque la conversation.
+    const guard = guardOf(conv);
+    guard.notePages(ctx.read.map((c) => c.url));
+    if (from.attachments.length) guard.mark(from.attachments.length > 1 ? 'des fichiers joints' : 'un fichier joint');
   } catch (e) {
     ctx = { blocks: '', labels: [] };
     if (!reading.signal.aborted) console.warn('Contexte indisponible', e);
@@ -3033,7 +3039,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
       show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
-      discuss: (name) => discussFromTool(conv, name), signal,
+      discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
       // Outil long : son avancement remplace le libellé de l'étape en cours.
       progress: (text) => { const step = msg.steps?.findLast((s) => typeof s === 'object' && s.state === 'run' && !s.tech); if (step && step.text !== text) { step.text = text; renderLive(conv); } } });
     const selfDir = await selfImproveDir(settings, await devMode);
@@ -3107,7 +3113,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
         const step = addStep(msg, await toolkit.label(c.name, c.args), { detail: `${c.name} ${asJson(c.args)}`, state: 'run' });
         msg.status = `${step.text}…`;
         paint();
-        results[i] = await orStop(toolkit.run(c.name, c.args), signal);
+        results[i] = await orStop(toolkit.run(c.name, c.args, { validated: true }), signal);
         finishStep(step, { ok: !/^Erreur/.test(results[i]), result: results[i] });
       }));
       for (const [i, c] of calls.entries()) {
@@ -3123,7 +3129,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
         delete msg.trustedRun;
         msg.status = `${step.text}…`;
         paint();
-        results[i] = await toolkit.run(c.name, approved);
+        results[i] = await toolkit.run(c.name, approved, { validated: true });
         if (!/^Erreur/.test(results[i])) done.push(step.text);
         finishStep(step, { ok: !/^Erreur/.test(results[i]), result: results[i] });
       }
@@ -3364,7 +3370,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     const step = addStep(msg, `${await toolkit.label(name, finalArgs)}${msg.trustedRun ? ` (autorisé : ${msg.trustedRun})` : ''}`, { detail: `${name} ${asJson(finalArgs)}`, state: 'run' });
     delete msg.trustedRun;
     status(`${step.text}…`);
-    const out = await toolkit.run(name, finalArgs);
+    const out = await toolkit.run(name, finalArgs, { validated: true });
     if (confirm && !/^Erreur/.test(out)) msgDone.get(msg)?.push(step.text);
     finishStep(step, { ok: !/^Erreur/.test(out), result: out });
     status(`${cli} lit le résultat…`);
@@ -3499,6 +3505,9 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
           detail: [u.rawInput && asJson(u.rawInput), ...(u.locations || []).map((l) => l.path)].filter(Boolean).join('\n'),
         });
         if (u.toolCallId) { calls.set(u.toolCallId, step); names.set(u.toolCallId, title); watchPage(u); }
+        // Lecture web ou de mails par la CLI elle-même : la conversation a lu un contenu non fiable (lib/guard.js).
+        const read = cliSource(u);
+        if (read) guardOf(conv).mark(read);
         status(`${cli} : ${step.text}…`);
       } else if (u.sessionUpdate === 'tool_call_update') {
         const step = calls.get(u.toolCallId);
@@ -3755,6 +3764,26 @@ function renderTrust() {
     all));
 }
 
+// Protection contre les consignes cachées (lib/guard.js). `conv.untrusted` (gardé avec la conversation) dit ce qu'elle a
+// lu de non fiable ; les adresses venues de sources de confiance restent en mémoire : après un rechargement, seules celles
+// de l'utilisateur, des onglets ouverts et des sites de confiance passent sans carte.
+const seenUrls = new Map();
+function guardOf(conv, settings = state.settings) {
+  if (!seenUrls.has(conv.id)) seenUrls.set(conv.id, new Set());
+  return createGuard({
+    settings,
+    seen: seenUrls.get(conv.id),
+    why: () => conv.untrusted || '',
+    mark: (why) => { conv.untrusted = why; },
+    // Ce que l'utilisateur a écrit lui-même, et les liens dont il a ouvert la conversation.
+    texts: () => [...conv.messages.filter((m) => m.role === 'user').map((m) => m.text || ''), ...(conv.contexts || []).map((c) => c.url || '')],
+    onTrust: async (host) => {
+      const sites = [...new Set([...(state.settings.guard?.sites || []), host])];
+      state.settings = await saveSettings({ guard: { sites } });
+    },
+  });
+}
+
 /** Une carte à la fois par conversation : la suivante attend la réponse à la précédente, au lieu de la remplacer. */
 const askQueue = new WeakMap();
 function askConfirmation(conv, msg, confirm, args, signal) {
@@ -3778,7 +3807,7 @@ function showCard(conv, msg, confirm, args, signal) {
   const note = notifyAsk(conv, confirm).catch(() => null);
   return new Promise((resolve) => {
     const inputs = confirm.fields.map((f) => {
-      const field = f.long ? el('textarea', { rows: 10 }) : el('input', { type: 'text' });
+      const field = f.long ? el('textarea', { rows: f.rows || 10 }) : el('input', { type: 'text' });
       // Champ calculé (show) : aperçu en lecture seule, non renvoyé dans les arguments.
       field.value = f.show ? f.show(args) : args[f.key] ?? '';
       if (f.show) field.readOnly = true;
@@ -3810,7 +3839,9 @@ function showCard(conv, msg, confirm, args, signal) {
     const onAbort = () => finish(null);
     ok.addEventListener('click', () => finish({ ...args, ...Object.fromEntries(inputs.filter(([f]) => !f.show).map(([f, field]) => [f.key, field.value])) }));
     cancel.addEventListener('click', () => finish(null));
-    trust?.addEventListener('click', () => {
+    trust?.addEventListener('click', async () => {
+      // Site de confiance durable (lib/guard.js) : gardé dans les réglages, pas dans la conversation.
+      if (confirm.onTrust) { trust.disabled = true; await confirm.onTrust().catch(() => {}); finish({ ...args }); return; }
       if (!trustedSites.has(conv.id)) trustedSites.set(conv.id, new Map());
       trustedSites.get(conv.id).set(confirm.trust, confirm.trustChip
         ? { chip: confirm.trustChip, title: confirm.trustHint }

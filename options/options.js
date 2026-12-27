@@ -40,6 +40,7 @@ import { testJira, testConfluence } from '../lib/tools.js';
 import { afterTranscript } from '../lib/publish.js';
 import { exclusive } from '../lib/lock.js';
 import { m365Login, m365Logout, m365Status, m365RedirectUri } from '../lib/m365.js';
+import { companyDomain, parseSites, parseSenders } from '../lib/guard.js';
 import { accessRows } from '../lib/microsoft.js';
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.js';
@@ -126,6 +127,9 @@ const FIELDS = [
   ['user-name', (s) => s.userName, (v) => ({ userName: v.trim() })],
   ['fullpage-width', (s) => s.fullPageWidth, (v) => ({ fullPageWidth: v })],
   ['todo-triggers', (s) => s.todoTriggers, (v) => ({ todoTriggers: v.trim() })],
+  // Protection contre les consignes cachées (lib/guard.js) : une entrée par ligne.
+  ['guard-sites', (s) => (s.guard?.sites || []).join('\n'), (v) => ({ guard: { sites: parseSites(v) } })],
+  ['guard-senders', (s) => (s.guard?.senders || []).join('\n'), (v) => ({ guard: { senders: parseSenders(v) } })],
   ['asr-engine', (s) => s.transcription.engine, (v) => ({ transcription: { engine: v } })],
   ['asr-language', (s) => s.transcription.language, (v) => ({ transcription: { language: v.trim().toLowerCase() } })],
   ['asr-url', (s) => s.transcription.api.baseUrl, (v) => ({ transcription: { api: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
@@ -1557,8 +1561,21 @@ $('images-service').addEventListener('change', async (e) => { settings = await s
 let paintPreset = () => {}; // liste « Service » du fournisseur compatible OpenAI
 
 // Réaffiche les valeurs après une synchronisation qui a pu modifier les réglages.
+/** Protection contre les consignes cachées : état de l'interrupteur, et domaine du compte Microsoft à ajouter d'un clic. */
+async function paintGuard() {
+  const on = settings.guard?.enabled !== false;
+  $('guard-on').checked = on;
+  $('guard-opts').hidden = !on;
+  const add = $('guard-add-domain');
+  const { account } = serviceOn(settings, 'm365') ? await m365Status().catch(() => ({})) : {};
+  const domain = companyDomain(account);
+  add.hidden = !domain || (settings.guard?.senders || []).includes(domain);
+  if (domain) { add.dataset.domain = domain; add.textContent = `Ajouter ${domain} (votre compte Microsoft)`; }
+}
+
 async function reloadFromStorage() {
   settings = await getSettings();
+  paintGuard();
   showProvider(settings.provider);
   for (const [id, read] of FIELDS) $(id).value = read(settings);
   paintPreset(); paintImages();
@@ -1609,6 +1626,15 @@ async function reloadFromStorage() {
     $(id).checked = settings[key];
     $(id).addEventListener('change', async (e) => { settings = await saveSettings({ [key]: e.target.checked }); });
   }
+  // Protection contre les consignes cachées : interrupteur, et domaine du compte Microsoft proposé en un clic.
+  $('guard-on').addEventListener('change', async (e) => { settings = await saveSettings({ guard: { enabled: e.target.checked } }); paintGuard(); });
+  $('guard-add-domain').addEventListener('click', async (e) => {
+    settings = await saveSettings({ guard: { senders: [...new Set([...(settings.guard?.senders || []), e.target.dataset.domain])] } });
+    $('guard-senders').value = settings.guard.senders.join('\n');
+    paintGuard();
+  });
+  for (const id of ['guard-senders', 'guard-sites']) $(id).addEventListener('change', () => setTimeout(paintGuard, 0));
+  paintGuard();
   // Modules de Mia (to-do) et services activés un à un : rien d'activé = socle façon Dia.
   // Raccourci sur le chat du nouvel onglet : proposé seulement quand la fonction est activée.
   const paintShortcuts = () => {

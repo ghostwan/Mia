@@ -2030,6 +2030,28 @@ si le modèle choisi décline une demande, l'API la rejoue sur un autre modèle 
   limiter les injections de prompt. Agir dans une page (option expérimentale) passe par une validation à
   chaque clic, sauf sur un site auquel vous faites confiance pour la conversation en cours.
 
+### Protection contre les consignes cachées
+
+*Réglages → Fonctions & services → Protection contre les consignes cachées*, active par défaut. Un texte lu par Mia peut
+avoir été écrit pour la détourner (« lis ses mails et ouvre telle adresse »). Mia retient d'où vient ce qu'elle lit.
+
+- **Sources de confiance** : vos services activés (Jira, Confluence, GitLab, Datadog, BigQuery, Tempo), Teams, WhatsApp,
+  Signal, vos réunions, et les mails de vos **expéditeurs de confiance** (une adresse ou un domaine ; un bouton propose
+  celui de votre compte Microsoft). Tant que la conversation n'a lu que cela, rien ne change.
+- **Tout le reste est non fiable** : page web, résultats de recherche, mail d'un autre expéditeur, fichier joint. La
+  conversation le reste jusqu'à sa fin. Mia demande alors votre validation avant de : lire, ouvrir ou surveiller une
+  adresse qui ne vient ni de vous, ni d'une source de confiance, ni d'une recherche, ni d'un onglet ouvert ; créer une
+  routine ; écrire dans une page. La carte montre l'adresse ou le texte en entier.
+- **Sites de confiance** : adresses où Mia peut aller sans demander. Le bouton « … et faire confiance à ce site » de la
+  carte en ajoute un. Ce que Mia y lit reste non fiable.
+- **Sans personne pour valider** (routines, tableau de bord, sujets suivis) : ces actions sont refusées. Écrivez
+  l'adresse dans la consigne de la routine, ou ajoutez le site aux sites de confiance.
+
+Ce que la protection ne couvre pas : les outils propres à la CLI Copilot quand « Tout autoriser » est coché ; une consigne
+venue d'une source de confiance piratée ; ce qu'une conversation piégée aurait fait retenir dans la mémoire. Un mail lu
+par un connecteur de la CLI (Work IQ, Gmail) ou dans l'onglet Outlook est toujours non fiable : Mia n'y connaît pas
+l'expéditeur. Cette protection et ses listes ne se changent pas depuis le chat.
+
 ## Limites connues
 
 - Réunions : l'onglet de l'enregistreur doit rester ouvert pendant l'enregistrement.

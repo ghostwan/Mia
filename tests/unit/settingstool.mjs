@@ -34,6 +34,7 @@ for (const s of SWITCHES) {
 const APART = {
   'gh-full': 'synchronisation', 'gh-private': 'synchronisation', 'gh-transcripts': 'synchronisation', 'gh-agenda': 'synchronisation', 'gh-voices': 'synchronisation', 'gh-secrets': 'synchronisation',
   'cli-allow-all': "autorisation de l'agent", 'cli-shell-write': "autorisation de l'agent", 'exp-terminal': 'terminal', 'exp-self-improve': 'auto-amélioration',
+  'guard-on': 'protection contre les consignes cachées',
   'fav-chrome': 'autorisation Chrome à accorder par un clic', 'cli-workiq-off': 'case inversée (« Désactiver »)', 'self-update': 'mode développement seulement',
   'rec-voices-all': "réglage de l'enregistreur (recSettings)", 'rec-first-names': "réglage de l'enregistreur (recSettings)",
 };
@@ -47,7 +48,7 @@ assert.strictEqual(new Set(SWITCHES.map((s) => s.box)).size, SWITCHES.length, 'c
 assert.strictEqual(new Set(SWITCHES.map((s) => s.label)).size, SWITCHES.length, 'libellés uniques');
 
 // Jamais depuis le chat : synchronisation (jetons, empreintes vocales), autorisations de l'agent, terminal.
-for (const key of ['sync.github.secrets', 'sync.github.voices', 'sync.github.private', 'sync.github.full', 'copilotCli.allowAll', 'copilotCli.shellWrite', 'experimental.terminal', 'experimental.selfImprove', 'favorites.chrome']) {
+for (const key of ['sync.github.secrets', 'sync.github.voices', 'sync.github.private', 'sync.github.full', 'copilotCli.allowAll', 'copilotCli.shellWrite', 'experimental.terminal', 'experimental.selfImprove', 'favorites.chrome', 'guard.enabled', 'guard.sites', 'guard.senders']) {
   assert.ok(lockedWhy(key), `${key} : verrouillé`);
   assert.ok(!findSwitch(key), `${key} : absent de la liste blanche`);
 }

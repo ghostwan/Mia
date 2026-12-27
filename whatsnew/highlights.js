@@ -16,6 +16,19 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
+    version: 'next',
+    tagline: 'Mia se méfie des textes piégés, sans vous déranger quand elle lit vos propres outils.',
+    items: [
+      {
+        icon: 'shield', art: 'access', tint: '#0f9d76', size: 'hero',
+        title: 'Protégée contre les consignes cachées',
+        text: 'Une page web ou un mail d’inconnu peut cacher un texte écrit pour détourner Mia. Après une telle lecture, elle vous montre l’adresse qu’elle veut ouvrir, la routine qu’elle veut créer ou ce qu’elle veut écrire dans une page. Vos services, Teams, WhatsApp et vos expéditeurs de confiance ne déclenchent rien.',
+        setting: { path: 'guard.enabled' },
+        settings: 'services/guard-sec',
+      },
+    ],
+  },
+  {
     version: '2.4.0',
     tagline: 'Des réponses sur lesquelles on agit, des rappels dans votre agenda, et toutes les versions de Mia à parcourir une par une.',
     items: [
