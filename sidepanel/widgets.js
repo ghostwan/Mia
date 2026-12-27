@@ -191,11 +191,11 @@ function ticket(fig, src, ctx) {
     const name = ticketName(t);
     const go = t.url ? el('a', { className: 'w-name', href: t.url, target: '_blank', rel: 'noopener noreferrer', textContent: name, title: `Ouvrir ${name}` }) : el('span', { className: 'w-name', textContent: name });
     go.addEventListener('click', (e) => e.stopPropagation()); // ouvre la page, même quand les liens ouvrent une conversation
-    const facts = [t.who || (t.live && 'Personne'), t.priority, t.due && `pour le ${dayLabel(t.due)}`, ...(t.facts || [])].filter(Boolean);
+    const facts = [t.who || (t.live && 'Non assigné'), t.priority, t.due && `pour le ${dayLabel(t.due)}`, ...(t.facts || [])].filter(Boolean);
     const buttons = bar();
     fig.replaceChildren(
       el('div', { className: 'w-head' }, icon(t.kind === 'mr' ? 'merge' : 'flag'), go, t.status && el('span', { className: `w-status ${t.tone || ''}`, textContent: t.status, title: t.status }),
-        el('span', { className: 'visual-tools' }, live && Object.assign(tool('refresh', 'Relire maintenant', () => load(true)), { disabled: !!busy }))),
+        el('span', { className: 'visual-tools' }, ctx.active && ctx.focus && t.kind === 'issue' && tool('timer', 'Démarrer le minuteur sur ce ticket', () => ctx.focus({ issue: t.key, title: t.title, url: t.url })), live && Object.assign(tool('refresh', 'Relire maintenant', () => load(true)), { disabled: !!busy }))),
       el('div', { className: 'w-ticket' }, ...[
         t.title && el('div', { className: 'w-title', textContent: t.title }),
         facts.length && el('div', { className: 'w-facts', textContent: facts.join(' · ') }),
@@ -214,7 +214,7 @@ const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['c
 /**
  * Remplit un widget. `ctx` : active (réponse terminée et gardée), last (dernier message de la conversation), writing,
  * change(src), send(texte), fill(texte), warn(texte), redraw(), todo(tâches) et ticket (absents sans le module), calendars,
- * ticketLive(ticket) : { read, move, assign, recent } quand Mia lit elle-même le service, null sinon.
+ * focus({ issue, title, url }) : lance le minuteur (absent si décoché) ; ticketLive(ticket) : { read, move, assign, recent } quand Mia lit elle-même le service, null sinon.
  */
 export function showWidget(fig, src, ctx) {
   const kind = fig.dataset.kind;

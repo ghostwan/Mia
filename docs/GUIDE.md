@@ -1025,6 +1025,20 @@ les outils dont il dispose (Outlook, Teams, et le mail via Work IQ en mode Copil
 Tempo varient selon la version : si une écriture échoue, capturez un appel « Log work » réel depuis le
 navigateur pour ajuster. Tempo Cloud (api.tempo.io, avec jeton) n'est pas encore pris en charge.
 
+### Minuteur de focus
+
+*Expérimental* (Réglages → Personnalisation, *Mesurer le temps passé sur un ticket*) ; avec ou sans Tempo.
+
+- **Lancer** : « je démarre sur PROJ-12 », `/focus PROJ-12` (ou `/focus Préparer la rétro`, sans ticket), ou l'horloge d'une carte
+  de ticket. Le minuteur s'affiche en haut du chat, dans toutes les conversations, et continue si vous fermez Mia.
+- **Pause, reprise, arrêt** : dans ce bandeau. À l'arrêt, un formulaire montre la durée (« 1 h 25 »), le ticket et, avec Tempo, le
+  commentaire. Corrigez, puis **Saisir dans Tempo** : ce qui est affiché est ce qui est saisi, au jour où vous avez commencé.
+  **Terminer sans saisir** garde la durée dans Mia ; la corbeille supprime la session.
+- **Un seul à la fois** : démarrer sur un autre sujet clôt le précédent, son temps gardé et signalé comme non saisi.
+- **Relire** : « combien de temps sur PROJ-12 cette semaine ? », « qu'est-ce que je n'ai pas saisi ? ».
+
+Les sessions suivent la synchronisation (`focus.json`) : lancé sur un ordinateur, le minuteur se retrouve sur l'autre.
+
 ## Fonctions de Mia (modules)
 
 *Réglages → Personnalisation → Fonctions de Mia.* Sans rien cocher, Mia est un **chat façon Dia** :

@@ -16,6 +16,32 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
+    version: 'next',
+    tagline: 'Du ticket à la feuille de temps, sans quitter la conversation.',
+    items: [
+      {
+        icon: 'table', tint: '#0f9d76', size: 'hero',
+        title: 'Des tableaux que l’on explore',
+        text: 'Un clic sur un en-tête trie la colonne, dates et montants compris. La loupe filtre les lignes, la flèche les enregistre en CSV, prêtes pour Excel. Rien n’est redemandé au modèle.',
+        settings: 'perso/live-tables',
+      },
+      {
+        icon: 'flag', tint: '#257de0', size: 'half',
+        title: 'Vos tickets en carte',
+        text: 'Statut, porteur, dernier commentaire, lus en direct dans Jira. Changez le statut ou prenez le ticket en deux clics, sans ouvrir d’onglet. Les merge requests GitLab aussi, en lecture.',
+        setting: { path: 'experimental.ticketCard', experimental: true },
+        settings: 'perso/exp-ticket-card',
+      },
+      {
+        icon: 'timer', tint: '#6d3df5', size: 'half',
+        title: 'Le temps passé, mesuré puis saisi',
+        text: '« Je démarre sur PROJ-12 » lance un minuteur en haut du chat. À l’arrêt, vérifiez la durée et saisissez-la dans Tempo d’un clic.',
+        setting: { path: 'experimental.focusTimer', experimental: true },
+        settings: 'perso/exp-focus-timer',
+      },
+    ],
+  },
+  {
     version: '2.4.0',
     tagline: 'Des réponses sur lesquelles on agit, des rappels dans votre agenda, et toutes les versions de Mia à parcourir une par une.',
     items: [

@@ -652,6 +652,25 @@ footer { position: relative; }
 .conv-pin .conv-ico { color: var(--accent); }
 .conv-sep { padding: 10px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 
+/* Minuteur de focus (expérimental, sidepanel/focus.js). */
+.focus-row { height: 30px; padding-left: 8px; font-size: 13px; }
+.focus-row > svg.i { flex: none; width: 15px; height: 15px; margin-right: 3px; color: var(--accent); }
+.focus-row.paused > svg.i { color: var(--muted); }
+.focus-row .t { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; color: inherit; text-decoration: none; }
+.focus-row a.t:hover { color: var(--accent); text-decoration: underline; }
+.focus-time { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+.focus-row.paused .focus-time { color: var(--muted); }
+.focus-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 8px 8px; max-width: 520px; }
+.focus-form label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; color: var(--muted); }
+.focus-form .wide, .focus-note, .focus-actions { grid-column: 1 / -1; }
+.focus-form input { width: 100%; min-width: 0; height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; outline: none; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.focus-form input:focus { border-color: var(--accent); }
+.focus-note { font-size: 12px; color: var(--muted); }
+.focus-note:empty { display: none; }
+.focus-note.bad { color: var(--danger); }
+.focus-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.focus-actions .pin-text { height: 30px; }
+
 /* Discussion Teams suivie (expérimental) : carte sur le modèle des épingles, ses derniers messages dessous. */
 #discuss .pin-go .t { flex: 0 1 auto; }
 #discuss .pin-go svg.chev { flex: none; }
