@@ -35,6 +35,8 @@ fr.WelcomeLabel2=Les outils de Mia relient l'extension aux programmes de cet ord
 Source: "install-tools.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\..\native\mia-host.mjs"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "..\..\..\native\platform.mjs"; DestDir: "{app}\native"; Flags: ignoreversion
+Source: "..\..\..\native\signal.mjs"; DestDir: "{app}\native"; Flags: ignoreversion
+Source: "..\..\..\native\remote\qr.mjs"; DestDir: "{app}\native\remote"; Flags: ignoreversion
 Source: "..\..\..\native\mia-transcribe.py"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "..\..\..\native\mia-speak.py"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "..\..\..\native\install.ps1"; DestDir: "{app}\native"; Flags: ignoreversion
