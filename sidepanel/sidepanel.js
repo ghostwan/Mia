@@ -4741,7 +4741,19 @@ async function consumePending(pending) {
   // Panneau propre à un onglet : seul celui de l'onglet visé la prend (un autre peut rester chargé en arrière-plan).
   if (pending.tabId != null && OWN_TAB != null && pending.tabId !== OWN_TAB) return;
   state.lastPending = pending.id;
-  await chrome.storage.session.remove('pending');
+  // Sans onglet précis (question de l'enregistreur, notification) : le panneau de l'onglet affiché passe devant ceux restés
+  // chargés en arrière-plan, qui ne la prennent que si personne ne l'a fait.
+  if (pending.tabId == null && OWN_TAB != null) {
+    const [shown] = await chrome.tabs.query({ active: true, windowId: state.windowId }).catch(() => []);
+    if (shown?.id !== OWN_TAB) await new Promise((r) => setTimeout(r, 400));
+  }
+  // Prise par un seul panneau : lecture et retrait d'un trait, sinon la même demande partait deux fois au modèle.
+  const mine = await navigator.locks.request('mia:pending', async () => {
+    if ((await chrome.storage.session.get('pending')).pending?.id !== pending.id) return false;
+    await chrome.storage.session.remove('pending');
+    return true;
+  });
+  if (!mine) return;
   if (pending.tabIcon) return openTabIcon(pending.tabId);
   // Ancienne série de comptes rendus (retirée) restée en attente : ignorée.
   if (pending.crBatch) return;

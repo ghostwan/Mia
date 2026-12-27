@@ -39,6 +39,13 @@ const PORT = 9334;
   const ws2 = t2 && new WebSocket(t2.webSocketDebuggerUrl); if (ws2) await new Promise((r) => { ws2.onopen = r; });
   const other = ws2 ? await new Promise((r) => { ws2.onmessage = (m) => r(JSON.parse(m.data).result.result.value); ws2.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: "document.getElementById('messages').innerText" } })); }) : '';
   verify('4. autre onglet : demande prise par son panneau, pas par celui resté chargé', other.trim() === '/todo' && (await shown()) === before);
+  // Demande sans onglet précis (question de l'enregistreur, notification « Compte rendu ? ») : les deux panneaux restés
+  // chargés la reçoivent, un seul doit la prendre, celui de l'onglet affiché.
+  const texts = async () => [await shown(), await new Promise((r) => { ws2.onmessage = (m) => r(JSON.parse(m.data).result.result.value); ws2.send(JSON.stringify({ id: 2, method: 'Runtime.evaluate', params: { expression: "document.getElementById('messages').innerText" } })); })].map((x) => x.includes('Question sans onglet'));
+  const ask = (n) => sw.evaluate((k) => chrome.storage.session.set({ pending: { id: `libre${k}`, mode: 'global', autoSend: true, fresh: true, text: `Question sans onglet ${k}` } }), n);
+  await ask(1); await todo2.waitForTimeout(2000);
+  const free = await texts();
+  verify('5. sans onglet précis : prise une seule fois, par le panneau affiché', !free[0] && free[1], JSON.stringify(free));
   ws2?.close();
   ws.close(); await ctx.close(); srv.close(); process.exit(0);
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });
