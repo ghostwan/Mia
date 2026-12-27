@@ -21,6 +21,7 @@
 - Clé d'API : si l'adresse d'un service (GitLab, Datadog, fournisseur de modèles, transcription, images) change sur un ordinateur, les autres n'envoient plus leur ancienne clé à la nouvelle adresse. Mia vous demande de la ressaisir.
 - Applications locales : si une application disparaît d'un ordinateur (dossier vidé ou supprimé), elle n'est plus supprimée d'office des autres. Mia vous demande de la remettre ici ou de la supprimer partout.
 - « Oui, publier » vaut pour le brouillon que vous avez sous les yeux. Si Mia s'apprête à publier un autre texte, un autre titre ou ailleurs, une carte revient et dit ce qui diffère.
+- Conversation continuée sur deux ordinateurs : les échanges des deux sont gardés, l'un après l'autre. Avant, ceux de l'ordinateur le moins récent disparaissaient, comme les images jointes au retour d'une conversation. Si vous avez modifié une question plus haut, la version la plus récente l'emporte toujours.
 
 ## 2.4.0 — 26/12/2026
 - « Quoi de neuf » remonte jusqu'à la première version de Mia : ouverte par son lien (onglet Mia, page des nouveautés), elle présente la version installée puis toutes les précédentes, une version par page, avec une vignette par fonction et de quoi activer sur place celles qui se règlent. Les versions d'avant la 2.0, près de deux cents en cinq semaines, y sont regroupées en huit étapes (1.0 à 1.7), reprises dans ces notes de version. Après une mise à jour, la page ne montre toujours que ce qui est arrivé depuis la vôtre, avec un lien vers toutes les versions.

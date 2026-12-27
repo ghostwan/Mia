@@ -1821,7 +1821,8 @@ affiche la valeur saisie, pour la vérifier.
   tâche, skill, souvenir…) et réglage par réglage : deux réglages différents changés sur deux ordinateurs sont gardés tous
   les deux. Si un fichier du dépôt est illisible, la synchronisation s'arrête sans rien modifier et nomme le fichier à
   corriger ou à restaurer depuis l'historique du dépôt. Les suppressions sont propagées. Ce que vous faites pendant
-  une synchronisation est gardé. Une conversation continuée dans deux panneaux garde les deux suites.
+  une synchronisation est gardé. Une conversation continuée dans deux panneaux, ou sur deux ordinateurs, garde les deux
+  suites, l'une après l'autre ; si une question a été modifiée plus haut, la version la plus récente l'emporte.
   Dans une même conversation, les cases cochées, tableaux remplis et corrections faits sur deux ordinateurs se réunissent,
   réponse par réponse ; si la même réponse a été retouchée des deux côtés, la retouche la plus récente est gardée.
 - **Première synchronisation** d'un ordinateur avec un service (ou, pour GitHub, avec un nouveau dépôt) :
