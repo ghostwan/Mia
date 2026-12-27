@@ -8,6 +8,8 @@ on:
   push:
     tags: ['firefox-essai-*']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   sign:
     runs-on: ubuntu-latest
