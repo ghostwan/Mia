@@ -157,11 +157,50 @@ async function engineState(ok) {
   const { recEngineOk } = await chrome.storage.local.get('recEngineOk');
   if (recEngineOk !== ok) await chrome.storage.local.set({ recEngineOk: ok });
 }
-/** Moteur de transcription, dont le démarrage (réussi ou non) met à jour le repère. */
+// Garde de temps du moteur. Un moteur figé sans fermer son port (Python bloqué, téléchargement du modèle retenu par un
+// proxy) ne répond jamais : sans limite, la transcription en direct et la fin de l'enregistrement l'attendraient pour
+// toujours. Le délai ne court que sans signe de vie (message d'état, moteur prêt, morceau rendu) ; à son expiration
+// l'attente échoue comme une panne du moteur. Le son, lui, est déjà sur le disque : il reste à transcrire.
+// - Démarrage : 30 min. Au premier lancement le moteur télécharge le modèle (650 Mo à 1 Go) sans dire où il en est :
+//   30 min de silence couvrent 1 Go à 5 Mbit/s. Pendant la réunion, patienter ne coûte rien (le son est rangé sans lui).
+// - Un morceau (28 s de son au plus) : 5 min. Parakeet le rend en quelques secondes ; un gros Whisper sur un processeur
+//   occupé par la visio peut mettre une à deux minutes.
+// - Après « Terminer », l'utilisateur attend devant le bouton : 2 min sans signe de vie, puis la réunion reste « à
+//   transcrire » (le chargement d'un modèle déjà téléchargé prend moins d'une minute) et se reprend d'un clic.
+const ENGINE_START_MS = 30 * 60000;
+const ENGINE_CHUNK_MS = 5 * 60000;
+const ENGINE_STOP_MS = 2 * 60000;
+const span = (ms) => (ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${Math.round(ms / 1000)} s`);
+
+/** Moteur de transcription, dont le démarrage (réussi ou non) met à jour le repère et dont chaque attente est bornée. */
 function startTranscriber(settings, onStatus) {
-  const t = createTranscriber(settings, onStatus);
-  t.ready.then(() => engineState(true), () => engineState(false)).catch(() => {});
-  return t;
+  let hurried = false;
+  const waits = new Map(); // attentes en cours : relance du délai → arrêt du délai
+  const alive = () => { for (const arm of waits.keys()) arm(); };
+  const t = createTranscriber(settings, (status) => { alive(); onStatus?.(status); });
+  const bounded = (promise, ms, silence) => new Promise((resolve, reject) => {
+    let timer;
+    const arm = () => {
+      clearTimeout(timer);
+      const limit = hurried ? Math.min(ms, ENGINE_STOP_MS) : ms;
+      // `silent` : le moteur n'a pas dit ce qui n'allait pas, il s'est tu.
+      timer = setTimeout(() => { waits.delete(arm); reject(Object.assign(new Error(`Le moteur de transcription ${silence} depuis ${span(limit)}.`), { silent: true })); }, limit);
+    };
+    const end = (settle) => (value) => { clearTimeout(timer); waits.delete(arm); settle(value); };
+    waits.set(arm, () => clearTimeout(timer));
+    arm();
+    promise.then(end(resolve), end(reject));
+  });
+  const ready = bounded(t.ready, ENGINE_START_MS, "n'a donné aucun signe de vie");
+  ready.then(() => engineState(true), () => engineState(false)).catch(() => {});
+  return {
+    ready,
+    analyze: (wav, options) => bounded(t.analyze(wav, options), ENGINE_CHUNK_MS, 'ne répond plus'),
+    async transcribe(wav) { return (await this.analyze(wav)).text; },
+    /** L'utilisateur attend la fin (« Terminer ») : patience réduite sans signe de vie, comptée à partir de maintenant. */
+    hurry() { hurried = true; alive(); },
+    close() { for (const stop of waits.values()) stop(); waits.clear(); t.close(); },
+  };
 }
 
 /** Réglages au format attendu par lib/transcribe.js (moteur local uniquement). */
@@ -178,10 +217,13 @@ async function addParticipant(name) {
 const directory = () => parseDirectory(state.settings.nicknames);
 
 // ---------- Son en attente de transcription ----------
-// Chaque prise de parole est d'abord rangée sur le disque (IndexedDB). Une fois transcrite, elle est marquée
-// `done` et gardée quelques jours (réglage keepAudioDays) pour pouvoir retranscrire la réunion, puis effacée.
-// Un onglet fermé ou un moteur en panne ne fait donc rien perdre. Les morceaux enregistrés avant la 1.2
-// n'ont pas `done` : ils sont en attente, ce qu'ils étaient (les morceaux transcrits étaient effacés).
+// Chaque prise de parole est rangée sur le disque (IndexedDB) dès qu'elle est coupée (fin de phrase, 28 s au plus),
+// par une file d'écritures à part (`saveAudio`) qui n'attend jamais le moteur de transcription : ni son démarrage, ni
+// la transcription des morceaux précédents. Une fois transcrite, elle est marquée `done` et gardée quelques jours
+// (réglage keepAudioDays) pour pouvoir retranscrire la réunion, puis effacée. Un onglet fermé ou un moteur en panne
+// ne fait donc perdre que la prise de parole en cours, pas encore coupée ; si le disque refuse l'écriture, le son
+// reste en mémoire, l'utilisateur est prévenu et l'écriture est retentée (`storeChunks`). Les morceaux enregistrés
+// avant la 1.2 n'ont pas `done` : ils sont en attente, ce qu'ils étaient (les morceaux transcrits étaient effacés).
 
 const audioDb = new Promise((resolve, reject) => {
   const open = indexedDB.open('mia-record-audio', 1);
@@ -1232,15 +1274,23 @@ async function storeChunks(session) {
   }
   return true;
 }
+/**
+ * File des écritures du son : une à la fois, dans l'ordre des prises de parole, sans passer par la file de transcription
+ * (qui peut attendre le moteur longtemps). Rend vrai si tout ce qui a été capté jusque-là est sur le disque.
+ */
+function saveAudio(session) {
+  session.saving = session.saving.then(() => storeChunks(session));
+  return session.saving;
+}
 
-/** Le moteur a lâché en cours de réunion : on continue d'enregistrer, la transcription se fera après. */
+/** Le moteur a lâché, ou ne répond plus, en cours de réunion : on continue d'enregistrer, la transcription se fera après. */
 function degrade(session, error) {
   if (!session.transcriber) return;
   session.transcriber.close();
   session.transcriber = null;
   session.failed = error;
   session.waiting = 0;
-  if (rec === session) $('rec-status').textContent = `Transcription indisponible (${error.message}) : l'enregistrement continue, le son est conservé.`;
+  if (rec === session) $('rec-status').textContent = `Transcription indisponible (${error.message}) : ${session.stopping ? 'le son est conservé, la réunion reste à transcrire.' : "l'enregistrement continue, le son est conservé."}`;
 }
 
 /** Range ce qui a été capté depuis la dernière coupure, et le transcrit si le direct est actif. */
@@ -1257,22 +1307,42 @@ function flushChunk() {
   const { meeting } = session;
   session.unsaved.push({ meetingId: meeting.id, t: Math.round(chunkT), speaker, clicked, ...(teams && speaker ? { teams: true } : {}), wav: encodeWav(samples, RATE) });
   session.stored++;
-  const live = !!session.transcriber;
-  if (live) session.waiting++;
+  if (session.transcriber) session.waiting++; // en attente de transcription, jusqu'à ce que `drain` l'ait rendue
   renderLive();
+  // Le son d'abord, tout de suite ; la transcription suit dans sa file, un morceau à la fois et dans l'ordre.
+  const saved = saveAudio(session);
   session.queue = session.queue.then(async () => {
-    if (!await storeChunks(session)) { if (live && session.transcriber) session.waiting--; if (rec === session) renderLive(); return; }
-    try {
-      const { transcriber } = session;
-      if (!transcriber) return; // différé, ou moteur en panne : le son attend
-      await transcriber.ready;
-      await drain(meeting, transcriber);
-    } catch (e) {
-      degrade(session, e);
+    // Pas rangée (disque plein) : elle reste en mémoire et repart, son comme transcription, avec la suivante.
+    if (await saved) {
+      try {
+        const { transcriber } = session;
+        if (!transcriber) return; // différé, ou moteur en panne : le son attend
+        await transcriber.ready;
+        // Le son étant rangé sans attendre, un passage peut transcrire plusieurs prises de parole : le compteur suit chacune.
+        await drain(meeting, transcriber, () => { session.waiting = Math.max(0, session.waiting - 1); if (rec === session) renderLive(); });
+      } catch (e) {
+        degrade(session, e);
+      }
     }
-    if (live && session.transcriber) session.waiting--;
     if (rec === session) renderLive();
   });
+}
+
+/**
+ * Après « Terminer » : attend la fin de la transcription en direct en montrant où elle en est (« 3 sur 12 », temps écoulé).
+ * L'attente est bornée par la garde du moteur, resserrée : un moteur muet laisse la réunion « à transcrire », son gardé.
+ */
+async function finishLive(session) {
+  const total = session.waiting; // prises de parole encore à transcrire
+  const since = Date.now();
+  const tell = () => {
+    if (rec !== session || !session.transcriber) return; // moteur abandonné : le message qui le dit reste affiché
+    $('rec-status').textContent = `Fin de la transcription : ${session.engineReady ? `${total - session.waiting} sur ${total}` : 'démarrage du moteur'} · ${clock((Date.now() - since) / 1000)}`;
+  };
+  let tick = 0;
+  if (session.transcriber && total) { session.transcriber.hurry(); tell(); tick = setInterval(tell, 1000); }
+  await session.queue;
+  clearInterval(tick);
 }
 
 function onFrame(frame) {
@@ -1370,10 +1440,18 @@ async function openRecording() {
     showError(e.name === 'NotAllowedError' ? "Micro ou partage refusé : autorisez le micro pour Mia (icône à gauche de la barre d'adresse), puis réessayez." : e.message);
     return;
   }
-  const ctx = new AudioContext({ sampleRate: RATE });
-  await ctx.audioWorklet.addModule('pcm-worklet.js');
-  const node = new AudioWorkletNode(ctx, 'pcm-frames', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
-  for (const s of streams) ctx.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(node);
+  let ctx; let node;
+  try {
+    ctx = new AudioContext({ sampleRate: RATE });
+    await ctx.audioWorklet.addModule('pcm-worklet.js');
+    node = new AudioWorkletNode(ctx, 'pcm-frames', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
+    for (const s of streams) ctx.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(node);
+  } catch (e) {
+    // La capture n'a pas pu démarrer : le micro (et l'onglet partagé) ne restent pas ouverts ; l'erreur est affichée par startRecording.
+    streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
+    ctx?.close().catch(() => {});
+    throw e;
+  }
 
   const combo = defaultCombo();
   const meeting = { id: crypto.randomUUID(), ...(DOCK ? { convId: DOCK } : {}), title: $('rec-title').value.trim(), startedAt: Date.now(), durationSec: 0, segments: [], status: 'recording', model: combo.model, language: combo.language };
@@ -1382,14 +1460,14 @@ async function openRecording() {
   rec = {
     meeting, ctx, node, streams, speaker: '', speakerSrc: '', pendingClick: '', paused: false, samples: 0, noise: 0.01, preRoll: null,
     chunk: { frames: [], speech: 0, silence: 0, chunkT: 0, speaker: '', teams: false, gap: 0, speechAtGap: 0 },
-    queue: Promise.resolve(), unsaved: [], waiting: 0, stored: 0, copied: 0, failed: null, stopping: false,
+    queue: Promise.resolve(), saving: Promise.resolve(true), unsaved: [], waiting: 0, stored: 0, copied: 0, failed: null, stopping: false, engineReady: false,
     // En différé, le moteur n'est lancé qu'à la fin : rien ne tourne pendant la réunion.
     transcriber: state.settings.deferred ? null : startTranscriber(engineSettings(combo), (status) => { $('rec-status').textContent = status; }),
   };
   const session = rec;
   $('rec-status').textContent = session.transcriber ? 'Préparation de la transcription…' : 'Transcription à la fin de la réunion';
   session.transcriber?.ready.then(
-    (info) => { if (rec === session && session.transcriber) $('rec-status').textContent = info; },
+    (info) => { session.engineReady = true; if (rec === session && session.transcriber && !session.stopping) $('rec-status').textContent = info; },
     (e) => { degrade(session, e); if (rec === session) renderLive(); },
   );
   node.port.onmessage = (e) => onFrame(e.data);
@@ -1429,8 +1507,8 @@ async function stopRecording() {
   session.node.port.onmessage = null;
   session.streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
   await session.ctx.close().catch(() => {});
-  await session.queue;
-  if (session.unsaved.length) await storeChunks(session);
+  await finishLive(session);
+  if (session.unsaved.length) await saveAudio(session);
   session.transcriber?.close();
   const { meeting } = session;
   const remaining = (await pendingKeys(meeting.id).catch(() => [])).length;
@@ -1467,7 +1545,7 @@ async function stopRecording() {
   afterTranscription(meeting);
   showMeeting(meeting.id, true);
   if (session.failed) {
-    $('view-status').textContent = `La transcription s'est interrompue (${session.failed.message}). Tout le son est conservé sur cet ordinateur : corrigez l'installation (réglages), puis cliquez sur « Transcrire ».`;
+    $('view-status').textContent = `La transcription s'est interrompue (${session.failed.message}). Tout le son est conservé sur cet ordinateur : ${session.failed.silent ? 'cliquez sur « Transcrire » pour réessayer' : "corrigez l'installation (réglages), puis cliquez sur « Transcrire »"}.`;
     $('view-status').className = 'error';
   } else if (remaining) await transcribeMeeting(meeting);
 }

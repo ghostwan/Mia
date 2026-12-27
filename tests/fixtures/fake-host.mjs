@@ -2,8 +2,20 @@
 // Faux hôte natif : parle le protocole de native/mia-host.mjs sans Python ni modèle.
 // Chaque morceau reçu devient « Parole N. » (ou le N-ième texte de FAKE_TEXTS, séparés par « | ») ; l'empreinte vocale
 // alterne entre deux voix selon FAKE_VOICES.
+// Moteur lent ou muet : FAKE_READY_GATE et FAKE_REPLY_GATE désignent chacune un fichier ; tant qu'il n'existe pas, le
+// moteur ne se dit pas prêt (ou ne rend aucun morceau), sans fermer le port. Le test crée le fichier pour le libérer.
+import { existsSync } from 'node:fs';
+
 let buffer = Buffer.alloc(0); let n = 0;
-const send = (msg) => { const body = Buffer.from(JSON.stringify(msg)); const head = Buffer.alloc(4); head.writeUInt32LE(body.length); process.stdout.write(Buffer.concat([head, body])); };
+const write = (msg) => { const body = Buffer.from(JSON.stringify(msg)); const head = Buffer.alloc(4); head.writeUInt32LE(body.length); process.stdout.write(Buffer.concat([head, body])); };
+const held = []; // messages retenus par un fichier absent, dans l'ordre
+const release = () => { for (let i = 0; i < held.length;) { if (existsSync(held[i].gate)) write(held.splice(i, 1)[0].msg); else i++; } };
+const send = (msg) => {
+  const gate = msg.transcribeReady ? process.env.FAKE_READY_GATE : msg.transcribed ? process.env.FAKE_REPLY_GATE : '';
+  if (!gate) return write(msg);
+  held.push({ gate, msg }); release();
+};
+if (process.env.FAKE_READY_GATE || process.env.FAKE_REPLY_GATE) setInterval(release, 50);
 const VOICES = { a: [1, 0, 0], b: [0, 1, 0] };
 const order = (process.env.FAKE_VOICES || 'a').split('');
 const texts = process.env.FAKE_TEXTS ? process.env.FAKE_TEXTS.split('|') : null;

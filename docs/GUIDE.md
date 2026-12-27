@@ -573,6 +573,8 @@ ouvre la réunion. Autre choix : *Ne rien faire*. Rien n'est jamais publié sans
 
 Une réunion dont la transcription en direct s'est coupée en route est marquée **suite à transcrire** : son texte reste
 affiché et « Transcrire la suite » transcrit le son restant.
+Il en va de même si le moteur ne répond plus (5 minutes sur un passage, 2 minutes après « Terminer ») : le son est écrit sur le
+disque au fil de la réunion, sans attendre la transcription.
 
 Le cadre **Installation et réglages** (commande d'installation, « Tester la transcription ») n'apparaît que si la transcription
 n'a jamais démarré sur cet ordinateur ou si son dernier démarrage a échoué ; une fois qu'elle marche, il disparaît.
