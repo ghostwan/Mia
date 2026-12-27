@@ -1262,7 +1262,7 @@ dans l'historique), avec une notification ; un clic l'ouvre en pleine page, où 
 - **Agenda du brief** : celui du tableau de bord (Microsoft 365, Work IQ, Google Agenda ou onglet Outlook
   ouvert ; réglage *Agenda* du tableau de bord). La fiche de préparation est rédigée à l'ouverture du lien.
 - Chrome doit être ouvert : une échéance manquée (ordinateur en veille) est rattrapée dans les 12 heures, puis
-  abandonnée. Les routines restent sur cet ordinateur (pas de synchronisation, pour qu'elles ne tournent pas
+  abandonnée. Une routine sans résultat après 30 minutes est arrêtée, avec une notification. Les routines restent sur cet ordinateur (pas de synchronisation, pour qu'elles ne tournent pas
   deux fois).
 
 ### Surveiller une page

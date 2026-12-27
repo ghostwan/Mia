@@ -35,4 +35,10 @@ assert.ok(t.agenda && !t.enabled && t.days.join() === '1,2,3,4,5', 'modèle brie
 assert.strictEqual((await R.addTemplate('brief')).id, t.id, 'modèle pas ajouté deux fois');
 const on = await R.upsertRoutine({ id: t.id, enabled: true });
 assert.ok(on.lastRunAt > 0, 'réactivée : pas de rattrapage immédiat');
+
+// Exécution sans fin : arrêtée, avec une raison, et le travail en cours est prévenu.
+let stopped = false;
+await assert.rejects(R.bounded((signal) => new Promise(() => { signal.addEventListener('abort', () => { stopped = true; }); }), 20), /aucun résultat après/);
+assert.ok(stopped, 'exécution abandonnée');
+assert.strictEqual(await R.bounded(async () => 'ok', 1000), 'ok');
 console.log('routines: ok');

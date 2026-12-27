@@ -3205,7 +3205,8 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
     await saveRequestLog(msg.reqId, { ...sent, steps: (msg.steps || []).filter((st) => typeof st === 'object' && !st.tech).map((st) => ({ text: st.text, detail: clipLog(st.detail || '') })) }).catch(() => { delete msg.reqId; });
   }
   conv.messages.push(msg);
-  if (!state.deletedConvs.has(conv.id)) await saveConversation(conv);
+  // Écriture refusée (disque plein) : la réponse s'affiche quand même, et l'utilisateur sait qu'elle n'est pas gardée.
+  if (!state.deletedConvs.has(conv.id)) await saveConversation(conv).catch((e) => showBanner(`Réponse non enregistrée : ${e.message}`));
   if (state.conv === conv) renderConversation();
   await followUpPrecisions(conv, { stopped: signal.aborted || !!cut });
   armHeld(conv);
@@ -3390,6 +3391,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   let sessionId = resume ? resume.turn.sessionId : moved ? undefined : entry?.id;
   if (moved) acpSessions.delete(conv.id);
   let prefix = '';
+  let opened = false;
   // Outils de Mia changés depuis l'ouverture de la session (réglage coché, service activé) : la CLI ne relit
   // pas la liste, on repart d'une session neuve qui reçoit l'historique.
   const toolsKey = toolkit.names.join(',');
@@ -3412,6 +3414,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     status(`Ouverture d'une session ${cli} (chargement des connecteurs)…`);
     const session = await orStop(client.newSession(), signal);
     sessionId = session.sessionId;
+    opened = true;
     addStep(msg, `Session ${cli} ouverte`, { tech: true, detail: `sessionId : ${sessionId}` });
     acpSessions.set(conv.id, { client, id: sessionId });
     if (session.models.length) await saveCliModels(cliEngine(state.settings), session.models);
@@ -3481,7 +3484,14 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
       tools: toolList(toolkit.defs) };
   }
   // Arrêt demandé pendant la préparation : rien n'est envoyé.
-  if (signal.aborted) { clearInterval(quiet); signal.removeEventListener('abort', onAbort); throw new DOMException('Interrompu', 'AbortError'); }
+  if (signal.aborted) {
+    clearInterval(quiet);
+    signal.removeEventListener('abort', onAbort);
+    // La session n'a pas reçu les consignes de Mia ni l'historique : le prochain message les lui donnera.
+    if (prefix) client.primed.delete(sessionId);
+    if (opened) acpSessions.delete(conv.id);
+    throw new DOMException('Interrompu', 'AbortError');
+  }
   const turnOptions = {
     signal: ctl.signal,
     background: true,

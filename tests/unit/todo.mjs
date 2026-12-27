@@ -40,3 +40,13 @@ console.log('unit todo OK');
   assert.equal(added.find((t) => t.source === 'jira').convId, undefined);
   console.log('conversation d’origine : ok');
 }
+
+{
+  // Tâche écrite par un ordinateur dont l'horloge avance : la cocher ici reste la version la plus récente.
+  const { added: [late] } = await addTodos([{ title: 'Horloge en avance', source: 'chat' }]);
+  const ahead = Date.now() + 5 * 60000;
+  const all = await getTodos(); all.find((t) => t.id === late.id).updatedAt = ahead;
+  await chrome.storage.local.set({ todos: all });
+  assert.ok((await updateTodo(late.id, { done: true })).updatedAt > ahead);
+  console.log('horloges décalées : ok');
+}
