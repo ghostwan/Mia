@@ -51,7 +51,7 @@ function button(name, title, run) {
   });
   return b;
 }
-const slug = (s) => (s || 'visuel').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 60).toLowerCase() || 'visuel';
+export const slug = (s) => (s || 'visuel').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 60).toLowerCase() || 'visuel';
 /** Copier et télécharger l'image (`png` : fonction qui la rend). */
 const imageButtons = (title, png) => [
   button('copy', "Copier l'image", async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]); return true; }),

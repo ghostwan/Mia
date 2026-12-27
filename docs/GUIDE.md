@@ -1027,6 +1027,20 @@ les outils dont il dispose (Outlook, Teams, et le mail via Work IQ en mode Copil
 Tempo varient selon la version : si une écriture échoue, capturez un appel « Log work » réel depuis le
 navigateur pour ajuster. Tempo Cloud (api.tempo.io, avec jeton) n'est pas encore pris en charge.
 
+### Minuteur de focus
+
+*Expérimental* (Réglages → Personnalisation, *Mesurer le temps passé sur un ticket*) ; avec ou sans Tempo.
+
+- **Lancer** : « je démarre sur PROJ-12 », `/focus PROJ-12` (ou `/focus Préparer la rétro`, sans ticket), ou l'horloge d'une carte
+  de ticket. Le minuteur s'affiche en haut du chat, dans toutes les conversations, et continue si vous fermez Mia.
+- **Pause, reprise, arrêt** : dans ce bandeau. À l'arrêt, un formulaire montre la durée (« 1 h 25 »), le ticket et, avec Tempo, le
+  commentaire. Corrigez, puis **Saisir dans Tempo** : ce qui est affiché est ce qui est saisi, au jour où vous avez commencé.
+  **Terminer sans saisir** garde la durée dans Mia ; la corbeille supprime la session.
+- **Un seul à la fois** : démarrer sur un autre sujet clôt le précédent, son temps gardé et signalé comme non saisi.
+- **Relire** : « combien de temps sur PROJ-12 cette semaine ? », « qu'est-ce que je n'ai pas saisi ? ».
+
+Les sessions suivent la synchronisation (`focus.json`) : lancé sur un ordinateur, le minuteur se retrouve sur l'autre.
+
 ## Fonctions de Mia (modules)
 
 *Réglages → Personnalisation → Fonctions de Mia.* Sans rien cocher, Mia est un **chat façon Dia** :
@@ -1622,6 +1636,23 @@ donne du texte simple.
   vos services ou connecteurs. Un clic en choisit un : **Créer la réunion** le demande à Mia (qui vous fait valider), le
   lien **Outlook** ou **Google Agenda** ouvre l'événement déjà rempli, que vous enregistrez vous-même. Le lien proposé suit
   l'agenda du tableau de bord ; sans réglage, les deux.
+- **Ticket ou merge request** (*Expérimental*, décochée) : « où en est PROJ-12 ? » affiche statut, porteur, échéance et dernier
+  commentaire. Avec le service **Jira**, la carte est lue en direct (la flèche ronde relit) et propose les changements de statut
+  possibles pour vous et **Me l'assigner** ; un second clic confirme avant toute écriture. Un changement qui demande de remplir un
+  champ s'ouvre dans Jira. Les merge requests **GitLab** montrent relecteurs, pipeline et conflits, en lecture seule. Sans ces
+  services, avec un connecteur, la carte montre ce que Mia a lu ; ses boutons lui envoient la demande.
+
+### Trier, filtrer et exporter un tableau
+
+Dans une réponse terminée, un tableau d'au moins quatre lignes s'explore sans rien redemander à Mia :
+
+- **Trier** : un clic sur un en-tête, un deuxième dans l'autre sens, un troisième revient à l'ordre de la réponse. Une colonne de
+  nombres, de montants (« 3,5 k€ ») ou de dates est triée comme telle ; les cases vides restent à la fin.
+- **Filtrer** : la loupe sous le tableau ouvre un champ ; seules les lignes qui contiennent tous les mots restent. <kbd>Échap</kbd> le ferme.
+- **Exporter** : la flèche enregistre un fichier CSV des lignes affichées, dans leur ordre, lisible par Excel en français.
+
+Ce n'est qu'un affichage : la réponse ne change pas, et vous pouvez toujours remplir une cellule ou supprimer une ligne. Pour s'en
+passer : Réglages → Personnalisation, *Trier, filtrer et exporter les tableaux des réponses*.
 
 ### Générer des images
 

@@ -17,7 +17,7 @@
 export const HIGHLIGHTS = [
   {
     version: 'next',
-    tagline: 'Mia se méfie des textes piégés, sans vous déranger quand elle lit vos propres outils.',
+    tagline: 'Mia se méfie des textes piégés, et vous mène du ticket à la feuille de temps sans quitter la conversation.',
     items: [
       {
         icon: 'shield', art: 'access', tint: '#0f9d76', size: 'hero',
@@ -25,6 +25,26 @@ export const HIGHLIGHTS = [
         text: 'Une page web ou un mail d’inconnu peut cacher un texte écrit pour détourner Mia. Après une telle lecture, elle vous montre l’adresse qu’elle veut ouvrir, la routine qu’elle veut créer ou ce qu’elle veut écrire dans une page. Vos services, Teams, WhatsApp et vos expéditeurs de confiance ne déclenchent rien.',
         setting: { path: 'guard.enabled' },
         settings: 'services/guard-sec',
+      },
+      {
+        icon: 'table', tint: '#0f9d76', size: 'half',
+        title: 'Des tableaux que l’on explore',
+        text: 'Un clic sur un en-tête trie la colonne, dates et montants compris. La loupe filtre les lignes, la flèche les enregistre en CSV, prêtes pour Excel. Rien n’est redemandé au modèle.',
+        settings: 'perso/live-tables',
+      },
+      {
+        icon: 'flag', tint: '#257de0', size: 'half',
+        title: 'Vos tickets en carte',
+        text: 'Statut, porteur, dernier commentaire, lus en direct dans Jira. Changez le statut ou prenez le ticket en deux clics, sans ouvrir d’onglet. Les merge requests GitLab aussi, en lecture.',
+        setting: { path: 'experimental.ticketCard', experimental: true },
+        settings: 'perso/exp-ticket-card',
+      },
+      {
+        icon: 'timer', tint: '#6d3df5',
+        title: 'Le temps passé, mesuré puis saisi',
+        text: '« Je démarre sur PROJ-12 » lance un minuteur en haut du chat. À l’arrêt, vérifiez la durée et saisissez-la dans Tempo d’un clic.',
+        setting: { path: 'experimental.focusTimer', experimental: true },
+        settings: 'perso/exp-focus-timer',
       },
     ],
   },

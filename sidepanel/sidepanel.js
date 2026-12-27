@@ -1,6 +1,6 @@
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { chatTurn, listModels } from '../lib/providers.js';
-import { getToolkit, splitSide, toolArgs } from '../lib/tools.js';
+import { getToolkit, splitSide, toolArgs, logTempo, tempoOn } from '../lib/tools.js';
 import { createGuard, cliReader } from '../lib/guard.js';
 import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
@@ -52,9 +52,13 @@ import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
 import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { appShortcuts, openApp } from '../lib/apps.js';
-import { showVisuals } from './visuals.js';
+import { showVisuals, slug as fileSlug } from './visuals.js';
+import { enableLiveTables } from './livetable.js';
+import { mountFocus } from './focus.js';
+import { startFocus, focusName, focusMinutes, durationText } from '../lib/focus.js';
 import { placeVisuals, plainVisuals, docsOf } from '../lib/visuals.js';
-import { setWidget, widgetBlocks, plainWidget } from '../lib/widgets.js';
+import { setWidget, widgetBlocks, plainWidget, ticketName } from '../lib/widgets.js';
+import { canRead, readTicket, moveTicket, assignToMe } from '../lib/ticketcard.js';
 import { captureFullPage } from '../lib/fullshot.js';
 import { messageParts, contextTokens } from '../lib/tokenlog.js';
 import { saveRequestLog, getRequestLog, apiMessages, toolList, clipLog, contentText } from '../lib/requestlog.js';
@@ -401,6 +405,37 @@ function enableTasks(body, conv, msg) {
 // ---------- Widgets des réponses (sidepanel/widgets.js) ----------
 // Même principe que les cases : ce qui est changé dans un widget récrit son bloc dans le texte de la réponse, et Mia
 // l'apprend au message suivant (widgetsNote), sauf si le clic envoie lui-même le message (choix, envoi d'un brouillon).
+// ---------- Minuteur de focus (expérimental, sidepanel/focus.js) ----------
+const paintFocus = mountFocus($('focus'), {
+  settings: () => state.settings, tempo: () => tempoOn(state.settings),
+  log: ({ date, minutes, issue, comment }) => logTempo(state.settings, [{ date, hours: minutes / 60, issue, comment }]),
+});
+async function startTimer(what) {
+  const { previous } = await startFocus(what);
+  if (previous) showBanner(`Minuteur précédent clos : ${focusName(previous)}, ${durationText(focusMinutes(previous))}, pas saisi dans une feuille de temps.`);
+}
+
+// Cartes de ticket lues il y a peu : un fil redessiné ne relit pas le service à chaque fois.
+const TICKET_FRESH = 60000;
+const ticketReads = new Map(); // nom → { at, read: promesse }
+function ticketLive(settings, t) {
+  if (!settings || !canRead(settings, t)) return null;
+  const name = ticketName(t);
+  const kept = () => { const r = ticketReads.get(name); return r && Date.now() - r.at < TICKET_FRESH ? r : null; };
+  return {
+    recent: !!kept(),
+    read: (fresh) => {
+      const old = !fresh && kept();
+      if (old) return old.read;
+      const read = readTicket(settings, t);
+      ticketReads.set(name, { at: Date.now(), read });
+      read.catch(() => ticketReads.delete(name));
+      return read;
+    },
+    move: (id) => moveTicket(settings, t.key, id),
+    assign: () => assignToMe(settings, t.key),
+  };
+}
 function widgetCtx(conv, msg, n, active) {
   const settings = state.settings;
   const mine = (t) => t.index === conv.messages.indexOf(msg) && t.widget === n;
@@ -425,6 +460,8 @@ function widgetCtx(conv, msg, n, active) {
     redraw: () => { if (state.conv === conv) renderConversation({ stay: true }); },
     todo: feature(settings, 'todo') ? (items) => addTodos(items, { source: 'chat', convId: conv.id }) : null,
     ticket: serviceOn(settings, 'jira'),
+    ticketLive: (t) => ticketLive(settings, t),
+    focus: settings?.experimental?.focusTimer ? startTimer : null,
   };
 }
 
@@ -456,6 +493,7 @@ function enableTables(body, conv, msg) {
   };
   enableCells(body, { change });
   enableRowDelete(body, { remove: (line) => deleteRow(conv, msg, line) });
+  if (!msg.error && state.settings?.liveTables !== false) enableLiveTables(body, msg, () => fileSlug(pinTitle(msg.text)) || 'tableau');
   paintReports(body, conv, msg);
 }
 
@@ -658,9 +696,10 @@ document.addEventListener('keydown', (e) => {
 /** Bouton « Reporter… » sous chaque tableau rempli : prépare la demande dans la saisie, sans rien envoyer. */
 function paintReports(body, conv, msg) {
   for (const wrap of body.querySelectorAll('.table-wrap')) {
-    const line = +wrap.querySelector('td[data-line]')?.dataset.line;
+    const line = Math.min(...[...wrap.querySelectorAll('td[data-line]')].map((td) => +td.dataset.line)); // première ligne, même trié
     const start = line - 2;
-    if (!msg.filled?.includes(start) || wrap.nextElementSibling?.classList.contains('table-report')) continue;
+    const bar = wrap.nextElementSibling?.classList.contains('table-bar') ? wrap.nextElementSibling : wrap;
+    if (!msg.filled?.includes(start) || bar.nextElementSibling?.classList.contains('table-report')) continue;
     const b = el('button', { type: 'button', className: 'table-report', title: 'Demander à Mia de reporter ce brouillon dans une page ou un ticket ; rien n’est écrit sans votre validation' }, icon('share'), el('span', { textContent: 'Reporter…' }));
     b.addEventListener('click', () => {
       finishCell(true);
@@ -671,7 +710,7 @@ function paintReports(body, conv, msg) {
       autosize(); input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
     });
-    wrap.after(b);
+    bar.after(b);
   }
 }
 
@@ -2377,6 +2416,13 @@ async function send(raw, { onQueued, meta } = {}) {
   if (skill?.local === 'topics' && !state.attachments.length) {
     input.value = ''; autosize(); renderChips();
     return openPage(chrome.runtime.getURL('topics/topics.html'));
+  }
+
+  // « /focus PROJ-12 … » : lance le minuteur, sans passer par le modèle.
+  if (skill?.local === 'focus' && !state.attachments.length) {
+    const [, issue = '', title = ''] = /^([A-Za-z][A-Za-z0-9_]*-\d+)?\s*(.*)$/s.exec(rest.trim());
+    input.value = ''; autosize(); renderChips();
+    return startTimer({ issue, title });
   }
 
   // « /compact » : la conversation est remplacée, pour le modèle, par son résumé.
@@ -4861,7 +4907,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && changes.pending?.newValue && state.started && !state.fullPage) consumePending(changes.pending.newValue);
   if (((area === 'session' && changes.acpModels) || (area === 'local' && changes.cliModels)) && state.settings?.provider === 'copilot-cli') refreshProvider();
   if (area === 'local') {
-    if (changes.customSkills || changes.repoSkills) getAllSkills().then((s) => { state.skills = s; });
+    if (changes.customSkills || changes.repoSkills || changes.settings) getAllSkills() /* réglages : une option cochée apporte sa commande */.then((s) => { state.skills = s; });
     // Une routine vient de déposer son résultat dans la conversation affichée.
     const shown = state.conv;
     if (changes.conversations && shown.routineId && !shown.live) {
@@ -4871,6 +4917,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.conversations) adoptEdits(changes.conversations);
     if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {
       state.settings = fresh;
+      paintFocus();
       applyConvMarks(); paintFavStar(); paintMcpSuggest(); applyDiaMode(); renderMeter();
       if (state.conv && state.started) renderDock();
       if (state.fullPage && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
@@ -4939,6 +4986,7 @@ chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
   state.mode = state.fullPage ? 'global' : 'page';
   autosize();
   state.settings = await getSettings();
+  paintFocus();
   // La liste des modèles (réseau, parfois lent) ne retarde pas une demande venue d'une autre page de Mia.
   state.providerReady = refreshProvider();
   [state.skills] = await Promise.all([getAllSkills(), refreshActiveTab()]);

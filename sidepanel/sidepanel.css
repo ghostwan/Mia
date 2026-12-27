@@ -258,6 +258,23 @@ main { flex: 1; overflow-y: auto; padding: 14px max(12px, calc((100% - var(--cha
 .w-slot small { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
 .w-slot:hover, .w-slot[aria-pressed="true"] { border-color: var(--accent); }
 .w-slot[aria-pressed="true"] { background: var(--accent-soft); }
+/* Ticket ou merge request */
+a.w-name { color: inherit; text-decoration: none; }
+a.w-name:hover { color: var(--accent); text-decoration: underline; }
+.w-status { flex: 0 1 auto; min-width: 0; padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-status.todo { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
+.w-status.doing { background: color-mix(in srgb, var(--viz-1) 16%, transparent); color: color-mix(in srgb, var(--viz-1) 80%, var(--text)); }
+.w-status.done { background: color-mix(in srgb, var(--viz-6) 16%, transparent); color: color-mix(in srgb, var(--viz-6) 80%, var(--text)); }
+.w-ticket { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; }
+.w-title { font-weight: 600; overflow-wrap: anywhere; }
+.w-facts { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.w-comment { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 2px; padding-left: 9px; border-left: 3px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
+.w-moves { justify-content: flex-start; gap: 6px; }
+.w-moves .w-link { background: none; font-family: inherit; cursor: pointer; }
+.w-moves .w-link:disabled { opacity: .5; cursor: default; }
+.w-hint.w-ask { flex: 1 1 100%; color: var(--text); font-size: 13px; }
+.w-moves:has(.w-ask) { justify-content: flex-end; }
+.w-hint.w-problem { flex: 1 1 100%; color: var(--danger); }
 .table-wrap { overflow-x: auto; margin: .7em 0; }
 table { border-collapse: collapse; font-size: 13px; }
 th, td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
@@ -635,6 +652,25 @@ footer { position: relative; }
 .conv-pin .conv-ico { color: var(--accent); }
 .conv-sep { padding: 10px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 
+/* Minuteur de focus (expérimental, sidepanel/focus.js). */
+.focus-row { height: 30px; padding-left: 8px; font-size: 13px; }
+.focus-row > svg.i { flex: none; width: 15px; height: 15px; margin-right: 3px; color: var(--accent); }
+.focus-row.paused > svg.i { color: var(--muted); }
+.focus-row .t { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; color: inherit; text-decoration: none; }
+.focus-row a.t:hover { color: var(--accent); text-decoration: underline; }
+.focus-time { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+.focus-row.paused .focus-time { color: var(--muted); }
+.focus-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 8px 8px; max-width: 520px; }
+.focus-form label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; color: var(--muted); }
+.focus-form .wide, .focus-note, .focus-actions { grid-column: 1 / -1; }
+.focus-form input { width: 100%; min-width: 0; height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; outline: none; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.focus-form input:focus { border-color: var(--accent); }
+.focus-note { font-size: 12px; color: var(--muted); }
+.focus-note:empty { display: none; }
+.focus-note.bad { color: var(--danger); }
+.focus-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.focus-actions .pin-text { height: 30px; }
+
 /* Discussion Teams suivie (expérimental) : carte sur le modèle des épingles, ses derniers messages dessous. */
 #discuss .pin-go .t { flex: 0 1 auto; }
 #discuss .pin-go svg.chev { flex: none; }
@@ -679,6 +715,20 @@ footer { position: relative; }
 .table-report svg.i { width: 14px; height: 14px; }
 .table-report:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .body th { overflow-wrap: break-word; }
+/* Tableaux triables, filtrables, exportables (sidepanel/livetable.js). */
+th.sortable { position: relative; padding-right: 13px; cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--accent); }
+th.sortable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+th.sortable .tb-arrow { position: absolute; right: 1px; top: 10px; width: 11px; height: 11px; color: var(--muted); opacity: .45; }
+th.sortable[aria-sort="ascending"] .tb-arrow, th.sortable[aria-sort="descending"] .tb-arrow { color: var(--accent); opacity: 1; }
+th.sortable[aria-sort="ascending"] .tb-arrow path:last-child, th.sortable[aria-sort="descending"] .tb-arrow path:first-child { opacity: .25; }
+.table-wrap:has(+ .table-bar) { margin-bottom: .2em; }
+.table-bar { display: flex; align-items: center; gap: 8px; max-width: 760px; height: 28px; margin: 0 0 .7em; font-size: 12px; color: var(--muted); user-select: none; }
+.table-bar .tb-count { flex: none; font-variant-numeric: tabular-nums; }
+.table-bar input { flex: 1 1 0; min-width: 0; max-width: 260px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; outline: none; background: var(--panel); color: var(--text); font: inherit; }
+.table-bar input:focus { border-color: var(--accent); }
+.table-bar input[hidden], .tb-none[hidden] { display: none; }
+.tb-none { padding: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
 
 /* Tout en conversation (expérimental) : ce dont on parle (ligne en haut, sur le modèle des épingles), suites proposées. */
 #context .pin-go .t { flex: 0 1 auto; }

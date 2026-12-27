@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   widgetBlocks, setWidget, parseChoices, choicesSrc, parseActions, actionsSrc, actionTodo, actionTicket,
   parseDraft, draftSrc, draftText, draftAsk, draftMailto, parseSlots, slotAsk, slotLinks, slotHours,
-  plainWidget, plainWidgets, widgetLines, widgetsOn,
+  parseTicket, ticketSrc, ticketAsk, plainWidget, plainWidgets, widgetLines, widgetsOn,
 } from '../../lib/widgets.js';
 import { renderMarkdown } from '../../lib/markdown.js';
 import { plainVisuals } from '../../lib/visuals.js';
@@ -70,6 +70,17 @@ const out = new URL(links.outlook).searchParams;
 assert.deepEqual([out.get('subject'), out.get('to'), out.get('startdt')], ['Point budget', 'a@ex.com', w.slots[0].start.toISOString().replace('.000Z', 'Z')]);
 assert.throws(() => parseSlots('{"creneaux":["bientôt"]}'), /aucun créneau/);
 
+// Ticket : clé ou numéro de merge request exigés, adresse web seulement, aller-retour sans perte.
+const tk = parseTicket(JSON.stringify({ cle: 'proj-12', titre: 'Connexion  lente', statut: 'En cours', porteur: 'Léa', priorite: 'Haute', echeance: '2026-01-16', url: 'https://jira.test/browse/PROJ-12', commentaire: { qui: 'Paul', date: '2026-01-12T10:00', texte: 'Vu en recette' }, actions: ['Passer en revue'] }));
+assert.deepEqual([tk.kind, tk.key, tk.title, tk.comment], ['issue', 'PROJ-12', 'Connexion lente', { who: 'Paul', at: '2026-01-12', text: 'Vu en recette' }]);
+assert.deepEqual(parseTicket(ticketSrc(tk)), tk);
+const mr = parseTicket('{"mr":42,"projet":"/mobile/app/","titre":"Paiement","url":"javascript:alert(1)","infos":["Pipeline réussi"]}');
+assert.deepEqual([mr.kind, mr.iid, mr.project, mr.url, mr.facts], ['mr', '42', 'mobile/app', '', ['Pipeline réussi']]);
+assert.deepEqual(parseTicket(ticketSrc(mr)), mr);
+assert.throws(() => parseTicket('{"cle":"../../x","titre":"T"}'), /ni clé/);
+assert.equal(ticketAsk(tk, 'Passer en revue'), 'PROJ-12 (« Connexion lente ») : Passer en revue.');
+assert.match(plainWidget('ticket', ticketSrc(tk)), /^\[PROJ-12\]\(https:\/\/jira\.test\/browse\/PROJ-12\) : Connexion lente \(En cours, Léa, Haute, pour le 16 janv\.( 2026)?\)$/);
+
 // Hors du chat (copie, publication, lecture à voix haute) : du texte simple, jamais du JSON.
 assert.equal(plainWidget('choices', choicesSrc(c)), 'Quelle période ?\n- Cette semaine\n- Ce mois-ci : depuis le 1er (choisi)');
 assert.match(plainWidget('actions', actionsSrc(l)), /^\*\*Actions\*\*\n- \[x\] Relancer le fournisseur \(Paul, pour le 16 janv\.( 2026)?\)\n- \[ \] Mettre à jour le planning\n- \[ \] Sans date$/);
@@ -80,12 +91,14 @@ assert.ok(plain.includes('- Cette semaine') && plain.includes('Bonjour') && plai
 assert.equal(plainWidgets(fence('choix', '{oups')), fence('choix', '{oups')); // illisible : laissé tel quel
 
 // Réglages : choix et brouillons par défaut (aussi pour d'anciens réglages), actions et créneaux à cocher.
-assert.deepEqual(widgetsOn({}), { choices: true, draft: true, actions: false, slots: false });
-assert.deepEqual(widgetsOn(DEFAULT_SETTINGS), { choices: true, draft: true, actions: false, slots: false });
+assert.deepEqual(widgetsOn({}), { choices: true, draft: true, actions: false, slots: false, ticket: false });
+assert.deepEqual(widgetsOn(DEFAULT_SETTINGS), { choices: true, draft: true, actions: false, slots: false, ticket: false });
 const said = widgetLines(DEFAULT_SETTINGS).join('\n');
 assert.ok(said.includes('```choix') && said.includes('```brouillon') && !said.includes('```actions') && !said.includes('```creneaux'));
 const all = widgetLines({ experimental: { actionList: true, slots: true } }).join('\n');
 assert.ok(all.includes('```actions') && all.includes('```creneaux'));
+const card = (services) => widgetLines({ choices: false, drafts: false, experimental: { ticketCard: true }, services }).join('\n');
+assert.ok(card().includes('```ticket') && !card().includes('en direct') && card({ jira: { enabled: true } }).includes('un ticket Jira : {"cle":"PROJ-12"}'));
 assert.deepEqual(widgetLines({ choices: false, drafts: false }), []);
 
 console.log('widgets : OK');
