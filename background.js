@@ -297,6 +297,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.githubSyncStatus) return;
   const { oldValue: was = {}, newValue: now = {} } = changes.githubSyncStatus;
   const keys = (now.keysCleared || []).filter((k) => !was.keysCleared?.includes(k));
+  const gone = (now.appsMissing || []).filter((id) => !was.appsMissing?.includes(id));
+  if (gone.length) chrome.notifications.create('sync-note:apps', { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: gone.length > 1 ? `${gone.length} applications ont disparu de cet ordinateur` : 'Une application a disparu de cet ordinateur', message: `${gone.slice(0, 5).join(', ')} : rien n’est supprimé ailleurs. Cliquez pour les remettre ici, ou les supprimer partout.` });
   if (keys.length) chrome.notifications.create('sync-note:keys', { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), title: 'Clé à ressaisir sur cet ordinateur', message: `${keys.join(', ')} : l’adresse du service a changé sur un autre ordinateur. L’ancienne clé ne lui a pas été envoyée.` });
 });
 chrome.notifications.onClicked.addListener((id) => { if (id.startsWith('sync-note:')) { chrome.notifications.clear(id); chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#sync') }); } });

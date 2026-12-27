@@ -1850,7 +1850,9 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
   Vos pages générées (« Mes pages ») sont dans `pages/<id>.json`, images comprises.
 - **Applications locales** (si activées) : le dossier `apps/` du dépôt est la copie du dossier des apps de
   chaque ordinateur, fichier par fichier, par l'hôte natif (l'autorisation de lancer une app, elle, se donne sur chaque ordinateur). Une app
-  créée, retouchée ou supprimée sur un ordinateur l'est sur les autres ; modifiée des deux côtés, la version de
+  créée ou retouchée sur un ordinateur l'est sur les autres. Une app qui disparaît d'un ordinateur (dossier supprimé ou vidé)
+  n'est pas supprimée ailleurs d'office : Mia vous demande, par une notification et dans les réglages de synchronisation,
+  de la **remettre ici** ou de la **supprimer partout**. Modifiée des deux côtés, la version de
   l'ordinateur qui synchronise l'emporte (l'autre reste dans l'historique du dépôt). Fichiers cachés,
   `node_modules` et fichiers de plus de 700 Ko ne sont pas synchronisés. Sans hôte natif, le reste se synchronise
   quand même.

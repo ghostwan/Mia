@@ -31,7 +31,7 @@ import { pickVoice, localVoices } from '../lib/meetask.js';
 import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
 import { signalStatus, signalLink } from '../lib/signal.js';
 import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES } from '../lib/routines.js';
-import { appsDir, listApps, openApp, stopApp, approvalPatch, shortcutPatch } from '../lib/apps.js';
+import { appsDir, listApps, openApp, stopApp, approvalPatch, shortcutPatch, chooseApp } from '../lib/apps.js';
 import { isDevMode, detectSelfDir, selfRepo, chosenSelfDir, chooseSelfDir } from '../lib/selfimprove.js';
 import { getWatches, removeWatch, setWatchEvery, watchStatus, everyLabel, WATCH_EVERY } from '../lib/watch.js';
 import { speechSettings, speakText, downloadVoice, installedVoices, PIPER_DEFAULTS, PIPER_CATALOG, KOKORO_VOICES } from '../lib/voice.js';
@@ -405,6 +405,22 @@ async function refreshGithubSync(message) {
   const keys = $('gh-sync-keys');
   keys.hidden = !st.keysCleared?.length;
   keys.textContent = keys.hidden ? '' : `Clé à ressaisir sur cet ordinateur (${st.keysCleared.join(', ')}) : l’adresse du service a changé sur un autre ordinateur, l’ancienne clé ne lui a pas été envoyée.`;
+  // Applications disparues d'ici : gardées au dépôt tant que l'utilisateur n'a pas répondu (lib/apps.js, planAppsSync).
+  const gone = st.appsMissing || [];
+  $('gh-sync-apps').hidden = !gone.length;
+  $('gh-sync-apps-list').replaceChildren(...gone.map((id) => {
+    const answer = (label, choice, title) => {
+      const b = el('button', { type: 'button', className: 'small', textContent: label, title });
+      b.addEventListener('click', async () => {
+        if (choice === 'remove' && !confirm(`Supprimer « ${id} » et ses données de tous vos ordinateurs ? L’historique du dépôt GitHub en garde une copie.`)) return;
+        for (const x of $('gh-sync-apps-list').querySelectorAll('button')) x.disabled = true;
+        await chooseApp(id, choice);
+        try { await requestSync(); refreshGithubSync(); } catch (e) { refreshGithubSync(e.message); }
+      });
+      return b;
+    };
+    return el('li', { className: 'app' }, el('span', { textContent: id }), answer('Remettre ici', 'restore', 'Reprendre ses fichiers depuis le dépôt'), answer('Supprimer partout', 'remove', 'La retirer du dépôt et des autres ordinateurs'));
+  }));
   $('gh-sync-now').disabled = !ready;
 }
 $('gh-chat-days').addEventListener('change', async (e) => {
