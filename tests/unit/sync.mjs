@@ -105,3 +105,102 @@ if (toFiles) {
   verify('23. conversations sans date de retouche : la plus récente gagne en entier:', c.messages[1].text === tickA.text, c.updatedAt === 500);
   verify('    retouche plus ancienne que celle d\'en face : rien de repris:', mergeEdits(conv(600, { ...tickA, editedAt: 500 }, {}), late) .messages[1].editedAt === 500);
 }
+
+// Réglages : fusion à trois, champ par champ, avec les réglages échangés à la dernière synchronisation (fieldsBase).
+{
+  const { mergeFields } = await import('../../lib/sync.js');
+  const { same } = lib;
+  const T = 1000000;
+  const common = { userName: 'U', model: { anthropic: 'opus' }, transcription: { language: 'fr', lexicon: { enabled: true, entries: [] } },
+    services: { jira: { baseUrl: 'https://jira' }, gitlab: { token: '' } }, sync: { github: { repo: 'me/d', token: '' } } };
+  const lex = { enabled: true, entries: [{ term: 'Oryon', variants: ['Orion'] }, { term: 'Kotlin', variants: ['cotline'] }] };
+  const secretsOf = (x) => ({ ...x, services: { ...x.services, gitlab: { token: 'tok-local' } }, sync: { github: { repo: 'me/d', token: 'ghp_local' } } });
+  const noSecret = (x) => !JSON.stringify(x).includes('tok-local') && !JSON.stringify(x).includes('ghp_local');
+  // Départ : A et B synchronisés à T, même contenu.
+  let repo = mergeState({ settings: secretsOf(common), syncStamps: { settings: T } }, {}, T, { first: true });
+  const base = repo.fieldsBase;
+  verify('30. base rendue par la fusion, sans secret:', !!base.settings, noSecret(base), base.settings.services.gitlab.token === '');
+  // A complète le lexique (T+10) et synchronise.
+  const A = { settings: secretsOf({ ...common, transcription: { ...common.transcription, lexicon: lex } }), syncStamps: { settings: T + 10 } };
+  let a = mergeState(A, repo.remote, T + 11, { fieldsBase: base });
+  verify('31. A seul a changé : envoyé, rien reçu:', a.remote.settings.transcription.lexicon.entries.length === 2, a.local.settings === undefined, a.remote.stamps.settings === T + 10);
+  // B, pas encore à jour, choisit un modèle dans le chat (T+20, plus récent) puis synchronise.
+  const B = { settings: secretsOf({ ...common, model: { anthropic: 'sonnet' } }), syncStamps: { settings: T + 20 } };
+  let b = mergeState(B, a.remote, T + 21, { fieldsBase: base });
+  verify('32. lexique sur A + modèle sur B (B plus récent) : les deux dans le dépôt:', b.remote.settings.transcription.lexicon.entries.length === 2, b.remote.settings.model.anthropic === 'sonnet',
+    '| B reçoit le lexique, garde son modèle et ses secrets:', b.local.settings.transcription.lexicon.entries.length === 2, b.local.settings.model.anthropic === 'sonnet', b.local.settings.services.gitlab.token === 'tok-local', b.local.settings.sync.github.token === 'ghp_local',
+    '| aucun secret dans le dépôt ni dans la base:', noSecret(b.remote), noSecret(b.fieldsBase), '| date : celle de B:', b.remote.stamps.settings === T + 20);
+  // A resynchronise : reçoit le modèle, garde son lexique, ne réécrit pas le dépôt.
+  let a2 = mergeState({ ...A, settings: A.settings }, b.remote, T + 30, { fieldsBase: a.fieldsBase });
+  verify('    A ensuite : modèle reçu, lexique gardé, dépôt inchangé:', a2.local.settings.model.anthropic === 'sonnet', a2.local.settings.transcription.lexicon.entries.length === 2,
+    JSON.stringify(a2.remote.settings) === JSON.stringify(b.remote.settings), a2.remote.stamps.settings === T + 20);
+  // Stabilité : chacun à jour, tour à tour, plus rien ne bouge.
+  const Aup = { settings: a2.local.settings, syncStamps: a2.local.syncStamps }; const Bup = { settings: b.local.settings, syncStamps: b.local.syncStamps };
+  let r = a2.remote; let stableOk = true;
+  for (const [d, fb] of [[Bup, b.fieldsBase], [Aup, a2.fieldsBase], [Bup, b.fieldsBase], [Aup, a2.fieldsBase]]) {
+    const s = mergeState(d, r, T + 40, { fieldsBase: fb });
+    stableOk &&= s.local.settings === undefined && JSON.stringify(s.remote.settings) === JSON.stringify(r.settings) && s.remote.stamps.settings === r.stamps.settings;
+    r = s.remote;
+  }
+  verify('33. deux ordinateurs à jour, tour à tour : rien de réécrit:', stableOk);
+  // Ordre inverse : B (modèle, T+20) synchronise d'abord, A (lexique, T+10, plus ancien) ensuite.
+  b = mergeState(B, repo.remote, T + 21, { fieldsBase: base });
+  a = mergeState(A, b.remote, T + 30, { fieldsBase: base });
+  verify('34. dépôt plus récent, champ changé ici seulement : reporté dans le dépôt:', a.remote.settings.transcription.lexicon.entries.length === 2, a.remote.settings.model.anthropic === 'sonnet',
+    '| reçu ici:', a.local.settings.model.anthropic === 'sonnet', a.local.settings.transcription.lexicon.entries.length === 2, a.local.settings.services.gitlab.token === 'tok-local',
+    '| date avancée (les autres ordinateurs le reprennent):', a.remote.stamps.settings > T + 20, a.local.syncStamps.settings === a.remote.stamps.settings, noSecret(a.remote));
+  const b2 = mergeState({ settings: B.settings, syncStamps: b.local.syncStamps }, a.remote, T + 40, { fieldsBase: b.fieldsBase });
+  verify('    B ensuite : lexique reçu, dépôt inchangé:', b2.local.settings.transcription.lexicon.entries.length === 2, JSON.stringify(b2.remote.settings) === JSON.stringify(a.remote.settings), b2.remote.stamps.settings === a.remote.stamps.settings);
+  // Même champ changé des deux côtés : le côté le plus récent, dans les deux ordres.
+  const nameA = { settings: secretsOf({ ...common, userName: 'De A', services: { ...common.services, jira: { baseUrl: 'https://jira-a' } } }), syncStamps: { settings: T + 10 } };
+  const nameB = { settings: secretsOf({ ...common, userName: 'De B' }), syncStamps: { settings: T + 20 } };
+  a = mergeState(nameA, repo.remote, T + 11, { fieldsBase: base });
+  b = mergeState(nameB, a.remote, T + 21, { fieldsBase: base });
+  verify('35. même champ des deux côtés : le plus récent (ici), l\'autre champ gardé:', b.remote.settings.userName === 'De B', b.local.settings.userName === 'De B', b.remote.settings.services.jira.baseUrl === 'https://jira-a', b.local.settings.services.jira.baseUrl === 'https://jira-a');
+  b = mergeState(nameB, repo.remote, T + 21, { fieldsBase: base });
+  a = mergeState(nameA, b.remote, T + 30, { fieldsBase: base });
+  verify('    le plus récent (dépôt):', a.local.settings.userName === 'De B', a.remote.settings.userName === 'De B', a.remote.settings.services.jira.baseUrl === 'https://jira-a');
+  // Champ retiré d'un côté, inchangé de l'autre : retiré. Retiré d'un côté, changé de l'autre : gardé.
+  const { userName: _, ...noName } = common;
+  a = mergeState({ settings: secretsOf(noName), syncStamps: { settings: T + 10 } }, repo.remote, T + 11, { fieldsBase: base });
+  b = mergeState(B, a.remote, T + 21, { fieldsBase: base });
+  verify('36. champ retiré ailleurs, inchangé ici : retiré:', !('userName' in b.remote.settings), !('userName' in b.local.settings), b.local.settings.model.anthropic === 'sonnet');
+  b = mergeState(nameB, a.remote, T + 21, { fieldsBase: base });
+  verify('    retiré ailleurs, changé ici : gardé:', b.remote.settings.userName === 'De B');
+  // Sans base (première synchronisation après la mise à jour) : en bloc, comme avant.
+  a = mergeState(A, repo.remote, T + 11);
+  b = mergeState(B, a.remote, T + 21);
+  verify('37. base absente : la section la plus récente gagne en bloc (comme avant):', b.remote.settings.transcription.lexicon.entries.length === 0, b.local.settings === undefined, !!b.fieldsBase.settings);
+  // Ordinateur qui rejoint : reçoit les réglages du dépôt, même avec une base.
+  b = mergeState(B, a.remote, T + 21, { first: true, fieldsBase: base });
+  verify('38. ordinateur qui rejoint : réglages du dépôt, en bloc:', b.local.settings.model.anthropic === 'opus', b.local.settings.transcription.lexicon.entries.length === 2, b.local.settings.services.gitlab.token === 'tok-local');
+  // Même tableau modifié des deux côtés : valeur entière, le plus récent gagne (limite assumée).
+  const lexB = { settings: secretsOf({ ...common, transcription: { ...common.transcription, lexicon: { enabled: true, entries: [{ term: 'Jira', variants: [] }] } } }), syncStamps: { settings: T + 20 } };
+  a = mergeState(A, repo.remote, T + 11, { fieldsBase: base });
+  b = mergeState(lexB, a.remote, T + 21, { fieldsBase: base });
+  same('39. même tableau des deux côtés : celui du plus récent, en entier', b.remote.settings.transcription.lexicon.entries.map((e) => e.term), ['Jira']);
+  // Option « jetons et clés » : jeton d'ici envoyé, jamais le jeton GitHub ; chemins locaux jamais reportés.
+  const Bloc = { settings: { ...B.settings, copilotCli: { workdir: '/home/b' }, experimental: { terminal: true } }, syncStamps: { settings: T + 20 } };
+  b = mergeState(Bloc, a.remote, T + 21, { fieldsBase: base, extras: { secrets: true } });
+  verify('40. option jetons : jeton de service envoyé, jamais le jeton GitHub:', b.remote.settings.services.gitlab.token === 'tok-local', b.remote.settings.sync.github.token === '', !JSON.stringify(b.remote).includes('ghp_local'), !JSON.stringify(b.fieldsBase).includes('tok-local'),
+    '| chemins locaux ni envoyés ni perdus:', !JSON.stringify(b.remote).includes('/home/b'), b.remote.settings.experimental.terminal === '', b.local.settings.copilotCli.workdir === '/home/b', b.local.settings.experimental.terminal === true);
+  a2 = mergeState({ settings: { ...A.settings, copilotCli: { workdir: '/home/a' } }, syncStamps: a.local.syncStamps }, b.remote, T + 30, { fieldsBase: a.fieldsBase });
+  verify('    reçu ailleurs : dossier et jeton d\'ici gardés:', a2.local.settings.copilotCli.workdir === '/home/a', a2.local.settings.services.gitlab.token === 'tok-local', a2.local.settings.model.anthropic === 'sonnet');
+  // Valeur par défaut ajoutée par une nouvelle version (jamais échangée) : pas un changement fait ici.
+  const { DEFAULT_SETTINGS } = await import('../../lib/storage.js');
+  const filled = { settings: { ...DEFAULT_SETTINGS, ...A.settings }, syncStamps: { settings: T + 5 } };
+  const there = mergeState(nameB, repo.remote, T + 21, { fieldsBase: base });
+  a = mergeState(filled, there.remote, T + 30, { fieldsBase: base });
+  verify('41. réglages par défaut d\'ici : pas reportés dans le dépôt, seul le vrai changement l\'est:', a.remote.settings.transcription.lexicon.entries.length === 2, a.remote.settings.userName === 'De B',
+    Object.keys(a.remote.settings).sort().join() === Object.keys(there.remote.settings).sort().join());
+  // mergeFields : rien à reporter → même référence ; groupe qui contient un secret jamais remplacé d'un bloc.
+  const w = { a: 1, custom: { baseUrl: 'x', apiKey: 'k' } };
+  verify('42. mergeFields : rien à reporter → même objet:', mergeFields({ a: 1 }, w, { a: 1 }) === w,
+    '| ordre des clés ignoré:', mergeFields({ o: { x: 1, y: 2 } }, w, { o: { y: 2, x: 1 } }).o === undefined);
+  // Raccourcis appris : même fusion, par adresse.
+  const sc = (n) => ({ title: 'T', keys: { ama: n }, at: n });
+  const sb = { shortcuts: { 'https://a/': sc(1) } };
+  const s1 = mergeState({ shortcuts: { 'https://a/': sc(1), 'https://b/': sc(2) }, syncStamps: { shortcuts: T + 20 } }, { shortcuts: { 'https://a/': sc(1), 'https://c/': sc(3) }, stamps: { shortcuts: T + 10 } }, T + 21, { fieldsBase: sb });
+  same('43. raccourcis appris sur deux ordinateurs : réunis', Object.keys(s1.remote.shortcuts).sort(), ['https://a/', 'https://b/', 'https://c/']);
+  same('    reçus ici aussi', Object.keys(s1.local.shortcuts).sort(), ['https://a/', 'https://b/', 'https://c/']);
+}

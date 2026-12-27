@@ -1783,9 +1783,9 @@ affiche la valeur saisie, pour la vérifier.
   « Local, non synchronisé ».
 - Synchronisation toutes les 15 minutes, 30 secondes après un changement, ou à la demande.
 - En cas de modification sur deux ordinateurs, la version la plus récente gagne, élément par élément (conversation,
-  tâche, skill, souvenir…), et en bloc pour les réglages. Si un fichier du dépôt est
-illisible, la synchronisation s'arrête sans rien modifier et nomme le fichier à corriger ou à restaurer depuis l'historique
-du dépôt. Les suppressions sont propagées. Ce que vous faites pendant
+  tâche, skill, souvenir…) et réglage par réglage : deux réglages différents changés sur deux ordinateurs sont gardés tous
+  les deux. Si un fichier du dépôt est illisible, la synchronisation s'arrête sans rien modifier et nomme le fichier à
+  corriger ou à restaurer depuis l'historique du dépôt. Les suppressions sont propagées. Ce que vous faites pendant
   une synchronisation est gardé. Une conversation continuée dans deux panneaux garde les deux suites.
   Dans une même conversation, les cases cochées, tableaux remplis et corrections faits sur deux ordinateurs se réunissent,
   réponse par réponse ; si la même réponse a été retouchée des deux côtés, la retouche la plus récente est gardée.
