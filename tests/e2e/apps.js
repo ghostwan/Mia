@@ -150,6 +150,13 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   const onDisk = fs.readFileSync(path.join(apps, 'suivi/index.html'), 'utf8');
   verify('update_app edits: aperçu', /index\.html — retouche\n− SUIVI_V2\n\+ SUIVI_V3/.test(edited.fields), '| fichier retouché, reste intact', onDisk === index.replace('SUIVI_V1', 'SUIVI_V3'),
     '| onglet rechargé', (await gen.textContent('#h').catch(() => '')) === 'SUIVI_V3', '| 2e fichier', (await gen.title()) === 'Suivi OK3');
+  // Code long : la carte le montre jusqu'au bout (valider autorise l'app à s'exécuter).
+  const long = `// ${'x'.repeat(5000)}\nFIN_DU_FICHIER`;
+  const whole = await opt.evaluate(async (a) => {
+    const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js');
+    return (await (await getToolkit(await getSettings())).confirmation('update_app', a)).fields.map((f) => f.show(a)).join(' / ');
+  }, { id: 'suivi', files: [{ path: 'js/long.js', content: long }], edits: [{ path: 'index.html', old: 'SUIVI_V3', new: long }] });
+  verify('update_app: code montré en entier', whole.includes(long) && whole.split('FIN_DU_FICHIER').length - 1 === 2);
   const missing = await tk('update_app', { id: 'suivi', edits: [{ path: 'index.html', old: 'ABSENT', new: 'x' }] });
   const twice = await tk('update_app', { id: 'suivi', edits: [{ path: 'index.html', old: 'i', new: 'x' }] });
   const nofile = await tk('update_app', { id: 'suivi', edits: [{ path: 'inconnu.js', old: 'a', new: 'b' }] });
