@@ -42,7 +42,7 @@
 
   // Écoute sur window en capture : avant les sites qui interceptent le clavier sur document.
   window.addEventListener('keydown', (e) => {
-    if (!on || !inTab || !alive()) return;
+    if (!e.isTrusted || !on || !inTab || !alive()) return; // touche simulée par la page : ignorée
     if (isTrigger(e)) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!host) open(e.shiftKey); else tell(e.shiftKey ? 'prev' : 'next');
@@ -52,7 +52,7 @@
     else if (host && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); tell(e.key === 'ArrowRight' ? 'next' : 'prev'); }
   }, true);
   window.addEventListener('keyup', (e) => {
-    if (host && e.key === 'Alt') { e.preventDefault(); tell('commit'); }
+    if (e.isTrusted && host && e.key === 'Alt') { e.preventDefault(); tell('commit'); }
   }, true);
   window.addEventListener('blur', () => { if (host && !document.hasFocus()) setTimeout(() => { if (host && !document.hasFocus() && document.activeElement?.tagName !== 'MIA-SWITCHER') close(); }, 100); });
 

@@ -76,6 +76,7 @@
   const nearEdge = (x) => (conf.side === 'right' ? x >= window.innerWidth - EDGE : x <= EDGE);
   let arming = 0;
   document.addEventListener('mousemove', (e) => {
+    if (!e.isTrusted) return; // geste simulé par la page
     if (shown) {
       // Affichée sans que la souris y soit entrée (sortie de la fenêtre par le bord) : elle se referme quand la souris repart dans la page.
       const far = conf.side === 'right' ? e.clientX < window.innerWidth - WIDTH - 30 : e.clientX > WIDTH + 30;
@@ -87,7 +88,7 @@
     arming ||= setTimeout(() => { arming = 0; show(false); }, 90);
   }, { capture: true, passive: true });
   document.documentElement.addEventListener('mouseleave', (e) => {
-    if (conf.enabled && !shown && nearEdge(e.clientX) && e.clientY >= 0 && e.clientY <= window.innerHeight) { clearTimeout(arming); arming = 0; show(false); }
+    if (e.isTrusted && conf.enabled && !shown && nearEdge(e.clientX) && e.clientY >= 0 && e.clientY <= window.innerHeight) { clearTimeout(arming); arming = 0; show(false); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown) hide(); }, true);
   document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) hide(); });

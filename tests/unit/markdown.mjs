@@ -49,4 +49,11 @@ assert.strictEqual(count(html, /<div class="code">/g), 2);
 assert.ok(renderMarkdown('```js\nconst a = 1;\n```').includes('<span>js</span>'));
 html = renderMarkdown('- voir\n  ```graphique\n  {"type":"barres"}\n  ```', { visuals: true });
 assert.ok(!html.includes('<figure') && html.includes('<span>graphique</span>'));
+// Liens vers les pages de Mia : jamais un détour vers une autre page (Chrome normaliserait le chemin).
+const page = `chrome-extension://${'a'.repeat(32)}/`;
+assert.ok(renderMarkdown(`[To-do](${page}todo/todo.html?tab=a..b)`).includes(`href="${page}todo/todo.html`));
+for (const path of ['todo/../sidepanel/sidepanel.html?ctx=link', 'viewer/%2e%2e/record/recorder.html?people=x', 'viewer/.%2E/options/options.html', 'todo/..\\sidepanel/sidepanel.html']) {
+  html = renderMarkdown(`[Ouvrir ma to-do](${page}${path})`);
+  assert.ok(!html.includes('<a ') && html.includes('Ouvrir ma to-do'), path);
+}
 console.log('markdown OK');

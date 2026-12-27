@@ -227,7 +227,9 @@ chrome.action.onClicked.addListener((tab) => { showPanel(tab?.windowId, { toggle
 const RELOAD_MENU = 'mia-reload';
 const DEV_CHECK = 'mia-dev-check';
 // Rechargement demandé (menu ci-dessus, « recharge-toi » dans le chat) : les onglets de Mia reviennent ensuite.
-chrome.runtime.onMessage.addListener((msg) => { if (msg?.type === 'mia:reload') reloadMia(); });
+// Ordres réservés aux pages de Mia : un script injecté dans un site ne les donne jamais, un site compromis pourrait essayer.
+const fromMia = (sender) => !!sender?.url?.startsWith(chrome.runtime.getURL(''));
+chrome.runtime.onMessage.addListener((msg, sender) => { if (msg?.type === 'mia:reload' && fromMia(sender)) reloadMia(); });
 // Onglets rouverts, puis ce que la mise à jour apporte s'il y en a eu une.
 reopenTabs().catch((e) => console.warn('Réouverture des onglets', e)).then(presentUpdate).catch((e) => console.warn('Nouveautés', e));
 Object.assign(globalThis, { rememberTabs, reopenTabs, reloadMia }); // pour les tests
@@ -279,8 +281,8 @@ const SELF_UPDATE = 'mia-self-update';
 devMode.then(async (dev) => { if (dev && !(await chrome.alarms.get(SELF_UPDATE))) chrome.alarms.create(SELF_UPDATE, { delayInMinutes: 1, periodInMinutes: 15 }); });
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === SELF_UPDATE) checkUpdate().catch((e) => console.warn('Mise à jour', e)); });
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.selfUpdate) checkDiskVersion(); });
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg?.type !== 'mia:self-update') return undefined;
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'mia:self-update' || !fromMia(sender)) return undefined;
   devMode.then((dev) => (dev ? (msg.op === 'apply' ? applyUpdate() : checkUpdate({ manual: true })) : { message: 'Réservé à Mia chargée depuis son dépôt.' }))
     .then(reply, (e) => reply({ message: e.message }));
   return true;
@@ -427,7 +429,7 @@ async function translatePage(tabId) {
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // Pages de Mia seulement (panneau, y compris ouvert en onglet), pas les scripts injectés dans les sites.
-  if (msg?.type !== 'mia:translate-page' || msg.tabId == null || !sender.url?.startsWith(chrome.runtime.getURL(''))) return;
+  if (msg?.type !== 'mia:translate-page' || msg.tabId == null || !fromMia(sender)) return;
   // Réponse immédiate : la traduction se poursuit, son avancement s'affiche dans la page.
   translatePage(msg.tabId).catch(() => {});
   reply({ ok: true });
@@ -444,7 +446,7 @@ chrome.omnibox.onInputEntered.addListener(async (text) => {
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type === 'mia:open') openPanel(sender.tab, { mode: 'page', ...msg.pending });
   // Une page de Mia a tenté d'ouvrir le panneau elle-même : on vérifie qu'il est bien là.
-  if (msg?.type === 'mia:ensure-panel') {
+  if (msg?.type === 'mia:ensure-panel' && fromMia(sender)) {
     if (msg.tabId != null && !noPanel) panelOnTab(msg.tabId, true);
     showPanel(msg.windowId, { open: false });
   }
@@ -639,13 +641,13 @@ async function runDueRoutines() {
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === ROUTINES) runDueRoutines(); });
 // « Lancer maintenant » (réglages) : exécutée ici, pour survivre à la fermeture de la page.
 // Relance demandée depuis l'en-tête du panneau (« synchro en échec ») : faite ici, le panneau peut se fermer entre-temps.
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg?.type !== 'mia:sync-now') return undefined;
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'mia:sync-now' || !fromMia(sender)) return undefined;
   syncNow().then((status) => reply({ error: '', status }), (e) => reply({ error: e.message }));
   return true;
 });
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg?.type !== 'mia:routine-run') return undefined;
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'mia:routine-run' || !fromMia(sender)) return undefined;
   getRoutines().then((list) => list.find((r) => r.id === msg.id))
     .then((r) => (r ? runRoutine(r) : { error: 'Routine introuvable.' }))
     .then((res) => { notifyRoutine(res); reply({ error: res.error || '' }); }, (e) => reply({ error: e.message }));
