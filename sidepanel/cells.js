@@ -70,7 +70,7 @@ function openCell(td, change, { value, start, end } = {}) {
     if (e.key === 'Escape') { e.preventDefault(); finishCell(false); }
     if (e.key === 'Enter') { e.preventDefault(); finishCell(true); }
     if (e.key === 'Tab') {
-      const cells = [...td.closest('table').querySelectorAll('td[data-col]')].filter((c) => !cellStatus(c.dataset.raw));
+      const cells = [...td.closest('table').querySelectorAll('td[data-col]')].filter((c) => !cellStatus(c.dataset.raw) && !c.parentNode.hidden); // lignes filtrées : passées
       const to = cells[cells.indexOf(td) + (e.shiftKey ? -1 : 1)];
       e.preventDefault();
       finishCell(true);

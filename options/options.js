@@ -152,6 +152,7 @@ const CHECKS = [
   ['web-search', 'webSearch'],
   ['bubble', 'selectionBubble'],
   ['visuals', 'visuals'],
+  ['live-tables', 'liveTables'],
   ['choices', 'choices'],
   ['drafts', 'drafts'],
   ['quote-bar', 'quoteBar'],

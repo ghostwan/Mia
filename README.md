@@ -140,6 +140,7 @@ Réglages → Expérimental.
   une clé Gemini ou OpenAI, images à la demande.
 - **Réponses sur lesquelles on agit** : choix à cliquer quand il manque une précision, brouillon de mail ou de message à
   corriger sur place ; en expérimental, liste d'actions (to-do, ticket) et créneaux de réunion.
+- **Tableaux à explorer** : trier par colonne, filtrer, exporter en CSV, sans rien redemander au modèle.
 - **Travailler dans la réponse** : cocher les étapes que Mia vous donne, remplir son tableau de suivi (un clic passe un
   statut à OK ou KO) puis lui demander de le reporter dans Confluence ou Jira, corriger son texte comme dans un document.
 - **Tout en conversation** (expérimental) : un clic sur un lien, une tâche ou une réunion ouvre une conversation à son

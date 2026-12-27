@@ -1621,6 +1621,18 @@ donne du texte simple.
   lien **Outlook** ou **Google Agenda** ouvre l'événement déjà rempli, que vous enregistrez vous-même. Le lien proposé suit
   l'agenda du tableau de bord ; sans réglage, les deux.
 
+### Trier, filtrer et exporter un tableau
+
+Dans une réponse terminée, un tableau d'au moins quatre lignes s'explore sans rien redemander à Mia :
+
+- **Trier** : un clic sur un en-tête, un deuxième dans l'autre sens, un troisième revient à l'ordre de la réponse. Une colonne de
+  nombres, de montants (« 3,5 k€ ») ou de dates est triée comme telle ; les cases vides restent à la fin.
+- **Filtrer** : la loupe sous le tableau ouvre un champ ; seules les lignes qui contiennent tous les mots restent. <kbd>Échap</kbd> le ferme.
+- **Exporter** : la flèche enregistre un fichier CSV des lignes affichées, dans leur ordre, lisible par Excel en français.
+
+Ce n'est qu'un affichage : la réponse ne change pas, et vous pouvez toujours remplir une cellule ou supprimer une ligne. Pour s'en
+passer : Réglages → Personnalisation, *Trier, filtrer et exporter les tableaux des réponses*.
+
 ### Générer des images
 
 Copilot, Claude et la plupart des modèles de discussion ne créent ni photo ni illustration. Dans **Réglages → Modèle →

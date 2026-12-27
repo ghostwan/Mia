@@ -51,7 +51,8 @@ import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
 import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { appShortcuts, openApp } from '../lib/apps.js';
-import { showVisuals } from './visuals.js';
+import { showVisuals, slug as fileSlug } from './visuals.js';
+import { enableLiveTables } from './livetable.js';
 import { placeVisuals, plainVisuals, docsOf } from '../lib/visuals.js';
 import { setWidget, widgetBlocks, plainWidget } from '../lib/widgets.js';
 import { captureFullPage } from '../lib/fullshot.js';
@@ -455,6 +456,7 @@ function enableTables(body, conv, msg) {
   };
   enableCells(body, { change });
   enableRowDelete(body, { remove: (line) => deleteRow(conv, msg, line) });
+  if (!msg.error && state.settings?.liveTables !== false) enableLiveTables(body, msg, () => fileSlug(pinTitle(msg.text)) || 'tableau');
   paintReports(body, conv, msg);
 }
 
@@ -657,9 +659,10 @@ document.addEventListener('keydown', (e) => {
 /** Bouton « Reporter… » sous chaque tableau rempli : prépare la demande dans la saisie, sans rien envoyer. */
 function paintReports(body, conv, msg) {
   for (const wrap of body.querySelectorAll('.table-wrap')) {
-    const line = +wrap.querySelector('td[data-line]')?.dataset.line;
+    const line = Math.min(...[...wrap.querySelectorAll('td[data-line]')].map((td) => +td.dataset.line)); // première ligne, même trié
     const start = line - 2;
-    if (!msg.filled?.includes(start) || wrap.nextElementSibling?.classList.contains('table-report')) continue;
+    const bar = wrap.nextElementSibling?.classList.contains('table-bar') ? wrap.nextElementSibling : wrap;
+    if (!msg.filled?.includes(start) || bar.nextElementSibling?.classList.contains('table-report')) continue;
     const b = el('button', { type: 'button', className: 'table-report', title: 'Demander à Mia de reporter ce brouillon dans une page ou un ticket ; rien n’est écrit sans votre validation' }, icon('share'), el('span', { textContent: 'Reporter…' }));
     b.addEventListener('click', () => {
       finishCell(true);
@@ -670,7 +673,7 @@ function paintReports(body, conv, msg) {
       autosize(); input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
     });
-    wrap.after(b);
+    bar.after(b);
   }
 }
 
