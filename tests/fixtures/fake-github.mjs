@@ -3,6 +3,8 @@
 import { createHash } from 'node:crypto';
 const sha=(t)=>createHash('sha1').update(`blob ${Buffer.byteLength(t)}\0`).update(t).digest('hex');
 const blobs={},trees={},commits={},refs={}; export const hook={fn:null}; let n=0; export const stat={commits:0};
+// `cut.after` : l'API ne rend que les n premiers fichiers de l'arbre (« truncated »), comme pour un dépôt trop volumineux.
+export const cut={after:null};
 const put=(s,v)=>{const id=createHash('sha1').update(JSON.stringify(v)+(n++)).digest('hex');s[id]=v;return id;};
 const reply=(status,body)=>({ok:status<300,status,json:async()=>body});
 globalThis.fetch=async(url,{method='GET',body}={})=>{
@@ -12,7 +14,8 @@ globalThis.fetch=async(url,{method='GET',body}={})=>{
  if(method==='GET'&&path.startsWith('/git/ref/heads/'))return refs.main?reply(200,{object:{sha:refs.main}}):reply(409,{message:'empty'});
  if(method==='PUT'){const t=Buffer.from(data.content,'base64').toString();blobs[sha(t)]=t;refs.main=put(commits,{tree:put(trees,{'README.md':sha(t)})});return reply(201,{});}
  if(method==='GET'&&path.startsWith('/git/commits/'))return reply(200,{tree:{sha:commits[path.split('/').pop()].tree}});
- if(method==='GET'&&path.startsWith('/git/trees/'))return reply(200,{tree:Object.entries(trees[path.split('/').pop().split('?')[0]]).map(([p,s])=>({path:p,type:'blob',sha:s}))});
+ if(method==='GET'&&path.startsWith('/git/trees/')){const list=Object.entries(trees[path.split('/').pop().split('?')[0]]).map(([p,s])=>({path:p,type:'blob',sha:s}));
+  return reply(200,cut.after==null?{tree:list}:{tree:list.slice(0,cut.after),truncated:list.length>cut.after});}
  if(method==='GET'&&path.startsWith('/git/blobs/'))return reply(200,{content:Buffer.from(blobs[path.split('/').pop()]).toString('base64')});
  if(path==='/git/blobs'){const t=Buffer.from(data.content,'base64').toString();blobs[sha(t)]=t;return reply(201,{sha:sha(t)});}
  if(path==='/git/trees'){const tree={...trees[data.base_tree]};for(const e of data.tree){if(e.sha===null)delete tree[e.path];else if(e.content!==undefined){blobs[sha(e.content)]=e.content;tree[e.path]=sha(e.content);}else tree[e.path]=e.sha;}return reply(201,{sha:put(trees,tree)});}
@@ -23,6 +26,9 @@ globalThis.fetch=async(url,{method='GET',body}={})=>{
 export const raw=(p)=>{const t=trees[commits[refs.main].tree];return t[p]&&blobs[t[p]];};
 export const file=(p)=>raw(p)&&JSON.parse(raw(p));
 export const paths=()=>Object.keys(trees[commits[refs.main].tree]);
+/** Commit fait hors de Mia (à la main sur GitHub, autre outil) : { chemin: texte, ou null pour supprimer }. */
+export const handCommit=(changes)=>{const t={...trees[commits[refs.main].tree]};for(const [p,text] of Object.entries(changes)){if(text===null)delete t[p];else{blobs[sha(text)]=text;t[p]=sha(text);}}refs.main=put(commits,{tree:put(trees,t),parent:refs.main});};
+export const head=()=>refs.main;
 const SEC=['settings','customSkills','memories','shortcuts'];
 export const device=(gh={},data={})=>{
  const store={settings:{sync:{github:{repo:'me/mia-data',token:'t',chatDays:0,...gh}}},...structuredClone(data)};
