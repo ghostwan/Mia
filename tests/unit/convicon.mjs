@@ -95,3 +95,28 @@ m = mergeState({ conversations: [conv('a', 30, { ...icon, glyph: null })] }, { c
 ok('étoile reprise ici : gagne', m.remote.conversations.find((c) => c.id === 'a').glyph === null);
 m = mergeState({ conversations: [] }, { conversations: [conv('x', 10, { glyph: 'perso', glyphSvg: bad.script })] }, 100);
 ok('icône piégée venue du dépôt : refusée à la lecture', cleanIcon(m.local.conversations[0].glyphSvg) === '');
+
+// ---------- Icônes récentes (lib/recenticons.js) ----------
+const store = {};
+globalThis.chrome = { storage: { local: {
+  get: async (k) => Object.fromEntries([k].flat().filter((x) => x in store).map((x) => [x, structuredClone(store[x])])),
+  set: async (o) => { Object.assign(store, structuredClone(o)); },
+} } };
+const { getRecentIcons, rememberIcon, RECENT_ICONS_MAX } = await import('../../lib/recenticons.js');
+const { LOCAL_KEYS } = await import('../../lib/sync.js');
+const nth = (n) => `<path d="M${n} 3v18"/>`;
+ok('récentes : aucune au départ', (await getRecentIcons()).length === 0);
+await Promise.all(Array.from({ length: RECENT_ICONS_MAX + 4 }, (_, n) => rememberIcon({ svg: nth(n), text: `trait ${n}` })));
+let recent = await getRecentIcons();
+ok('récentes : bornées, la dernière en tête', recent.length === RECENT_ICONS_MAX && recent[0].text === `trait ${RECENT_ICONS_MAX + 3}`);
+await rememberIcon({ svg: nth(10), text: 'trait 10', color: 'vert' });
+recent = await getRecentIcons();
+ok('   reprise : remonte sans doublon, avec sa couleur', recent[0].color === 'vert' && recent.filter((i) => i.svg === nth(10)).length === 1);
+await rememberIcon({ svg: nth(30), text: 'corrigé' }, nth(10));
+recent = await getRecentIcons();
+ok('   version corrigée : remplace la première', recent[0].svg === nth(30) && !recent.some((i) => i.svg === nth(10)));
+await rememberIcon({ svg: bad.script });
+ok('   tracé refusé : jamais retenu', (await getRecentIcons())[0].svg === nth(30));
+store.recentIcons.unshift({ svg: bad.script }, null);
+ok('   tracé piégé du stockage : écarté', (await getRecentIcons())[0].svg === nth(30));
+ok('   propres à cet ordinateur : hors synchronisation', !LOCAL_KEYS.includes('recentIcons'));

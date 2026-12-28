@@ -14,6 +14,7 @@ import { getAllSkills, skillPrompt, builtinSkill } from '../lib/skills.js';
 import { todoSources, todoSourceIds, seenSources, suggestedSources, sourcePicker, sourcesPatch } from '../lib/todosources.js';
 import { icon, drawnIcon, iconPath, skillIcon } from './icons.js';
 import { CUSTOM_GLYPH, ICON_TEXT_MAX, badgeUrl, cleanIcon, drawIcon, reviewIcon, iconText } from '../lib/convicon.js';
+import { getRecentIcons, rememberIcon } from '../lib/recenticons.js';
 import { canMark, getTabMarks, iconFor, saveTabIcon, removeTabIcon, iconShown, ICON_BLOCKED } from '../lib/tabmarks.js';
 import { ICON_COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
 import { pinnedMessages, pinTitle, taskProgress } from '../lib/pins.js';
@@ -1681,6 +1682,7 @@ function drawnRow(conv, after, describe) {
  * Atelier d'icône, dans le menu ⋯ et dans la carte de validation du chat : description, dessin par le modèle (temps
  * écoulé affiché), relecture de l'image par le modèle (on peut déjà adopter), aperçu de l'icône d'onglet à 48 et 16 px, puis Adopter / Régénérer / Annuler. Un échec garde l'icône
  * actuelle et permet de réessayer. `start` : dessine aussitôt.
+ * Les dernières icônes dessinées sur cet ordinateur (lib/recenticons.js) se reprennent d'un clic, sans nouveau dessin.
  * Pour un onglet (`tab`, avec `current` : son icône choisie, s'il en a une) : aussi « Tout le site » et Retirer.
  * @param {(result: { svg: string, description: string, color: string | null, site?: boolean } | { remove: true } | null) => void} done
  * @returns {{ node: HTMLElement, stop: () => void }} stop : abandonne le dessin en cours
@@ -1697,17 +1699,23 @@ function iconStudio(conv, { text = '', start = false, tab, current, site = !!cur
   const draw = el('button', { type: 'button' });
   const adopt = el('button', { type: 'button', className: 'primary', textContent: 'Adopter' });
   const colors = el('div');
+  const recent = el('div', { className: 'icon-recent', role: 'group', ariaLabel: 'Icônes récentes', hidden: true });
   const whole = el('input', { type: 'checkbox', checked: site });
   const remove = el('button', { type: 'button', className: 'icon-remove', textContent: 'Retirer', title: 'Rendre à l\'onglet son icône d\'origine', hidden: !current });
-  const node = el('div', { className: 'icon-studio' }, ...(tab ? [el('small', { className: 'icon-for', textContent: tab.title || tab.url, title: tab.url })] : []), field, view,
+  const node = el('div', { className: 'icon-studio' }, ...(tab ? [el('small', { className: 'icon-for', textContent: tab.title || tab.url, title: tab.url })] : []), field, recent, view,
     colors, ...(tab ? [el('label', { className: 'icon-site' }, whole, el('span', { textContent: `Tout le site ${new URL(tab.url).host}` }))] : []),
     el('div', { className: 'icon-bar' }, ...(tab ? [remove] : []), cancel, draw, adopt));
   const paintColors = () => colors.replaceChildren(colorSwatches(color, (name) => { color = name; paintColors(); if (svg && !ctl) preview(); }));
   const stop = () => { ctl?.abort(); ctl = null; clearInterval(timer); };
+  const markRecent = () => {
+    recent.hidden = !!ctl || !recent.childElementCount;
+    for (const b of recent.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.svg === svg));
+  };
   const paint = (failed) => {
     draw.textContent = failed ? 'Réessayer' : svg ? 'Régénérer' : 'Dessiner';
     draw.classList.toggle('primary', !svg);
     colors.hidden = !svg || !!ctl;
+    markRecent();
     draw.hidden = !!ctl;
     draw.disabled = !iconText(field.value);
     adopt.hidden = !svg || (!!ctl && !checking);
@@ -1724,6 +1732,24 @@ function iconStudio(conv, { text = '', start = false, tab, current, site = !!cur
     line.style.color = colorHex(color, darkScheme.matches) || 'var(--accent-base)';
     view.append(line);
   };
+  const paintRecent = async () => {
+    const list = await getRecentIcons();
+    recent.replaceChildren(...(list.length ? [el('small', { textContent: 'Récentes, sur cet ordinateur' })] : []), ...list.map((i) => {
+      const path = cleanIcon(i.svg);
+      const label = iconText(i.text) || 'Icône dessinée';
+      const b = el('button', { type: 'button', title: label, ariaLabel: `Reprendre : ${label}` }, el('img', { src: badgeUrl({ path }, colorHex(i.color)), width: 24, height: 24, alt: '' }));
+      b.dataset.svg = path;
+      b.addEventListener('click', () => {
+        if (ctl) return;
+        svg = path; color = i.color || null;
+        field.value = drawnFor = iconText(i.text);
+        paintColors(); preview(); paint();
+      });
+      return b;
+    }));
+    markRecent();
+  };
+  const remember = (replaces) => rememberIcon({ svg, text: drawnFor, color }, replaces).then(paintRecent).catch(() => {});
   const run = async () => {
     const wanted = iconText(field.value);
     if (!wanted || ctl) return;
@@ -1743,6 +1769,7 @@ function iconStudio(conv, { text = '', start = false, tab, current, site = !!cur
       svg = next.svg; drawnFor = wanted;
       // Couleur nommée dans la description : seulement si l'utilisateur n'en a pas déjà choisi une, qui est gardée.
       if (next.color && !color) { color = next.color; paintColors(); }
+      remember();
       // Le modèle dessine sans voir : on lui montre le résultat, qu'il corrige au besoin.
       checking = true;
       label.textContent = 'Mia vérifie le dessin…';
@@ -1750,7 +1777,7 @@ function iconStudio(conv, { text = '', start = false, tab, current, site = !!cur
       paint();
       const seen = await reviewIcon(state.settings, { ...options, svg, image: await toPng(badge(), 256, true) });
       if (ctl !== mine) return;
-      svg = seen;
+      if (seen !== svg) { const first = svg; svg = seen; remember(first); }
     } catch (e) {
       if (ctl !== mine) return; // abandonné
       error = e.message || String(e);
@@ -1774,11 +1801,12 @@ function iconStudio(conv, { text = '', start = false, tab, current, site = !!cur
   });
   draw.addEventListener('click', run);
   cancel.addEventListener('click', () => finish(null));
-  adopt.addEventListener('click', () => finish({ svg, description: drawnFor, color, ...(tab ? { url: tab.url, tabId: tab.id, site: whole.checked } : {}) }));
+  adopt.addEventListener('click', () => { remember(); finish({ svg, description: drawnFor, color, ...(tab ? { url: tab.url, tabId: tab.id, site: whole.checked } : {}) }); });
   remove.addEventListener('click', () => finish({ remove: true }));
   paintColors();
   if (svg) preview();
   paint();
+  paintRecent().catch(() => {});
   if (start) run();
   return { node, stop };
 }

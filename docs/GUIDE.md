@@ -171,7 +171,9 @@ En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave
   regarde l'image obtenue et la corrige au besoin (vous pouvez adopter sans attendre). Une couleur nommée dans la description
   (« sur fond noir ») ne sert que si vous n'en avez pas déjà choisi une (« donne à cette conversation une icône de bateau » dans le chat montre
   le même aperçu). Un dessin inutilisable est refusé et l'icône actuelle gardée ; l'icône dessinée reste dans le menu si
-  vous essayez un autre symbole. **N'importe quel onglet** aussi : clic droit sur la page → *Changer l'icône de cet onglet…*, ou
+  vous essayez un autre symbole. Les seize dernières icônes dessinées, même non adoptées, restent proposées sous la description
+  (*Récentes*) : un clic en reprend une, avec sa couleur, pour une conversation ou un onglet, sans nouveau dessin. Elles sont
+  gardées sur cet ordinateur seulement. **N'importe quel onglet** aussi : clic droit sur la page → *Changer l'icône de cet onglet…*, ou
   dans le chat (« mets une fusée sur l'onglet Jira », « rends-lui son icône ») ; pour cette page, ou *Tout le site*. « Renomme cet
   onglet Budget » change son titre pour cette page (« rends-lui son titre » l'annule), et « appelle cette conversation… » renomme la
   conversation. Limites : pages internes de Chrome exclues, et un site qui interdit les images intégrées garde son icône si les outils de Mia (hôte natif) ne sont pas

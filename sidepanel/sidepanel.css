@@ -526,6 +526,13 @@ input.rename { flex: 1; min-width: 0; width: 100%; box-sizing: border-box; heigh
 .icon-view[hidden], .icon-bar [hidden] { display: none; }
 .icon-view img { flex: none; }
 .icon-view svg.i { width: 20px; height: 20px; }
+.icon-recent { display: grid; grid-template-columns: repeat(auto-fill, 30px); gap: 2px; }
+.icon-recent small { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+.icon-studio .icon-recent button { display: grid; place-items: center; height: 30px; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.icon-studio .icon-recent button:hover { background: var(--accent-soft); }
+.icon-studio .icon-recent button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.icon-studio .icon-recent button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.icon-recent img { display: block; }
 .tab-icon { flex: none; margin: 0 12px 8px; }
 .icon-for { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .icon-studio .swatches { justify-content: flex-start; gap: 9px; padding: 2px 0; }

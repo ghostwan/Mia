@@ -125,6 +125,38 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.keyboard.press('Escape');
   check('   icône gardée après Échap', (await stored('a')).glyphSvg.includes(D.rocket) && (await favicon()) === kept && !(await p.$('#conv-menu')));
 
+  // Icônes récentes : même celles qui n'ont pas été adoptées, reprises sans nouveau dessin, après rechargement aussi.
+  await p.reload();
+  await p.waitForSelector('#model option', { state: 'attached' });
+  await open('Recette de crêpes');
+  await describe();
+  await p.waitForSelector('.icon-recent button');
+  const drawnBefore = drawings.length;
+  check('récentes : les deux dessins, la dernière en tête', JSON.stringify(await p.$$eval('.icon-recent button', (l) => l.map((b) => b.dataset.svg))) === JSON.stringify([D.other, D.rocket].map((d) => `<path d="${d}"/>`)));
+  check('   rien ne déborde', await fits('#conv-menu'));
+  await p.click('.icon-recent button:nth-of-type(2)');
+  check('   reprise : aperçu, description et couleur', (await p.getAttribute('.icon-view svg path', 'd')) === D.rocket && (await p.inputValue('.icon-studio input')) === 'une fusée qui décolle'
+    && (await p.getAttribute('.icon-recent button:nth-of-type(2)', 'aria-pressed')) === 'true' && (await p.getAttribute('.icon-studio .swatch[title="Vert"]', 'aria-checked')) === 'true');
+  await p.click(button('Adopter'));
+  await p.waitForSelector('.brand .logo svg');
+  check('   adoptée dans une autre conversation, sans nouveau dessin', (await stored('b')).glyphSvg.includes(D.rocket) && drawings.length === drawnBefore);
+  // Remise en état pour la suite, et liste pleine pour la capture.
+  await sw.evaluate(async (d) => {
+    const { conversations } = await chrome.storage.local.get('conversations');
+    for (const c of conversations) if (c.id === 'b') { delete c.glyph; delete c.glyphSvg; delete c.glyphText; delete c.color; }
+    const colors = [null, 'vert', 'bleu', 'rouge'];
+    await chrome.storage.local.set({ conversations, recentIcons: Array.from({ length: 16 }, (_, i) => ({ svg: `<path d="${Object.values(d)[i % 3]}"/><path d="M${i} 1h1"/>`, text: `icône ${i}`, color: colors[i % 4], at: 1 })) });
+  }, D);
+  await p.reload();
+  await p.waitForSelector('#model option', { state: 'attached' });
+  await open('Lancement du produit');
+  await describe();
+  await p.waitForSelector('.icon-recent button:nth-of-type(16)');
+  await p.click('.icon-recent button:nth-of-type(2)');
+  check('   seize icônes : deux lignes, rien ne déborde', await fits('#conv-menu') && await p.$eval('.icon-recent', (r) => new Set([...r.querySelectorAll('button')].map((b) => b.offsetTop)).size === 2));
+  await p.screenshot({ path: shot('conv-icon-recent.png') });
+  await p.keyboard.press('Escape');
+
   // Autre symbole, puis retour à l'icône dessinée sans la redessiner.
   await p.click('#btn-conv');
   check('menu : icône dessinée cochée', (await p.getAttribute('#conv-menu .glyph-own .glyph', 'aria-checked')) === 'true' && await fits('#conv-menu'));
