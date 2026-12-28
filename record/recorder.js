@@ -293,6 +293,22 @@ async function dropChunks(meetingId) {
 // faite dans la transcription, et ne sont jamais enregistrées avec la réunion.
 const voiceMemo = new Map();
 
+/**
+ * Nom rangé avec le son (clic, Teams) à ne plus suivre : retiré des participants quand la liste fait foi (transcription
+ * recommencée ou reprise après un arrêt), ou voix oubliée depuis la réunion. Le son garde ce nom : remettre la personne
+ * dans la liste suffit à le retrouver.
+ */
+async function dismissed(name, meeting) {
+  const dir = directory();
+  const id = voiceKey(name, dir);
+  if (people().some((n) => sameName(n, name) || sameName(voiceKey(n, dir), id))) return false;
+  if (listRules.has(meeting.id)) return true;
+  const { voices = {}, tombstones = {} } = await chrome.storage.local.get(['voices', 'tombstones']);
+  const mine = (n) => sameName(n, name) || sameName(n, id);
+  return !Object.keys(voices).some(mine)
+    && Object.entries(tombstones).some(([k, at]) => k.startsWith('voice:') && at > meeting.startedAt && mine(k.slice(6)));
+}
+
 /** Transcrit, dans l'ordre, le son en attente d'une réunion ; chaque morceau est marqué transcrit (ou effacé) aussitôt. */
 async function drain(meeting, transcriber, onProgress) {
   const keys = await pendingKeys(meeting.id);
@@ -301,6 +317,7 @@ async function drain(meeting, transcriber, onProgress) {
     const { text: raw, emb } = await transcriber.analyze(chunk.wav, { voice: state.settings.voices });
     const text = raw.trim();
     let { speaker } = chunk;
+    if (speaker && await dismissed(speaker, meeting)) speaker = ''; // la voix décide, et rien n'est appris sous ce nom
     let auto = false;
     if (emb && text) {
       voiceMemo.set(`${meeting.id}:${chunk.t}`, emb);
@@ -795,6 +812,7 @@ async function afterTranscription(meeting) {
 const transcribing = new Set();
 const running = new Map(); // réunion → moteur de sa transcription après coup, pour l'arrêter
 const stoppedHere = new Set(); // réunions dont la transcription a été arrêtée ici
+const listRules = new Set(); // réunions recommencées ou reprises ici : la liste des participants l'emporte sur les noms rangés avec le son
 const peopleUsed = new Map(); // réunion → participants à la fin (ou à l'arrêt) de sa dernière transcription ici
 /** Tout le texte peut-il être refait ? Il faut encore le son de chaque prise de parole (effacé au fil de l'eau si « son gardé » vaut 0). */
 function canRestart(meeting, list) {
@@ -820,6 +838,7 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
   if (transcribing.has(meeting.id)) return;
   transcribing.add(meeting.id);
   const say = (text, error = false) => { if (state.shownId === meeting.id) { $('view-status').textContent = text; $('view-status').className = error ? 'error' : 'muted small'; } };
+  if (stoppedHere.has(meeting.id)) listRules.add(meeting.id);
   stoppedHere.delete(meeting.id);
   showMeeting(state.shownId);
   say(`Préparation de la transcription (${comboLabel(combo)})…`);
@@ -862,6 +881,7 @@ $('view-retranscribe').addEventListener('click', async () => {
   if (!canRestart(m, list)) return showMeeting(m.id);
   // Participants corrigés depuis : la liste fait foi, une personne retirée ne revient pas par la recherche dans toutes les voix.
   if (peopleUsed.has(m.id) && peopleUsed.get(m.id) !== state.settings.people && people().some((n) => !sameName(n, state.settings.userName))) delete m.openVoices;
+  listRules.add(m.id);
   await markChunks(list.map((c) => c.key), false);
   m.segments = [];
   m.status = 'pending';
