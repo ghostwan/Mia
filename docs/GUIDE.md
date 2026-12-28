@@ -219,7 +219,7 @@ correction. Un court appel au modèle tranche, avec la phrase et le passage de l
 Une faute de frappe, un accent ou une casse rétablie n'ont pas besoin du modèle. S'il ne répond pas, rien d'autre n'est retenu. Pour s'en passer : *Réglages →
 Personnalisation → Trier avec le modèle ce que Mia retient de mes corrections* (coché par défaut) ; décoché, Mia se fie à la forme du mot et n'ajoute pas de précision.
 
-**Supprimer une puce** : dans une liste, à puces, numérotée ou à cocher, survolez l'élément (ou touchez-le) et cliquez sur la corbeille à sa gauche. Ses
+**Supprimer une puce** : dans une liste, à puces, numérotée ou à cocher, survolez l'élément (ou touchez-le) et cliquez sur la corbeille au bout de la ligne, à droite. Ses
 sous-points partent avec lui, et les numéros suivants se resserrent. **Annuler**, au-dessus de la saisie, ou `⌘Z` / `Ctrl+Z` le remet. Utile pour
 retirer un point d'un compte rendu avant de le publier : **Oui, publier** vaut pour le texte affiché, sans la puce ; si Mia la remettait, une carte vous le signalerait.
 
