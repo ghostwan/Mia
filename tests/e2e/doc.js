@@ -67,6 +67,12 @@ const server = http.createServer((req, res) => {
   await p.keyboard.press('Enter');
   verify('phrase corrigée sur place', await until(async () => /en cours\. ?Vite\.|Vite\./.test(await docText())));
 
+  // Mise en forme d'un passage : visible, gardée, et transmise dans le document.
+  await p.locator('.doc-page p', { hasText: 'Passer les écrans' }).evaluate((n) => { const r = document.createRange(); r.setStart(n.firstChild, 0); r.setEnd(n.firstChild, 6); const x = getSelection(); x.removeAllRanges(); x.addRange(r); });
+  await p.locator('#quote-bar').waitFor({ state: 'attached' }); await p.keyboard.press('Control+b');
+  verify('gras dans le document', await until(async () => (await docText()).includes('**Passer** les écrans')));
+  await p.evaluate(() => getSelection().removeAllRanges());
+
   // Écrire entre deux blocs, puis à la fin.
   await p.locator('.doc-ins button').nth(4).click();
   await p.locator('.doc-area').fill('- [ ] Bilan'); await p.keyboard.press('Control+Enter');

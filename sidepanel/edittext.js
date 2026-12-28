@@ -10,7 +10,7 @@ const SKIP = '.visual, .table-report, .table-bar, .tb-none, .copy-code, .run-cod
 
 let active = null; // édition ouverte : { block, body, text, commit, picked (passage sélectionné puis réécrit : [début, fin]) }
 
-function textOf(root, until) {
+export function textOf(root, until) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let out = '';
   for (let n = walker.nextNode(); n && !(until && (n === until || until.contains(n))); n = walker.nextNode()) if (!n.parentElement?.closest(SKIP)) out += n.data;

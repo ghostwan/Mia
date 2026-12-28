@@ -121,6 +121,7 @@ Object.assign(ART, {
   pdf: chipsArt([['#b3261e', 'note', 'Contrat.pdf · 12 pages']]),
   selfreload: () => div('tabs', styled(div('spin', icon('refresh')), ''), styled(div('tabchip', styled(div('ticon', icon('mia')), '--c:#6d3df5'), 'Mia · à jour'), '--c:#6d3df5;animation-delay:.5s')),
   // 1.3
+  annotate: chatArt('Publie sans les parties en rouge', 'Page prête, sans vos deux passages en rouge.', 'Publier ?'),
   pageact: textArt('Cliquer sur « Ajouter au panier » ?', [80, 55], '', 'Valider'),
   voice: () => div('people', div('who talk', styled(div('av', '✦'), '--c:var(--tint)'), div('waves', el('i'), el('i'), el('i'), el('i')))),
   wizard: rowsArt('Premier lancement', [['Synchronisation', 'ok', 'dépôt retrouvé'], ['Modèle', 'ok', 'Copilot CLI'], ['Fonctions', 'todo', 'à choisir']]),

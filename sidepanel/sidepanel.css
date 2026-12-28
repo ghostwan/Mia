@@ -7,6 +7,7 @@
   :root {
     --bg: #17161c; --panel: #201f27; --text: #ece9f5; --muted: #9c97ad; --line: #34313f;
     --accent: #a585ff; --accent-base: #a585ff; --accent-soft: #2d2842; --user: #2d2842; --code: #1b1a21; --danger: #ff8a80;
+    --c-red: #ff8787; --c-orange: #ffa94d; --c-green: #69db7c; --c-blue: #74c0fc; --c-purple: #c9a2ff; --c-gray: #a3a8b4;
   }
 }
 * { box-sizing: border-box; }
@@ -687,11 +688,20 @@ footer { position: relative; }
 .md-img:has(.md-img-view) a { font-size: 12px; }
 
 /* Barre de citation : sélection d'un passage dans une réponse de Mia. */
-#quote-bar { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, .14); }
+#quote-bar { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, .14); }
 #quote-bar[hidden] { display: none; }
 #quote-bar button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--text); font: inherit; font-size: 12.5px; padding: 4px 8px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 #quote-bar button:hover { background: var(--accent-soft); }
 #quote-bar svg.i { width: 15px; height: 15px; color: var(--muted); }
+#quote-bar .marks, #quote-bar .swatches { display: flex; align-items: center; gap: 2px; }
+#quote-bar .marks .marks:has(+ button:not([hidden])) { padding-right: 3px; margin-right: 1px; border-right: 1px solid var(--line); }
+#quote-bar .fmt, #quote-bar .swatch { width: 28px; height: 28px; padding: 0; justify-content: center; }
+#quote-bar button[aria-pressed="true"] { background: var(--accent-soft); }
+#quote-bar button[aria-pressed="true"] svg.i { color: var(--accent); }
+#quote-bar .swatch span { width: 15px; height: 15px; border-radius: 50%; background: var(--c); }
+#quote-bar .swatch[aria-pressed="true"] span { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--c); }
+/* Couleur choisie par l'utilisateur : elle vaut aussi pour un lien ou du code. */
+.body [data-color] :is(a, code, strong) { color: inherit; }
 /* Texte corrigé sur place (le curseur suffit, le bloc est à peine teinté), et ce que Mia en retient, au-dessus de la saisie. */
 .body .text-edit { white-space: pre-wrap; outline: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 6%, transparent); caret-color: var(--accent); }
 .body .text-edit ul, .body .text-edit ol { white-space: normal; }

@@ -36,6 +36,8 @@ import { readOnlyAsk } from '../lib/routines.js';
 import { sortFix, meetingsOf, addMeetingNote, removeMeetingNote } from '../lib/fixsort.js';
 import { learnFixes, inflected, addToLexicon, removeFromLexicon, applyLexicon } from '../lib/lexicon.js';
 import { renderMarkdown, setTask, setCell, tableAt, tableRow, removeRow, insertRow, removeItem, insertItem, enableImagePreviews } from '../lib/markdown.js';
+import { TEXT_COLORS } from '../lib/markdown.js';
+import { formatShown, marksAt, coloredPassages, selectedSpan, selectSpan, shownText } from './format.js';
 import { versionLabel } from '../lib/config.js';
 import { copyText, cleanSelectionCopy } from '../lib/clipboard.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
@@ -775,11 +777,83 @@ function fixNote(text, mark = 'book', ms = 5000, undo = null) {
   if (ms) fixNoteTimer = setTimeout(() => { $('fix-note').hidden = true; }, ms);
 }
 
+// ---------- Mise en forme d'un passage (sidepanel/format.js) ----------
+// Gras, italique, souligné, couleur, depuis la barre de la sélection ou ⌘B / ⌘I / ⌘U. Pour l'utilisateur (sa réponse est son
+// brouillon) et pour Mia : les couleurs lui sont signalées au message suivant, passages en entier (formatNote).
+const MARK_NAMES = { b: 'gras', i: 'italique', u: 'souligné' };
+
+/** Réponse gardée dont `body` montre le texte, si elle peut être mise en forme. Les nœuds du fil suivent conv.messages. */
+function replyOf(body) {
+  const msg = state.conv.messages[[...messagesEl.children].indexOf(body?.closest('.msg'))];
+  return msg?.role === 'assistant' && !msg.compact && !msg.error ? msg : null;
+}
+
+/** `value` : true ou une couleur pour poser la marque, vide pour la retirer, undefined pour basculer. */
+function formatSelection(mark, value) {
+  const body = selectedReply()?.body;
+  const span = body && selectedSpan(body);
+  const msg = span && replyOf(body);
+  if (!msg) return;
+  const conv = state.conv;
+  finishText(true); // correction en cours : gardée d'abord
+  const was = msg.text;
+  // La correction en cours a pu être refusée : la sélection ne désigne plus ce texte.
+  if (shownText(was).slice(span.start, span.end) !== span.text) return;
+  const { empty, locked, ...now } = marksAt(was, span.start, span.end);
+  if (empty) { fixNote('Les tableaux et le code ne se mettent pas en forme', 'info', 4000); return; }
+  const on = value === undefined ? !now[mark] : value;
+  const next = formatShown(was, span.start, span.end, mark, on);
+  if (next === null) { showBanner('Mise en forme impossible sur ce passage : elle changerait le reste de la réponse. Essayez sur un passage plus court.'); return; }
+  if ($('banner').textContent.startsWith('Mise en forme impossible')) showBanner('');
+  if (next !== was) {
+    const name = mark === 'color' ? (on ? `mis en ${TEXT_COLORS[on].name}` : ': couleur retirée') : on ? `mis en ${MARK_NAMES[mark]}` : `: ${MARK_NAMES[mark]} retiré`;
+    const tick = { index: conv.messages.indexOf(msg), fix: true, format: true, ...(mark === 'color' ? { color: true } : {}), label: `« ${span.text.replace(/\s+/g, ' ').slice(0, 200)}${span.text.length > 200 ? '…' : ''} » ${name}` };
+    conv.ticks = [...(conv.ticks || []), tick];
+    edits.push({ conv, msg, at: Date.now(), tick, format: { was, now: next } });
+    saveText(conv, msg, was, next);
+    renderConversation({ stay: true });
+  }
+  if (locked) fixNote('Tableaux et code laissés tels quels : ils ne se mettent pas en forme', 'info', 5000);
+  const fresh = messagesEl.children[conv.messages.indexOf(msg)]?.querySelector('.body');
+  if (fresh) { selectSpan(fresh, span.start, span.end); placeQuoteBar(); }
+}
+
+/** Annule une mise en forme, ligne par ligne : une case cochée depuis ailleurs dans la réponse reste cochée. */
+function undoFormat(edit) {
+  const { conv, msg, tick, format } = edit;
+  edits.splice(edits.indexOf(edit), 1);
+  finishText(false);
+  const current = msg.text;
+  const [before, after, lines] = [format.was, format.now, current].map((t) => t.split('\n'));
+  if (after.some((l, i) => l !== before[i] && lines[i] !== l)) { showBanner('Annulation impossible : ce passage a changé depuis.'); return; }
+  const text = lines.map((l, i) => (after[i] !== before[i] && before[i] !== undefined ? before[i] : l)).join('\n');
+  if (conv.ticks?.includes(tick)) conv.ticks = conv.ticks.filter((t) => t !== tick);
+  else conv.ticks = [...(conv.ticks || []), { ...tick, label: `${tick.label} : annulé` }];
+  saveText(conv, msg, current, text);
+  quoteBar.hidden = true;
+  if (state.conv === conv) renderConversation({ stay: true });
+}
+
+/** Ce que Mia doit savoir de la mise en forme : ce qui a changé, et tous les passages en couleur des réponses retouchées. */
+function formatNote(conv) {
+  const ticks = conv.ticks || [];
+  const marks = ticks.filter((t) => t.format && !t.color).map((t) => `- ${t.label}`);
+  const colored = [...new Set(ticks.filter((t) => t.fix || t.row).map((t) => t.index))].flatMap((index) => {
+    const text = conv.messages[index]?.text;
+    const list = coloredPassages(text);
+    if (!list.length) return ticks.some((t) => t.color && t.index === index) ? [`Réponse « ${pinTitle(text)} » : plus aucun passage en couleur.`] : [];
+    return [`Réponse « ${pinTitle(text)} », tous ses passages en couleur :\n${list.map((p) => `- en ${p.color} : « ${p.text} »`).join('\n')}`];
+  });
+  if (!marks.length && !colored.length) return '';
+  return `[Mise en forme que l'utilisateur a posée lui-même dans tes réponses, qui lui servent de brouillon ; ne la commente pas. Les couleurs sont ses repères : « les parties en rouge » désigne exactement les passages en rouge listés ici, et eux seuls. S'il demande de ne pas les reporter, retire-les en entier de ce que tu écris ou publies, sans les reformuler ni signaler leur absence dans le document. Sans consigne de sa part, garde sa mise en forme si la destination la permet : <span color="red">…</span> pour une couleur (${Object.entries(TEXT_COLORS).map(([id, c]) => `${id} = ${c.name}`).join(', ')}), <u>…</u> pour le souligné]\n${[...marks, ...colored].join('\n')}`;
+}
+
 /** Annule la dernière correction de la conversation affichée : le texte, et ce que Mia en avait retenu. */
 async function undoEdit(edit) {
   if (edit.turn) { undoExchange(edit); return; }
   if (edit.row) { undoRow(edit); return; }
   if (edit.doc) { docs.undo(edit); return; }
+  if (edit.format) { undoFormat(edit); return; }
   const { conv, msg, start, before, after, was, now, tick, memory, stop } = edit;
   edits.splice(edits.indexOf(edit), 1);
   finishText(false);
@@ -867,9 +941,9 @@ function cellsNote(conv, ticks) {
 /** Cases et cellules changées depuis le dernier message, à joindre au suivant ('' si aucune) ; signalées une seule fois. */
 function ticksNote(conv) {
   finishCell(true); finishText(true);
-  const fixes = (conv.ticks || []).filter((t) => t.fix);
+  const fixes = (conv.ticks || []).filter((t) => t.fix && !t.format);
   return [fixes.length && `[Corrections que l'utilisateur a faites lui-même dans tes réponses depuis son dernier message ; ne les commente pas, et reprends cette écriture partout où tu réutilises ce texte, publication comprise. Ce qu'il fallait en retenir l'est déjà : n'appelle ni transcript_fix ni meeting_note pour elles]\n${fixes.map((t) => `- ${t.label}`).join('\n')}`,
-    rowsNote(conv), widgetsNote(conv), tasksNote(conv)].filter(Boolean).join('\n\n');
+    formatNote(conv), rowsNote(conv), widgetsNote(conv), tasksNote(conv)].filter(Boolean).join('\n\n');
 }
 function widgetsNote(conv) {
   const blocks = (conv.ticks || []).filter((t) => t.widget !== undefined)
@@ -2280,7 +2354,6 @@ function quotesBlock(quotes) {
 
 const quoteBar = el('div', { id: 'quote-bar', hidden: true, role: 'toolbar', ariaLabel: 'Passage sélectionné' });
 const citeButton = el('button', { title: 'Citer ce passage dans votre message' }, icon(QUOTE_ICONS.cite, 'i'), el('span', { textContent: QUOTE_LABELS.cite }));
-citeButton.addEventListener('mousedown', (e) => e.preventDefault()); // la sélection reste en place
 citeButton.addEventListener('click', () => {
   const text = quoteBar.dataset.text;
   if (!text) return;
@@ -2292,7 +2365,33 @@ citeButton.addEventListener('click', () => {
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
 });
-quoteBar.append(citeButton);
+// Mise en forme : mêmes boutons que dans un éditeur ; la palette s'ouvre sous eux.
+const barButton = (name, title, act) => {
+  const b = el('button', { type: 'button', className: 'fmt', title, ariaLabel: title }, icon(name, 'i'));
+  b.addEventListener('click', act);
+  return b;
+};
+const KEYS = /Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl+';
+const markButtons = { b: barButton('bold', `Gras (${KEYS}B)`, () => formatSelection('b')), i: barButton('italic', `Italique (${KEYS}I)`, () => formatSelection('i')), u: barButton('underline', `Souligné (${KEYS}U)`, () => formatSelection('u')) };
+const colorButton = barButton('text-color', 'Couleur du texte', () => { swatches.hidden = !swatches.hidden; placeQuoteBar(); });
+const swatches = el('div', { className: 'swatches', hidden: true, role: 'group', ariaLabel: 'Couleur du texte' },
+  ...Object.entries(TEXT_COLORS).map(([id, c]) => {
+    const label = c.name[0].toUpperCase() + c.name.slice(1);
+    const b = el('button', { type: 'button', className: 'swatch', title: label, ariaLabel: label }, el('span'));
+    b.dataset.color = id;
+    b.style.setProperty('--c', `var(--c-${id}, ${c.hex})`);
+    b.addEventListener('click', () => formatSelection('color', id));
+    return b;
+  }), barButton('x', 'Sans couleur', () => formatSelection('color', '')));
+const formatGroup = el('div', { className: 'marks' }, ...Object.values(markButtons), colorButton);
+quoteBar.addEventListener('mousedown', (e) => e.preventDefault()); // la sélection reste en place
+quoteBar.append(el('div', { className: 'marks' }, formatGroup, citeButton), swatches);
+document.addEventListener('keydown', (e) => {
+  const mark = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && { b: 'b', i: 'i', u: 'u' }[e.key.toLowerCase()];
+  if (!mark || e.target.closest?.('input, textarea') || !replyOf(selectedReply()?.body)) return;
+  e.preventDefault();
+  formatSelection(mark);
+});
 document.body.append(quoteBar);
 
 /** Passage sélectionné dans une seule réponse de Mia (affichée, terminée), sinon null. */
@@ -2303,11 +2402,21 @@ function selectedReply() {
   const a = body(sel.anchorNode);
   if (!a || a !== body(sel.focusNode)) return null;
   const text = sel.toString().trim();
-  return text.length >= 2 ? { text, rect: sel.getRangeAt(0).getBoundingClientRect() } : null;
+  return text.length >= 2 ? { text, body: a, rect: sel.getRangeAt(0).getBoundingClientRect() } : null;
 }
 function placeQuoteBar() {
-  const found = state.settings?.quoteBar !== false && selectedReply();
-  if (!found) { quoteBar.hidden = true; return; }
+  const found = selectedReply();
+  const cite = state.settings?.quoteBar !== false;
+  const msg = found && replyOf(found.body);
+  const span = msg && !textTouched() && selectedSpan(found.body);
+  const marks = span && marksAt(msg.text, span.start, span.end);
+  const format = !!marks && !marks.empty;
+  if (!found || (!cite && !format)) { quoteBar.hidden = true; return; }
+  citeButton.hidden = !cite;
+  formatGroup.hidden = !format;
+  if (quoteBar.hidden || !format) swatches.hidden = true;
+  for (const [m, b] of Object.entries(markButtons)) b.setAttribute('aria-pressed', String(!!marks?.[m]));
+  for (const b of swatches.querySelectorAll('.swatch')) b.setAttribute('aria-pressed', String(marks?.color === b.dataset.color));
   quoteBar.dataset.text = found.text;
   quoteBar.hidden = false;
   const { width, height } = quoteBar.getBoundingClientRect();
