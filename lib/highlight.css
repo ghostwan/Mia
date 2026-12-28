@@ -1,0 +1,13 @@
+/* Couleurs du code (lib/highlight.js), communes au chat, aux fiches de skill et aux fiches de réunion. */
+:root { --hl-c: #6b6779; --hl-s: #1a7040; --hl-n: #a8490b; --hl-k: #6d3df5; --hl-f: #1b5fc1; --hl-t: #0b6e7a; --hl-p: #9a2f6d; --hl-d: #b3261e; }
+@media (prefers-color-scheme: dark) {
+  :root { --hl-c: #9c97ad; --hl-s: #7fd6a0; --hl-n: #f0a873; --hl-k: #b497ff; --hl-f: #85b7ff; --hl-t: #6fd0dc; --hl-p: #f29ac6; --hl-d: #ff8a80; }
+}
+.hl-c { color: var(--hl-c); font-style: italic; }
+.hl-s { color: var(--hl-s); }
+.hl-n { color: var(--hl-n); }
+.hl-k { color: var(--hl-k); }
+.hl-f { color: var(--hl-f); }
+.hl-t { color: var(--hl-t); }
+.hl-p { color: var(--hl-p); }
+.hl-d { color: var(--hl-d); }

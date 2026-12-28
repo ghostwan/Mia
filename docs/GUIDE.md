@@ -279,6 +279,10 @@ Le moteur se prépare dès le survol du micro et reste prêt entre deux dictées
 
 **Liens de vos messages** : une adresse `http(s)` écrite dans un message envoyé est cliquable ; elle ouvre la page dans un onglet.
 
+**Blocs de code** : mots-clés, chaînes, nombres et commentaires sont colorés selon le langage annoncé en tête du bloc
+(JavaScript, TypeScript, Kotlin, Java, Python, SQL, shell, JSON, YAML, HTML, CSS…). Un langage inconnu ou un très long
+bloc (plus de 50 000 caractères) reste en texte simple. **Copier** prend le code seul.
+
 **Copier une réponse** : le bouton Copier garde la mise en forme (titres, gras, listes, tableaux, liens, code).
 Elle se colle telle quelle dans Teams, Outlook, Word, Notion ou Confluence. Dans un éditeur de texte, c'est
 le Markdown qui est collé. Un passage sélectionné puis copié (`⌘C` / `Ctrl+C`) garde aussi sa mise en forme, sans

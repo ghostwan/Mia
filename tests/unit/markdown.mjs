@@ -2,6 +2,7 @@
 // sans déplacer les numéros de ligne des cases à cocher ni toucher aux blocs en début de ligne.
 import assert from 'node:assert';
 import { renderMarkdown, stripStyles, clipboardHtml } from '../../lib/markdown.js';
+import { stripHighlight } from '../../lib/highlight.js';
 
 const count = (html, re) => (html.match(re) || []).length;
 const src = [
@@ -22,7 +23,7 @@ assert.ok(!html.includes('```'), 'aucune clôture affichée en texte');
 assert.strictEqual(count(html, /<div class="code shell">/g), 1, 'bloc de commandes repéré (bouton « Lancer » du chat)');
 assert.ok(!renderMarkdown('```js\nx\n```').includes('shell'), 'un autre langage n’est pas une commande');
 assert.ok(html.includes('<span>bash</span>') && html.includes('copy-code'), 'langage et bouton Copier');
-assert.ok(html.includes('<pre><code>signal-cli link -n &quot;MacBook&quot;\n  --verbose &lt;x&gt;</code></pre>'), 'retrait de l’ouverture retiré, le reste gardé, contenu échappé');
+assert.ok(stripHighlight(html).includes('<pre><code>signal-cli link -n &quot;MacBook&quot;\n  --verbose &lt;x&gt;</code></pre>'), 'retrait de l’ouverture retiré, le reste gardé, contenu échappé');
 assert.strictEqual(count(html, /<ul>/g), 1, 'une seule liste : le bloc ne la coupe pas');
 assert.strictEqual(count(html, /<li>/g), 2);
 assert.ok(/<li><strong>Lier un appareil<\/strong>[^]*<div class="code shell">[^]*<\/div>La commande affiche un lien\.<\/li>/.test(html), 'bloc dans la puce, suivi de sa ligne de texte');
@@ -36,7 +37,7 @@ assert.strictEqual(count(html, /<li>/g), 2);
 
 // Réponse en cours d'écriture (bloc pas encore fermé) et bloc en retrait hors liste.
 html = renderMarkdown('- a\n  ```sh\n  ls');
-assert.ok(html.includes('<code>ls</code>') && !html.includes('```'));
+assert.ok(stripHighlight(html).includes('<code>ls</code>') && !html.includes('```'));
 html = renderMarkdown('Texte\n\n  ```\n  x\n  ```\n\nAprès');
 assert.ok(html.includes('<p>Texte</p><div class="code">') && html.includes('<code>x</code>') && html.endsWith('<p>Après</p>'));
 

@@ -95,6 +95,7 @@ const server = http.createServer((req, res) => {
   same('sélection dans le gras', (await copySel(`${B} strong`)).html, '<strong>gras</strong>');
   same('sélection dans une puce', (await copySel(`${B} li`)).html, '☐ à faire');
   verify('sélection de cellules → tableau:', /^<table style="[^"]*"><tbody><tr><td style="[^"]*">1<\/td><td style="[^"]*">2<\/td><\/tr><\/tbody><\/table>$/.test((await copySel(`${B} tbody tr`)).html));
+  verify('code coloré dans la réponse:', await panel.$eval(`${B} pre code .hl-k`, (n) => n.textContent === 'const' && getComputedStyle(n).color !== getComputedStyle(n.closest('code')).color));
   verify('sélection dans le code:', /^<pre style="[^"]*"><code>const x = 1;<\/code><\/pre>$/.test((await copySel(`${B} pre code`)).html));
   const both = (await copySel('.msg.user .bubble', `${B} h2`)).html;
   same('sélection sur deux messages', both, '<div>Fais le bilan</div><div><h2>Bilan</h2></div>');
