@@ -29,7 +29,7 @@ let answer; const asked = [];
 globalThis.fetch = async (url) => {
   const u = new URL(url); asked.push(u.pathname + (u.searchParams.get('jql') || ''));
   const body = answer(u);
-  return { ok: !!body, status: body ? 200 : 404, redirected: false, url, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body || {} };
+  return { ok: !!body, status: body ? 200 : 404, redirected: false, url, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body || {}, text: async () => JSON.stringify(body || {}) };
 };
 const FIELDS = [{ id: 'summary' }, { id: 'customfield_7', schema: { custom: 'com.pyxis.greenhopper.jira:gh-sprint' } }];
 store = { settings: { headInfo: { on: true }, services: { jira: { enabled: true, baseUrl: 'https://jira.exemple.test/' } } } };

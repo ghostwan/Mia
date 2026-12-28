@@ -81,6 +81,7 @@ const PATHS = {
   todo: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M10 11v6M14 11v6"/>',
   unarchive: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.5"/><path d="M5 9v9.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M12 18v-6M9.5 14.5 12 12l2.5 2.5"/>',
+  eraser: '<path d="M13.5 4.5l6 6a1.5 1.5 0 0 1 0 2.1L12.1 20H8.4l-3.9-3.9a1.5 1.5 0 0 1 0-2.1l6.9-9.5a1.5 1.5 0 0 1 2.1 0zM8.5 9.5l6.5 7M8.4 20H20"/>',
   compact: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   overflow: '<path d="M6.5 6.5 12 12l-5.5 5.5M12.5 6.5 18 12l-5.5 5.5"/>',
   more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
@@ -108,7 +109,7 @@ export const PAGE_ICONS = {
 const SKILL_ICONS = {
   resumer: 'summary', expliquer: 'bulb', analyser: 'search', comparer: 'scale', recap: 'calendar', reformuler: 'pen',
   corriger: 'spell', repondre: 'reply', traduire: 'translate', tableau: 'table', sommaire: 'outline', citations: 'quote',
-  actions: 'checklist', review: 'code', pr: 'branch', quiz: 'cap', todo: 'clipboard', tache: 'plus', note: 'note', compact: 'compact',
+  actions: 'checklist', review: 'code', pr: 'branch', quiz: 'cap', todo: 'clipboard', tache: 'plus', note: 'note', compact: 'compact', clear: 'eraser',
   retenir: 'brain', salles: 'pin', reunions: 'folder', sujets: 'topics', terminal: 'terminal', focus: 'timer',
 };
 export const skillIcon = (skill) => (skill?.repo ? 'book' : skill?.custom ? 'zap' : SKILL_ICONS[skill?.id] || 'sparkles');

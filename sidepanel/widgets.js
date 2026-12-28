@@ -147,7 +147,7 @@ function draft(fig, src, ctx) {
   if (mail) { paintMail(); mail.addEventListener('click', (e) => { e.stopPropagation(); read(); paintMail(); }); }
   const copy = tool('copy', 'Copier le texte', async (b) => { read(); await navigator.clipboard.writeText(d.type === 'mail' ? d.text.trim() : draftText(d)).then(() => flash(b, 'copy'), () => ctx.warn('Copie impossible.')); });
   fig.append(head('pen', type.name, el('span', { className: 'visual-tools' }, copy, mail)),
-    (d.to || d.type === 'mail') && field('Pour', 'to'), (d.subject || d.type === 'mail') && field('Objet', 'subject'), body);
+    ...(d.to || d.type === 'mail' ? [field('Pour', 'to')] : []), ...(d.subject || d.type === 'mail' ? [field('Objet', 'subject')] : []), body);
   if (d.send && type.send && ctx.active && ctx.last) {
     const go = el('button', { type: 'button', className: 'w-main' }, icon('plane'), type.send);
     go.addEventListener('click', () => { commit(); if (!d.text.trim()) return body.focus(); ctx.send(draftAsk(d)); });

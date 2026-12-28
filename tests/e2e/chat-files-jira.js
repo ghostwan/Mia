@@ -5,7 +5,7 @@ const path = require('path');
 const requests = []; const writes = [];
 const sse = (res, events) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); for (const e of events) res.write(`data: ${JSON.stringify(e)}\n\n`); res.write('data: [DONE]\n\n'); res.end(); };
 const call = (name, args) => [{ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c' + Date.now(), function: { name, arguments: JSON.stringify(args) } }] } }] }];
-const server = http.createServer((req, res) => {
+const handler = (req, res) => {
   let body = '';
   req.on('data', (c) => body += c);
   req.on('end', () => {
@@ -24,14 +24,17 @@ const server = http.createServer((req, res) => {
     }
     res.setHeader('content-type', 'text/html'); res.end('<title>x</title>x');
   });
-});
+};
+// Confluence sur le même hôte que Jira, à un autre port (Data Center) : chacun doit recevoir sa propre origine.
+const server = http.createServer(handler), confServer = http.createServer(handler);
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  await new Promise((r) => confServer.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`, confBase = `http://127.0.0.1:${confServer.address().port}`;
   const ctx = await chromium.launchPersistentContext(tmp('profile'), { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`], viewport: { width: 440, height: 900 } });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
-  await sw.evaluate((b) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: b + '/v1' }, model: { custom: 'mock-1' }, services: { jira: { baseUrl: b + '/jira' }, confluence: { baseUrl: b + '/conf' } } } }), base);
+  await sw.evaluate(([b, c]) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: b + '/v1' }, model: { custom: 'mock-1' }, services: { jira: { baseUrl: b + '/jira' }, confluence: { baseUrl: c + '/conf' } } } }), [base, confBase]);
   await new Promise((r) => setTimeout(r, 500));
   const errors = [];
   const panel = await ctx.newPage();
@@ -49,7 +52,7 @@ const server = http.createServer((req, res) => {
   await panel.screenshot({ path: shot('shot-confirm.png') });
   await panel.click('.confirm .primary');
   await panel.waitForSelector('.msg.assistant:not(.live) .actions');
-  same('ticket créé, titre corrigé dans la carte', writes[0].jira, { fields: { project: { key: 'MIA' }, issuetype: { name: 'Story' }, summary: 'Livrer la v1 vendredi', description: 'h2. Contexte\nDécision en réunion.' } }); verify('   protection XSRF', writes[0].xsrf === 'no-check', '| sans Origin', !writes[0].origin);
+  same('ticket créé, titre corrigé dans la carte', writes[0].jira, { fields: { project: { key: 'MIA' }, issuetype: { name: 'Story' }, summary: 'Livrer la v1 vendredi', description: 'h2. Contexte\nDécision en réunion.' } }); verify('   protection XSRF', writes[0].xsrf === 'no-check', '| origine du site, pas de l\'extension', writes[0].origin === base);
   same('réponse', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^Résultat : Ticket créé : MIA-43/); same('   étape', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Jira : création du ticket « Livrer la v1 vendredi »']);
 
   // Annulation
@@ -69,9 +72,9 @@ const server = http.createServer((req, res) => {
   await panel.waitForSelector('.confirm'); await panel.click('.confirm .primary');
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 4);
   const c = writes.find((w) => w.conf);
-  same('page Confluence', { type: c.conf.type, title: c.conf.title, space: c.conf.space }, { type: 'page', title: 'CR réunion Mia', space: { key: 'TEAM' } }); verify('   sans Origin', !c.origin);
+  same('page Confluence', { type: c.conf.type, title: c.conf.title, space: c.conf.space }, { type: 'page', title: 'CR réunion Mia', space: { key: 'TEAM' } }); verify('   origine du site, port compris', c.origin === confBase);
   same('   mise en forme', c.conf.body.storage.value.replace(/\s+/g, ' '), '<h2>Décisions</h2><ul><li>Livrer <strong>vendredi</strong></li><li>☐ Erwan : préparer la release</li></ul><table><thead><tr><th>Qui</th><th>Quoi</th></tr></thead><tbody><tr><td>Erwan</td><td>Release</td></tr></tbody></table><p>Ligne 1 <br />Ligne &lt;2&gt; &amp; fin</p><pre>code</pre>');
   same('   adresse rendue', requests.at(-1).messages.at(-1).content, 'Page publiée : « CR réunion Mia » — http://conf/x/999');
   verify('aucune erreur de page', !errors.length, errors);
-  await ctx.close(); server.close();
+  await ctx.close(); server.close(); confServer.close();
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

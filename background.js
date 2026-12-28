@@ -305,25 +305,34 @@ chrome.notifications.onClicked.addListener((id) => { if (id.startsWith('sync-not
 chrome.notifications.onClicked.addListener((id) => { if (id === 'self-update') { chrome.notifications.clear(id); openUpdatePage(); } });
 chrome.notifications.onButtonClicked.addListener((id, index) => { if (id === 'self-update') { chrome.notifications.clear(id); if (index === 0) updateFromHere(); else openUpdatePage(); } });
 
-// Les API de modèles (GitHub Models, Ollama…) et Atlassian refusent parfois l'en-tête Origin d'une
-// extension : on le retire pour ces hôtes uniquement. Microsoft, lui, l'exige : on n'y touche pas ailleurs.
+// Les API de modèles (GitHub Models, Ollama…) refusent parfois l'en-tête Origin d'une extension : on le
+// retire pour ces hôtes uniquement. Microsoft, lui, l'exige : on n'y touche pas ailleurs.
+// Jira et Confluence refusent l'origine d'une extension, mais Jira Cloud refuse aussi un POST sans Origin
+// (403 « XSRF check failed ») : on leur présente leur propre origine.
 async function installOriginRule() {
   const settings = await getSettings();
   const domains = ['github.com', 'github.ai', 'api.anthropic.com'];
-  // Jira et Confluence rejettent aussi les écritures portant l'Origin d'une extension (protection XSRF).
   // L'API Datadog s'authentifie par clés : l'Origin d'une extension n'y a pas sa place.
   if (settings.services.datadog.site) domains.push(new URL(datadogApi(settings.services.datadog.site)).hostname);
-  for (const url of [settings.custom.baseUrl, settings.transcription.api.baseUrl, settings.services.jira.baseUrl, settings.services.confluence.baseUrl, settings.services.gitlab.baseUrl]) {
+  for (const url of [settings.custom.baseUrl, settings.transcription.api.baseUrl, settings.services.gitlab.baseUrl]) {
     try { domains.push(new URL(url).hostname); } catch { /* non configuré */ }
   }
+  const atlassianSites = new Set(); // origines, port compris : Jira et Confluence partagent parfois le même hôte
+  for (const url of [settings.services.jira.baseUrl, settings.services.confluence.baseUrl]) {
+    try { atlassianSites.add(new URL(url).origin); } catch { /* non configuré */ }
+  }
+  const rule = (id, priority, target, header) => ({
+    id,
+    priority,
+    action: { type: 'modifyHeaders', requestHeaders: [{ header: 'Origin', ...header }] },
+    condition: { initiatorDomains: [IS_FIREFOX ? location.hostname : chrome.runtime.id], /* Firefox : UUID interne */ ...target, resourceTypes: ['xmlhttprequest'] },
+  });
   await chrome.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: [1],
-    addRules: [{
-      id: 1,
-      priority: 1,
-      action: { type: 'modifyHeaders', requestHeaders: [{ header: 'Origin', operation: 'remove' }] },
-      condition: { initiatorDomains: [IS_FIREFOX ? location.hostname : chrome.runtime.id], /* Firefox : UUID interne */ requestDomains: domains, resourceTypes: ['xmlhttprequest'] },
-    }],
+    removeRuleIds: [1, 2, 3],
+    addRules: [
+      rule(1, 1, { requestDomains: domains }, { operation: 'remove' }),
+      ...[...atlassianSites].map((origin, i) => rule(2 + i, 2, { urlFilter: `|${origin}/` }, { operation: 'set', value: origin })),
+    ],
   });
 }
 installOriginRule().catch((e) => console.warn('Règle réseau non installée', e));

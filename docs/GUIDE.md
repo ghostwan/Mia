@@ -444,6 +444,17 @@ Une conversation longue alourdit chaque requête. Tapez **`/compact`** (avec une
 faire) et n'envoie plus que ce résumé et la suite au modèle. Les anciens messages restent lisibles, légèrement
 grisés ; un séparateur « Conversation compactée » (avec sa date) marque l'endroit, et le résumé s'y déplie. En mode Copilot CLI, une nouvelle session repart du résumé.
 
+### Vider une conversation
+
+Tapez **`/clear`** pour effacer tous les échanges de la conversation affichée et repartir de zéro : le modèle n'en
+sait plus rien (une nouvelle session s'ouvre en mode Copilot CLI), et les autorisations données pour elle sont
+retirées. Une réponse en cours est arrêtée. Un lien « Annuler » remet tout, tant que vous n'avez rien écrit ni fermé
+Mia. Si vous écrivez un texte après `/clear`, il revient dans la saisie, prêt à envoyer.
+
+La conversation garde son icône et le titre que vous lui avez donné. Ce dont elle parle reste attaché (réunion,
+page, tâche) : pour une réunion, « Animer », l'enregistrement et la transcription sont toujours là, et Mia relit
+l'invitation ou la transcription avec votre question suivante. L'effacement se synchronise avec vos autres ordinateurs.
+
 ### Créer et modifier ses skills depuis le chat
 
 Demandez simplement : « crée un skill /standup qui… », « modifie mon skill standup pour… », « change /resumer

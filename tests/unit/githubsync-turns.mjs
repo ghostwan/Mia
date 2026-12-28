@@ -45,6 +45,14 @@ await on(A, async () => { const c = (await st.getConversations()).find((x) => x.
 await wait(); await sync(B, A, B);
 same('conversation reprise plus haut : pas de mélange', [here(A, 'd'), here(B, 'd')], Array(2).fill(['x0', 'x1 corrigée']));
 
+// « /clear » sur A : les échanges déjà synchronisés ne reviennent pas de B, ni d'une copie ouverte avant.
+await ask(A, 'e', 'e0', 'e1'); await sync(A, B);
+await on(A, async () => { const v = (await st.getConversations()).find((x) => x.id === 'e'); v.messages = [{ role: 'assistant', text: 'Conversation vidée.', cleared: Date.now() }]; await st.saveConversation(v, { replace: true }); });
+await wait(); await sync(A, B, A, B);
+same('vidée : partout', [A, B].map((d) => d.store.conversations.find((x) => x.id === 'e').messages.map((m) => m.text)), Array(2).fill(['Conversation vidée.']));
+await ask(B, 'e', 'e2'); await sync(B, A);
+same('   et la suite se synchronise', [here(A, 'e'), here(B, 'e')], Array(2).fill(['e2']));
+
 // Même texte envoyé deux fois ; base inconnue ; coches rattachées à leur réponse.
 const c = (...t) => ({ id: 'z', updatedAt: t.length, messages: t.map((x, i) => ({ role: i % 2 ? 'assistant' : 'user', text: x })) });
 const base = turnKeys(c('q', 'r'));
