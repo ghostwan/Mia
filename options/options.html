@@ -303,15 +303,19 @@
             <span id="jira-result" class="hint"></span>
           </label>
           <label class="check"><input id="tempo-enabled" type="checkbox"> Saisie de temps Tempo
-            <span class="hint">Pour Tempo <b>Data Center / Server</b> (intégré à Jira) : Mia passe par votre session Jira, sans jeton. Elle peut lire votre feuille de temps et la remplir avec un gabarit fixe,
+            <span class="hint">Avec Jira <b>Cloud</b> (adresse en atlassian.net), Mia a besoin d'un jeton Tempo ; avec Tempo <b>Data Center / Server</b>, elle passe par votre session Jira. Elle peut lire votre feuille de temps et la remplir avec un gabarit fixe,
               en excluant vos jours d'absence qu'elle recherche dans vos sources (Outlook « absent du bureau », mails de congés/ADP, Teams). <b>Chaque saisie vous est soumise pour validation.</b></span></label>
           <div id="tempo-detail" class="sub-opts" hidden>
+            <label id="tempo-token-row">Jeton Tempo Cloud
+              <span class="row"><input id="tempo-token" type="password" autocomplete="off" spellcheck="false"><button type="button" id="tempo-test">Tester</button></span>
+              <span class="hint">Dans Jira, ouvrez Tempo → Settings (réglages) → API Integration → New Token. En accès personnalisé, cochez Worklogs (voir et gérer) et Schemes (voir). Le jeton n'est envoyé qu'à Tempo (api.tempo.io) et reste sur cet ordinateur, sauf si vous cochez la synchronisation des jetons et clés.</span>
+              <span id="tempo-result" class="hint" role="status"></span></label>
             <label>Heures par jour ouvré <input id="tempo-hours" type="number" min="0" max="24" step="0.5" style="width:6em"></label>
             <label>Ticket Jira par défaut <input id="tempo-issue" placeholder="PROJ-123" spellcheck="false">
               <span class="hint">Ticket (ou activité interne) sur lequel imputer le temps par défaut. Vous pouvez en changer au cas par cas dans le chat.</span></label>
             <label>Commentaire par défaut (facultatif) <input id="tempo-comment" placeholder="Développement" spellcheck="false">
               <span class="hint">Exemple : « remplis ma feuille de temps de la semaine ». Mia lit les jours ouvrés, retire vos absences, propose le détail, et n'écrit qu'après votre validation.
-              Si Tempo refuse l'écriture, capturez un appel « Log work » réel depuis le navigateur : les chemins exacts varient selon la version.</span></label>
+              Avec Tempo Data Center, les chemins exacts varient selon la version : si l'écriture est refusée, capturez un appel « Log work » réel depuis le navigateur.</span></label>
             <label class="check"><input id="tempo-evening" type="checkbox"> Me proposer chaque soir le temps de la journée
               <span class="hint">En semaine, à l'heure choisie, Mia reconstitue votre journée (réunions, tickets Jira, minuteur de focus, connecteurs) et vous présente une saisie à corriger et à valider ; une notification vous prévient. Ce qu'elle ne sait rattacher à aucun ticket va sur le ticket par défaut. Rien n'est saisi sans votre clic. Un soir manqué est rattrapé à la réouverture de Chrome, dans les quatre jours. Chaque proposition utilise votre modèle. Réglage propre à cet ordinateur.</span></label>
             <div id="tempo-evening-detail" class="sub-opts routine-when">

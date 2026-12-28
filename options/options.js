@@ -1,4 +1,5 @@
 import { requestReload } from '../lib/reload.js';
+import { tempoCloud } from '../lib/tempocloud.js';
 import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { checkShortcuts, forgetLostShortcuts } from '../lib/shortcuts.js';
 import { IS_FIREFOX } from '../lib/firefox.js';
@@ -36,7 +37,8 @@ import { isDevMode, detectSelfDir, selfRepo, chosenSelfDir, chooseSelfDir } from
 import { getWatches, removeWatch, setWatchEvery, watchStatus, everyLabel, WATCH_EVERY } from '../lib/watch.js';
 import { speechSettings, speakText, downloadVoice, installedVoices, PIPER_DEFAULTS, PIPER_CATALOG, KOKORO_VOICES } from '../lib/voice.js';
 import { acpOneShot, cliOptions, cliEngine, listMcpServers, agentLabel } from '../lib/acp.js';
-import { testJira, testConfluence } from '../lib/tools.js';
+import { testJira, testConfluence, tempoDays } from '../lib/tools.js';
+import { dayKey } from '../lib/dashboard.js';
 import { afterTranscript } from '../lib/publish.js';
 import { exclusive } from '../lib/lock.js';
 import { m365Login, m365Logout, m365Status, m365RedirectUri } from '../lib/m365.js';
@@ -104,6 +106,7 @@ const FIELDS = [
   ['dash-skip', (s) => s.dashboard.skip, (v) => ({ dashboard: { skip: v.trim() } })],
   ['dash-source', (s) => s.dashboard.source, (v) => ({ dashboard: { source: v } })],
   ['tempo-hours', (s) => s.services.tempo.hoursPerDay, (v) => ({ services: { tempo: { hoursPerDay: Math.max(0, Number(v) || 7) } } })],
+  ['tempo-token', (s) => s.services.tempo.token, (v) => ({ services: { tempo: { token: v.trim() } } })],
   ['tempo-issue', (s) => s.services.tempo.defaultIssue, (v) => ({ services: { tempo: { defaultIssue: v.trim().toUpperCase() } } })],
   ['tempo-comment', (s) => s.services.tempo.comment, (v) => ({ services: { tempo: { comment: v.trim() } } })],
   ['gitlab-url', (s) => s.services.gitlab.baseUrl, (v) => ({ services: { gitlab: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
@@ -243,6 +246,25 @@ $('gitlab-test').addEventListener('click', async (e) => {
   out.textContent = 'Test en cours…';
   try {
     out.textContent = `✓ Connecté en tant que ${await gitlabUser({ services: { gitlab: { baseUrl: $('gitlab-url').value, token: $('gitlab-token').value.trim(), projects: '' } } })}`;
+  } catch (err) {
+    out.textContent = `✗ ${err.message}`;
+  }
+});
+
+// Tempo : jeton demandé avec Jira Cloud seulement ; le test lit la feuille de temps du jour, comme le fera Mia.
+const paintTempoToken = () => { $('tempo-token-row').hidden = !tempoCloud({ services: { jira: { baseUrl: $('jira-url').value }, tempo: { token: $('tempo-token').value } } }); };
+$('jira-url').addEventListener('input', paintTempoToken);
+$('tempo-test').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const out = $('tempo-result');
+  out.textContent = 'Test en cours…';
+  try {
+    const s = await getSettings();
+    const day = dayKey();
+    const { days, unread } = await tempoDays({ ...s, services: { ...s.services, jira: { ...s.services.jira, baseUrl: $('jira-url').value }, tempo: { ...s.services.tempo, token: $('tempo-token').value.trim() } } }, day, day);
+    if (unread) throw new Error(`horaires lus, mais pas les heures saisies : ${unread}`);
+    const today = days.find((d) => d.date === day);
+    out.textContent = `✓ Connecté à Tempo. Aujourd'hui : ${today?.work ? `${today.done} h saisies sur ${today.required} h` : 'jour non ouvré'}.`;
   } catch (err) {
     out.textContent = `✗ ${err.message}`;
   }
@@ -1750,7 +1772,7 @@ async function reloadFromStorage() {
   paintShortcuts();
 
   // Tempo : case d'activation (réglage imbriqué)
-  const paintTempo = () => { $('tempo-enabled').checked = !!settings.services.tempo.enabled; $('tempo-detail').hidden = !settings.services.tempo.enabled; };
+  const paintTempo = () => { $('tempo-enabled').checked = !!settings.services.tempo.enabled; $('tempo-detail').hidden = !settings.services.tempo.enabled; paintTempoToken(); };
   paintTempo();
   $('tempo-enabled').addEventListener('change', async (e) => { settings = await saveSettings({ services: { tempo: { enabled: e.target.checked } } }); paintTempo(); });
   // Proposition du soir : une routine de cet ordinateur (lib/routines.js, lib/tempoday.js).

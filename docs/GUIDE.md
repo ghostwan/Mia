@@ -1041,9 +1041,13 @@ les tickets Jira liés.
 
 ## Tempo (saisie de temps)
 
-Pour **Tempo Data Center / Server** (intégré à Jira), Mia peut lire votre feuille de temps et la remplir,
-en passant par votre **session Jira** (comme Jira/Confluence), sans jeton. À activer dans les réglages
-(« Tempo »), avec un gabarit : heures par jour ouvré et ticket par défaut.
+Mia peut lire votre feuille de temps Tempo et la remplir. À activer dans les réglages (« Tempo »), avec un gabarit :
+heures par jour ouvré et ticket par défaut.
+
+- **Jira Cloud** (adresse en `atlassian.net`) : il faut un **jeton Tempo**, à coller dans les réglages. Dans Jira : Tempo →
+  *Settings* → *API Integration* → *New Token*, avec *Worklogs* (voir et gérer) et *Schemes* (voir). **Tester** lit votre journée.
+  Le jeton n'est envoyé qu'à `api.tempo.io`. S'il expire ou manque de droits, Mia le dit.
+- **Tempo Data Center / Server** : Mia passe par votre **session Jira**, sans jeton.
 
 - **Lecture** (`tempo_timesheet_read`) : pour une période, les jours ouvrés, les heures requises et celles
   déjà saisies — pour voir ce qui manque.
@@ -1053,9 +1057,9 @@ en passant par votre **session Jira** (comme Jira/Confluence), sans jeton. À ac
   votre validation** dans le chat. Exemple : « remplis ma feuille de temps de la semaine ».
 
 Les absences ne sont lues nulle part en particulier : le modèle les cherche là où elles se trouvent, avec
-les outils dont il dispose (Outlook, Teams, et le mail via Work IQ en mode Copilot CLI). Les chemins d'API
-Tempo varient selon la version : si une écriture échoue, capturez un appel « Log work » réel depuis le
-navigateur pour ajuster. Tempo Cloud (api.tempo.io, avec jeton) n'est pas encore pris en charge.
+les outils dont il dispose (Outlook, Teams, et le mail via Work IQ en mode Copilot CLI). Les chemins d'API de
+Tempo Data Center varient selon la version : si une écriture échoue, capturez un appel « Log work » réel depuis le
+navigateur pour ajuster. Si votre entreprise impose un attribut (compte…) à chaque saisie, Tempo la refuse et Mia affiche son message.
 
 ### Proposition du soir
 
