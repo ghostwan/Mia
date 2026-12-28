@@ -43,6 +43,8 @@ import { pdfToText } from '../lib/pdf.js';
 import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo, setTodoNote } from '../lib/todos.js';
 import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, splitLinks, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, joinUrlOf, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
 import { openBeside } from '../lib/splitview.js';
+import { kitOn } from '../lib/meetingkit.js';
+import { showKit } from '../meetings/kit.js';
 import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussWhen, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion, teamsLink, LINK_HELP } from '../lib/teamschat.js';
 import { quickToday } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
@@ -1324,8 +1326,15 @@ setInterval(() => { if (!document.hidden && state.conv?.contexts?.some((c) => c.
 
 let contextOpen = false; // liste dépliée (plusieurs éléments)
 let contextPaint = 0;
+/** Bloc « Animer » de la réunion dont parle la conversation, jusqu'à une heure après sa fin prévue. */
+function renderKit() {
+  const { conv, settings } = state;
+  const ctx = kitOn(settings) && conv?.messages.length && conv.contexts?.find((c) => c.kind === 'event' && !c.free && Date.now() < c.end + 3600000);
+  showKit($('kit'), ctx || null, settings, { folded: true });
+}
 /** Ligne « de quoi on parle », en haut du fil. */
 async function renderContext() {
+  renderKit();
   const box = $('context');
   const conv = state.conv;
   // Réunion enregistrée : sa transcription remplace l'invitation, une seule ligne par réunion.
@@ -4997,7 +5006,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
       state.settings = fresh;
       paintFocus();
       applyConvMarks(); paintFavStar(); paintMcpSuggest(); applyDiaMode(); renderMeter();
-      if (state.conv && state.started) renderDock();
+      if (state.conv && state.started) { renderDock(); renderKit(); }
       if (state.fullPage && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
     }).catch(() => {});
     if (changes.favorites) paintFavStar();

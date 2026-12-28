@@ -909,6 +909,7 @@ function paintLabs() {
   $('exp-grammar').checked = !!settings.experimental?.grammar;
   $('grammar-detail').hidden = !settings.experimental?.grammar;
   $('exp-dashboard').checked = !!settings.experimental?.dashboard;
+  $('exp-meeting-kit').checked = !!settings.experimental?.meetingKit;
   $('exp-favorites').checked = !!settings.experimental?.favorites;
   $('exp-tab-switcher').checked = !!settings.experimental?.tabSwitcher;
   $('meeting-ask-mode').value = settings.meetingAsk?.mode === 'chat' ? 'chat' : 'voice';
@@ -963,7 +964,7 @@ for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], [
 for (const key of CONV_FIRST) {
   $(`conv-${key}`).addEventListener('change', async (e) => { settings = await saveSettings({ convFirst: { [key]: e.target.checked } }); });
 }
-for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-terminal', 'terminal'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-action-list', 'actionList'], ['exp-slots', 'slots'], ['exp-ticket-card', 'ticketCard'], ['exp-focus-timer', 'focusTimer'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-signal', 'signal'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-meeting-kit', 'meetingKit'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-terminal', 'terminal'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-action-list', 'actionList'], ['exp-slots', 'slots'], ['exp-ticket-card', 'ticketCard'], ['exp-focus-timer', 'focusTimer'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-signal', 'signal'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
   $(id).addEventListener('change', async (e) => {
     // Tout en conversation : (re)coché, Mia part en mode Conversation, même si l'en-tête était resté sur Normal.
     settings = await saveSettings({ experimental: { [key]: e.target.checked }, ...(key === 'convFirst' ? { convFirst: { on: true } } : {}) });

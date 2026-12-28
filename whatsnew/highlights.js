@@ -53,6 +53,13 @@ export const HIGHLIGHTS = [
         setting: { path: 'experimental.focusTimer', experimental: true },
         settings: 'perso/exp-focus-timer',
       },
+      {
+        icon: 'play', tint: '#6d3df5',
+        title: 'Animer vos réunions au même endroit',
+        text: '« Lancer le standup » ouvre l’appel et le board du sprint d’un clic. Collez une fois le lien du board, il revient à chaque séance. Avec Jira, le sprint se lit dans la fiche de la réunion.',
+        setting: { path: 'experimental.meetingKit', experimental: true },
+        settings: 'services/exp-meeting-kit',
+      },
     ],
   },
   {

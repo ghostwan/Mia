@@ -6,6 +6,9 @@ import { readOutlookAttendees, canReadAttendees, parseDayKey, findEvent, everyon
 import { renderMarkdown, enableImagePreviews } from '../lib/markdown.js';
 import { cleanSelectionCopy } from '../lib/clipboard.js';
 import { icon } from '../sidepanel/icons.js';
+import { eventContext } from '../lib/convcontext.js';
+import { kitOn } from '../lib/meetingkit.js';
+import { showKit } from './kit.js';
 import { $, el, hm, longDay, isToday, dayTitle, dayUrl, loading } from './ui.js';
 enableImagePreviews(); // images des réponses : chargées au clic seulement
 cleanSelectionCopy('#m-prep');
@@ -41,7 +44,11 @@ export async function showMeeting(id) {
     $('m-countdown').textContent = min > 0 ? `dans ${min} min` : Date.now() < event.end ? 'en cours' : 'terminée';
   };
   tick(); setInterval(tick, 30000);
-  const userName = (await getSettings()).userName;
+  const settings = await getSettings();
+  const { userName } = settings;
+  // Animer : appel, board et liens de la série. Repris quand l'heure tourne ou que le lien de l'appel arrive d'Outlook.
+  const paintKit = () => showKit($('m-kit'), kitOn(settings) ? eventContext(event) : null, settings);
+  paintKit(); setInterval(paintKit, 30000);
   let people = everyone(event, userName);
   const rec = chrome.runtime.getURL(`record/recorder.html?title=${encodeURIComponent(event.subject)}&people=${encodeURIComponent(people.join('\n'))}`);
   const paintPeople = () => $('m-people').replaceChildren(...(event.attendees.length ? people.map((n) => el('span', { textContent: n })) : [el('span', { textContent: 'Aucun autre participant' })]));
@@ -56,7 +63,7 @@ export async function showMeeting(id) {
       $('m-people-note').replaceChildren(el('span', { className: 'spinner' }), el('span', { textContent: 'Lecture des participants dans Outlook…' }));
       try {
         const got = await readOutlookAttendees(event, shownDay);
-        event.attendees = got.attendees; event.joinUrl = got.joinUrl; paintJoin();
+        event.attendees = got.attendees; event.joinUrl = got.joinUrl; paintJoin(); paintKit();
         people = everyone(event, userName); paintPeople();
         const url = chrome.runtime.getURL(`record/recorder.html?title=${encodeURIComponent(event.subject)}&people=${encodeURIComponent(people.join('\n'))}`);
         $('m-rec').src = `${url}&embed=1`; $('m-rec-open').href = url;
