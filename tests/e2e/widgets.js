@@ -115,6 +115,13 @@ const server = http.createServer((req, res) => {
     verify('envoi : le texte corrigé, tel quel :', asked.startsWith('Envoie ce mail tel quel, sans rien y changer :\n\nPour : paul.durand@exemple.com\nObjet : Devis serveur\n\nBonjour Paul,\n\nAs-tu reçu le devis ?'), '| sans rappel en double :', !asked.includes('Blocs interactifs'), asked);
     same('plus de bouton d\'envoi sur l\'ancien brouillon', await p.locator('.widget-draft .w-main').count(), 0);
 
+    // ---- Brouillon simple, sans destinataire ni objet : seulement le titre et le texte ; avec un seul des deux, son champ.
+    const parts = () => p.locator(`${last} .widget-draft`).evaluate((f) => [...f.childNodes].map((x) => (x.nodeType === 3 ? x.data : x.className)));
+    await ask('Un texte', `Voici.\n\n${fence('brouillon', 'type: texte\n---\nUn texte à copier.')}`);
+    same('brouillon simple : rien entre le titre et le texte', await parts(), ['w-head', 'w-body']);
+    await ask('Un message', `Voici.\n\n${fence('brouillon', 'type: message\npour: Chloé\n---\nBonjour Chloé.')}`);
+    same('message sans objet : le seul champ « Pour »', await parts(), ['w-head', 'w-field', 'w-body']);
+
     // ---- Expérimentaux : cases des réglages, puis consignes.
     const opt = await ctx.newPage(); await opt.goto(`chrome-extension://${id}/options/options.html`);
     const box = async (sel) => { const b = opt.locator(sel); await b.evaluate((x) => { for (let e = x; e; e = e.parentElement) if (e.hidden) e.hidden = false; x.closest('.tab-panel, section')?.removeAttribute('hidden'); }); return b; };
