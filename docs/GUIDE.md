@@ -576,6 +576,13 @@ affiché et « Transcrire la suite » transcrit le son restant.
 Il en va de même si le moteur ne répond plus (5 minutes sur un passage, 2 minutes après « Terminer ») : le son est écrit sur le
 disque au fil de la réunion, sans attendre la transcription.
 
+**Arrêter et relancer** : pendant une transcription après coup, ou pendant la fin de transcription qui suit « Terminer »,
+« Arrêter la transcription » l'interrompt ; le son est conservé. Corrigez les participants ou le modèle (en haut de l'enregistreur ;
+dans une conversation, les **Options** du bloc s'ouvrent d'elles-mêmes), puis « Recommencer du début » refait tout avec ces choix.
+« Transcrire la suite » garde le texte déjà obtenu. Une personne retirée n'est plus reconnue à sa voix ; les passages où vous (ou
+Teams) l'aviez désignée pendant la réunion gardent son nom. Avec « Garder le son » à 0 jour, le son est effacé au fil de la
+transcription : seule la suite peut être transcrite. Pendant la réunion elle-même, cliquez d'abord sur « Terminer ».
+
 Le cadre **Installation et réglages** (commande d'installation, « Tester la transcription ») n'apparaît que si la transcription
 n'a jamais démarré sur cet ordinateur ou si son dernier démarrage a échoué ; une fois qu'elle marche, il disparaît.
 

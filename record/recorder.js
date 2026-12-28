@@ -175,10 +175,12 @@ const span = (ms) => (ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${Math.ro
 /** Moteur de transcription, dont le démarrage (réussi ou non) met à jour le repère et dont chaque attente est bornée. */
 function startTranscriber(settings, onStatus) {
   let hurried = false;
-  const waits = new Map(); // attentes en cours : relance du délai → arrêt du délai
+  let aborted = null; // arrêt demandé par l'utilisateur
+  const waits = new Map(); // attentes en cours : relance du délai → { stop : arrêt du délai, fail : échec de l'attente }
   const alive = () => { for (const arm of waits.keys()) arm(); };
   const t = createTranscriber(settings, (status) => { alive(); onStatus?.(status); });
   const bounded = (promise, ms, silence) => new Promise((resolve, reject) => {
+    if (aborted) { promise.catch(() => {}); reject(aborted); return; }
     let timer;
     const arm = () => {
       clearTimeout(timer);
@@ -187,19 +189,25 @@ function startTranscriber(settings, onStatus) {
       timer = setTimeout(() => { waits.delete(arm); reject(Object.assign(new Error(`Le moteur de transcription ${silence} depuis ${span(limit)}.`), { silent: true })); }, limit);
     };
     const end = (settle) => (value) => { clearTimeout(timer); waits.delete(arm); settle(value); };
-    waits.set(arm, () => clearTimeout(timer));
+    waits.set(arm, { stop: () => clearTimeout(timer), fail: end(reject) });
     arm();
     promise.then(end(resolve), end(reject));
   });
   const ready = bounded(t.ready, ENGINE_START_MS, "n'a donné aucun signe de vie");
-  ready.then(() => engineState(true), () => engineState(false)).catch(() => {});
+  ready.then(() => engineState(true), (e) => { if (!e.aborted) return engineState(false); }).catch(() => {});
   return {
     ready,
     analyze: (wav, options) => bounded(t.analyze(wav, options), ENGINE_CHUNK_MS, 'ne répond plus'),
     async transcribe(wav) { return (await this.analyze(wav)).text; },
     /** L'utilisateur attend la fin (« Terminer ») : patience réduite sans signe de vie, comptée à partir de maintenant. */
     hurry() { hurried = true; alive(); },
-    close() { for (const stop of waits.values()) stop(); waits.clear(); t.close(); },
+    /** Arrêt demandé : l'attente en cours et les suivantes échouent aussitôt (erreur `aborted`), le moteur est fermé. */
+    abort() {
+      aborted ||= Object.assign(new Error('Transcription arrêtée.'), { aborted: true });
+      for (const { fail } of [...waits.values()]) fail(aborted);
+      this.close();
+    },
+    close() { for (const { stop } of waits.values()) stop(); waits.clear(); t.close(); },
   };
 }
 
@@ -243,7 +251,7 @@ async function chunks(mode, run) {
   });
 }
 const chunkKeys = (meetingId) => chunks('readonly', (s) => s.index('meeting').getAllKeys(IDBKeyRange.only(meetingId)));
-/** Morceaux d'une réunion, sans charger le son : [{ key, done }]. */
+/** Morceaux d'une réunion, sans charger le son : [{ key, t, done }]. */
 function chunkList(meetingId) {
   return audioDb.then((db) => new Promise((resolve, reject) => {
     const list = [];
@@ -251,7 +259,7 @@ function chunkList(meetingId) {
     cursor.onsuccess = () => {
       const c = cursor.result;
       if (!c) return resolve(list);
-      list.push({ key: c.primaryKey, done: !!c.value.done });
+      list.push({ key: c.primaryKey, t: c.value.t, done: !!c.value.done });
       c.continue();
     };
     cursor.onerror = () => reject(cursor.error);
@@ -580,9 +588,17 @@ function showMeeting(id, scroll = false) {
   const busy = transcribing.has(meeting.id);
   $('view-transcribe').hidden = meeting.status !== 'pending' || busy;
   $('view-transcribe').textContent = meeting.segments.length ? 'Transcrire la suite' : 'Transcrire';
+  $('view-stop').hidden = !busy;
   $('view-redo').hidden = true;
-  if (meeting.status === 'done' && !busy) {
-    chunkList(meeting.id).then((list) => { if (state.shownId === meeting.id && !transcribing.has(meeting.id)) $('view-redo').hidden = !list.length; }).catch(() => {});
+  $('view-retranscribe').textContent = meeting.status === 'pending' ? 'Recommencer du début' : 'Retranscrire';
+  // « À transcrire » : recommencer n'a de sens qu'avec du texte déjà rendu, ou après un arrêt (participants, modèle à changer).
+  if (!busy && (meeting.status === 'done' || (meeting.status === 'pending' && (meeting.segments.length || stoppedHere.has(meeting.id))))) {
+    chunkList(meeting.id).then((list) => {
+      if (state.shownId !== meeting.id || transcribing.has(meeting.id)) return;
+      $('view-redo').hidden = !canRestart(meeting, list);
+      // Arrêtée avant tout texte : les deux boutons feraient la même chose.
+      if (!$('view-redo').hidden && !meeting.segments.length) $('view-transcribe').hidden = true;
+    }).catch(() => {});
   }
   if (!busy) {
     $('view-status').textContent = meeting.status === 'pending' && meeting.segments.length
@@ -777,15 +793,38 @@ async function afterTranscription(meeting) {
 }
 
 const transcribing = new Set();
+const running = new Map(); // réunion → moteur de sa transcription après coup, pour l'arrêter
+const stoppedHere = new Set(); // réunions dont la transcription a été arrêtée ici
+const peopleUsed = new Map(); // réunion → participants à la fin (ou à l'arrêt) de sa dernière transcription ici
+/** Tout le texte peut-il être refait ? Il faut encore le son de chaque prise de parole (effacé au fil de l'eau si « son gardé » vaut 0). */
+function canRestart(meeting, list) {
+  const kept = new Set(list.map((c) => c.t));
+  return list.length > 0 && meeting.segments.every((seg) => kept.has(seg.t));
+}
+/** Transcription arrêtée par l'utilisateur : le dire, et comment repartir. */
+async function sayAborted(meeting) {
+  const restart = canRestart(meeting, await chunkList(meeting.id).catch(() => []));
+  if (state.shownId !== meeting.id || transcribing.has(meeting.id)) return;
+  // Bloc d'une conversation : les participants et le modèle sont repliés derrière « Options ».
+  if (DOCK) { document.body.classList.add('options'); $('dock-options').setAttribute('aria-expanded', 'true'); }
+  $('view-status').className = 'muted small';
+  $('view-status').textContent = restart
+    ? `Transcription arrêtée, le son est conservé. Corrigez les participants ou le modèle, puis « Recommencer du début »${meeting.segments.length ? ' ; « Transcrire la suite » garde le texte déjà obtenu' : ''}.`
+    : 'Transcription arrêtée. Le son déjà transcrit a été effacé (réglage « Garder le son ») : seule la suite peut être transcrite.';
+  // Cadre à la hauteur limitée : participants et boutons de reprise, tout en bas, restent sous les yeux une fois le cadre agrandi.
+  if (DOCK) setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 150);
+}
 
 /** Transcription après coup : tout le son en attente d'une réunion. */
 async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
   if (transcribing.has(meeting.id)) return;
   transcribing.add(meeting.id);
   const say = (text, error = false) => { if (state.shownId === meeting.id) { $('view-status').textContent = text; $('view-status').className = error ? 'error' : 'muted small'; } };
+  stoppedHere.delete(meeting.id);
   showMeeting(state.shownId);
   say(`Préparation de la transcription (${comboLabel(combo)})…`);
   const transcriber = startTranscriber(engineSettings(combo), say);
+  running.set(meeting.id, transcriber);
   let failure = null;
   try {
     await transcriber.ready;
@@ -800,21 +839,29 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
     failure = e;
   }
   transcriber.close();
+  running.delete(meeting.id);
   transcribing.delete(meeting.id);
+  peopleUsed.set(meeting.id, state.settings.people);
+  if (failure?.aborted) stoppedHere.add(meeting.id);
   showMeeting(state.shownId);
-  if (failure) say(`Transcription interrompue : ${failure.message} Le son restant est conservé sur cet ordinateur ; réessayez avec « Transcrire ».`, true);
+  if (failure?.aborted) await sayAborted(meeting);
+  else if (failure) say(`Transcription interrompue : ${failure.message} Le son restant est conservé sur cet ordinateur ; réessayez avec « Transcrire ».`, true);
   else say(`Transcrit avec : ${comboLabel(combo)}.`);
 }
 
 $('view-transcribe').addEventListener('click', () => { const m = shown(); if (m) transcribeMeeting(m); });
-// Retranscrire : avec la combinaison choisie à côté du bouton, à partir du son gardé.
+$('view-stop').addEventListener('click', () => running.get(state.shownId)?.abort());
+// Retranscrire (ou recommencer après un arrêt) : à partir du son gardé, avec la combinaison choisie à côté du bouton, ou celle
+// des Options dans le bloc d'une conversation.
 $('view-retranscribe').addEventListener('click', async () => {
   const m = shown();
   if (!m || transcribing.has(m.id)) return;
-  const combo = comboById($('view-combo').value);
-  if (!confirm(`Retranscrire « ${label(m)} » avec « ${combo.name} » (${combo.model}${combo.language ? `, langue ${combo.language}` : ', langue automatique'}) ?\nLa transcription actuelle et vos corrections de prénoms seront remplacées.`)) return;
+  const combo = DOCK ? defaultCombo() : comboById($('view-combo').value);
+  if (m.segments.length && !confirm(`Retranscrire « ${label(m)} » avec « ${combo.name} » (${combo.model}${combo.language ? `, langue ${combo.language}` : ', langue automatique'}) ?\nParticipants : ${people().join(', ') || 'aucun'}.\nLa transcription actuelle et vos corrections de prénoms seront remplacées.`)) return;
   const list = await chunkList(m.id);
-  if (!list.length) return showMeeting(m.id);
+  if (!canRestart(m, list)) return showMeeting(m.id);
+  // Participants corrigés depuis : la liste fait foi, une personne retirée ne revient pas par la recherche dans toutes les voix.
+  if (peopleUsed.has(m.id) && peopleUsed.get(m.id) !== state.settings.people && people().some((n) => !sameName(n, state.settings.userName))) delete m.openVoices;
   await markChunks(list.map((c) => c.key), false);
   m.segments = [];
   m.status = 'pending';
@@ -1290,6 +1337,7 @@ function degrade(session, error) {
   session.transcriber = null;
   session.failed = error;
   session.waiting = 0;
+  if (error.aborted) return; // arrêt demandé : dit par stopRecording
   if (rec === session) $('rec-status').textContent = `Transcription indisponible (${error.message}) : ${session.stopping ? 'le son est conservé, la réunion reste à transcrire.' : "l'enregistrement continue, le son est conservé."}`;
 }
 
@@ -1340,9 +1388,16 @@ async function finishLive(session) {
     $('rec-status').textContent = `Fin de la transcription : ${session.engineReady ? `${total - session.waiting} sur ${total}` : 'démarrage du moteur'} · ${clock((Date.now() - since) / 1000)}`;
   };
   let tick = 0;
-  if (session.transcriber && total) { session.transcriber.hurry(); tell(); tick = setInterval(tell, 1000); }
+  if (session.transcriber && total) {
+    session.transcriber.hurry(); tell(); tick = setInterval(tell, 1000);
+    // La réunion est finie : « Pause » et « Terminer » laissent la place à l'arrêt de la transcription.
+    $('rec-pause').hidden = $('rec-stop').hidden = true;
+    $('rec-abort').hidden = false;
+  }
   await session.queue;
   clearInterval(tick);
+  $('rec-pause').hidden = $('rec-stop').hidden = false;
+  $('rec-abort').hidden = true;
 }
 
 function onFrame(frame) {
@@ -1543,8 +1598,12 @@ async function stopRecording() {
   }
   await persist();
   afterTranscription(meeting);
+  peopleUsed.set(meeting.id, state.settings.people);
+  const stopped = session.failed?.aborted && remaining;
+  if (stopped) stoppedHere.add(meeting.id);
   showMeeting(meeting.id, true);
-  if (session.failed) {
+  if (stopped) await sayAborted(meeting);
+  else if (session.failed && !session.failed.aborted) {
     $('view-status').textContent = `La transcription s'est interrompue (${session.failed.message}). Tout le son est conservé sur cet ordinateur : ${session.failed.silent ? 'cliquez sur « Transcrire » pour réessayer' : "corrigez l'installation (réglages), puis cliquez sur « Transcrire »"}.`;
     $('view-status').className = 'error';
   } else if (remaining) await transcribeMeeting(meeting);
@@ -1556,6 +1615,7 @@ $('rec-start').addEventListener('click', () => {
   startRecording();
 });
 $('rec-stop').addEventListener('click', stopRecording);
+$('rec-abort').addEventListener('click', () => rec?.transcriber?.abort());
 $('rec-pause').addEventListener('click', () => {
   if (!rec) return;
   if (!rec.paused) flushChunk();

@@ -222,4 +222,4 @@ body.dock #rec-status { min-width: 0; overflow: hidden; text-overflow: ellipsis;
 @media (max-width: 460px) { body.dock .meter { display: none; } }
 body.dock #rec-transcript { max-height: 96px; }
 body.dock #rec-live > .row:last-child, body.dock #rec-float { display: none; }
-body.dock #view > :not(#view-status):not(.row:has(#view-transcribe)), body.dock #view .row:has(#view-transcribe) > :not(#view-transcribe) { display: none; }
+body.dock #view > :not(#view-status):not(.row:has(#view-transcribe)), body.dock #view .row:has(#view-transcribe) > :not(#view-transcribe, #view-stop, #view-redo), body.dock #view-combo { display: none; }
