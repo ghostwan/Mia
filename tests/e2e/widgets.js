@@ -73,6 +73,30 @@ const server = http.createServer((req, res) => {
     await settle(n + 1);
     same('plusieurs choix envoyés', asked, 'Jira ; Teams');
 
+    // ---- Réponse libre : envoyée par Entrée, gardée dans le bloc ; en plus des choix cochés s'il peut y en avoir plusieurs.
+    await ask('Encore', `Une précision.\n\n${fence('choix', CHOIX)}`);
+    const free = p.locator(`${last} .w-free textarea`);
+    verify('réponse libre vide : envoi grisé :', await p.locator(`${last} .w-send`).isDisabled());
+    const h1 = await free.evaluate((t) => t.clientHeight);
+    await free.fill('Depuis mardi dernier, seulement les mails qui ont une pièce jointe et qui parlent du devis');
+    verify('le champ grandit avec le texte :', await free.evaluate((t) => t.clientHeight) > h1);
+    verify('380 px, réponse libre : rien ne déborde :', await inside());
+    await p.$eval(last, (m) => m.scrollIntoView()); await p.screenshot({ path: shot('widgets-libre-380.png') });
+    await free.fill('Depuis mardi'); await free.press('Shift+Enter'); await free.pressSequentially('sauf jeudi');
+    n = await replies(); turns = [`Voici.\n\n${fence('choix', PLUSIEURS)}`];
+    await free.press('Enter');
+    await settle(n + 1);
+    same('la réponse libre part comme message', asked, 'Depuis mardi\nsauf jeudi');
+    const closed = p.locator('.msg.assistant').filter({ hasText: 'sauf jeudi' });
+    same('ancien bloc : fermé, réponse libre marquée', [await closed.locator('.w-free').count(), await closed.locator('.w-option.on').innerText()], [0, 'Depuis mardi\nsauf jeudi']);
+    await stored('"reponse_libre":"Depuis mardi\\nsauf jeudi"');
+    await p.locator(`${last} .w-option`).nth(1).click(); await free.fill('Notion');
+    await p.$eval(last, (m) => m.scrollIntoView()); await p.screenshot({ path: shot('widgets-libre-plusieurs-380.png') });
+    n = await replies(); turns = [`Voici le brouillon.\n\n${fence('brouillon', MAIL)}`];
+    await p.locator(`${last} .w-main`).click();
+    await settle(n + 1);
+    same('choix coché et réponse libre envoyés', asked, 'Confluence ; Notion');
+
     // ---- Brouillon : corrigé sur place, gardé, puis envoyé tel quel au modèle.
     const body = p.locator(`${last} .w-body`);
     same('champs du mail', [await p.locator(`${last} .w-field input`).nth(0).inputValue(), await p.locator(`${last} .w-field input`).nth(1).inputValue()], ['paul.durand@exemple.com', 'Relance devis serveur de recette']);

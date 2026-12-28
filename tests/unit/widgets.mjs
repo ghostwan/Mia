@@ -1,7 +1,7 @@
 // Widgets des réponses : blocs lus, récrits à leur place, rendus en texte hors du chat, consignes selon les réglages.
 import assert from 'node:assert/strict';
 import {
-  widgetBlocks, setWidget, parseChoices, choicesSrc, parseActions, actionsSrc, actionTodo, actionTicket,
+  widgetBlocks, setWidget, parseChoices, choicesSrc, choicesAnswer, parseActions, actionsSrc, actionTodo, actionTicket,
   parseDraft, draftSrc, draftText, draftAsk, draftMailto, parseSlots, slotAsk, slotLinks, slotHours,
   parseTicket, ticketSrc, ticketAsk, plainWidget, plainWidgets, widgetLines, widgetsOn,
 } from '../../lib/widgets.js';
@@ -31,8 +31,14 @@ assert.match(renderMarkdown(fence('choix', CHOIX)), /class="code"/);
 
 // Choix : au moins deux, réponse gardée seulement si elle fait partie des choix.
 const c = parseChoices(JSON.stringify({ ...CHOIX, reponse: ['Ce mois-ci', 'Autre'] }));
-assert.deepEqual(c, { question: 'Quelle période ?', options: [{ text: 'Cette semaine', detail: '' }, { text: 'Ce mois-ci', detail: 'depuis le 1er' }], multiple: false, answer: ['Ce mois-ci'] });
+assert.deepEqual(c, { question: 'Quelle période ?', options: [{ text: 'Cette semaine', detail: '' }, { text: 'Ce mois-ci', detail: 'depuis le 1er' }], multiple: false, answer: ['Ce mois-ci'], free: '' });
 assert.deepEqual(parseChoices(choicesSrc(c)), c);
+// Réponse libre : gardée telle quelle, seule ou avec les choix cochés.
+const own = { ...c, free: 'Depuis mardi\nsauf jeudi' };
+assert.deepEqual(parseChoices(choicesSrc(own)), own);
+assert.equal(choicesAnswer(own.answer, own.free), 'Ce mois-ci ; Depuis mardi\nsauf jeudi');
+assert.equal(choicesAnswer([], 'Depuis mardi'), 'Depuis mardi');
+assert.match(plainWidget('choices', choicesSrc(own)), /\n- Depuis mardi\n  sauf jeudi \(réponse personnelle\)$/);
 assert.throws(() => parseChoices('{"choix":["un seul"]}'), /au moins deux/);
 assert.throws(() => parseChoices('{oups'), /illisible/);
 

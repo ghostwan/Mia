@@ -1645,7 +1645,8 @@ donne du texte simple.
 
 - **Choix** (coché par défaut, *Proposer des réponses à cliquer*, Personnalisation) : quand il manque une précision à Mia,
   elle propose deux à cinq réponses. Un clic envoie la vôtre ; s'il y en a plusieurs à cocher, « Valider » les envoie. Pour
-  répondre autre chose, écrivez dans la saisie. Une fois répondu, le bloc garde la trace de votre choix.
+  répondre autre chose, écrivez dans « Autre réponse… », sous les propositions, puis Entrée (Maj+Entrée : à la ligne) ; s'il
+  y en a plusieurs à cocher, votre réponse s'ajoute à celles cochées. Une fois répondu, le bloc garde la trace de votre choix.
 - **Brouillon** (coché par défaut, *Présenter les mails et messages à envoyer comme des brouillons*) : destinataire, objet
   et texte se corrigent dans la réponse. **Copier** prend le texte ; pour un mail, la flèche l'ouvre dans la messagerie de
   l'ordinateur. **Envoyer** (ou **Publier**) n'apparaît que si Mia a un outil pour le faire : elle reçoit alors le texte tel

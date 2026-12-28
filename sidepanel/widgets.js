@@ -25,15 +25,18 @@ const link = (href, text, name) => {
 };
 
 // ---------- Choix ----------
+const typed = new Map(); // bloc → réponse en cours d'écriture : un fil redessiné ne l'efface pas
 function choices(fig, src, ctx) {
   const c = parseChoices(src);
   // On répond au dernier message, une fois : ensuite le bloc garde la trace de ce qui a été choisi.
-  const open = ctx.active && ctx.last && !c.answer.length;
+  const open = ctx.active && ctx.last && !c.answer.length && !c.free;
   const picked = new Set(c.answer);
-  const answer = () => {
+  const answer = (text = '') => {
     c.answer = c.options.map((o) => o.text).filter((t) => picked.has(t));
+    c.free = text;
+    typed.delete(src);
     ctx.change(choicesSrc(c));
-    ctx.send(choicesAnswer(c.answer));
+    ctx.send(choicesAnswer(c.answer, c.free));
   };
   const ok = c.multiple && open && el('button', { type: 'button', className: 'w-main', textContent: 'Valider', disabled: true });
   const options = c.options.map((o) => {
@@ -45,11 +48,26 @@ function choices(fig, src, ctx) {
       if (!c.multiple) { picked.add(o.text); return answer(); }
       if (picked.has(o.text)) picked.delete(o.text); else picked.add(o.text);
       b.classList.toggle('on', picked.has(o.text)); b.setAttribute('aria-pressed', String(picked.has(o.text)));
-      ok.disabled = !picked.size;
+      ready();
     });
     return b;
   });
-  if (ok) ok.addEventListener('click', answer);
+  // Réponse libre : seule, ou en plus des choix cochés quand il peut y en avoir plusieurs.
+  const field = open && el('textarea', { rows: 1, value: typed.get(src) || '', placeholder: 'Autre réponse…', ariaLabel: 'Écrire une autre réponse' });
+  const own = () => (field ? field.value.trim() : '');
+  const submit = () => { if (own() || (c.multiple && picked.size)) answer(own()); };
+  const go = ok || (open && tool('plane', 'Envoyer cette réponse', submit));
+  const ready = () => { go.disabled = !own() && !(c.multiple && picked.size); };
+  if (open) {
+    if (ok) ok.addEventListener('click', submit); else go.className = 'w-send';
+    field.addEventListener('input', () => { if (field.value) typed.set(src, field.value); else typed.delete(src); ready(); });
+    field.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault(); submit();
+    });
+    ready();
+    options.push(el('div', { className: 'w-free' }, field, !ok && go));
+  } else if (c.free) options.push(el('button', { type: 'button', className: 'w-option on', disabled: true }, el('span', { className: 'w-text', textContent: c.free }), icon('check')));
   fig.classList.toggle('closed', !open);
   fig.append(c.question && el('div', { className: 'w-question', textContent: c.question }) || '', el('div', { className: 'w-options' }, ...options),
     ...(ok ? [el('div', { className: 'w-bar' }, el('span', { className: 'w-hint', textContent: 'Plusieurs réponses possibles' }), ok)] : []));
