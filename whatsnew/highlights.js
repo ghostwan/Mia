@@ -167,7 +167,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'reply', art: 'discuss', tint: '#6d3df5', size: 'half',
         title: 'Suivre une discussion Teams',
-        text: 'Des points à éclaircir avec quelqu’un ? Suivez votre discussion en haut du chat : dès que la personne a répondu, Mia dit ce qui est tranché et ce qu’il vous reste à demander. Elle lit seulement, c’est vous qui écrivez dans Teams.',
+        text: 'Des points à éclaircir avec quelqu’un ? Suivez votre discussion avec une personne, ou le fil d’un canal par le lien d’un message, en haut du chat : dès qu’on vous a répondu, Mia dit ce qui est tranché et ce qu’il vous reste à demander. Elle lit seulement, c’est vous qui écrivez dans Teams.',
         setting: { path: 'experimental.teamsDiscuss', experimental: true },
         settings: 'services/exp-teams-discuss',
       },

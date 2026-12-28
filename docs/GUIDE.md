@@ -1474,6 +1474,10 @@ que vous devez demander à un collègue : plus besoin de recopier ses réponses.
 
 - **Commencer** : le bouton bulle sous la dernière réponse de Mia (le nom est deviné d'après votre question, à corriger au
   besoin), ou « suis ma discussion avec David ».
+- **Une personne ou une conversation** : donnez un nom (personne ou groupe de vos conversations récentes), ou collez le **lien
+  d'un message** (dans Teams, « … » du message → Copier le lien). Le lien sert pour le fil d'un canal, ou une conversation
+  absente des récentes : Mia ouvre le lien, lit le fil depuis son premier message, même ancien, puis ses réponses, sans les
+  autres fils du canal. La carte porte le nom du canal et de l'équipe.
 - **La carte**, en haut du chat, montre les messages du jour puis les suivants. Vous écrivez dans Teams : le bouton « Écrire dans
   Teams » y mène. Mia n'envoie rien.
 - **Quand on vous répond**, Mia attend 20 secondes de silence, puis dit ce qui est tranché et ce qu'il reste à demander. « Faire le
@@ -1482,7 +1486,7 @@ que vous devez demander à un collègue : plus besoin de recopier ses réponses.
 
 Mia lit Teams dans un onglet de Chrome, avec votre session : le vôtre s'il affiche déjà cette conversation, sinon un onglet à elle,
 en arrière-plan (groupe « Mia · Discussion »), refermé à la fin. Vous pouvez donc écrire depuis l'application de bureau. Ouvrir la
-conversation peut la marquer comme lue. Elle doit être parmi vos conversations récentes, ou affichée dans un onglet.
+conversation peut la marquer comme lue. Par son nom, elle doit être parmi vos conversations récentes, ou affichée dans un onglet.
 Si la lecture échoue, la carte dit pourquoi ; « Copier le diagnostic » donne ce que Mia reconnaît dans la page, sans nom ni message.
 
 Le suivi demande que la page ou le panneau de Mia reste ouvert. Il se met en pause après deux heures sans message et au

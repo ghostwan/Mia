@@ -50,3 +50,18 @@ assert.equal(guessName(['détail moi ce que je dois demander a David']), 'David'
 assert.equal(guessName(['bonjour', 'prépare ma discussion avec Zoé Martin demain']), 'Zoé Martin');
 assert.equal(guessName(['résume la page']), '');
 console.log('discussion Teams : ok');
+
+// Suivi par lien : le message d'origine du fil, le canal et l'équipe viennent du lien ; lu depuis ce message, même ancien.
+const { teamsLink } = await import('../../lib/teamschat.js');
+const root = at(9, 0) - 2 * 86400000;
+const reply = teamsLink(` https://teams.microsoft.com/l/message/19:abc@thread.tacv2/${root + 5000}?tenantId=t&groupId=g&parentMessageId=${root}&teamName=%C3%89quipe%20Alpha%20%26%20Beta&channelName=General&createdTime=${root + 5000} `);
+assert.deepEqual([reply.root, reply.thread, reply.label], [String(root), true, 'General · Équipe Alpha & Beta'], 'réponse dans un canal : le fil part du message parent');
+const chat = teamsLink(`https://teams.microsoft.com/l/message/19:xyz@thread.v2/${root}?context=%7B%22contextType%22%3A%22chat%22%7D`);
+assert.deepEqual([chat.root, chat.thread, chat.label], [String(root), false, ''], 'message d’une conversation');
+for (const no of ['Zoé', 'https://teams.microsoft.com/v2/', 'https://exemple.test/l/message/19:a@thread.tacv2/1798125030111', 'http://teams.microsoft.com/l/message/19:a@thread.tacv2/1798125030111', 'https://teams.microsoft.com/l/message/19:a@thread.tacv2/12'])
+  assert.equal(teamsLink(no), null, no);
+const byLink = newDiscussion('', now, reply);
+assert.deepEqual([byLink.name, byLink.since, byLink.link.root], ['General · Équipe Alpha & Beta', root, String(root)]);
+assert.equal(newDiscussion('', now, chat).name, 'Conversation Teams');
+assert.deepEqual(mergeMessages(byLink, [{ id: 'a', t: root - 1, text: 'avant' }, { id: String(root), t: root, text: 'origine' }]).map((m) => m.id), [String(root)], 'rien d’antérieur au message d’origine');
+assert.equal(newDiscussion('Zoé', now).link, undefined, 'par nom : format inchangé');

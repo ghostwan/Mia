@@ -42,7 +42,7 @@ import { pdfToText } from '../lib/pdf.js';
 import { addTodos, todoPageUrl, getTodos, reminders, startTodo, updateTodo, setTodoNote } from '../lib/todos.js';
 import { CONTEXT_KINDS, convFirst, contextKey, contextConv, contextConvFields, isHomePage, linksIn, splitLinks, linkContext, todoContext, meetingContext, eventContext, freeMeetingContext, joinUrlOf, liveTranscript, openContext, askedContext, loadContext, rereadContext, saveSnap } from '../lib/convcontext.js';
 import { openBeside } from '../lib/splitview.js';
-import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussTime, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion } from '../lib/teamschat.js';
+import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussWhen, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion, teamsLink, LINK_HELP } from '../lib/teamschat.js';
 import { quickToday } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
@@ -2717,8 +2717,12 @@ function askDiscussion(conv) {
   field?.focus(); field?.select();
 }
 
-/** Commence (ou reprend) le suivi. Renvoie le message d'erreur, ou ''. */
+/** Ce qui désigne la discussion : le lien du message, sinon le nom. */
+const discussRef = (d) => d.link?.url || d.name;
+/** Commence (ou reprend) le suivi de `name` : un nom, ou le lien d'un message Teams. Renvoie le message d'erreur, ou ''. */
 async function followDiscussion(conv, name, { known } = {}) {
+  const link = teamsLink(name);
+  if (!link && /^\w+:\/\//.test(name)) return `Ce lien ne mène pas à un message Teams. ${LINK_HELP}`;
   const before = follows.get(conv.id);
   if (before) { stopFollowing(conv.id); await before.freed; }
   discussAsk = null;
@@ -2732,7 +2736,7 @@ async function followDiscussion(conv, name, { known } = {}) {
   follows.set(conv.id, f);
   f.me = (await chrome.storage.local.get('recSettings')).recSettings?.userName || '';
   await closeOrphans();
-  if (conv.discussion?.name !== name) conv.discussion = newDiscussion(name);
+  if (!conv.discussion || discussRef(conv.discussion) !== (link ? link.url : name)) conv.discussion = newDiscussion(link ? '' : name, Date.now(), link);
   if (state.conv === conv) renderConversation({ stay: true });
   return locate(f, known);
 }
@@ -2755,11 +2759,14 @@ async function closeOrphans() {
 async function locate(f, known = null) {
   const { conv } = f;
   f.state = 'opening'; f.error = '';
+  // Suivi lancé avant que Mia sache suivre un lien : le lien collé en guise de nom devient un suivi par lien.
+  const pasted = !conv.discussion.link && teamsLink(conv.discussion.name);
+  if (pasted) conv.discussion = newDiscussion('', Date.now(), pasted);
   if (state.conv === conv) renderDiscuss();
   // L'utilisateur navigue dans l'onglet ouvert par Mia : il lui revient, Mia en prend un autre.
   if (f.own && (await chrome.tabs.get(f.tabId).catch(() => null))?.active) Object.assign(f, { own: false, tabId: null });
-  let r = known && !(await readDiscussion(known.tabId, conv.discussion.name)).gone ? known : null;
-  r ||= await openDiscussion(conv.discussion.name, { ownTab: f.own ? f.tabId : known?.own ? known.tabId : null, onStep: (text) => { f.step = text; if (state.conv === conv && follows.get(conv.id) === f) renderDiscuss(); } }).catch((e) => ({ error: e.message || String(e) }));
+  let r = known && !(await readDiscussion(known.tabId, conv.discussion)).gone ? known : null;
+  r ||= await openDiscussion(conv.discussion, { ownTab: f.own ? f.tabId : known?.own ? known.tabId : null, onStep: (text) => { f.step = text; if (state.conv === conv && follows.get(conv.id) === f) renderDiscuss(); } }).catch((e) => ({ error: e.message || String(e) }));
   if (follows.get(conv.id) !== f) { if (r.own || r.ownTab != null) dropDiscussTab(r.own ? r.tabId : r.ownTab); return 'Suivi arrêté.'; }
   if (r.error) {
     f.state = 'error'; f.error = r.error; f.diag = r.diag || '';
@@ -2787,7 +2794,7 @@ function schedule(f) {
 /** Lit l'onglet et range les nouveaux messages. */
 async function readNow(f) {
   const { conv } = f;
-  const r = await readDiscussion(f.tabId, conv.discussion.name, f.me);
+  const r = await readDiscussion(f.tabId, conv.discussion, f.me);
   if (follows.get(conv.id) !== f) return r;
   if (r.items?.length) {
     f.misses = 0; f.readAt = Date.now();
@@ -2834,7 +2841,7 @@ async function resumeDiscussion(conv) {
   for (let i = 0; i < 4; i++) {
     const known = (await discussTabs())[conv.id];
     if (!known || !conv.discussion || follows.has(conv.id)) return;
-    if (!(await followDiscussion(conv, conv.discussion.name, { known })) || follows.has(conv.id)) return;
+    if (!(await followDiscussion(conv, discussRef(conv.discussion), { known })) || follows.has(conv.id)) return;
     await new Promise((r) => setTimeout(r, 700));
   }
 }
@@ -2919,7 +2926,7 @@ function renderDiscuss() {
   const button = (label, run, title = '') => { const b = el('button', { className: 'pin-text', textContent: label, title }); b.addEventListener('click', run); return b; };
   const cross = (title, run) => { const b = el('button', { className: 'icon', title, ariaLabel: title }, icon('x')); b.addEventListener('click', run); return b; };
   if (asking) {
-    const field = el('input', { type: 'text', value: asking.value, placeholder: 'Nom de la personne ou du groupe', ariaLabel: 'Conversation Teams à suivre' });
+    const field = el('input', { type: 'text', value: asking.value, placeholder: 'Nom, ou lien d’un message Teams', title: 'Une personne ou un groupe de vos conversations récentes, ou le lien d’un message (« … » → Copier le lien) pour suivre le fil d’un canal', ariaLabel: 'Conversation Teams à suivre' });
     field.addEventListener('input', () => { asking.value = field.value; });
     const form = el('form', { className: 'pin-row discuss-ask' }, icon('chat'), field, el('button', { className: 'pin-text', textContent: 'Suivre' }), cross('Annuler', () => { discussAsk = null; renderDiscuss(); }));
     form.addEventListener('submit', async (e) => {
@@ -2927,7 +2934,7 @@ function renderDiscuss() {
       const name = field.value.trim();
       if (!name) return;
       const error = await followDiscussion(conv, name);
-      if (error && !follows.has(conv.id)) showBanner(error);
+      if (error && !follows.has(conv.id)) { asking.warned = true; showBanner(error); } else if (asking.warned) showBanner('');
     });
     // Redessinée pendant la saisie : le champ et son curseur restent.
     const had = box.querySelector('.discuss-ask input');
@@ -2938,11 +2945,11 @@ function renderDiscuss() {
   const f = follows.get(conv.id);
   const waiting = pendingMessages(d).some((m) => !m.mine);
   const status = !f ? 'En pause' : f.state === 'opening' ? f.step || 'Recherche dans Teams…' : f.state === 'error' ? 'Non lue' : conv.live && waiting ? 'Mia fait le point…' : waiting ? '' : 'En direct'; // le bouton « Faire le point » dit déjà qu'une réponse est là
-  const head = el('button', { className: 'pin-go', ariaExpanded: String(discussOpen), title: `Discussion Teams avec ${d.name}` }, icon('chat'), el('span', { className: 't', textContent: d.name }),
+  const head = el('button', { className: 'pin-go', ariaExpanded: String(discussOpen), title: d.link ? `Conversation Teams : ${d.name}` : `Discussion Teams avec ${d.name}` }, icon('chat'), el('span', { className: 't', textContent: d.name }),
     ...(status ? [el('small', { className: `pin-state${f?.state === 'live' ? ' done' : ''}`, textContent: status })] : []), icon('next', 'i chev'));
   head.addEventListener('click', () => { discussOpen = !discussOpen; renderDiscuss(); });
   const row = el('div', { className: 'pin-row' }, head);
-  if (!f) row.append(button('Reprendre', async () => { const error = await followDiscussion(conv, d.name); if (error && !follows.has(conv.id)) showBanner(error); }));
+  if (!f) row.append(button('Reprendre', async () => { const error = await followDiscussion(conv, discussRef(d)); if (error && !follows.has(conv.id)) showBanner(error); }));
   else if (f.state === 'error') row.append(button('Réessayer', () => locate(f)));
   else if (f.state === 'live') {
     if (waiting && !conv.abort) row.append(button('Faire le point', () => discussTurn(f), 'Sans attendre la fin de la réponse'));
@@ -2956,8 +2963,8 @@ function renderDiscuss() {
   const list = el('div', { className: 'discuss-list' }, ...d.messages.slice(-30).map((m, i, all) => {
     const again = i && all[i - 1].mine === m.mine && all[i - 1].author === m.author;
     return el('div', { className: `discuss-msg${m.mine ? ' mine' : ''}` },
-      ...(again ? [] : [el('small', { textContent: [m.mine ? 'Vous' : m.author, discussTime(m.t)].filter(Boolean).join(' · ') })]), el('p', { textContent: m.text }));
-  }), ...(!d.messages.length && f?.state === 'live' ? [el('p', { className: 'note', textContent: 'Aucun message aujourd’hui. Écrivez dans Teams, Mia suit la suite.' })] : []));
+      ...(again ? [] : [el('small', { textContent: [m.mine ? 'Vous' : m.author, discussWhen(m.t)].filter(Boolean).join(' · ') })]), el('p', { textContent: m.text }));
+  }), ...(!d.messages.length && f?.state === 'live' ? [el('p', { className: 'note', textContent: d.link ? 'Aucun message pour l’instant. Mia suit la suite.' : 'Aucun message aujourd’hui. Écrivez dans Teams, Mia suit la suite.' })] : []));
   box.replaceChildren(row, ...(f?.error ? [el('p', { className: 'discuss-error', role: 'alert', textContent: f.error }, ...(f.diag && f.state === 'error' ? [copyDiag(f)] : []))] : []), ...(discussOpen && list.childElementCount ? [list] : []));
   if (discussOpen) list.scrollTop = at ?? list.scrollHeight;
 }
