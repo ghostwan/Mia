@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Créer un ticket Jira sous une epic : citez l'epic dans votre demande, ou indiquez sa clé dans le champ « Parent » de la carte de validation. Utile pour les projets qui l'exigent.
 - Annoter les réponses de Mia : sélectionnez un passage et mettez-le en gras, en italique, en souligné ou dans l’une des six couleurs, depuis la barre qui apparaît ou avec ⌘B, ⌘I, ⌘U (Ctrl sous Windows et Linux). C’est gardé dans la conversation, copié vers Teams, Outlook ou Word, et annulable avec ⌘Z / Ctrl+Z. Mia sait ce que vous avez coloré : dites-lui par exemple « ne reporte pas dans le doc les parties en rouge ». Avant de publier un texte qui a des couleurs, elle vous montre toujours ce qui part. Les tableaux et les blocs de code ne se mettent pas en forme.
 - `/clear` vide la conversation affichée pour repartir de zéro ; « Annuler » remet les échanges tant que vous n'avez rien écrit. La conversation d'une réunion garde sa réunion, son enregistrement et sa transcription : Mia les relit à votre question suivante.
 - Supprimer un échange : survolez l'une de vos questions et cliquez sur la corbeille à gauche de sa bulle. La question et sa réponse quittent la conversation, et Mia ne les relit plus : pratique pour écarter une réponse fausse ou hors sujet qui pesait sur la suite. « Annuler » ou ⌘Z / Ctrl+Z les remet à leur place.

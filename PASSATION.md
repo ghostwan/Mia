@@ -155,7 +155,10 @@ le bon écran, de lancer la page et de coller le rapport. Un point confirmé par
   `name`), jeton XSRF des écritures PUT (le `POST` des transitions passe le contrôle XSRF de Jira Cloud avec l'origine
   du site, vérifié sans session le 28/12/2026 : reste à faire avec session, et sur Data Center) ; état d'une vraie merge request GitLab ; `actions` proposées à bon escient avec un connecteur.
 - **Origin vers Jira et Confluence** (`installOriginRule`, `background.js`) : remplacé par l'origine du site (port compris), jamais retiré
-  (Jira Cloud refuse alors les `POST` du navigateur). Écriture Confluence à confirmer en réel.
+  (Jira Cloud refuse alors les `POST` du navigateur). Création de ticket confirmée avec une vraie session Cloud le 28/12/2026 (contrôle XSRF passé) ;
+  écriture Confluence à confirmer en réel.
+- **Parent d'un ticket créé** (`jiraParent`, `lib/tools.js`) : `parent` en Cloud (reconnu par `serverInfo`) et pour une sous-tâche, champ
+  « Epic Link » en Data Center. Jamais essayé sur un vrai Jira. Test `unit/jira-parent.mjs`.
 - **Visuels des réponses** (23/12/2026) : qualité des graphiques et dessins produits par Copilot et Claude, et leur fréquence (consigne
   `visualLines` de `lib/prompt.js`, à ajuster s'il y en a trop ou pas assez) ; capture dans Jira, Confluence, Teams (conteneurs défilants,
   zoom) ; génération d'images avec une vraie clé Gemini et OpenAI (format des requêtes repris de leurs SDK officiels, jamais appelé).

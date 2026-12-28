@@ -12,6 +12,7 @@ const handler = (req, res) => {
     const json = (o, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (req.url === '/v1/models') return json({ data: [{ id: 'mock-1' }] });
     if (req.method === 'POST' && req.url === '/jira/rest/api/2/issue') { const b = JSON.parse(body); writes.push({ jira: b, origin: req.headers.origin, xsrf: req.headers['x-atlassian-token'] }); if (b.fields.issuetype.name === 'Inconnu') return json({ errorMessages: [], errors: { issuetype: 'Type invalide' } }, 400); return json({ key: 'MIA-43' }, 201); }
+    if (req.url === '/jira/rest/api/2/serverInfo') return json({ deploymentType: 'Cloud' });
     if (req.method === 'POST' && req.url === '/conf/rest/api/content') { writes.push({ conf: JSON.parse(body), origin: req.headers.origin }); return json({ id: '999', title: JSON.parse(body).title, _links: { base: 'http://conf', webui: '/x/999' } }); }
     if (req.url === '/v1/chat/completions') {
       const j = JSON.parse(body); requests.push(j);
@@ -49,10 +50,12 @@ const server = http.createServer(handler), confServer = http.createServer(handle
   await panel.waitForSelector('.confirm');
   verify('transcript sent:', requests.at(-1).messages.at(-1).content.includes('on décide de livrer vendredi. TRANSCRIPT_MARKER'), '| rien écrit avant validation:', writes.length === 0);
   await panel.fill('.confirm input >> nth=2', 'Livrer la v1 vendredi');
+  same('   parent facultatif, vide', await panel.inputValue('.confirm input >> nth=3'), ''); await panel.fill('.confirm input >> nth=3', 'MIA-7');
   await panel.screenshot({ path: shot('shot-confirm.png') });
+  await panel.setViewportSize({ width: 380, height: 900 }); await panel.screenshot({ path: shot('shot-confirm-380.png') }); await panel.setViewportSize({ width: 440, height: 900 });
   await panel.click('.confirm .primary');
   await panel.waitForSelector('.msg.assistant:not(.live) .actions');
-  same('ticket créé, titre corrigé dans la carte', writes[0].jira, { fields: { project: { key: 'MIA' }, issuetype: { name: 'Story' }, summary: 'Livrer la v1 vendredi', description: 'h2. Contexte\nDécision en réunion.' } }); verify('   protection XSRF', writes[0].xsrf === 'no-check', '| origine du site, pas de l\'extension', writes[0].origin === base);
+  same('ticket créé, titre corrigé dans la carte', writes[0].jira, { fields: { project: { key: 'MIA' }, issuetype: { name: 'Story' }, summary: 'Livrer la v1 vendredi', description: 'h2. Contexte\nDécision en réunion.', parent: { key: 'MIA-7' } } }); verify('   protection XSRF', writes[0].xsrf === 'no-check', '| origine du site, pas de l\'extension', writes[0].origin === base);
   same('réponse', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^Résultat : Ticket créé : MIA-43/); same('   étape', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Jira : création du ticket « Livrer la v1 vendredi »']);
 
   // Annulation

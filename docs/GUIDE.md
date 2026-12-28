@@ -414,9 +414,10 @@ Demandez-le dans l'un ou l'autre chat, à partir de la page affichée, d'onglets
 d'une sélection ou d'une transcription jointe (`.docx` exporté de Teams, `.vtt`, `.txt`, `.md`) :
 
 - « Crée un ticket dans MOBILE à partir de cette page »
+- « Crée une tâche dans MOBILE sous l'epic MOBILE-42 »
 - « Publie le compte rendu de cette réunion dans l'espace TEAM, sous la page Comités »
 
-Mia rédige un **brouillon modifiable** (projet, type, titre, description — ou espace, page parente,
+Mia rédige un **brouillon modifiable** (projet, type, titre, epic parente facultative, description — ou espace, page parente,
 titre, contenu) et **rien n'est créé tant que vous n'avez pas cliqué sur le bouton de validation**.
 Si Jira refuse (champ obligatoire propre à votre projet, type inconnu…), l'erreur est affichée.
 **Préciser pendant que Mia travaille** : tapez votre précision et Entrée, sans arrêter Mia. Elle s'affiche « en
@@ -2228,7 +2229,7 @@ non fiable. Une adresse d'expéditeur peut être usurpée : Mia se fie à celle 
 ## Limites connues
 
 - Réunions : l'onglet de l'enregistreur doit rester ouvert pendant l'enregistrement.
-- La création de ticket ne remplit que projet, type, titre, description et étiquettes : un projet
+- La création de ticket ne remplit que projet, type, titre, epic parente, description et étiquettes : un projet
   qui impose d'autres champs obligatoires refusera la création.
 - Les PDF affichés par le lecteur de Chrome et les pages internes (`chrome://`, Web Store) ne sont pas lisibles.
 - Chaque page est tronquée à 40 000 caractères (moins quand beaucoup d'onglets sont cités).
