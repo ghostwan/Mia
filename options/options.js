@@ -47,6 +47,7 @@ import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.j
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
 import { shareOn, catalogsOf, catalogById, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect, migrateSkillsRepo, renameInCatalog } from '../lib/catalog.js';
+import { refreshSprint, sprintStatus, teamsReady, findTeams, teamsOfTicket, sameTeam } from '../lib/headinfo.js';
 import { openSkillSheet, skillOrigin, lineEditor, sheetDialog } from '../viewer/skillsheet.js';
 import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip, openSkillImportDialog, republishes, republishTitle } from '../viewer/share.js';
 
@@ -865,6 +866,8 @@ $('usage-history').addEventListener('change', async (e) => { settings = await sa
 $('usage-token').addEventListener('change', () => chrome.storage.local.remove('copilotQuota'));
 
 const CONV_FIRST = ['links', 'todos', 'meetings', 'replies']; // ce qui ouvre une conversation (lib/convcontext.js)
+// Repères de l'en-tête : [case, champ de settings.headInfo].
+const HEAD_INFO = [['head-info', 'on'], ['head-time', 'time'], ['head-date', 'date'], ['head-week', 'week'], ['head-sprint', 'sprint'], ['head-goal', 'goal']];
 function paintLabs() {
   paintUsage();
   $('exp-propose-access').checked = !!settings.experimental?.proposeAccess;
@@ -877,6 +880,7 @@ function paintLabs() {
   $('exp-action-list').checked = !!settings.experimental?.actionList;
   $('exp-slots').checked = !!settings.experimental?.slots;
   $('exp-focus-timer').checked = !!settings.experimental?.focusTimer;
+  paintHeadInfo();
   $('exp-ticket-card').checked = !!settings.experimental?.ticketCard;
   $('rooms-detail').hidden = !settings.experimental?.rooms;
   $('exp-teams-speaker').checked = !!settings.experimental?.teamsSpeaker;
@@ -960,6 +964,63 @@ for (const name of SERVICES) {
 $('dash-weekdays').addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { weekDays: e.target.value } }); });
 for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], ['dash-week', 'week'], ['dash-calendar', 'openCalendar'], ['dash-teams', 'openTeams']]) {
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { [key]: e.target.checked } }); });
+}
+// Repères dans l'en-tête (lib/headinfo.js) : ce que Mia a trouvé pour le sprint est dit sous les cases.
+let foundTeams = { url: '', list: [] }; // équipes lues dans Jira pour cette adresse, une fois par ouverture des réglages
+function teamNote(text) { $('head-team-note').textContent = text; $('head-team-note').hidden = !text; }
+async function saveTeams(teams) { settings = await saveSettings({ headInfo: { teams } }); paintHeadInfo(); }
+function paintTeams() {
+  $('head-teams').hidden = !teamsReady(settings);
+  if (!teamsReady(settings)) return;
+  const mine = settings.headInfo.teams || [];
+  const all = [...mine, ...foundTeams.list.filter((t) => !mine.some((m) => sameTeam(m, t)))].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  $('head-team-list').replaceChildren(...all.map((t) => {
+    const box = el('input', { type: 'checkbox', checked: mine.some((m) => sameTeam(m, t)) });
+    box.addEventListener('change', () => {
+      const others = (settings.headInfo.teams || []).filter((m) => !sameTeam(m, t));
+      if (!foundTeams.list.some((x) => sameTeam(x, t))) foundTeams.list.push(t); // décochée, elle reste proposée
+      saveTeams(box.checked ? [...others, t] : others);
+    });
+    return el('label', { className: 'check' }, box, ` ${t.name}`);
+  }));
+  const url = settings.services.jira.baseUrl;
+  if (foundTeams.url === url) return;
+  foundTeams = { url, list: [] };
+  teamNote('Recherche de vos équipes dans Jira…');
+  findTeams(settings).then((list) => {
+    if (foundTeams.url !== url) return;
+    foundTeams.list = list;
+    teamNote(list.length ? '' : 'Aucune équipe sur vos tickets récents.');
+    paintTeams();
+  }).catch((e) => { if (foundTeams.url === url) teamNote(e.message); });
+}
+$('head-team-add').addEventListener('click', async () => {
+  const field = $('head-team-ticket');
+  teamNote('Lecture du ticket…');
+  try {
+    const more = await teamsOfTicket(settings, field.value);
+    const mine = settings.headInfo.teams || [];
+    field.value = '';
+    teamNote(`Équipe ajoutée : ${more.map((t) => t.name).join(', ')}.`);
+    await saveTeams([...mine, ...more.filter((t) => !mine.some((m) => sameTeam(m, t)))]);
+  } catch (e) { teamNote(e.message); }
+});
+$('head-team-ticket').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('head-team-add').click(); });
+async function paintHeadInfo() {
+  for (const [id, key] of HEAD_INFO) $(id).checked = !!settings.headInfo?.[key];
+  $('head-detail').hidden = !settings.headInfo?.on;
+  const say = async () => {
+    const text = sprintStatus(settings, (await chrome.storage.local.get('headSprint')).headSprint);
+    $('head-status').textContent = text;
+    $('head-status').hidden = !text;
+  };
+  paintTeams();
+  await say();
+  await refreshSprint(settings);
+  await say();
+}
+for (const [id, key] of HEAD_INFO) {
+  $(id).addEventListener('change', async (e) => { settings = await saveSettings({ headInfo: { [key]: e.target.checked } }); paintHeadInfo(); });
 }
 for (const key of CONV_FIRST) {
   $(`conv-${key}`).addEventListener('change', async (e) => { settings = await saveSettings({ convFirst: { [key]: e.target.checked } }); });

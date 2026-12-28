@@ -60,6 +60,13 @@ export const HIGHLIGHTS = [
         setting: { path: 'experimental.meetingKit', experimental: true },
         settings: 'services/exp-meeting-kit',
       },
+      {
+        icon: 'calendar', tint: '#257de0',
+        title: 'L’heure, la semaine et le sprint en tête',
+        text: 'Heure, date, numéro de semaine, sprint en cours et son thème, lus dans Jira : choisissez vos repères. Ils s’affichent en haut de Mia quand il reste de la place.',
+        setting: { path: 'headInfo.on' },
+        settings: 'perso/head-info',
+      },
     ],
   },
   {

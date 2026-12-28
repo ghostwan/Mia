@@ -1,7 +1,7 @@
 // /todo dans un profil perso : Mia demande où chercher (outils vus cochés d'avance), garde le choix, ne parle plus de Teams
 // ni d'Outlook ; todo_source_read lit Gmail, Google Tasks, WhatsApp (onglet de l'utilisateur) et Claude (fausses pages).
 const { chromium } = require('playwright'); const http = require('http'); const https = require('https');
-const { EXT, ID, tmp, shot, certs, verify, same } = require('../lib');
+const { EXT, ID, tmp, shot, certs, verify, same, waitFor } = require('../lib');
 
 const asked = [];
 const model = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b += c); q.on('end', () => {
@@ -80,7 +80,7 @@ const site = https.createServer(certs(), (q, r) => {
   const o = await ctx.newPage(); await o.goto(`chrome-extension://${ID}/options/options.html#services`);
   await o.waitForSelector('#todo-sources input');
   await o.uncheck('#todo-sources input[value=whatsapp]');
-  await o.waitForFunction(async () => !(await chrome.storage.local.get('settings')).settings.todoSources.ids.includes('whatsapp'));
+  await waitFor(o, async () => !(await chrome.storage.local.get('settings')).settings.todoSources.ids.includes('whatsapp'));
   verify('réglages : source retirée', true);
   await o.setViewportSize({ width: 900, height: 900 }); await o.locator('#todo-sources-row').scrollIntoViewIfNeeded();
   await o.screenshot({ path: shot('todo-sources-options.png') });

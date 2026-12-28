@@ -151,7 +151,7 @@ const server = http.createServer((req, res) => {
     await stored('"todo": true');
     // Service Jira activé : la demande de ticket se pré-remplit, rien ne part.
     await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, services: { ...settings.services, jira: { ...settings.services?.jira, enabled: true } } } }); });
-    await p.waitForFunction(async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).services.jira.enabled; });
+    await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).services.jira.enabled; });
     await ask('Redonne la liste', fence('actions', ACTIONS));
     verify('Mia apprend l\'état de la liste :', asked.includes('Blocs interactifs') && asked.includes('- [x] Prévenir le support (Léa, pour le 20 janv.') && asked.includes('- [ ] Mettre à jour le planning'), asked);
     await p.locator(`${last} [title="En faire un ticket"]`).nth(1).click();

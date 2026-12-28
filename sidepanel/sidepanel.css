@@ -398,6 +398,13 @@ select:hover { background: var(--accent-soft); }
 .mode button:hover { color: var(--text); }
 .mode button.on { background: var(--panel); color: var(--accent); box-shadow: 0 1px 3px rgba(20, 10, 60, .14), 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 header.topbar > * { flex-shrink: 0; }
+/* Repères (heure, date, semaine, sprint) : discrets, sur une ligne, retirés un à un par fitTopbar quand la place manque. */
+.head-info { display: flex; align-items: center; gap: 12px; margin-right: 6px; font: 500 12.5px system-ui, sans-serif; color: var(--muted); white-space: nowrap; }
+.head-info > span { font-variant-numeric: tabular-nums; }
+.head-info .hi-time { font-weight: 650; color: var(--text); }
+.head-info .hi-sprint { padding: 2px 9px; border-radius: 999px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.head-info :is(.hi-sprint, .hi-goal) { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.head-info .squeezed, .head-info:not(:has(> :not(.squeezed))) { display: none; }
 header.topbar .spacer { flex: 1 1 0; min-width: 0; }
 .mode button { white-space: nowrap; }
 /* Panneau étroit : logo seul et libellés sans icône ; très étroit : icônes seules. */
