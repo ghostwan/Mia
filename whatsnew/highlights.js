@@ -27,6 +27,13 @@ export const HIGHLIGHTS = [
         settings: 'services/guard-sec',
       },
       {
+        icon: 'pin', tint: '#e0662a', size: 'half',
+        title: 'Vos lieux sur une carte',
+        text: 'Une adresse, des restaurants, les étapes d’un trajet : Mia les place sur une carte dans sa réponse. Déplacez-la, zoomez, ouvrez un lieu dans Google Maps. Fond OpenStreetMap, ou Google Maps avec votre clé.',
+        setting: { path: 'maps.enabled' },
+        settings: 'perso/maps-on',
+      },
+      {
         icon: 'table', tint: '#0f9d76', size: 'half',
         title: 'Des tableaux que l’on explore',
         text: 'Un clic sur un en-tête trie la colonne, dates et montants compris. La loupe filtre les lignes, la flèche les enregistre en CSV, prêtes pour Excel. Rien n’est redemandé au modèle.',

@@ -138,6 +138,8 @@ Réglages → Expérimental.
 ### Et aussi
 - **Réponses en images** : graphiques, schémas, extrait exact d'une page ou d'un document, capture d'un tableau ; et, avec
   une clé Gemini ou OpenAI, images à la demande.
+- **Lieux sur une carte** : adresses, commerces, étapes d'un trajet placés sur une carte dans la réponse (OpenStreetMap,
+  ou Google Maps avec votre clé).
 - **Réponses sur lesquelles on agit** : choix à cliquer quand il manque une précision, brouillon de mail ou de message à
   corriger sur place ; en expérimental, liste d'actions (to-do, ticket), créneaux de réunion, carte de ticket Jira et
   minuteur dont le temps se saisit dans Tempo.

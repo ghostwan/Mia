@@ -1,11 +1,12 @@
-// Affichage des widgets d'une réponse (lib/widgets.js) : choix, liste d'actions, brouillon, créneaux, ticket. Posés comme les visuels
+// Affichage des widgets d'une réponse (lib/widgets.js) : choix, liste d'actions, brouillon, créneaux, ticket, carte. Posés comme les visuels
 // dans une `<figure class="visual">` ; ce que l'utilisateur change est récrit dans le bloc par `ctx.change`.
 import { icon } from './icons.js';
 import {
   parseChoices, choicesSrc, choicesAnswer, parseActions, actionsSrc, actionTodo, actionTicket, dayLabel,
   parseDraft, draftSrc, draftType, draftText, draftAsk, draftMailto, parseSlots, slotDay, slotHours, slotAsk, slotLinks,
-  parseTicket, ticketSrc, ticketName, ticketAsk,
+  parseTicket, ticketSrc, ticketName, ticketAsk, parseMap, placeName,
 } from '../lib/widgets.js';
+import { located, fit, tiles, place, pan, zoomed, tileUrl, mapsLink, embedUrl, placeQueries, locate } from '../lib/maps.js';
 
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c !== null && c !== false && c !== undefined)); return n; };
 const tool = (name, title, run) => {
@@ -208,19 +209,159 @@ function ticket(fig, src, ctx) {
   if (live && (ctx.last || live.recent)) load(false);
 }
 
-const SHOW = { choices, actions, draft, slots, ticket };
-const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['checklist', 'Mia liste les actions…'], draft: ['pen', 'Mia rédige le brouillon…'], slots: ['calendar', 'Mia prépare les créneaux…'], ticket: ['flag', 'Mia prépare la carte…'] };
+// ---------- Carte de lieux ----------
+const MAP_H = 220;
+const MAP_VIEWS = 30;
+const mapViews = new Map(); // bloc → { view, picked } : un fil redessiné garde la carte là où l'utilisateur l'a laissée
+/** Carte OpenStreetMap dessinée ici : tuiles, repères numérotés, déplacement à la souris, zoom. */
+function osmMap(frame, places, { id, picked }) {
+  const layer = el('div', { className: 'w-map-tiles' });
+  const pins = places.map((p, i) => {
+    const b = el('button', { type: 'button', className: 'w-map-pin', textContent: String(i + 1), title: placeName(p), ariaLabel: placeName(p), hidden: true });
+    b.addEventListener('click', (e) => { e.stopPropagation(); pick(i); picked(i); });
+    return b;
+  });
+  const note = el('div', { className: 'w-map-note', role: 'status', hidden: true });
+  const say = (text) => { note.textContent = text; note.hidden = !text; };
+  const credit = el('a', { className: 'w-map-credit', href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer', textContent: '© OpenStreetMap' });
+  credit.addEventListener('click', (e) => e.stopPropagation());
+  const kept = mapViews.get(id);
+  let view = kept?.view || null; let moved = !!kept; let on = kept?.picked ?? -1; let width = 0;
+  const shown = new Map(); // tuile → image
+  const remember = () => {
+    mapViews.delete(id); mapViews.set(id, { view, picked: on });
+    for (const k of [...mapViews.keys()].slice(0, Math.max(0, mapViews.size - MAP_VIEWS))) mapViews.delete(k);
+  };
+  const draw = () => {
+    if (!view || !width) return;
+    const want = tiles(view, width, MAP_H);
+    const ids = new Set(want.map((t) => t.id));
+    for (const [k, img] of shown) if (!ids.has(k)) { img.remove(); shown.delete(k); }
+    for (const t of want) {
+      let img = shown.get(t.id);
+      if (!img) {
+        img = el('img', { alt: '', draggable: false, decoding: 'async' });
+        img.addEventListener('error', () => { img.hidden = true; }); // hors ligne ou serveur filtré : fond uni, repères gardés
+        img.src = tileUrl(t);
+        layer.append(img); shown.set(t.id, img);
+      }
+      img.style.transform = `translate(${t.left}px, ${t.top}px)`;
+    }
+    places.forEach((p, i) => {
+      pins[i].hidden = !located(p);
+      if (!located(p)) return;
+      const at = place(view, width, MAP_H, p);
+      pins[i].style.transform = `translate(${at.left}px, ${at.top}px)`;
+      pins[i].classList.toggle('on', i === on);
+    });
+  };
+  const frameAll = () => { if (width) view = fit(places, width, MAP_H); };
+  const move = (next) => { view = next; moved = true; remember(); draw(); };
+  const pick = (i) => {
+    on = i;
+    if (located(places[i]) && view) return move({ lat: places[i].lat, lon: places[i].lon, zoom: Math.max(view.zoom, 15) });
+    draw();
+  };
+  const tools = el('div', { className: 'w-map-tools' },
+    tool('plus', 'Zoomer', () => view && move(zoomed(view, 1))), tool('minus', 'Dézoomer', () => view && move(zoomed(view, -1))),
+    places.length > 1 && tool('expand', 'Voir tous les lieux', () => { on = -1; picked(-1); frameAll(); moved = false; mapViews.delete(id); draw(); }));
+  frame.append(layer, ...pins, tools, note, credit);
+  // Déplacement à la souris ; un double-clic zoome.
+  let drag = null;
+  frame.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !view || e.target.closest('button, a')) return;
+    drag = { x: e.clientX, y: e.clientY }; frame.setPointerCapture(e.pointerId); frame.classList.add('dragging');
+  });
+  frame.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const next = pan(view, drag.x - e.clientX, drag.y - e.clientY);
+    drag = { x: e.clientX, y: e.clientY };
+    move(next);
+  });
+  const drop = () => { drag = null; frame.classList.remove('dragging'); };
+  frame.addEventListener('pointerup', drop); frame.addEventListener('pointercancel', drop);
+  frame.addEventListener('dblclick', (e) => { if (view && !e.target.closest('button, a')) move(zoomed(view, 1)); });
+  new ResizeObserver(() => {
+    const w = frame.clientWidth;
+    if (!w || w === width) return;
+    width = w;
+    if (!moved || !view) frameAll();
+    draw();
+  }).observe(frame);
+  // Lieux donnés par leur adresse : cherchés un par un (une demande par seconde), la carte se cadre à mesure.
+  const missing = places.filter((p) => !located(p));
+  (async () => {
+    let n = 0;
+    for (const p of missing) {
+      n++;
+      if (!frame.isConnected && n > 1) return; // fil redessiné : la carte suivante reprend, avec ce qui est déjà trouvé
+      say(missing.length > 1 ? `Recherche des adresses… ${n} sur ${missing.length}` : 'Recherche de l’adresse…');
+      try {
+        let at = null;
+        for (const q of placeQueries(p)) { at = await locate(q); if (at) break; }
+        if (at) Object.assign(p, at); else p.lost = true;
+      } catch { for (const q of missing) if (!located(q)) q.lost = true; break; } // service injoignable : inutile d'insister
+      if (!moved) frameAll();
+      draw(); picked(on);
+    }
+    say(places.some(located) ? '' : 'Lieux non situés : la recherche d’adresse n’a rien donné.');
+    picked(on);
+  })();
+  return { pick };
+}
+function map(fig, src, ctx) {
+  const m = parseMap(src);
+  const places = m.places.map((p) => ({ ...p }));
+  const frame = el('div', { className: 'w-map' });
+  const rows = places.map((p, i) => {
+    const about = [p.note, p.name && p.address].filter(Boolean).join(' · ');
+    const b = el('button', { type: 'button', className: 'w-place', ariaPressed: 'false' },
+      el('span', { className: 'w-pin', textContent: String(i + 1) }),
+      el('span', { className: 'w-place-text' }, el('span', { className: 'w-text', textContent: placeName(p) }), about && el('small', { textContent: about, title: about })));
+    b.addEventListener('click', () => { show.pick(i); mark(i); });
+    const out = (href, name, title) => {
+      const a = el('a', { className: 'w-tool', href, target: '_blank', rel: 'noopener noreferrer', title, ariaLabel: title }, icon(name));
+      a.addEventListener('click', (e) => e.stopPropagation());
+      return a;
+    };
+    return el('li', {}, b, el('span', { className: 'visual-tools' }, p.url && out(p.url, 'link', 'Ouvrir la page du lieu'), out(mapsLink(p), 'external', 'Ouvrir dans Google Maps')));
+  });
+  const mark = (on) => rows.forEach((li, i) => {
+    li.firstChild.setAttribute('aria-pressed', String(i === on));
+    li.classList.toggle('lost', !!places[i].lost);
+    li.firstChild.title = places[i].lost ? 'Non situé sur la carte' : '';
+  });
+  let show;
+  if (ctx.mapKey) {
+    // Clé Google Maps : carte intégrée de Google, un lieu à la fois (celui choisi dans la liste).
+    const view = el('iframe', { className: 'w-map-frame', title: 'Carte Google Maps', referrerPolicy: 'no-referrer-when-downgrade', allowFullscreen: true });
+    show = { pick: (i) => { view.src = embedUrl(ctx.mapKey, places[i]); } };
+    frame.append(view);
+    frame.classList.add('google');
+    show.pick(0); mark(0);
+  } else {
+    show = osmMap(frame, places, { id: src, picked: mark });
+    mark(mapViews.get(src)?.picked ?? -1);
+  }
+  const count = places.length > 1 ? `${places.length} lieux` : '';
+  fig.append(head('pin', m.title || (places.length > 1 ? 'Carte' : placeName(places[0])), el('span', { className: 'w-count', textContent: count })), frame, el('ul', { className: 'w-places' }, ...rows));
+}
+
+const SHOW = { choices, actions, draft, slots, ticket, map };
+const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['checklist', 'Mia liste les actions…'], draft: ['pen', 'Mia rédige le brouillon…'], slots: ['calendar', 'Mia prépare les créneaux…'], ticket: ['flag', 'Mia prépare la carte…'], map: ['pin', 'Mia prépare la carte des lieux…'] };
 
 /**
  * Remplit un widget. `ctx` : active (réponse terminée et gardée), last (dernier message de la conversation), writing,
  * change(src), send(texte), fill(texte), warn(texte), redraw(), todo(tâches) et ticket (absents sans le module), calendars,
+ * mapKey : clé Google Maps (vide : carte OpenStreetMap) ;
  * focus({ issue, title, url }) : lance le minuteur (absent si décoché) ; ticketLive(ticket) : { read, move, assign, recent } quand Mia lit elle-même le service, null sinon.
  */
 export function showWidget(fig, src, ctx) {
   const kind = fig.dataset.kind;
   fig.classList.add('widget', `widget-${kind}`); // jamais le nom seul : `.actions` est la barre d'actions des messages
   // Le brouillon s'écrit sous les yeux de l'utilisateur ; les autres attendent d'être complets.
-  if (fig.dataset.open && ctx.writing && kind !== 'draft') {
+  // La carte attend la fin de la réponse : redessinée à chaque mot, elle rechargerait son fond et ses adresses.
+  if (ctx.writing && (kind === 'map' || (fig.dataset.open && kind !== 'draft'))) {
     fig.classList.add('pending');
     fig.append(icon(WAIT[kind][0]), WAIT[kind][1]);
     return;
