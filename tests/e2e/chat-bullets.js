@@ -66,11 +66,11 @@ const server = http.createServer((req, res) => {
 
   await li('Vélocité').hover();
   const box = await del.boundingBox(); const line = await li('Vélocité').boundingBox();
-  verify('corbeille devant la puce survolée, dans le panneau', box.x >= 0 && box.x + box.width <= line.x && Math.abs(box.y + box.height / 2 - line.y - 11) < 6 && await fits(), JSON.stringify({ box, line }));
+  verify('corbeille au bout de la puce survolée, dans le panneau', box.x >= line.x + line.width && box.x + box.width <= 380 && Math.abs(box.y + box.height / 2 - line.y - 11) < 6 && await fits(), JSON.stringify({ box, line }));
   await p.screenshot({ path: shot('chat-bullets-380.png') });
   await li('Mieux renseigner').hover();
-  const check = await li('Mieux renseigner').locator('input').boundingBox(); const b2 = await del.boundingBox();
-  verify('liste à cocher : la case reste libre', b2.x + b2.width <= check.x + 1 && b2.x >= 0, JSON.stringify({ check, b2 }));
+  const check = await li('Mieux renseigner').locator('input').boundingBox(); const b2 = await del.boundingBox(); const task = await li('Mieux renseigner').boundingBox();
+  verify('liste à cocher : corbeille à l’opposé de la case, même colonne', b2.x >= task.x + task.width && b2.x === box.x && check.x >= 0, JSON.stringify({ check, b2 }));
   await p.screenshot({ path: shot('chat-bullets-task-380.png') });
 
   await remove('Vélocité');

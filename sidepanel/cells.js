@@ -27,8 +27,8 @@ export function enableCells(body, { change }) {
 }
 
 /**
- * Corbeille à gauche de la ligne de tableau ou de la puce survolée, touchée ou en cours de saisie (hors du tableau, qui peut
- * défiler) : `removeRow(ligne)`, `removeItem(ligne)` ; sans `removeItem`, les puces n'en ont pas.
+ * Corbeille de la ligne de tableau (à gauche, hors du tableau, qui peut défiler) ou de la puce (au bout de la ligne, loin de la
+ * case à cocher) survolée, touchée ou en cours de saisie : `removeRow(ligne)`, `removeItem(ligne)` ; sans `removeItem`, les puces n'en ont pas.
  */
 export function enableDelete(body, { removeRow, removeItem }) {
   const b = document.createElement('button');
@@ -48,10 +48,9 @@ export function enableDelete(body, { removeRow, removeItem }) {
     b.title = b.ariaLabel = !item ? 'Supprimer cette ligne' : at.querySelector('li') ? 'Supprimer cette puce et ses sous-points' : 'Supprimer cette puce';
     const box = body.getBoundingClientRect();
     if (item) {
-      // Sur la puce elle-même ; à gauche de la case d'une liste à cocher, qui reste cliquable.
-      const r = at.getBoundingClientRect();
-      b.style.left = `${r.left - box.left - (at.matches('.task') ? 32 : 12)}px`;
-      b.style.top = `${r.top - box.top + parseFloat(getComputedStyle(at).lineHeight) / 2}px`;
+      // Toujours dans la même colonne, au bord droit : la place y est réservée par la feuille de style.
+      b.style.left = `${box.width - 12}px`;
+      b.style.top = `${at.getBoundingClientRect().top - box.top + parseFloat(getComputedStyle(at).lineHeight) / 2}px`;
       return;
     }
     const row = at.parentNode.getBoundingClientRect();
