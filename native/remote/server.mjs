@@ -28,6 +28,7 @@ import { createUpdater } from './update.mjs';
 import { spawn as spawnProcess } from 'node:child_process';
 import { qrTerminal } from './qr.mjs';
 import { device } from './device.mjs';
+import { finishReload } from './profile.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXT = realpathSync(path.resolve(HERE, '..', '..'));
@@ -95,6 +96,8 @@ function cdp(method, params = {}, sessionId) {
 }
 function startChrome() {
   const bin = findChrome();
+  // Arrêté pendant un rechargement de Mia, Chromium l'aurait gardée désactivée.
+  if (finishReload(PROFILE, ID)) log('Profil réparé : Mia y était restée en cours de rechargement.');
   // Conteneur (Codespace, Docker) ou compte root : le bac à sable de Chromium ne peut pas s'y installer.
   const noSandbox = process.getuid?.() === 0 || process.env.CODESPACES || existsSync('/.dockerenv') || process.env.MIA_REMOTE_NO_SANDBOX;
   // Les sites (connexion Microsoft…) voient un Chrome ordinaire, pas « HeadlessChrome ».
@@ -112,6 +115,9 @@ function startChrome() {
     '--window-size=1280,900', ...(noSandbox ? ['--no-sandbox'] : []), 'about:blank',
   ];
   chrome = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  // Navigateur qui se ferme (relance de Mia) : ses tuyaux peuvent se couper net. « exit » s'en charge ; sans ces écoutes,
+  // l'erreur arrêterait tout le serveur.
+  for (const pipe of chrome.stdio.slice(2)) pipe.on('error', () => {});
   let errors = '';
   chrome.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
   chrome.on('exit', (code) => { console.error(`Chromium s'est arrêté (code ${code}).\n${errors}`); process.exit(1); });

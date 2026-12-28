@@ -1,7 +1,7 @@
 // Mia à distance : le serveur (native/remote/server.mjs) lance Chromium avec Mia, et le panneau s'ouvre
 // dans un autre navigateur, sans extension, en taille téléphone. Ses appels chrome.* passent par le serveur.
 const { chromium, devices } = require('playwright');
-const { EXT, FIX, tmp, shot, verify, same } = require('../lib');
+const { EXT, ID, FIX, tmp, shot, verify, same, waitFor } = require('../lib');
 const { spawn } = require('child_process');
 const http = require('http');
 const fs = require('fs');
@@ -24,6 +24,9 @@ const site = http.createServer((req, res) => {
 /** Lance le serveur sur un port libre ; rend son adresse et sa clé, lues dans ce qu'il affiche. */
 function startServer() {
   const dir = tmp('remote');
+  // Profil d'un Chromium arrêté pendant le rechargement de Mia : elle y est restée désactivée (native/remote/profile.mjs).
+  fs.mkdirSync(path.join(dir, 'profil', 'Default'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'profil', 'Default', 'Preferences'), JSON.stringify({ extensions: { settings: { [ID]: { creation_flags: 38, disable_reasons: [4], location: 8, path: EXT } } } }));
   const launcher = path.join(tmp('launcher'), 'hote.sh');
   fs.writeFileSync(launcher, `#!/bin/sh\nexport HOME="${tmp('home')}"\nexec "${process.execPath}" "${EXT}/native/mia-host.mjs" --copilot "${path.join(FIX, 'fake-copilot.mjs')}"\n`, { mode: 0o755 });
   const child = spawn(process.execPath, [path.join(EXT, 'native/remote/server.mjs'), '--port', '0', '--dir', dir, '--host', launcher], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -204,13 +207,13 @@ function startServer() {
     // Le champ du formulaire, dans l'image. Chrome ignore les touchers reçus juste après le chargement d'une page : nouvel essai tant que le champ n'est pas actif.
     for (let i = 0; i < 8 && (await tabs())[0]?.title !== 'Champ actif'; i++) {
       await phone.touchscreen.tap(box.x + 100, box.y + 100);
-      await phone.waitForFunction(async (u) => (await (await fetch(u)).json()).some((t) => t.title === 'Champ actif'), `${base}/__mia/screen/tabs`, { timeout: 1500 }).catch(() => {});
+      await waitFor(phone, async (u) => (await (await fetch(u)).json()).some((t) => t.title === 'Champ actif'), `${base}/__mia/screen/tabs`, { timeout: 1500 }).catch(() => {});
     }
     same('toucher rejoué : champ actif', (await tabs())[0]?.title, 'Champ actif');
     await phone.fill('#text', 'alixe@exemple.fr');
     await phone.fill('#text', 'alice@exemple.fr'); // correction du clavier : seule la différence part
     await phone.click('#enter');
-    await phone.waitForFunction(async (u) => (await (await fetch(u)).json()).some((t) => t.title.startsWith('Bonjour')), `${base}/__mia/screen/tabs`, { timeout: 15000 }).catch(() => {});
+    await waitFor(phone, async (u) => (await (await fetch(u)).json()).some((t) => t.title.startsWith('Bonjour')), `${base}/__mia/screen/tabs`, { timeout: 15000 }).catch(() => {});
     same('toucher et saisie rejoués dans l’onglet distant', (await tabs())[0]?.title, 'Bonjour alice@exemple.fr');
     await phone.screenshot({ path: shot('remote-onglet.png') });
     same('adresse non web refusée', (await phone.request.post(`${base}/__mia/screen/open`, { headers: { 'x-mia-remote': '1' }, data: { url: 'file:///etc/passwd' } })).status(), 400);
@@ -218,9 +221,9 @@ function startServer() {
     // La flèche de la barre revient à la page précédente de l'onglet, pas à la liste.
     await phone.fill('#url', `${other}/`);
     await phone.press('#url', 'Enter');
-    await phone.waitForFunction(async (u) => (await (await fetch(u)).json()).some((t) => t.title === 'Page distante'), `${base}/__mia/screen/tabs`);
+    await waitFor(phone, async (u) => (await (await fetch(u)).json()).some((t) => t.title === 'Page distante'), `${base}/__mia/screen/tabs`);
     await phone.click('#back');
-    await phone.waitForFunction(async (u) => (await (await fetch(u)).json()).some((t) => /\/login$/.test(t.url)), `${base}/__mia/screen/tabs`);
+    await waitFor(phone, async (u) => (await (await fetch(u)).json()).some((t) => /\/login$/.test(t.url)), `${base}/__mia/screen/tabs`);
     verify('flèche : page précédente de l’onglet distant', /screen\.html\?t=/.test(phone.url()));
     // Fenêtre ouverte par la page affichée : l'écran la suit, puis revient à la page quand elle se referme.
     await phone.fill('#url', `${other}/ouvre`);
@@ -286,11 +289,11 @@ function startServer() {
     // Le message est vide et signé par la clé du serveur ; le texte se lit ensuite derrière la clé.
     const pushed = [];
     const pushSite = http.createServer((req, res) => { pushed.push({ auth: req.headers.authorization, length: req.headers['content-length'] }); res.writeHead(201); res.end(); });
-    await new Promise((r) => pushSite.listen(0, '127.0.0.1', r));
+    await new Promise((r) => pushSite.listen(0, '127.0.0.1', r)); pushSite.unref(); // un échec en route ne doit pas retenir le test
     same('notifications : abonnement accepté', (await chat.request.post(`${base}/__mia/push/subscribe`, { headers: { 'x-mia-remote': '1' }, data: { endpoint: `http://127.0.0.1:${pushSite.address().port}/envoi` } })).status(), 200);
     same('notifications : service worker servi pour tout le site', (await chat.request.get(`${base}/__mia/sw.js`)).headers()['service-worker-allowed'], '/');
     await chat.close(); // le téléphone s'en va pendant la réponse
-    await second.waitForFunction(async () => (await chrome.storage.local.get('conversations')).conversations?.some((c) => c.messages?.[0]?.text === 'Reste-t-il du café ?' && c.messages.length > 1), null, { timeout: 20000 });
+    await waitFor(second, async () => (await chrome.storage.local.get('conversations')).conversations?.some((c) => c.messages?.some((m, i) => m.text === 'Reste-t-il du café ?' && c.messages[i + 1]?.role === 'assistant')), null, { timeout: 20000 });
     for (let i = 0; i < 80 && !pushed.length; i++) await new Promise((r) => setTimeout(r, 250)); // la réponse se termine sans personne devant le chat
     chat = await ctx.newPage();
     chat.on('pageerror', (e) => errors.push(e.message));
