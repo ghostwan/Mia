@@ -1,54 +1,21 @@
-/* Bloc « Animer » d'une réunion (meetings/kit.js), dans sa fiche et dans sa conversation : couleurs de la page qui l'affiche. */
+/* Ligne « Animer » d'une réunion (meetings/kit.js), dans sa fiche et dans sa conversation : couleurs de la page qui l'affiche. */
 .kit { --tint: var(--accent-soft, var(--soft)); font-size: 13px; }
+.card.kit { padding: 10px 14px; }
 .kit svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.kit .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kit small { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.kit button { font: inherit; cursor: pointer; }
-.kit button:focus-visible, .kit input:focus-visible, .kit select:focus-visible, .kit summary:focus-visible, .kit a:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-.kit-head { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 30px; padding-left: 8px; }
-.kit-head > svg { color: var(--accent); }
-.kit-space { flex: 1; }
-.kit-kind { min-width: 0; height: 26px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; text-overflow: ellipsis; cursor: pointer; }
-.kit-kind:hover { background: var(--tint); color: var(--text); }
-.kit-kind option { background: var(--panel); color: var(--text); }
-.kit .kit-go { flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.kit-row { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 30px; }
+.kit button { flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+.kit button:hover { background: var(--tint); filter: none; }
+.kit button:focus-visible, .kit input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.kit .kit-page { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; margin-right: auto; padding: 0 8px; text-align: left; }
+.kit-page svg { color: var(--accent); }
+.kit .kit-new { color: var(--accent); font-weight: 600; }
+.kit .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
+.kit small { flex: none; font-size: 12px; color: var(--muted); }
+.kit .kit-icon { display: inline-grid; place-items: center; width: 28px; padding: 0; color: var(--muted); }
+.kit .kit-icon:hover { color: var(--accent); }
+.kit .kit-go { background: var(--accent); color: #fff; font-weight: 600; }
+.kit .kit-go:hover { background: var(--accent); filter: brightness(1.08); }
 @media (prefers-color-scheme: dark) { .kit .kit-go { color: #17161c; } }
-.kit .kit-icon { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); }
-.kit .kit-icon:hover { background: var(--tint); color: var(--accent); }
-.kit .kit-icon:disabled { opacity: .45; cursor: default; }
-.kit-fold svg, .kit summary svg { transition: transform .15s; }
-.kit-fold[aria-expanded="true"] svg, .kit details[open] > summary svg { transform: rotate(90deg); }
-.kit-body { padding: 4px 0 6px; }
-.kit ul { list-style: none; margin: 0; padding: 0; }
-.kit-links li { display: flex; align-items: center; gap: 4px; }
-.kit .kit-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; }
-.kit .kit-link:hover { background: var(--tint); }
-.kit-link > svg:first-child { color: var(--accent); }
-.kit-link > svg:last-child { width: 13px; height: 13px; color: var(--muted); }
-.kit .kit-add { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent); font-weight: 600; }
-.kit .kit-add:hover { background: var(--tint); }
-.kit-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 8px; }
-.kit-form input { min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; }
-.kit-form [name="kit-url"] { flex: 1 1 100%; }
-.kit-form [name="kit-name"] { flex: 1 1 100px; }
-.kit .kit-save { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--tint); color: var(--accent); font-weight: 600; }
-.kit-note { margin: 4px 8px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
-.kit-note.err { color: var(--danger); }
-.kit-wait { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
-.kit-spin { flex: none; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: kit-spin .8s linear infinite; }
-@keyframes kit-spin { to { transform: rotate(360deg); } }
-.kit-board { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-.kit-sprint { display: flex; align-items: center; gap: 4px; padding-left: 8px; }
-.kit-sprint > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
-.kit-sprint strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kit summary { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px; border-radius: 8px; font-weight: 600; cursor: pointer; list-style: none; }
-.kit summary::-webkit-details-marker { display: none; }
-.kit summary:hover { background: var(--tint); }
-.kit summary svg { width: 12px; height: 12px; color: var(--muted); }
-.kit details li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 8px 0 27px; }
-.kit details a { flex: 1; min-width: 0; display: flex; gap: 8px; padding: 3px 0; color: var(--text); text-decoration: none; }
-.kit details a:hover .t { text-decoration: underline; }
-.kit details b { flex: none; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-.kit details li small { max-width: 34%; overflow: hidden; text-overflow: ellipsis; }
-/* Conversation : le bloc est au-dessus du fil, il ne lui prend jamais plus de la moitié de la hauteur. */
-.pins.kit .kit-body { max-height: 45vh; overflow-y: auto; }
+.kit .kit-save { background: var(--tint); color: var(--accent); font-weight: 600; }
+.kit input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; }
+.kit-err { margin: 4px 8px; color: var(--danger); font-size: 12.5px; }

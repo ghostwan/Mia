@@ -1331,7 +1331,7 @@ let contextPaint = 0;
 function renderKit() {
   const { conv, settings } = state;
   const ctx = kitOn(settings) && conv?.messages.length && conv.contexts?.find((c) => c.kind === 'event' && !c.free && Date.now() < c.end + 3600000);
-  showKit($('kit'), ctx || null, settings, { folded: true });
+  showKit($('kit'), ctx || null);
 }
 /** Ligne « de quoi on parle », en haut du fil. */
 async function renderContext() {

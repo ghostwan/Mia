@@ -1,7 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
-- Expérimental, « Animer mes réunions » (Réglages → Fonctions & services → Tableau de bord des réunions) : la fiche d'une réunion et sa conversation réunissent ce qu'il faut pour la mener. « Lancer le standup » ouvre l'appel et le board du sprint d'un clic. Collez une fois le lien du board, il revient à chaque séance ; pour une rétro, Mia reprend aussi celui de l'invitation. Avec le service Jira, le sprint se lit sur place, colonne par colonne.
+- Expérimental, « Animer mes réunions » (Réglages → Fonctions & services → Tableau de bord des réunions) : dans la fiche ou la conversation d'une réunion, « Animer » ouvre l'appel et, dans un nouvel onglet, la page qui vous sert à la mener (board du sprint, rétro, document…). Collez son lien une fois, il revient à chaque séance.
 - Extrait, capture ou image que Mia ajoute à la fin d'une réponse : il ne disparaît plus par moments, et une réponse terminée pendant que le panneau était caché n'est plus récrite quand vous y revenez.
 - Mia à distance : après un rechargement de Mia (une mise à jour, par exemple), le serveur repart toujours. Il pouvait s'arrêter, ou ne plus jamais afficher Mia ; une installation déjà bloquée se répare au prochain démarrage du serveur.
 - Copilot CLI : une carte de validation (publication Confluence, enregistrement d'un skill…) vous attend jusqu'à 30 minutes (réglable : Réglages → Modèle). Elle disparaissait au bout de 3 minutes avec « validation expirée », et il fallait tout redemander.

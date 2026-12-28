@@ -1742,19 +1742,12 @@ fiche que vous avez déjà consultée vous-même ne s'ouvre plus d'elle-même (l
 - « Discuter avec Mia » ouvre une conversation avec la réunion et la fiche en pièce jointe.
 
 **Animer une réunion** (*Expérimental*, décochée : Réglages → Fonctions & services → Tableau de bord des réunions → **Animer mes
-réunions**). Un bloc « Animer » apparaît dans la fiche de la réunion, et en haut de sa conversation dans « Tout en conversation »
-(replié : la flèche l'ouvre) :
-- **Lancer le standup** (« Lancer la rétro », « Lancer le planning »… selon la réunion) ouvre d'un clic le premier lien gardé, puis
-  l'appel, au premier plan. Avec l'écran partagé, le board s'ouvre à côté de la conversation ;
-- **Liens** : collez une fois l'adresse du board (Jira, Miro, Klaxoon, ou toute autre page) ; elle revient à chaque séance de la même
-  réunion, reconnue à son titre sans la date ni le numéro de sprint. Huit liens au plus. Un board écrit dans l'invitation est proposé
-  de lui-même, l'épingle le garde pour la série. Pour une rétro, celui de l'invitation puis le dernier ajouté passent en tête, avec
-  sa date : c'est souvent un nouveau board à chaque fois ;
-- **Type de réunion** (daily, rétro, planning, revue de sprint) deviné d'après le titre ; corrigez-le dans la liste, c'est retenu ;
-- **Sprint en cours**, si le lien est un board Jira et que le [service Jira](#services-connectés) est activé : colonnes, tickets, porteurs et date de fin,
-  en lecture seule. Les colonnes en cours sont dépliées. Un board Kanban montre ses tickets non terminés. 300 tickets au plus par sprint.
-
-Aucun appel au modèle. Les liens suivent la synchronisation (`kits.json`).
+réunions**). Dans la fiche de la réunion, et en haut de sa conversation dans « Tout en conversation », **Animer** ouvre la page qui
+vous sert à la mener dans un nouvel onglet, puis l'appel, au premier plan. Collez le lien de cette page une fois (board Jira, Miro,
+Klaxoon, document…) : elle revient à chaque séance de la même réunion, reconnue à son titre sans la date ni le numéro de sprint. Le
+crayon la change ou la retire. Sans page gardée, un board écrit dans l'invitation est repris ; sans rien, le bouton ouvre l'appel seul.
+Il est là pour toute réunion en cours ou à venir, que vous l'organisiez ou non. Les liens suivent la synchronisation
+(`kits.json`).
 
 Sources de l'agenda (réglage *Agenda* ; en automatique, dans cet ordre) : Microsoft 365 connecté (Graph) ;
 **Copilot CLI avec le connecteur Work IQ** (le modèle interroge Outlook) ;

@@ -55,8 +55,8 @@ export const HIGHLIGHTS = [
       },
       {
         icon: 'play', tint: '#6d3df5',
-        title: 'Animer vos réunions au même endroit',
-        text: '« Lancer le standup » ouvre l’appel et le board du sprint d’un clic. Collez une fois le lien du board, il revient à chaque séance. Avec Jira, le sprint se lit dans la fiche de la réunion.',
+        title: 'Animer une réunion d’un clic',
+        text: '« Animer » ouvre l’appel et, dans un nouvel onglet, la page de la réunion : board du sprint, rétro, document. Collez son lien une fois, il revient à chaque séance.',
         setting: { path: 'experimental.meetingKit', experimental: true },
         settings: 'services/exp-meeting-kit',
       },
