@@ -46,8 +46,8 @@ export async function showMeeting(id) {
   tick(); setInterval(tick, 30000);
   const settings = await getSettings();
   const { userName } = settings;
-  // Animer : appel, board et liens de la série. Repris quand l'heure tourne ou que le lien de l'appel arrive d'Outlook.
-  const paintKit = () => showKit($('m-kit'), kitOn(settings) ? eventContext(event) : null, settings);
+  // Animer : l'appel et la page de la réunion. Repris quand l'heure tourne ou que le lien de l'appel arrive d'Outlook.
+  const paintKit = () => showKit($('m-kit'), kitOn(settings) ? eventContext(event) : null);
   paintKit(); setInterval(paintKit, 30000);
   let people = everyone(event, userName);
   const rec = chrome.runtime.getURL(`record/recorder.html?title=${encodeURIComponent(event.subject)}&people=${encodeURIComponent(people.join('\n'))}`);
