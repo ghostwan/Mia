@@ -219,9 +219,17 @@ correction. Un court appel au modèle tranche, avec la phrase et le passage de l
 Une faute de frappe, un accent ou une casse rétablie n'ont pas besoin du modèle. S'il ne répond pas, rien d'autre n'est retenu. Pour s'en passer : *Réglages →
 Personnalisation → Trier avec le modèle ce que Mia retient de mes corrections* (coché par défaut) ; décoché, Mia se fie à la forme du mot et n'ajoute pas de précision.
 
-**Supprimer une puce** : dans une liste, à puces, numérotée ou à cocher, survolez l'élément (ou touchez-le) et cliquez sur la corbeille à sa gauche. Ses
+**Supprimer une puce** : dans une liste, à puces, numérotée ou à cocher, survolez l'élément (ou touchez-le) et cliquez sur la corbeille au bout de la ligne, à droite. Ses
 sous-points partent avec lui, et les numéros suivants se resserrent. **Annuler**, au-dessus de la saisie, ou `⌘Z` / `Ctrl+Z` le remet. Utile pour
 retirer un point d'un compte rendu avant de le publier : **Oui, publier** vaut pour le texte affiché, sans la puce ; si Mia la remettait, une carte vous le signalerait.
+
+**Supprimer un échange** : survolez l'une de vos questions et cliquez sur la corbeille à gauche de sa bulle (au doigt, elle est toujours
+visible). La question et sa réponse quittent la conversation, et Mia ne les relit plus : utile pour écarter une réponse fausse ou hors sujet
+qui pesait sur la suite, ou une réponse très longue. Ce qui va partir s'estompe quand vous visez la corbeille. **Annuler**, au-dessus de la
+saisie, ou `⌘Z` / `Ctrl+Z` les remet à leur place, épingle et cases comprises. Pas de corbeille pendant que Mia répond. La suppression est
+synchronisée ; une conversation dont vous supprimez le dernier échange quitte l'historique. En mode Copilot CLI, Mia ouvre une nouvelle
+session au message suivant (l'ancienne gardait l'échange) : ce message met un peu plus de temps à partir. L'échange disparaît de Mia et de
+la version courante du dépôt de synchronisation, pas de l'historique git de ce dépôt.
 
 **Répondre sur un passage** : sélectionnez du texte dans une réponse de Mia (un compte rendu à relire, par
 exemple) ; **Citer** apparaît. Le passage devient une puce au-dessus de
@@ -368,6 +376,12 @@ détail technique** (Réglages → Personnalisation, décochée par défaut) : c
 arguments, la commande lancée et son résultat, et s'ajoutent le lancement et la session de la CLI, son plan et sa
 réflexion. Cocher une option qui ajoute des outils (comme « Agir dans les pages ») en cours de conversation
 ouvre une nouvelle session de la CLI, qui reçoit l'historique : la CLI ne relit pas la liste des outils.
+
+**Voir ce que Mia a consulté.** Quand Mia lit Teams, Outlook, une source de la to-do ou une page web sans vous la montrer, sa
+réponse porte un bloc replié : « Consulté dans Teams · 3 extraits », « Consulté sur le web · 2 pages ». Déplié, il montre le texte
+lu (coupé à 3 000 caractères par extrait) ; « Ouvrir » mène au mail ou à la page, « Ouvrir dans Teams » à l'application. Un onglet que
+vous avez vous-même ouvert et que Mia lit n'y figure pas, ni ce que lit un connecteur de la CLI (Work IQ, Atlassian…). Le bloc est
+gardé avec la conversation ; il n'est synchronisé qu'avec l'option « conversations complètes ».
 
 **Commande en arrière-plan** (Copilot CLI). Quand Copilot laisse tourner une commande longue après avoir répondu, Mia vous
 rend la saisie au bout de quelques secondes et affiche « Une commande tourne encore en arrière-plan ». Si la commande
@@ -1978,7 +1992,7 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
 - **Transcriptions des réunions enregistrées**, cochée par défaut : le texte de chaque transcription terminée est déposé dans
   `meetings/<id>.json` (jamais le son), repris sur les autres ordinateurs ; une correction ou une suppression se propage.
   Décochée, ce qui est déjà dans le dépôt y reste.
-- Options, **décochées par défaut** : conversations complètes (contenu des pages, images), contenu des
+- Options, **décochées par défaut** : conversations complètes (contenu des pages, images, textes consultés), contenu des
   1 to 1, empreintes vocales, jetons et clés d'API (Copilot, Microsoft, clés des services). Un jeton
   reçu ne remplace jamais celui d'un appareil qui en a déjà un.
 - Jamais envoyés : le jeton GitHub de synchronisation lui-même, la connexion Google, les

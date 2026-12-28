@@ -85,6 +85,12 @@ const sent = () => JSON.stringify(calls.at(-1).messages.filter((m) => m.role !==
   const t = await open('c3'); await clear(t); same('titre automatique effacé', (await saved('c3', 1)).title, '');
   const u = await open('c4'); await clear(u); same('titre choisi gardé', (await saved('c4', 1)).title, 'Titre choisi');
 
+  // Échange supprimé juste avant : ⌘Z ne le ramène pas dans la conversation vidée.
+  await ask(t, 'À supprimer'); await t.hover('.msg.user'); await t.click('.msg.user .q-del'); await t.waitForFunction(() => !document.querySelector('.msg.user'));
+  await ask(t, 'Autre question'); await clear(t); await t.waitForFunction(() => document.querySelectorAll('.msg').length === 1);
+  await t.press('#input', 'Control+z'); await t.waitForTimeout(300);
+  verify('échange supprimé avant : pas de retour par Ctrl+Z', (await t.$$('.msg')).length === 1 && (await saved('c3', 1)).messages.length === 1);
+
   // Pendant une réponse : arrêtée, et elle ne revient pas.
   slow = true;
   await u.fill('#input', 'Longue question'); await u.press('#input', 'Enter');
