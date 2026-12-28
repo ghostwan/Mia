@@ -2,7 +2,7 @@
 // tableau d'un onglet en arrière-plan, image générée après validation ; réglages, copie, réaffichage, 380 et 470 px.
 const http = require('node:http');
 const { chromium } = require('playwright');
-const { EXT, tmp, shot, verify, same } = require('../lib');
+const { EXT, tmp, shot, verify, same, waitFor } = require('../lib');
 
 const CHART = { type: 'barres', titre: 'Temps de démarrage par version', unite: 'ms', categories: ['5.0', '5.1', '5.2', '5.3'], series: [{ nom: 'Android', valeurs: [820, 760, 610, 540] }, { nom: 'iOS', valeurs: [640, 600, 590, 480] }], source: 'tableau de bord' };
 const ROWS = { type: 'barres', titre: 'Causes de crash', categories: ['Mémoire insuffisante au lancement', 'Réseau indisponible', 'Permission refusée par l\'utilisateur'], series: [{ valeurs: [42, 27, 9] }] };
@@ -101,8 +101,11 @@ const server = http.createServer((req, res) => {
     // Document joint, et visuel non placé par le modèle : ajouté à la fin.
     await p.setInputFiles('#file', { name: 'contrat.txt', mimeType: 'text/plain', buffer: Buffer.from('Clause 7 : la garantie court sur vingt-quatre mois à compter de la livraison.') });
     await p.waitForSelector('#chips .chip');
+    // Affichage en retard (onglet chargé, panneau caché) : il ne doit pas effacer ce qui a été ajouté à la fin de la réponse.
+    await p.evaluate(() => { const raf = window.requestAnimationFrame; window.late = 0; window.requestAnimationFrame = (f) => { window.late++; return setTimeout(() => { window.late--; f(performance.now()); }, 500); }; window.normalFrames = () => { window.requestAnimationFrame = raf; }; });
     await ask('Et le contrat ?', { tool: 'show_excerpt', args: { file: 'contrat.txt', quote: 'la garantie court sur vingt-quatre mois' } }, 'Deux ans.');
     await done();
+    await p.waitForFunction(() => !window.late, null, { polling: 50 }); await p.evaluate(() => window.normalFrames());
     verify('document joint :', (await p.locator(`${last} .visual.excerpt`).innerText()).includes('la garantie court sur vingt-quatre mois'), '| sans lien :', await p.locator(`${last} .visual.excerpt a`).count() === 0);
 
     // Capture du tableau, plus bas dans un onglet en arrière-plan.
@@ -112,6 +115,7 @@ const server = http.createServer((req, res) => {
     await p.bringToFront();
     await ask('Montre les tarifs', { tool: 'show_capture', args: { tab_id: tabId, quote: 'Essentielle', zone: 'tableau', title: 'Grille des tarifs' } }, place);
     await done();
+    same('fil redessiné : les deux extraits sont toujours là', await p.locator('.visual.excerpt').count(), 2);
     const cap = p.locator(`${last} .visual.capture img`);
     await cap.waitFor();
     require('node:fs').writeFileSync(shot('visuals-capture.webp'), Buffer.from((await cap.getAttribute('src')).split(',')[1], 'base64'));
@@ -135,7 +139,7 @@ const server = http.createServer((req, res) => {
       return r.fulfill({ json: q.method() === 'GET' ? { models: [{ name: 'models/gemini-nano-banana-2.1', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-3-flash', supportedGenerationMethods: ['generateContent'] }] } : { candidates: [{ content: { parts: [{ text: 'Voilà' }, { inlineData: { mimeType: 'image/png', data: PNG } }] } }] } });
     });
     await p.bringToFront();
-    await p.waitForFunction(async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).images.enabled; });
+    await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).images.enabled; });
     await ask('Une image de phare', { tool: 'generate_image', args: { prompt: 'Un phare breton', format: 'paysage', title: 'Phare' } }, place);
     await p.waitForSelector('.confirm');
     verify('rien ne part avant l\'accord :', sent.every(([m]) => m === 'GET'), '| service et modèle affichés :', (await p.locator('.confirm input').inputValue()) === 'Google Gemini · gemini-nano-banana-2.1');
@@ -154,7 +158,7 @@ const server = http.createServer((req, res) => {
 
     // Réglage décoché : plus d'outils ni de consigne.
     await opt.bringToFront(); await opt.click('text=Personnalisation'); await opt.uncheck('#visuals');
-    await p.bringToFront(); await p.waitForFunction(async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).visuals === false; });
+    await p.bringToFront(); await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).visuals === false; });
     await ask('Encore', 'Oui.'); await p.waitForFunction(() => [...document.querySelectorAll('.msg.assistant:not(.live)')].at(-1)?.textContent.includes('Oui.'));
     verify('réglage décoché : outils et consigne retirés :', !offered.includes('show_excerpt') && !system.includes('```graphique'), '| les images restent, elles ont leur réglage :', offered.includes('generate_image'));
     same('erreurs de page', errors, []);

@@ -1,6 +1,8 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Extrait, capture ou image que Mia ajoute à la fin d'une réponse : il ne disparaît plus par moments, et une réponse terminée pendant que le panneau était caché n'est plus récrite quand vous y revenez.
+- Mia à distance : après un rechargement de Mia (une mise à jour, par exemple), le serveur repart toujours. Il pouvait s'arrêter, ou ne plus jamais afficher Mia ; une installation déjà bloquée se répare au prochain démarrage du serveur.
 - Copilot CLI : une carte de validation (publication Confluence, enregistrement d'un skill…) vous attend jusqu'à 30 minutes (réglable : Réglages → Modèle). Elle disparaissait au bout de 3 minutes avec « validation expirée », et il fallait tout redemander.
 - Quand Mia propose des réponses à cliquer, un champ « Autre réponse… » permet d'écrire la vôtre sur place. S'il y a plusieurs réponses à cocher, elle s'ajoute à celles que vous cochez.
 - Icônes dessinées par Mia : les seize dernières restent à portée de clic sous la description, même celles que vous n'aviez pas adoptées. Reprenez-en une, avec sa couleur, pour une autre conversation ou un onglet, sans la faire redessiner. Elles sont gardées sur cet ordinateur seulement.

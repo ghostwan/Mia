@@ -3,7 +3,7 @@
 // une réunion change avec le mode : la fiche, ou la conversation.
 const { chromium } = require('playwright');
 const http = require('http');
-const { EXT, ID, tmp, shot, verify, same } = require('../lib');
+const { EXT, ID, tmp, shot, verify, same, waitFor } = require('../lib');
 const server = http.createServer((req, res) => {
   let b = ''; req.on('data', (c) => b += c);
   req.on('end', () => {
@@ -66,7 +66,7 @@ const server = http.createServer((req, res) => {
   same('fil : semaine en cours et suivante', await lineRows(), ['Point produit', 'Atelier futur']);
   same('fil : salle à côté des personnes', await p.$eval('.lrow.next .meta', (m) => [m.querySelector('.room').textContent, m.querySelector('.who').textContent]), ['Salle Everest', 'Zoé Petit, Paul Durand']);
   verify('fil : pas de salle quand l’agenda n’en donne pas', !(await p.$$eval('.lrow', (l) => l.at(-1).querySelector('.room'))));
-  await p.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings.dashboard.view === 'line');
+  await waitFor(p, async () => (await chrome.storage.local.get('settings')).settings.dashboard.view === 'line');
   await p.click('#older'); await p.waitForFunction(() => document.querySelectorAll('.lrow').length === 3);
   same('fil : semaine précédente lue dans l’agenda en cache', [(await lineRows())[0], await p.$eval('.lweek', (x) => x.firstChild.textContent)], ['Revue passée', 'Semaine dernière']);
   for (const w of [380, 470]) { await p.setViewportSize({ width: w, height: 760 }); verify(`fil ${w} px : pas de débordement`, await fits()); await p.screenshot({ path: shot(`meetings-views-fil-${w}.png`) }); }
