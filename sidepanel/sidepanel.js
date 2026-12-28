@@ -462,6 +462,7 @@ function widgetCtx(conv, msg, n, active) {
     ticket: serviceOn(settings, 'jira'),
     ticketLive: (t) => ticketLive(settings, t),
     focus: settings?.experimental?.focusTimer ? startTimer : null,
+    mapKey: settings?.maps?.apiKey || '',
   };
 }
 

@@ -1630,6 +1630,14 @@ donne du texte simple.
   et texte se corrigent dans la réponse. **Copier** prend le texte ; pour un mail, la flèche l'ouvre dans la messagerie de
   l'ordinateur. **Envoyer** (ou **Publier**) n'apparaît que si Mia a un outil pour le faire : elle reçoit alors le texte tel
   que vous l'avez corrigé. Rien ne part avant ce clic ; un outil de Mia montre encore sa carte de validation.
+- **Carte de lieux** (cochée par défaut, *Montrer les lieux sur une carte*) : pour une adresse, des commerces, les étapes
+  d'un trajet ou une question de géographie, Mia place les lieux sur une carte, numérotés comme la liste en dessous. La
+  carte se déplace à la souris et se zoome (boutons, double-clic) ; un clic sur un lieu y centre la carte, la double flèche
+  remontre tous les lieux. Chaque ligne ouvre le lieu dans Google Maps, et sa page s'il y en a une. Un lieu donné par son
+  adresse est situé par Mia ; s'il reste introuvable, il garde sa ligne, numéro en pointillé. Sans clé, le fond vient
+  d'**OpenStreetMap** : la zone affichée part à ses serveurs, les adresses à situer à son service de recherche. Avec une
+  **clé Google Maps** (Google Cloud, API « Maps Embed », gratuite ; saisie sous la case, jamais synchronisée), la carte est
+  celle de Google, avec la fiche du lieu : elle montre un lieu à la fois, celui choisi dans la liste.
 - **Liste d'actions** (*Expérimental*, décochée) : les actions d'une réunion ou d'un compte rendu en lignes à cocher. Cliquez
   sur le porteur ou l'échéance pour les corriger. L'icône de to-do ajoute l'action à votre to-do (module To-do), le « + » de
   l'en-tête les ajoute toutes ; le drapeau prépare dans la saisie la demande de ticket (service Jira), que vous complétez.

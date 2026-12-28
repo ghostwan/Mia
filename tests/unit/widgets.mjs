@@ -91,14 +91,15 @@ assert.ok(plain.includes('- Cette semaine') && plain.includes('Bonjour') && plai
 assert.equal(plainWidgets(fence('choix', '{oups')), fence('choix', '{oups')); // illisible : laissé tel quel
 
 // Réglages : choix et brouillons par défaut (aussi pour d'anciens réglages), actions et créneaux à cocher.
-assert.deepEqual(widgetsOn({}), { choices: true, draft: true, actions: false, slots: false, ticket: false });
-assert.deepEqual(widgetsOn(DEFAULT_SETTINGS), { choices: true, draft: true, actions: false, slots: false, ticket: false });
+assert.deepEqual(widgetsOn({}), { choices: true, draft: true, actions: false, slots: false, ticket: false, map: true });
+assert.deepEqual(widgetsOn(DEFAULT_SETTINGS), { choices: true, draft: true, actions: false, slots: false, ticket: false, map: true });
 const said = widgetLines(DEFAULT_SETTINGS).join('\n');
 assert.ok(said.includes('```choix') && said.includes('```brouillon') && !said.includes('```actions') && !said.includes('```creneaux'));
 const all = widgetLines({ experimental: { actionList: true, slots: true } }).join('\n');
 assert.ok(all.includes('```actions') && all.includes('```creneaux'));
-const card = (services) => widgetLines({ choices: false, drafts: false, experimental: { ticketCard: true }, services }).join('\n');
+const card = (services) => widgetLines({ choices: false, drafts: false, maps: { enabled: false }, experimental: { ticketCard: true }, services }).join('\n');
 assert.ok(card().includes('```ticket') && !card().includes('en direct') && card({ jira: { enabled: true } }).includes('un ticket Jira : {"cle":"PROJ-12"}'));
-assert.deepEqual(widgetLines({ choices: false, drafts: false }), []);
+assert.deepEqual(widgetLines({ choices: false, drafts: false, maps: { enabled: false } }), []);
+assert.ok(said.includes('```carte') && widgetLines({ choices: false, drafts: false }).join('\n').includes('```carte')); // carte : par défaut, aussi pour d'anciens réglages
 
 console.log('widgets : OK');

@@ -88,6 +88,7 @@ const FIELDS = [
   ['custom-url', (s) => s.custom.baseUrl, (v) => ({ custom: { baseUrl: v.trim() } })],
   ['custom-key', (s) => s.custom.apiKey, (v) => ({ custom: { apiKey: v.trim() } })],
   ['images-key', (s) => s.images.apiKey, (v) => ({ images: { apiKey: v.trim() } })],
+  ['maps-key', (s) => s.maps.apiKey, (v) => ({ maps: { apiKey: v.trim() } })],
   ['images-model', (s) => s.images.model, (v) => ({ images: { model: v.trim() } })],
   ['jira-url', (s) => s.services.jira.baseUrl, (v) => ({ services: { jira: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
   ['confluence-url', (s) => s.services.confluence.baseUrl, (v) => ({ services: { confluence: { baseUrl: v.trim().replace(/\/+$/, '') } } })],
@@ -1649,6 +1650,10 @@ async function reloadFromStorage() {
     $(id).checked = settings[key];
     $(id).addEventListener('change', async (e) => { settings = await saveSettings({ [key]: e.target.checked }); });
   }
+  // Carte des lieux : la clé Google Maps ne se montre que si la carte est active.
+  const paintMaps = () => { $('maps-on').checked = settings.maps.enabled; $('maps-detail').hidden = !settings.maps.enabled; };
+  $('maps-on').addEventListener('change', async (e) => { settings = await saveSettings({ maps: { enabled: e.target.checked } }); paintMaps(); });
+  paintMaps();
   // Protection contre les consignes cachées : interrupteur, et domaine du compte Microsoft proposé en un clic.
   $('guard-on').addEventListener('change', async (e) => { settings = await saveSettings({ guard: { enabled: e.target.checked } }); paintGuard(); });
   $('guard-add-domain').addEventListener('click', async (e) => {

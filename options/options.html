@@ -679,6 +679,12 @@
         <span class="hint">Au lieu d'une question à laquelle répondre par écrit, Mia affiche deux à cinq choix : un clic envoie le vôtre. Vous pouvez toujours répondre autre chose dans la saisie.</span></label>
       <label class="check"><input id="drafts" type="checkbox"> Présenter les mails et messages à envoyer comme des brouillons à corriger sur place
         <span class="hint">Le texte se corrige directement dans la réponse, puis se copie ou s'ouvre dans votre messagerie. Si Mia peut l'envoyer elle-même, le bouton « Envoyer » lui transmet le texte tel que vous l'avez corrigé ; rien ne part avant ce clic.</span></label>
+      <label class="check"><input id="maps-on" type="checkbox"> Montrer les lieux sur une carte
+        <span class="hint">Une adresse, des restaurants, les étapes d'un trajet, une question de géographie : Mia place les lieux sur une carte dans sa réponse, avec un lien vers Google Maps pour chacun. Sans clé, le fond vient d'OpenStreetMap : la zone affichée part à ses serveurs, et les adresses à situer à son service de recherche.</span></label>
+      <div id="maps-detail" class="sub-opts">
+        <label>Clé Google Maps <input id="maps-key" type="password" autocomplete="off" spellcheck="false" placeholder="Facultative">
+          <span class="hint">Avec une clé (Google Cloud, API « Maps Embed », gratuite), la carte est celle de Google Maps, avec la fiche du lieu ; elle montre un lieu à la fois, celui choisi dans la liste. Envoyée à Google seulement, jamais synchronisée. Vide : carte OpenStreetMap, avec tous les lieux.</span></label>
+      </div>
       <label class="check"><input id="exp-action-list" type="checkbox"> Afficher les actions à mener comme une liste à cocher <span class="badge">Expérimental</span>
         <span class="hint">Après une réunion ou un compte rendu, les actions deviennent des lignes : case à cocher, porteur et échéance modifiables, ajout à votre to-do en un clic (module To-do) et demande de ticket pré-remplie (services). Vos changements restent dans la conversation et Mia en tient compte au message suivant.</span></label>
       <label class="check"><input id="exp-slots" type="checkbox"> Proposer des créneaux de réunion à cliquer <span class="badge">Expérimental</span>
