@@ -68,7 +68,7 @@ const server = http.createServer((req, res) => {
   const u = sent.messages[sent.messages.length - 1].content;
   verify('model:', sent.model === 'mock-2', '| has ALPHA:', u.includes('ALPHA_MARKER'), '| has BETA:', u.includes('BETA_MARKER'), '| sans en-tête Origin:', !requests[requests.length - 1].headers.origin);
   same('question après le contexte', u.slice(-60), /<\/onglet>\n\nCompare les deux hôtels$/);
-  same('réponse mise en forme', await panel.$eval('.msg.assistant .body', (e) => e.innerHTML), /^<h2>Réponse<\/h2><p>Voici <strong>un test<\/strong> avec <code>code<\/code>\.<\/p>.*<table>.*<ul><li>un<ul><li>deux<\/li><\/ul><\/li><\/ul>.*<span>kotlin<\/span>/s);
+  same('réponse mise en forme', await panel.$eval('.msg.assistant .body', (e) => e.innerHTML), /^<h2>Réponse<\/h2><p>Voici <strong>un test<\/strong> avec <code>code<\/code>\.<\/p>.*<table>.*<ul><li data-item="\d+">un<ul><li data-item="\d+">deux<\/li><\/ul><\/li><\/ul>.*<span>kotlin<\/span>/s);
   same('note', await panel.$eval('.msg.assistant .note', (e) => e.textContent).catch(() => null), /Mémorisé : L'utilisateur est développeur Android/);
   same('souvenir enregistré', (await sw.evaluate(() => chrome.storage.local.get('memories'))).memories.map((m) => m.text), ["L'utilisateur est développeur Android"]);
   await panel.screenshot({ path: shot('shot-chat.png') });

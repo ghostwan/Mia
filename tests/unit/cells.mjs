@@ -37,3 +37,22 @@ assert.ok(!/<button/.test(clipboardHtml(T)));
 assert.ok(!/<img/.test(renderMarkdown(setCell(T, 4, 2, '"><img src=x onerror=1>').text, { tasks: true })));
 assert.deepEqual(taskProgress(`${setCell(T, 4, 1, '☒').text}\n- [ ] reste`), { done: 2, total: 3, ko: 1 });
 console.log('tableaux : tout est bon', true);
+
+// Puces : retirée avec ses sous-points, puis remise à l'identique.
+import { removeItem, insertItem } from '../../lib/markdown.js';
+const L = '## Points\n- un\n- deux\n  suite\n  - sous\n    ```bash\n    - pas une puce\n    ```\n- trois\n\nFin\n\n1. a\n2. b\n   - b1\n3. c\n4. d\n\n> - [ ] q1\n>   - q2\n> - q3';
+for (const [at, count] of [[1, 1], [2, 6], [4, 4], [8, 1], [12, 1], [13, 2], [16, 1], [18, 2], [20, 1]]) {
+  const r = removeItem(L, at);
+  assert.equal(r.count, count, `ligne ${at}`);
+  assert.deepEqual(insertItem(r.text, at, r.cut), { text: L, line: at });
+}
+for (const n of [0, 3, 9, 10, 99]) assert.equal(removeItem(L, n), null);
+assert.match(removeItem(L, 13).text, /1\. a\n2\. c\n3\. d/);          // numéros resserrés
+assert.equal(removeItem(L, 18).label, 'q1 (et ce qui est dessous)');
+assert.equal(removeItem('1. a\n1. b\n1. c', 0).text, '1. b\n1. c');   // tous à « 1. » : laissés
+const moved = removeItem(L, 8);
+assert.equal(insertItem(`Ajout\n${moved.text}`, 8, moved.cut).text, `Ajout\n${L}`); // lignes décalées entre-temps
+assert.equal(insertItem('autre\ntexte', 8, moved.cut), null);
+assert.deepEqual([...renderMarkdown(L, { tasks: true }).matchAll(/<li[^>]*data-item="(\d+)"/g)].map((m) => +m[1]), [1, 2, 4, 8, 12, 13, 14, 15, 16, 18, 19, 20]);
+assert.ok(!/<li[^>]*data-item/.test(renderMarkdown(L)));
+console.log('puces : tout est bon', true);

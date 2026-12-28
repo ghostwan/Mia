@@ -26,21 +26,36 @@ export function enableCells(body, { change }) {
   });
 }
 
-/** Corbeille au bord gauche de la ligne survolée, touchée ou en cours de saisie (hors du tableau, qui peut défiler) : `remove(ligne)`. */
-export function enableRowDelete(body, { remove }) {
+/**
+ * Corbeille à gauche de la ligne de tableau ou de la puce survolée, touchée ou en cours de saisie (hors du tableau, qui peut
+ * défiler) : `removeRow(ligne)`, `removeItem(ligne)` ; sans `removeItem`, les puces n'en ont pas.
+ */
+export function enableDelete(body, { removeRow, removeItem }) {
   const b = document.createElement('button');
-  Object.assign(b, { type: 'button', className: 'row-del', title: 'Supprimer cette ligne', ariaLabel: 'Supprimer cette ligne', hidden: true });
+  Object.assign(b, { type: 'button', className: 'row-del', hidden: true });
   b.append(icon('trash'));
-  let line = -1;
+  const targets = removeItem ? 'td[data-line], li[data-item]' : 'td[data-line]';
+  let line = -1, remove = null;
   const show = (e) => {
     if (b.contains(e.target)) return;
-    const td = e.target.closest?.('td[data-line]');
-    b.hidden = !td;
-    if (!td) return;
-    line = +td.dataset.line;
+    if (!b.hidden && e.target.matches?.('ul, ol')) return; // marge entre la puce et sa corbeille
+    const at = e.target.closest?.(targets);
+    b.hidden = !at;
+    if (!at) return;
+    line = +(at.dataset.item ?? at.dataset.line);
+    const item = at.matches('li');
+    remove = item ? removeItem : removeRow;
+    b.title = b.ariaLabel = !item ? 'Supprimer cette ligne' : at.querySelector('li') ? 'Supprimer cette puce et ses sous-points' : 'Supprimer cette puce';
     const box = body.getBoundingClientRect();
-    const row = td.parentNode.getBoundingClientRect();
-    b.style.left = `${td.closest('.table-wrap').getBoundingClientRect().left - box.left}px`;
+    if (item) {
+      // Sur la puce elle-même ; à gauche de la case d'une liste à cocher, qui reste cliquable.
+      const r = at.getBoundingClientRect();
+      b.style.left = `${r.left - box.left - (at.matches('.task') ? 32 : 12)}px`;
+      b.style.top = `${r.top - box.top + parseFloat(getComputedStyle(at).lineHeight) / 2}px`;
+      return;
+    }
+    const row = at.parentNode.getBoundingClientRect();
+    b.style.left = `${at.closest('.table-wrap').getBoundingClientRect().left - box.left}px`;
     b.style.top = `${row.top - box.top + Math.min(row.height, 34) / 2}px`;
   };
   body.addEventListener('pointerover', show);

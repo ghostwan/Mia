@@ -171,7 +171,9 @@ En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave
   regarde l'image obtenue et la corrige au besoin (vous pouvez adopter sans attendre). Une couleur nommée dans la description
   (« sur fond noir ») ne sert que si vous n'en avez pas déjà choisi une (« donne à cette conversation une icône de bateau » dans le chat montre
   le même aperçu). Un dessin inutilisable est refusé et l'icône actuelle gardée ; l'icône dessinée reste dans le menu si
-  vous essayez un autre symbole. **N'importe quel onglet** aussi : clic droit sur la page → *Changer l'icône de cet onglet…*, ou
+  vous essayez un autre symbole. Les seize dernières icônes dessinées, même non adoptées, restent proposées sous la description
+  (*Récentes*) : un clic en reprend une, avec sa couleur, pour une conversation ou un onglet, sans nouveau dessin. Elles sont
+  gardées sur cet ordinateur seulement. **N'importe quel onglet** aussi : clic droit sur la page → *Changer l'icône de cet onglet…*, ou
   dans le chat (« mets une fusée sur l'onglet Jira », « rends-lui son icône ») ; pour cette page, ou *Tout le site*. « Renomme cet
   onglet Budget » change son titre pour cette page (« rends-lui son titre » l'annule), et « appelle cette conversation… » renomme la
   conversation. Limites : pages internes de Chrome exclues, et un site qui interdit les images intégrées garde son icône si les outils de Mia (hôte natif) ne sont pas
@@ -216,6 +218,10 @@ correction. Un court appel au modèle tranche, avec la phrase et le passage de l
 
 Une faute de frappe, un accent ou une casse rétablie n'ont pas besoin du modèle. S'il ne répond pas, rien d'autre n'est retenu. Pour s'en passer : *Réglages →
 Personnalisation → Trier avec le modèle ce que Mia retient de mes corrections* (coché par défaut) ; décoché, Mia se fie à la forme du mot et n'ajoute pas de précision.
+
+**Supprimer une puce** : dans une liste, à puces, numérotée ou à cocher, survolez l'élément (ou touchez-le) et cliquez sur la corbeille à sa gauche. Ses
+sous-points partent avec lui, et les numéros suivants se resserrent. **Annuler**, au-dessus de la saisie, ou `⌘Z` / `Ctrl+Z` le remet. Utile pour
+retirer un point d'un compte rendu avant de le publier : **Oui, publier** vaut pour le texte affiché, sans la puce ; si Mia la remettait, une carte vous le signalerait.
 
 **Répondre sur un passage** : sélectionnez du texte dans une réponse de Mia (un compte rendu à relire, par
 exemple) ; **Citer** apparaît. Le passage devient une puce au-dessus de
@@ -579,11 +585,14 @@ Il en va de même si le moteur ne répond plus (5 minutes sur un passage, 2 minu
 disque au fil de la réunion, sans attendre la transcription.
 
 **Arrêter et relancer** : pendant une transcription après coup, ou pendant la fin de transcription qui suit « Terminer »,
-« Arrêter la transcription » l'interrompt ; le son est conservé. Corrigez les participants ou le modèle (en haut de l'enregistreur ;
-dans une conversation, les **Options** du bloc s'ouvrent d'elles-mêmes), puis « Recommencer du début » refait tout avec ces choix.
-La liste des participants fait alors foi : un nom donné pendant la réunion (clic ou Teams) mais absent de la liste n'est pas repris (voix
-reconnue, sinon « ? ») ; vérifiez-la avant de retranscrire une ancienne réunion. Une voix oubliée depuis la réunion est ignorée
-dès la première transcription, sauf si vous la gardez dans les participants.
+« Arrêter la transcription » l'interrompt ; le son est conservé. Corrigez les participants (dans le cadre de la réunion ;
+dans une conversation, les **Options** du bloc s'ouvrent d'elles-mêmes) ou le modèle, puis « Recommencer du début » refait tout avec ces choix.
+**Chaque réunion garde ses participants** : rouverte, elle affiche les siens (« Participants de cette réunion »), modifiables sur place
+ou repris d'un groupe enregistré. Tant qu'une transcription est ouverte, l'enregistreur et ses réglages sont masqués ; « Nouvel
+enregistrement » (ou × sur la transcription) les fait revenir. Cette liste fait foi : un nom donné pendant
+la réunion (clic ou Teams) puis retiré de la liste n'est pas repris (voix reconnue, sinon « ? »). Pour une réunion enregistrée avant
+cette fonction, la liste est déduite des noms de la transcription et de vos clics, sans les voix oubliées depuis : ajoutez les absents
+avant de retranscrire. Ces participants se synchronisent avec la transcription.
 « Transcrire la suite » garde le texte déjà obtenu. Avec « Garder le son » à 0 jour, le son est effacé au fil de la
 transcription : seule la suite peut être transcrite. Pendant la réunion elle-même, cliquez d'abord sur « Terminer ».
 
@@ -1640,7 +1649,8 @@ donne du texte simple.
 
 - **Choix** (coché par défaut, *Proposer des réponses à cliquer*, Personnalisation) : quand il manque une précision à Mia,
   elle propose deux à cinq réponses. Un clic envoie la vôtre ; s'il y en a plusieurs à cocher, « Valider » les envoie. Pour
-  répondre autre chose, écrivez dans la saisie. Une fois répondu, le bloc garde la trace de votre choix.
+  répondre autre chose, écrivez dans « Autre réponse… », sous les propositions, puis Entrée (Maj+Entrée : à la ligne) ; s'il
+  y en a plusieurs à cocher, votre réponse s'ajoute à celles cochées. Une fois répondu, le bloc garde la trace de votre choix.
 - **Brouillon** (coché par défaut, *Présenter les mails et messages à envoyer comme des brouillons*) : destinataire, objet
   et texte se corrigent dans la réponse. **Copier** prend le texte ; pour un mail, la flèche l'ouvre dans la messagerie de
   l'ordinateur. **Envoyer** (ou **Publier**) n'apparaît que si Mia a un outil pour le faire : elle reçoit alors le texte tel
