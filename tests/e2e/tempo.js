@@ -50,7 +50,7 @@ const server = http.createServer((req, res) => {
   // 1. Lecture
   await panel.fill('#input', 'Lis ma feuille de temps de la semaine'); await panel.press('#input', 'Enter');
   await panel.waitForSelector('.msg.assistant:not(.live) .actions');
-  same('1. lecture : le modèle a vu la feuille', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^OK\. lun\. 23\/11 2026-11-23 : requis 0 h/); same('   étape', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Tempo : feuille de temps du 2026-11-23 au 2026-11-26']);
+  same('1. lecture : le modèle a vu la feuille', await panel.$eval('.msg.assistant .body', (e) => e.textContent), /^OK\. lun\. 23\/11 2026-11-23 : non ouvré/); same('   étape', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Tempo : feuille de temps du 2026-11-23 au 2026-11-26']);
 
   // 2. Remplissage : carte de validation, puis écriture
   await panel.fill('#input', 'Remplis ma feuille de temps'); await panel.press('#input', 'Enter');
