@@ -3142,8 +3142,10 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
   let prior = '';
   let latest = '';
   let scheduled = false;
+  let settled = false; // texte définitif posé : un affichage encore en attente ne doit plus le récrire
   const paint = () => {
     scheduled = false;
+    if (settled) return;
     msg.text = splitMemories(prior + latest).text;
     renderLive(conv);
   };
@@ -3256,6 +3258,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
       if (precision) messages.push({ role: 'user', content: `Précision de l'utilisateur, envoyée pendant ta réponse (à prendre en compte pour la suite) : ${precision}` });
     }
     const split = splitMemories(prior + latest);
+    settled = true;
     msg.text = placeVisuals(split.text, msg.visuals) || '_(réponse vide)_';
     memories = split.memories;
     if (memories.length && settings.memoryEnabled) {
@@ -3263,6 +3266,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
       msg.note = [msg.note, added.length && `🧠 Mémorisé : ${added.join(' · ')}`, full && 'Mémoire pleine : rien de plus n’est retenu. Effacez des souvenirs dans Réglages → Mémoire & skills.'].filter(Boolean).join(' ');
     }
   } catch (e) {
+    settled = true;
     const partial = placeVisuals(splitMemories(prior + latest).text, msg.visuals);
     if (signal.aborted) {
       msg.text = partial;

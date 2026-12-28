@@ -1,6 +1,8 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Extrait, capture ou image que Mia ajoute à la fin d'une réponse : il ne disparaît plus par moments, et une réponse terminée pendant que le panneau était caché n'est plus récrite quand vous y revenez.
+- Mia à distance : après un rechargement de Mia (une mise à jour, par exemple), le serveur repart toujours. Il pouvait s'arrêter, ou ne plus jamais afficher Mia ; une installation déjà bloquée se répare au prochain démarrage du serveur.
 - Copilot CLI : une carte de validation (publication Confluence, enregistrement d'un skill…) vous attend jusqu'à 30 minutes (réglable : Réglages → Modèle). Elle disparaissait au bout de 3 minutes avec « validation expirée », et il fallait tout redemander.
 - Repères dans l'en-tête de Mia (Réglages → Personnalisation → Chat et barre de saisie, décoché par défaut) : heure, date, numéro de semaine, sprint en cours et thème du sprint, au choix. Ils s'affichent s'il reste de la place, surtout en pleine page, et s'effacent un à un quand la fenêtre rétrécit, sans masquer de bouton. Le sprint et son thème sont lus dans Jira, si ce service est activé : cochez vos équipes (champ « Team »), Mia prend le sprint actif qui contient le plus de leurs tickets.
 - Quand Mia propose des réponses à cliquer, un champ « Autre réponse… » permet d'écrire la vôtre sur place. S'il y a plusieurs réponses à cocher, elle s'ajoute à celles que vous cochez.
