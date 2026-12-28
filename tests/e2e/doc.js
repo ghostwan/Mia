@@ -110,7 +110,8 @@ const server = http.createServer((req, res) => {
   await p.screenshot({ path: shot('doc-answer-380.png') });
   await p.click('.doc-close'); verify('réponse masquée', !(await p.locator('.doc-reply').count()));
 
-  // Échanges, et ajout d'une réponse.
+  // Conversation, et ajout d'une réponse.
+  same('bouton vers la conversation', await p.textContent('.doc-switch'), 'Conversation');
   await p.click('.doc-switch');
   verify('échanges visibles', await p.locator('.msg.user').first().isVisible() && !(await p.locator('.doc-ins').count()));
   await ask('Une note'); await p.waitForFunction(() => /Note à garder/.test(document.querySelector('#messages').textContent)); await idle();

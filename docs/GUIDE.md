@@ -1782,7 +1782,7 @@ qu'une réponse permet : cases, tableaux, blocs interactifs, corrections sur pla
   de la frappe. Pas d'écriture libre pendant que Mia travaille.
 - **Versions** : l'horloge liste les changements ; un clic reprend le document tel qu'il était avant l'un d'eux, sans perdre la
   version actuelle. Les 20 dernières sont gardées. Une case cochée ou un mot corrigé ne crée pas de version (⌘Z / Ctrl+Z l'annule).
-- **Échanges** montre la conversation, **Document** y revient. Sous une autre réponse, **Ajouter au document** la met à la suite.
+- **Conversation** montre vos questions et les réponses de Mia, **Document** y revient. Sous une autre réponse, **Ajouter au document** la met à la suite.
 - **Redevenir une simple réponse**, sous les versions, rend le texte à la conversation et oublie ses versions.
 
 Il y a un document par conversation. On le retrouve dans l'historique (« Document · titre ») ; il se synchronise avec sa

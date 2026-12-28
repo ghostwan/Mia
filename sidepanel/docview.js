@@ -230,7 +230,7 @@ export function mountDocs(ctx) {
         pen.addEventListener('click', () => open(conv, msg, null));
         row.append(more, pen);
       }
-      const sw = button({ className: 'pin-text doc-switch', textContent: doc ? 'Échanges' : 'Document', title: doc ? 'Voir vos échanges avec Mia' : 'Revenir au document' });
+      const sw = button({ className: 'pin-text doc-switch', textContent: doc ? 'Conversation' : 'Document', title: doc ? 'Revoir la conversation : vos questions et les réponses de Mia' : 'Revenir au document' });
       sw.addEventListener('click', () => toggle(conv, !doc));
       row.append(sw);
     }
@@ -271,7 +271,7 @@ export function mountDocs(ctx) {
     if (was.focus && writing) writing.area.focus({ preventScroll: true });
   }
   function dressReply(conv, m, node) {
-    const close = el('button', { type: 'button', className: 'icon doc-close', title: 'Masquer cette réponse (elle reste dans les échanges)', ariaLabel: 'Masquer' }, icon('x'));
+    const close = el('button', { type: 'button', className: 'icon doc-close', title: 'Masquer cette réponse (elle reste dans la conversation)', ariaLabel: 'Masquer' }, icon('x'));
     close.addEventListener('click', () => { quiet.add(m); ctx.render({ stay: true }); });
     const edit = m.docEdit && ctx.edits.findLast((x) => x.doc && x.reply === m);
     const acts = [];
