@@ -47,6 +47,13 @@ export const HIGHLIGHTS = [
         settings: 'perso/exp-ticket-card',
       },
       {
+        icon: 'check', art: 'pageact', tint: '#d6336c', size: 'half',
+        title: 'Confiez-lui un onglet',
+        text: '« Piloter cet onglet » : Mia clique, écrit et navigue seule, tant que l’onglet reste sur ce site. Elle s’arrête avant d’envoyer, de publier, de supprimer ou de payer.',
+        setting: { path: 'experimental.pageActions', experimental: true },
+        settings: 'perso/exp-page-actions',
+      },
+      {
         icon: 'timer', tint: '#6d3df5',
         title: 'Le temps passé, mesuré puis saisi',
         text: '« Je démarre sur PROJ-12 » lance un minuteur en haut du chat. À l’arrêt, vérifiez la durée et saisissez-la dans Tempo d’un clic.',
@@ -549,7 +556,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'check', art: 'pageact', tint: '#d6336c', size: 'hero',
         title: 'Agir dans les pages',
-        text: 'Mia remplit, choisit, fait défiler et clique pour vous. Chaque clic vous est montré et validé, sauf sur un site auquel vous faites confiance pour la conversation ; jamais de mot de passe.',
+        text: 'Mia remplit, choisit, fait défiler et clique pour vous. Chaque clic vous est montré et validé, sauf dans un onglet que vous lui confiez pour la conversation ; jamais de mot de passe.',
         setting: { path: 'experimental.pageActions', experimental: true },
         settings: 'perso/exp-page-actions',
       },

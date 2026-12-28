@@ -56,9 +56,9 @@ Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je trav
 ![Mia propose de cliquer sur « Créer un identifiant » et attend la validation](docs/page-actions.png)
 
 Mia peut vous assister pas à pas dans un site : remplir des champs, choisir dans des listes, faire défiler,
-cliquer. **Chaque clic vous est montré et attend votre validation** ; sur un site de confiance, un bouton
-autorise les clics suivants pour la conversation en cours. Mia ne saisit jamais de mot de passe. À activer
-dans Réglages → Personnalisation.
+cliquer. **Chaque clic vous est montré et attend votre validation.** Ou confiez-lui l'onglet : en mode auto,
+elle avance seule sur ce site et ne vous redemande que pour envoyer, publier, supprimer ou payer. Mia ne
+saisit jamais de mot de passe. À activer dans Réglages → Personnalisation.
 
 S'il lui manque un site ou un outil pour finir votre demande, elle peut aussi vous le **proposer dans le chat** : vous
 autorisez ou refusez, pour la conversation en cours (option expérimentale, au même endroit).

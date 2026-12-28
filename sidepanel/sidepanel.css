@@ -356,7 +356,7 @@ select:hover { background: var(--accent-soft); }
 .chips:empty { display: none; }
 .chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 2px 4px 2px 7px; font-size: 12px; background: var(--bg); }
 .trust-chip { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.trust-chip .label { max-width: 260px; }
+.chip.trust-chip .label { max-width: 260px; }
 .confirm-bar button.trust { order: 3; flex: 1 1 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent); }
 .chip.off { opacity: .5; text-decoration: line-through; }
 .mcp-chip { color: var(--muted); }

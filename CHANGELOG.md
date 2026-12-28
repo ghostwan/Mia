@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Agir dans les pages (expérimental), mode auto : au premier clic ou à la première saisie, « … et piloter cet onglet » confie l'onglet à Mia. Elle clique, écrit et navigue ensuite sans vous demander, tant que l'onglet reste sur le même site et le temps de la conversation. Elle s'arrête encore avant d'envoyer, publier, supprimer ou payer, et avant de quitter le site ; jamais de mot de passe. La pastille « Mode auto » au-dessus de la saisie l'arrête d'un clic. Ce bouton remplace « faire confiance à ce site », qui ne valait que pour les clics.
 - Expérimental, « Animer mes réunions » (Réglages → Fonctions & services → Tableau de bord des réunions) : la fiche d'une réunion et sa conversation réunissent ce qu'il faut pour la mener. « Lancer le standup » ouvre l'appel et le board du sprint d'un clic. Collez une fois le lien du board, il revient à chaque séance ; pour une rétro, Mia reprend aussi celui de l'invitation. Avec le service Jira, le sprint se lit sur place, colonne par colonne.
 - Extrait, capture ou image que Mia ajoute à la fin d'une réponse : il ne disparaît plus par moments, et une réponse terminée pendant que le panneau était caché n'est plus récrite quand vous y revenez.
 - Mia à distance : après un rechargement de Mia (une mise à jour, par exemple), le serveur repart toujours. Il pouvait s'arrêter, ou ne plus jamais afficher Mia ; une installation déjà bloquée se répare au prochain démarrage du serveur.

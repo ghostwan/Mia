@@ -48,6 +48,7 @@ import { showKit } from '../meetings/kit.js';
 import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussWhen, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion, teamsLink, LINK_HELP } from '../lib/teamschat.js';
 import { quickToday } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
+import { piloting } from '../lib/pilot.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
 import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation, publishDiffers } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle, track, LOGINS, getLogins, loginLabel, showLogin, forgetLogin } from '../lib/worktabs.js';
@@ -77,6 +78,7 @@ const messagesEl = $('messages');
 const input = $('input');
 
 const MAX_STEPS = 14;
+const PILOT_STEPS = 40; // onglet confié (mode auto) : une tâche entière dans un site demande plus d'étapes
 const newConv = (mode = 'page') => ({ id: crypto.randomUUID(), mode, title: '', messages: [], sent: {}, pageKeys: [] });
 // Mode développement (copie du dépôt chargée dans Chrome) : condition de l'auto-amélioration.
 const devMode = isDevMode();
@@ -3194,7 +3196,10 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
         onText: (text) => { latest = text; if (!scheduled) { scheduled = true; requestAnimationFrame(paint); } },
       });
     }
-    for (let step = 0; step < MAX_STEPS && !viaCli; step++) {
+    const maxSteps = () => (pilotOf(conv) ? PILOT_STEPS : MAX_STEPS);
+    let lastStep = false;
+    for (let step = 0; !lastStep && !viaCli; step++) {
+      lastStep = step >= maxSteps() - 1;
       latest = '';
       msg.status = step ? 'Le modèle lit les résultats…' : 'Demande envoyée au modèle, en attente de sa réponse…';
       renderLive(conv);
@@ -3205,7 +3210,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
         tools,
         meter,
         // Au dernier tour, on impose une réponse plutôt qu'une recherche de plus.
-        toolChoice: step === MAX_STEPS - 1 ? 'none' : undefined,
+        toolChoice: lastStep ? 'none' : undefined,
         initiator: step ? 'agent' : 'user',
         onDelta: (_, text) => { latest = text; msg.status = ''; if (!scheduled) { scheduled = true; requestAnimationFrame(paint); } },
       });
@@ -3866,10 +3871,18 @@ document.addEventListener('click', (e) => { if (!e.composedPath().some((n) => n.
 
 // ---------- Confiance pour la conversation (actions dans les pages, outils de l'agent local) ----------
 // Conversation → clés de confiance (domaine où les clics passent sans validation, ou « cli:<outil> » pour un outil de
-// la CLI autorisé, ou « acces:<site> ») et leur pastille. En mémoire seulement : la confiance s'arrête avec la conversation, la fermeture
+// la CLI autorisé, « acces:<site> », ou « pilot » : onglet en mode auto) et leur pastille. En mémoire seulement : la confiance s'arrête avec la conversation, la fermeture
 // du panneau ou d'un clic sur la pastille.
 const trustedSites = new Map();
 const trusts = (conv, key) => !!key && !!trustedSites.get(conv?.id)?.has(key);
+/** Onglet confié à Mia dans cette conversation (mode auto, lib/pilot.js) : { tabId, origin, host }, un seul à la fois. */
+const pilotOf = (conv) => trustedSites.get(conv?.id)?.get('pilot');
+function startPilot(conv, { tabId, origin, host }) {
+  if (!trustedSites.has(conv.id)) trustedSites.set(conv.id, new Map());
+  trustedSites.get(conv.id).set('pilot', { tabId, origin, host, chip: `Mode auto : ${host}`, plain: true,
+    title: `Mia clique, écrit et navigue sans validation dans cet onglet, tant qu’il reste sur ${host}. Envoyer, publier, supprimer ou payer reste à valider.` });
+  renderTrust();
+}
 /** Sites accordés par une carte « Laisser Mia accéder à… » (lib/access.js) : clé « acces:<site> », même pastille. */
 const siteAccess = (conv) => ({
   has: (host) => trusts(conv, `acces:${host}`),
@@ -3895,8 +3908,8 @@ function renderTrust() {
     return off;
   };
   if (entries.length === 1) {
-    const [[key, { chip, title }]] = entries;
-    bar.replaceChildren(el('span', { className: 'chip trust-chip', title }, icon('check'), el('span', { className: 'label', textContent: `Autorisé : ${chip}` }), offBtn(key, chip)));
+    const [[key, { chip, title, plain }]] = entries;
+    bar.replaceChildren(el('span', { className: 'chip trust-chip', title }, icon('check'), el('span', { className: 'label', textContent: plain ? chip : `Autorisé : ${chip}` }), offBtn(key, chip)));
     return;
   }
   const head = el('button', { type: 'button', className: 'chip trust-chip trust-head', ariaExpanded: String(trustOpen),
@@ -3941,7 +3954,7 @@ function askConfirmation(conv, msg, confirm, args, signal) {
   askQueue.set(conv, run.catch(() => {}));
   return run;
 }
-function showCard(conv, msg, confirm, args, signal) {
+async function showCard(conv, msg, confirm, args, signal) {
   // Brouillon de compte rendu déjà validé par « Oui, publier » : la publication qui suit passe sans seconde carte.
   // Seulement si c'est bien lui, à l'endroit demandé : sinon la carte revient et dit ce qui diffère.
   if (confirm.publish && conv.crApproved) {
@@ -3958,6 +3971,15 @@ function showCard(conv, msg, confirm, args, signal) {
     if (!confirm.trustButton) msg.trustedRun = confirm.trust;
     return Promise.resolve({ ...args });
   }
+  // Onglet confié (mode auto) : lu maintenant, car l'action précédente a pu changer la page ou quitter le site.
+  const at = confirm.pilot && await confirm.pilot().catch(() => null);
+  if (signal.aborted) return null;
+  const grant = pilotOf(conv);
+  if (at && piloting(grant, at)) {
+    if (!at.stop) { msg.trustedRun = 'mode auto'; return { ...args, ...at.pin }; }
+    confirm = { ...confirm, note: `Mode auto en pause : ${at.stop}.` };
+  } else if (at && grant?.tabId === at.tabId) confirm = { ...confirm, note: `Mode auto en pause : l’action n’est plus sur ${grant.host}. ${confirm.note || ''}` };
+  const canPilot = at?.origin && at.offer !== false && !piloting(grant, at);
   const asked = Date.now();
   const note = notifyAsk(conv, confirm).catch(() => null);
   return new Promise((resolve) => {
@@ -3976,12 +3998,15 @@ function showCard(conv, msg, confirm, args, signal) {
     const trust = confirm.trust && el('button', { className: 'trust',
       textContent: confirm.trustButton || `${confirm.action} et faire confiance à ${confirm.trust}`,
       title: confirm.trustHint || 'Les prochains clics sur ce site, dans cette conversation, se feront sans validation' });
+    // « Piloter cet onglet » : fait cette action, puis les suivantes sans carte dans cet onglet, sur ce site.
+    const pilot = !canPilot ? null : el('button', { className: 'trust pilot', textContent: `${confirm.action} et piloter cet onglet`,
+      title: `Mode auto : Mia clique, écrit et navigue sans validation dans cet onglet, tant qu’il reste sur ${at.host}, pour cette conversation. Envoyer, publier, supprimer ou payer reste à valider.` });
     const card = studio ? el('div', { className: 'confirm' }, el('strong', { textContent: confirm.title }), studio.node) : el('div', { className: 'confirm' },
       el('strong', { textContent: confirm.title }),
       ...(confirm.why ? [el('p', { textContent: confirm.why })] : []), // raison donnée par le modèle, en entier
       el('p', { className: 'note', textContent: confirm.note || 'Rien n’est créé tant que vous n’avez pas validé. Vous pouvez corriger le brouillon.' }),
       ...inputs.map(([f, field]) => el('label', {}, f.label, field)),
-      el('div', { className: 'confirm-bar' }, cancel, ...(trust ? [trust] : []), ok));
+      el('div', { className: 'confirm-bar' }, cancel, ...(trust ? [trust] : []), ...(pilot ? [pilot] : []), ok));
     const finish = (value) => {
       studio?.stop?.();
       note.then(clearAsk);
@@ -4004,6 +4029,7 @@ function showCard(conv, msg, confirm, args, signal) {
       renderTrust();
       finish({ ...args });
     });
+    pilot?.addEventListener('click', () => { startPilot(conv, at); finish({ ...args }); });
     signal.addEventListener('abort', onAbort);
     msg.confirmNode = card;
     renderLive(conv);

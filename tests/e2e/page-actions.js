@@ -84,13 +84,13 @@ const server = http.createServer((req, res) => {
   const steps = await panel.$$eval('.msg', (e) => e.map((x) => x.textContent).join(' '));
   check('étapes nommées, mot de passe masqué :', /Saisie dans champ text « Nom du projet »|Saisie dans .*Nom du projet/.test(steps) && !steps.includes('secret') && /Saisie refusée/.test(steps));
   check('rien cliqué avant validation :', (await page.textContent('#out')) === '');
-  check('carte : bouton « faire confiance » au site :', /faire confiance à 127\.0\.0\.1/.test(await panel.textContent('.confirm .trust')));
+  check('carte : bouton « piloter cet onglet » :', /Cliquer et piloter cet onglet/.test(await panel.textContent('.confirm .pilot')));
   await panel.setViewportSize({ width: 380, height: 800 });
   check('380 px : carte sans débordement :', await panel.$eval('.confirm', (c) => c.scrollWidth <= c.clientWidth + 1));
   await panel.screenshot({ path: shot('page-actions-carte.png') });
   await panel.click('.confirm .trust');
   await done(2);
-  check('pastille de confiance affichée :', /Autorisé : Clics sur 127\.0\.0\.1/.test(await panel.textContent('#trust')));
+  check('pastille du mode auto affichée :', /Mode auto : 127\.0\.0\.1/.test(await panel.textContent('#trust')));
   check('clic fait après validation :', (await page.textContent('#out')) === 'Créé : mia-sync / eu');
 
   // Élément dans un cadre (comme le contenu de la console Google) : numéro « cadre.élément ».
@@ -98,7 +98,7 @@ const server = http.createServer((req, res) => {
   check(`cadre listé (${frameRef}) :`, !!frameRef && /Cadre \d+ \(http/.test(list));
   script = [{ name: 'page_click', args: { tab_id: tabId, ref: frameRef } }];
   await send('Ajoute le niveau'); await done(3);
-  check('site de confiance : clic sans carte, étape signalée :', !(await panel.$('.confirm')) && /Clic sur .*Ajouter un niveau d'accès.*\(autorisé : 127\.0\.0\.1\)/.test(await panel.$$eval('.msg.assistant .step', (e) => e.map((x) => x.textContent).join(' '))));
+  check('onglet confié : clic sans carte, étape signalée :', !(await panel.$('.confirm')) && /Clic sur .*Ajouter un niveau d'accès.*\(autorisé : mode auto\)/.test(await panel.$$eval('.msg.assistant .step', (e) => e.map((x) => x.textContent).join(' '))));
   const frame = page.frames().find((f) => f.url().endsWith('/cadre'));
   check('clic dans le cadre fait :', (await frame.textContent('#res')) === 'Ajouté');
 

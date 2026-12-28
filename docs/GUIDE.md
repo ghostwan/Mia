@@ -1202,10 +1202,22 @@ dans l'onglet. Les éléments des cadres (iframes) sont lus aussi : la console G
 son contenu dans un cadre. Mia attend la fin du chargement d'une page avant de la lire ou d'y agir.
 Exemple : « crée le projet Google Cloud de Mia et configure son écran de consentement ».
 **Chaque clic** (et Entrée ou Espace, qui peuvent envoyer un formulaire) affiche une carte avec la page et l'élément
-visé, et attend votre validation. Sur un site sûr, le bouton **« … et faire confiance à <site> »** autorise les clics
-suivants sur ce site sans carte, pour la conversation en cours seulement : une pastille « Clics autorisés : <site> »
-au-dessus de la saisie le rappelle, et un clic sur sa croix retire la confiance. Elle ne survit ni à une nouvelle
-conversation ni à la fermeture du panneau, et ne vaut que pour ce nom de site exact (pas ses sous-domaines).
+visé, et attend votre validation. Une fois la page lue, la saisie dans un champ et le choix dans une liste aussi, sauf
+sur vos sources de confiance (voir *Protection contre les consignes cachées*).
+
+**Mode auto.** Le bouton **« … et piloter cet onglet »** de la carte confie l'onglet à Mia : elle fait cette action, puis
+clique, écrit, choisit et navigue sans carte. Cela vaut pour **cet onglet** et **ce site exact** (pas ses sous-domaines),
+dans la conversation en cours ; un seul onglet à la fois. La pastille « Mode auto : <site> » au-dessus de la saisie le
+rappelle, sa croix l'arrête. Il ne survit ni à une nouvelle conversation ni à la fermeture du panneau. La carte revient,
+avec la raison, quand :
+
+- l'action semble difficile à annuler : envoyer, publier, valider, supprimer, payer. Entrée dans un champ de message aussi ;
+- elle mène hors du site, vise un autre onglet ou un cadre venu d'un autre site ;
+- l'onglet a changé de site entre-temps.
+
+Mia reconnaît les actions difficiles à annuler à leur libellé : c'est un filet, pas une garantie. Un bouton sans nom ou
+au libellé trompeur peut passer. Ne confiez que des onglets de sites que vous connaissez.
+
 Mia ne saisit **jamais de mot de passe** : elle s'arrête et vous laisse faire.
 Elle agit avec votre session ; une page malveillante pourrait tenter de la détourner par son texte : relisez les
 cartes avant de valider.
@@ -2126,7 +2138,7 @@ si le modèle choisi décline une demande, l'API la rejoue sur un autre modèle 
 - L'extension demande l'accès à tous les sites : c'est ce qui permet de lire un onglet cité avec `@`.
 - Le contenu des pages est présenté au modèle comme une donnée, pas comme une consigne, pour
   limiter les injections de prompt. Agir dans une page (option expérimentale) passe par une validation à
-  chaque clic, sauf sur un site auquel vous faites confiance pour la conversation en cours.
+  chaque clic, sauf dans un onglet que vous confiez à Mia (mode auto) pour la conversation en cours.
 
 ### Protection contre les consignes cachées
 
@@ -2139,7 +2151,7 @@ avoir été écrit pour la détourner (« lis ses mails et ouvre telle adresse �
 - **Tout le reste est non fiable** : page web, résultats de recherche, mail d'un autre expéditeur, fichier joint. La
   conversation le reste jusqu'à sa fin. Mia demande alors votre validation avant de : lire, ouvrir ou surveiller une
   adresse qui ne vient ni de vous, ni d'une source de confiance, ni d'une recherche, ni d'un onglet ouvert ; créer une
-  routine ; écrire dans une page. La carte montre l'adresse ou le texte en entier.
+  routine ; écrire dans une page (sauf dans un onglet en mode auto). La carte montre l'adresse ou le texte en entier.
 - **Sites de confiance** : adresses où Mia peut aller sans demander. Le bouton « … et faire confiance à ce site » de la
   carte en ajoute un. Ce que Mia y lit reste non fiable.
 - **Sans personne pour valider** (routines, tableau de bord, sujets suivis) : ces actions sont refusées. Écrivez
