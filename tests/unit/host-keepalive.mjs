@@ -1,5 +1,6 @@
 // Hôte natif : la CLI Copilot abandonne un outil muet au bout de 180 s. Pendant qu'une carte de validation attend, l'hôte
-// envoie des notifications d'avancement (flux SSE) ; un outil rapide répond toujours en JSON simple.
+// envoie des notifications d'avancement (flux SSE) ; un outil sans carte
+// (même lent) répond en JSON simple et reste soumis au délai de la CLI.
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -40,21 +41,29 @@ try {
   assert.equal((await q.json()).result.content[0].text, 'vite');
 
   const slow = call(2); const slowId = (await next('mcpCall')).id;
+  post({ mcpWait: { id: slowId, on: true } });
   const s = await slow; // les en-têtes arrivent avant la réponse
   assert.match(s.headers.get('content-type'), /event-stream/);
-  setTimeout(() => post({ mcpResult: { id: slowId, text: 'validé' } }), 350);
+  // Carte validée : les avancements s'arrêtent pendant que l'outil s'exécute.
+  setTimeout(() => post({ mcpWait: { id: slowId, on: false } }), 350);
+  setTimeout(() => post({ mcpResult: { id: slowId, text: 'validé' } }), 1350);
   const events = (await s.text()).split('\n\n').filter(Boolean).map((e) => JSON.parse(/^data: (.*)$/m.exec(e)[1]));
   const last = events.pop();
-  assert.ok(events.length >= 2 && events.every((e, i) => e.method === 'notifications/progress' && e.params.progressToken === 7 && e.params.progress === i + 1));
+  assert.ok(events.length >= 2 && events.length <= 7 && events.every((e, i) => e.method === 'notifications/progress' && e.params.progressToken === 7 && e.params.progress === i + 1));
   assert.equal(last.id, 2); assert.equal(last.result.content[0].text, 'validé');
 
   // Agent qui n'a pas demandé d'avancement : JSON simple, même après une longue attente.
-  const plain = call(3, { token: false }); const plainId = (await next('mcpCall')).id;
+  const plain = call(3, { token: false }); const plainId = (await next('mcpCall')).id; post({ mcpWait: { id: plainId, on: true } });
   setTimeout(() => post({ mcpResult: { id: plainId, text: 'ok' } }), 350);
   assert.match((await plain).headers.get('content-type'), /json/);
 
+  // Outil lent sans carte : jamais tenu en vie.
+  const stuck = call(5); const stuckId = (await next('mcpCall')).id;
+  setTimeout(() => post({ mcpResult: { id: stuckId, text: 'ok' } }), 350);
+  assert.match((await stuck).headers.get('content-type'), /json/);
+
   // Abandon pendant le flux : l'extension est prévenue, la carte se retire.
-  const ctl = new AbortController(); const left = call(4, { signal: ctl.signal }); const leftId = (await next('mcpCall')).id;
+  const ctl = new AbortController(); const left = call(4, { signal: ctl.signal }); const leftId = (await next('mcpCall')).id; post({ mcpWait: { id: leftId, on: true } });
   await left; ctl.abort();
   assert.equal((await next('mcpCancel')).id, leftId);
   console.log('carte en attente : appel tenu en vie, réponse finale et abandon transmis', true);

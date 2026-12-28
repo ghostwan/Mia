@@ -198,6 +198,14 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
     const body = await panel.$eval('.msg.assistant .body', (e) => e.textContent);
     verify('shellWrite: shell non refusé', !/--deny-tool=shell/.test(body), '| write non refusé', !/--deny-tool=write/.test(body), '| allow-tool=mia', /--allow-tool=mia/.test(body), '| contexte normal', !/--context/.test(body));
   }, { copilotCli: { shellWrite: true } });
+  for (const [name, set, want] of [['carte patiente (par défaut)', {}, 'tenu en vie'], ['carte patiente décochée', { copilotCli: { longConfirm: false } }, 'muet']]) {
+    await run(name, path.join(FIX, 'fake-copilot.mjs'), async (panel) => {
+      await panel.fill('#input', 'PATIENTE'); await panel.press('#input', 'Enter');
+      await panel.waitForSelector('.confirm');
+      await panel.waitForSelector('.msg.assistant:not(.live) .actions');
+      verify(`${name} :`, (await panel.$eval('.msg.assistant .body', (e) => e.textContent)).includes(`PATIENTE: ${want}`));
+    }, set);
+  }
   await run('contexte long', path.join(FIX, 'fake-copilot.mjs'), async (panel) => {
     await panel.fill('#input', 'x'); await panel.press('#input', 'Enter');
     await panel.waitForSelector('.msg.assistant:not(.live) .actions');

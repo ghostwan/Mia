@@ -135,10 +135,11 @@ async function mcp(rpc, conn = {}) {
       mcpPending.set(key, id);
       const result = await new Promise((resolve) => {
         pendingCalls.set(id, resolve);
+        if (conn.alive) waits.set(id, conn.alive);
         send({ mcpCall: { id, name: rpc.params?.name, arguments: rpc.params?.arguments || {} } });
         // Connexion fermée par l'agent avant la réponse (délai dépassé) : il n'attend plus ce résultat.
         conn.onClose?.(() => cancelCall(id, "L'agent n'attend plus ce résultat (délai dépassé)."));
-      }).finally(() => mcpPending.delete(key));
+      }).finally(() => { mcpPending.delete(key); waits.get(id)?.(false); waits.delete(id); });
       return reply({ content: [{ type: 'text', text: String(result.text ?? '') }], isError: !!result.isError });
     }
     default:
@@ -147,22 +148,29 @@ async function mcp(rpc, conn = {}) {
 }
 
 // La CLI Copilot abandonne un outil muet depuis 180 s, sans réglage possible par ACP (MCP_TOOL_TIMEOUT est ignoré) ; une
-// notification d'avancement repousse ce délai. Une carte de validation peut ainsi attendre 30 min, comme avec Claude Code.
+// notification d'avancement repousse ce délai. L'extension le demande (mcpWait) seulement pendant qu'une carte attend
+// l'utilisateur : un outil bloqué reste coupé par la CLI.
 const ALIVE_MS = Number(process.env.MIA_MCP_ALIVE_MS) || 10000; // variable : tests seulement
 const ALIVE_MAX_MS = 30 * 60 * 1000;
-/** Tient en vie l'appel d'outil `rpc` : passé ALIVE_MS, la réponse devient un flux SSE, avec un avancement à chaque période. */
+const waits = new Map(); // appel en attente → (on) => démarre ou arrête les avancements
+/** Avancements de l'appel `rpc` : la réponse HTTP devient un flux SSE au premier. */
 function keepAlive(req, res, rpc) {
-  const progressToken = rpc?.params?._meta?.progressToken;
-  if (engine !== 'copilot' || rpc?.method !== 'tools/call' || progressToken === undefined || !/text\/event-stream/.test(req.headers.accept || '')) return () => {};
-  const since = Date.now();
+  const progressToken = rpc.params?._meta?.progressToken;
+  if (engine !== 'copilot' || progressToken === undefined || !/text\/event-stream/.test(req.headers.accept || '')) return () => {};
   let progress = 0;
-  const timer = setInterval(() => {
-    if (res.destroyed || Date.now() - since > ALIVE_MAX_MS) { clearInterval(timer); return; }
-    if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
-    res.write(sse({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken, progress: ++progress } }));
-  }, ALIVE_MS);
-  res.on('close', () => clearInterval(timer));
-  return () => clearInterval(timer);
+  let timer;
+  return (on) => {
+    clearInterval(timer);
+    if (!on) return;
+    const since = Date.now();
+    const beat = () => {
+      if (res.destroyed || res.writableEnded || Date.now() - since > ALIVE_MAX_MS) { clearInterval(timer); return; }
+      if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+      res.write(sse({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken, progress: ++progress } }));
+    };
+    timer = setInterval(beat, ALIVE_MS);
+    beat(); // tout de suite : la préparation de la carte a pu prendre une partie du délai
+  };
 }
 const sse = (message) => `event: message\ndata: ${JSON.stringify(message)}\n\n`;
 
@@ -172,18 +180,14 @@ const server = createServer((req, res) => {
   let body = '';
   req.setEncoding('utf8').on('data', (c) => { body += c; });
   req.on('end', async () => {
-    let settled = () => {};
     try {
       const parsed = JSON.parse(body);
-      settled = keepAlive(req, res, parsed);
-      const conn = { onClose: (fn) => res.on('close', () => { if (!res.writableEnded) fn(); }) };
+      const conn = { alive: Array.isArray(parsed) ? null : keepAlive(req, res, parsed), onClose: (fn) => res.on('close', () => { if (!res.writableEnded) fn(); }) };
       const answers = (await Promise.all([].concat(parsed).map((rpc) => mcp(rpc, conn)))).filter(Boolean);
-      settled();
       if (res.headersSent) { res.end(sse(answers[0])); return; }
       if (!answers.length) { res.writeHead(202).end(); return; }
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(Array.isArray(parsed) ? answers : answers[0]));
     } catch (e) {
-      settled();
       if (res.headersSent) { res.end(); return; }
       res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: e.message } }));
     }
@@ -1487,6 +1491,7 @@ function onExtensionMessage(msg) {
   else if (msg.transcribeStart) startTranscriber(msg.transcribeStart);
   else if (msg.transcribe && worker?.stdin.writable) worker.stdin.write(`${JSON.stringify(msg.transcribe)}\n`);
   else if (msg.tools) tools = msg.tools;
+  else if (msg.mcpWait) waits.get(msg.mcpWait.id)?.(!!msg.mcpWait.on);
   else if (msg.term) termRun(msg.term);
   else if (msg.termStop) termStop(msg.termStop.id);
   else if (msg.listSessions) send({ localSessions: engine === 'copilot' ? listLocalSessions() : [] });

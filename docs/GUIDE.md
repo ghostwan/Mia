@@ -389,6 +389,7 @@ dans la saisie.
 Si le chat n'est pas sous vos yeux (autre onglet, autre application, autre conversation), une **notification
 « Mia attend votre validation »** vous prévient ; un clic ramène à la demande (Réglages → Personnalisation pour la couper).
 Avec un agent local (Copilot CLI ou Claude Code), la carte attend environ 30 minutes ; ensuite elle se retire et rien n'est écrit.
+Avec Copilot CLI, décochez « Cartes de validation : attendre jusqu'à 30 minutes » (Réglages → Modèle) pour revenir à 3 minutes.
 
 Ce sont les deux seules écritures possibles vers un service : Mia ne modifie ni ne supprime rien, n'envoie pas
 de mail, et Outlook comme Teams restent en lecture seule.

@@ -1712,6 +1712,8 @@ async function reloadFromStorage() {
     paintTaskModels();
   });
   $('cli-shell-write').addEventListener('change', async (e) => { settings = await saveSettings({ copilotCli: { shellWrite: e.target.checked } }); });
+  $('cli-long-confirm').checked = settings.copilotCli?.longConfirm !== false;
+  $('cli-long-confirm').addEventListener('change', async (e) => { settings = await saveSettings({ copilotCli: { longConfirm: e.target.checked } }); });
   $('cli-long-context').checked = !!settings.copilotCli?.longContext;
   $('cli-long-context').addEventListener('change', async (e) => { settings = await saveSettings({ copilotCli: { longContext: e.target.checked } }); });
   $('cli-workdir').addEventListener('change', async (e) => { settings = await saveSettings({ copilotCli: { workdir: e.target.value.trim() } }); });

@@ -137,6 +137,14 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       say(`EXPIRE: ${r}. `);
       await new Promise((r2) => setTimeout(r2, 1500));
     }
+    // Même appel, avec le jeton d'avancement de la vraie CLI : le flux s'ouvre-t-il pendant que la carte attend ?
+    if (/PATIENTE/.test(asked)) {
+      const r = await fetch(mcpUrl, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, signal: AbortSignal.timeout(2500),
+        body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { _meta: { progressToken: 1 }, name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Patiente', description: 'x' } } }) })
+        .then(async (res) => { const type = res.headers.get('content-type'); const { value } = await res.body.getReader().read(); return /event-stream/.test(type) && /notifications\/progress/.test(new TextDecoder().decode(value)) ? 'tenu en vie' : type; }, () => 'muet');
+      say(`PATIENTE: ${r}. `);
+      await new Promise((r2) => setTimeout(r2, 2500));
+    }
     if (/CREER_TICKET/.test(asked)) { const r = await mcp('tools/call', { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Depuis Copilot CLI', description: 'h2. Test' } }); say(`Jira: ${r.content[0].text} `); }
     // Connecteur MCP : la CLI annonce l'appel (kind « read » pour une lecture, « other » pour une écriture),
     // puis demande l'accord avec kind « other », sans fichier visé.
