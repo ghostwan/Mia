@@ -223,6 +223,14 @@ Personnalisation → Trier avec le modèle ce que Mia retient de mes corrections
 sous-points partent avec lui, et les numéros suivants se resserrent. **Annuler**, au-dessus de la saisie, ou `⌘Z` / `Ctrl+Z` le remet. Utile pour
 retirer un point d'un compte rendu avant de le publier : **Oui, publier** vaut pour le texte affiché, sans la puce ; si Mia la remettait, une carte vous le signalerait.
 
+**Supprimer un échange** : survolez l'une de vos questions et cliquez sur la corbeille à gauche de sa bulle (au doigt, elle est toujours
+visible). La question et sa réponse quittent la conversation, et Mia ne les relit plus : utile pour écarter une réponse fausse ou hors sujet
+qui pesait sur la suite, ou une réponse très longue. Ce qui va partir s'estompe quand vous visez la corbeille. **Annuler**, au-dessus de la
+saisie, ou `⌘Z` / `Ctrl+Z` les remet à leur place, épingle et cases comprises. Pas de corbeille pendant que Mia répond. La suppression est
+synchronisée ; une conversation dont vous supprimez le dernier échange quitte l'historique. En mode Copilot CLI, Mia ouvre une nouvelle
+session au message suivant (l'ancienne gardait l'échange) : ce message met un peu plus de temps à partir. L'échange disparaît de Mia et de
+la version courante du dépôt de synchronisation, pas de l'historique git de ce dépôt.
+
 **Répondre sur un passage** : sélectionnez du texte dans une réponse de Mia (un compte rendu à relire, par
 exemple) ; **Citer** apparaît. Le passage devient une puce au-dessus de
 la saisie, rien n'est encore envoyé : citez-en d'autres, écrivez votre demande, puis envoyez. Mia reçoit votre texte suivi des passages, numérotés s'il y en a

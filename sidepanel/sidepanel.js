@@ -7,7 +7,7 @@ import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, li
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
-  getSettings, saveSettings, addMemories, getConversations, saveConversation, seenConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
+  getSettings, saveSettings, addMemories, getConversations, saveConversation, seenConversation, spliceConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
@@ -19,6 +19,7 @@ import { getRecentIcons, rememberIcon } from '../lib/recenticons.js';
 import { canMark, getTabMarks, iconFor, saveTabIcon, removeTabIcon, iconShown, ICON_BLOCKED } from '../lib/tabmarks.js';
 import { ICON_COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
 import { pinnedMessages, pinTitle, taskProgress } from '../lib/pins.js';
+import { exchangeAt, blockChange } from '../lib/exchange.js';
 import { addRevealButtons } from '../lib/secretfield.js';
 import { mountDictation } from './dictate.js';
 import { migrateSkillsRepo } from '../lib/catalog.js';
@@ -309,10 +310,12 @@ function userNode(msg) {
   // Réponses d'une discussion Teams suivie : lues par Mia, pas écrites par l'utilisateur.
   if (msg.teams) { node.classList.add('from-teams'); node.append(el('div', { className: 'teams-tag' }, icon('chat'), el('span', { textContent: `Teams · ${msg.teams}` }))); }
   // Texte tel quel (pas de Markdown), sauf les adresses, cliquables.
-  if (msg.text) {
-    node.append(el('div', { className: 'bubble' }, ...splitLinks(msg.text).map(({ text, url }) => (
-      url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: text }) : text))));
-  }
+  const bubble = msg.text ? el('div', { className: 'bubble' }, ...splitLinks(msg.text).map(({ text, url }) => (
+    url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: text }) : text))) : null;
+  // Corbeille de l'échange, à côté de la question (au survol, ou toujours au doigt) ; sans elle, la bulle reste telle quelle.
+  const del = exchangeDelete(node, msg);
+  if (del) node.append(el('div', { className: 'q-row' }, del, ...(bubble ? [bubble] : [])));
+  else if (bubble) node.append(bubble);
   if (msg.precision) node.classList.add('precision');
   return node;
 }
@@ -585,6 +588,82 @@ function undoRow(edit) {
   saveRows(conv, msg, was);
 }
 
+// ---------- Échange supprimé ----------
+// La question et sa réponse quittent la conversation, donc aussi ce que le modèle relit. Sans confirmation : « Annuler » et
+// ⌘Z / Ctrl+Z les remettent à leur place. Rien à signaler à Mia : l'échange n'est simplement plus dans l'historique.
+
+/** Conversation au repos : ni réponse en cours, ni commande de la CLI encore en arrière-plan (sa suite s'ajouterait au fil). */
+const canCut = (conv) => !conv.abort && !conv.live && !heldTurns.has(conv.id);
+
+/** Bouton « supprimer cet échange » d'une question gardée dans la conversation affichée, ou null. */
+function exchangeDelete(node, msg) {
+  const conv = state.conv;
+  const cut = canCut(conv) && exchangeAt(conv.messages, conv.messages.indexOf(msg));
+  if (!cut) return null;
+  const label = cut.count > 1 ? 'Supprimer cette question et sa réponse' : 'Supprimer cette question';
+  const b = el('button', { type: 'button', className: 'q-del', title: label, ariaLabel: label }, icon('trash'));
+  // Ce qui partira s'estompe tant que la corbeille est visée.
+  const mark = (on) => { for (let n = node, i = 0; n && i < cut.count; n = n.nextElementSibling, i++) n.classList.toggle('going', on); };
+  for (const [name, on] of [['pointerenter', true], ['focus', true], ['pointerleave', false], ['blur', false]]) b.addEventListener(name, () => mark(on));
+  b.addEventListener('click', () => deleteExchange(conv, msg));
+  return b;
+}
+
+/** Cases changées et corrections annulables, repérées par la place de leur réponse : recalées de `by` à partir de `from`. */
+function shiftTicks(conv, from, by, skip = []) {
+  const all = new Set([...(conv.ticks || []), ...edits.filter((e) => e.conv === conv && e.tick).map((e) => e.tick)]);
+  for (const t of all) if (t.index >= from && !skip.includes(t)) t.index += by;
+}
+
+function deleteExchange(conv, msg) {
+  finishCell(true); finishText(true);
+  const cut = canCut(conv) && exchangeAt(conv.messages, conv.messages.indexOf(msg));
+  if (!cut) return;
+  const { start, count } = cut;
+  const gone = conv.messages.splice(start, count);
+  // Cases de ses réponses pas encore signalées : elles partent avec lui, et reviennent avec lui.
+  const ticks = (conv.ticks || []).filter((t) => t.index >= start && t.index < start + count);
+  conv.ticks = (conv.ticks || []).filter((t) => !ticks.includes(t));
+  shiftTicks(conv, start + count, -count);
+  if (!conv.ticks.length) delete conv.ticks;
+  state.quotes = state.quotes.filter((q) => !gone.includes(q.msg));
+  if (start >= conv.messages.length) conv.lastError = null;
+  const edit = { conv, at: Date.now(), turn: { start, gone, ticks } };
+  edits.push(edit);
+  saveExchange(conv, { index: start, remove: gone });
+  if (state.conv === conv) { renderChips(); renderConversation({ stay: true }); }
+  fixNote(count > 1 ? 'Question et réponse supprimées' : 'Question supprimée', 'trash', 9000, () => { if (edits.includes(edit)) undoExchange(edit); });
+}
+
+function undoExchange(edit) {
+  const { conv, turn: { start, gone, ticks } } = edit;
+  // La réponse en cours a été demandée sans lui : il revient une fois qu'elle est finie.
+  if (!canCut(conv)) { fixNote('Annulation possible dès que Mia a fini de répondre', 'info', 4000); return; }
+  finishCell(true); finishText(false);
+  edits.splice(edits.indexOf(edit), 1);
+  $('fix-note').hidden = true;
+  const at = Math.min(start, conv.messages.length);
+  const own = [...ticks, ...edits.filter((e) => gone.includes(e.msg) && e.tick).map((e) => e.tick)];
+  shiftTicks(conv, at, gone.length, own);
+  for (const t of new Set(own)) t.index += at - start;
+  conv.messages.splice(at, 0, ...gone);
+  if (ticks.length) conv.ticks = [...(conv.ticks || []), ...ticks];
+  saveExchange(conv, { index: at, insert: gone });
+  if (state.conv === conv) renderConversation({ stay: true });
+}
+
+/** Enregistre l'échange retiré ou remis ; une conversation qui n'était plus gardée (vidée par la suppression) l'est de nouveau. */
+async function saveExchange(conv, change) {
+  // CLI Copilot : sa session garde l'ancien historique ; la suivante repartira de celui-ci.
+  acpSessions.delete(conv.id);
+  delete conv.acpSessionId;
+  if (state.deletedConvs.has(conv.id)) return;
+  try {
+    if (await spliceConversation(conv.id, { ...change, ticks: conv.ticks })) seenConversation(conv);
+    else if (conv.messages.length) await saveConversation(conv);
+  } catch (e) { showBanner(`Changement non enregistré : ${e.message || e}`); }
+}
+
 // ---------- Texte des réponses, corrigé sur place ----------
 // Même principe : la correction change le texte de la réponse, et Mia l'apprend au message suivant. Un nom ou un terme mal
 // écrit entre en plus dans le lexique, un contresens devient une précision de la réunion, sans rien demander (rememberFixes).
@@ -694,6 +773,7 @@ function fixNote(text, mark = 'book', ms = 5000, undo = null) {
 
 /** Annule la dernière correction de la conversation affichée : le texte, et ce que Mia en avait retenu. */
 async function undoEdit(edit) {
+  if (edit.turn) { undoExchange(edit); return; }
   if (edit.row) { undoRow(edit); return; }
   const { conv, msg, start, before, after, was, now, tick, memory, stop } = edit;
   edits.splice(edits.indexOf(edit), 1);
@@ -722,7 +802,7 @@ async function undoEdit(edit) {
 
 document.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || textTouched()) return;
-  const edit = edits.findLast((x) => x.conv === state.conv && x.conv.messages.includes(x.msg));
+  const edit = edits.findLast((x) => x.conv === state.conv && (x.turn || x.conv.messages.includes(x.msg)));
   const field = e.target.closest?.('input, textarea');
   if (!edit || (field && (field !== input || typedAt > edit.at))) return;
   e.preventDefault();
@@ -937,6 +1017,17 @@ function adoptEdits({ oldValue = [], newValue = [] }) {
       conv.messages.push(...now.messages.slice(conv.messages.length));
       seenConversation(conv);
       if (state.conv === conv) renderConversation();
+      continue;
+    }
+    // Échange supprimé ou remis ailleurs : repris ici, sinon le prochain enregistrement de ce panneau le déferait.
+    const moved = canCut(conv) && conv.messages.length === was.messages.length && conv.messages.every((m, i) => same(m, was.messages[i])) && blockChange(was.messages, now.messages);
+    if (moved) {
+      conv.messages.splice(moved.at, moved.removed, ...moved.added);
+      if (now.ticks?.length) conv.ticks = now.ticks; else delete conv.ticks;
+      acpSessions.delete(conv.id);
+      delete conv.acpSessionId;
+      seenConversation(conv);
+      if (state.conv === conv) renderConversation({ stay: true });
       continue;
     }
     now.messages.forEach((m, i) => {
