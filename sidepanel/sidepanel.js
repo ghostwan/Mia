@@ -46,7 +46,7 @@ import { openBeside } from '../lib/splitview.js';
 import { kitOn } from '../lib/meetingkit.js';
 import { showKit } from '../meetings/kit.js';
 import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussWhen, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion, teamsLink, LINK_HELP } from '../lib/teamschat.js';
-import { quickToday } from '../lib/dashboard.js';
+import { quickToday, meetingPageUrl, dayKey } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
 import { piloting } from '../lib/pilot.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
@@ -1352,8 +1352,8 @@ async function renderContext() {
     const kind = CONTEXT_KINDS[ctx.kind];
     if (!kind) return null; // contexte d'une version plus récente de Mia
     const url = ctx.kind === 'meeting' ? chrome.runtime.getURL(`record/recorder.html?meeting=${encodeURIComponent(ctx.ref)}`) : ctx.url;
-    const open = () => (ctx.kind === 'event' ? openPage(chrome.runtime.getURL('meetings/meetings.html')) : url ? openBeside(url) : openPage(todoPageUrl()));
-    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Voir la transcription', event: 'Voir mes réunions' }[ctx.kind]}` },
+    const open = () => (ctx.kind === 'event' ? openPage(ctx.free ? meetingsUrl() : `${meetingPageUrl(ctx.ref, dayKey(ctx.start))}&${new URLSearchParams({ titre: ctx.title, debut: ctx.start })}`) : url ? openBeside(url) : openPage(todoPageUrl()));
+    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Voir la transcription', event: ctx.free ? 'Voir mes réunions' : 'Voir le détail de la réunion' }[ctx.kind]}` },
       icon(kind.icon), el('span', { className: 't', textContent: ctx.title }), ...(ctx.kind === 'event' && !ctx.free ? [el('small', { className: 'pin-state', textContent: eventWhen(ctx) })] : []), icon('external', 'i chev'));
     go.addEventListener('click', open);
     const out = el('div', { className: 'pin-row' }, go);
@@ -5152,7 +5152,9 @@ $('btn-todo').addEventListener('click', async () => {
   if (open) { await chrome.tabs.update(open.id, { active: true }); chrome.windows.update(open.windowId, { focused: true }); } else chrome.tabs.create({ url });
 });
 const openPage = async (url) => {
-  const [open] = await chrome.tabs.query({ url: `${url.split('?')[0]}*` });
+  // Une fiche de réunion (?event=) et la liste des réunions sont la même page : ne pas prendre l'une pour l'autre.
+  const event = (u) => new URL(u).searchParams.get('event');
+  const open = (await chrome.tabs.query({ url: `${url.split('?')[0]}*` })).find((t) => event(t.url) === event(url));
   if (open) { await chrome.tabs.update(open.id, { active: true }); chrome.windows.update(open.windowId, { focused: true }); } else chrome.tabs.create({ url });
 };
 // Mes réunions : la même page dans les deux modes (fil ou jour par jour). Tout en conversation : enregistrer ouvre une conversation.

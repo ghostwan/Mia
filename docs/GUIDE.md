@@ -1753,6 +1753,8 @@ fiche que vous avez déjà consultée vous-même ne s'ouvre plus d'elle-même (l
   « qui parle » et reconnaissance des voix prêts) ; « Ouvrir à part » l'ouvre dans son propre onglet ;
 - « Discuter avec Mia » ouvre une conversation avec la réunion et la fiche en pièce jointe.
 
+Dans la conversation d'une réunion, un clic sur son nom, en haut, ouvre cette fiche.
+
 **Animer une réunion** (*Expérimental*, décochée : Réglages → Fonctions & services → Tableau de bord des réunions → **Animer mes
 réunions**). Dans la fiche de la réunion, et en haut de sa conversation dans « Tout en conversation », **Animer** ouvre la page qui
 vous sert à la mener dans un nouvel onglet, puis l'appel, au premier plan. Collez le lien de cette page une fois (board Jira, Miro,

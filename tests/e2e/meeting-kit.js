@@ -65,6 +65,13 @@ const server = http.createServer((req, res) => {
     await c.setViewportSize({ width: 380, height: 860 }); await c.waitForSelector('.msg.assistant:not(.live) .actions'); await c.locator('#kit .kit-go').waitFor();
     for (const width of [470, 380]) { await c.setViewportSize({ width, height: 860 }); verify(`conversation ${width} px : rien ne déborde :`, await fits(c, '#kit')); await c.screenshot({ path: shot(`meeting-kit-conv-${width}.png`) }); }
     same('conversation : nouveaux onglets, même avec l’écran partagé', await launch(c, c.locator('#kit')), [[BOARD, false, false], ['https://meet.test/d1', true, false]]);
+    // Le nom de la réunion mène à son détail, même si l'agenda relu a changé son identifiant.
+    await sw.evaluate(async () => { const { dashboardAgenda: a } = await chrome.storage.local.get('dashboardAgenda'); a.events.find((e) => e.id === 'd1').id = 'd1-relu'; await chrome.storage.local.set({ dashboardAgenda: a }); });
+    const [d] = await Promise.all([ctx.waitForEvent('page'), c.click('#context .pin-go')]); watch(d);
+    await d.waitForFunction(() => document.getElementById('m-subject')?.textContent); same('nom de la réunion : son détail', await d.locator('#m-subject').innerText(), 'Daily Mobile');
+    await line.close(); await p.close(); // seul onglet de réunions encore ouvert : la fiche
+    const [list] = await Promise.all([ctx.waitForEvent('page'), c.evaluate(() => document.getElementById('btn-dash').click())]);
+    await list.waitForSelector('.lrow'); verify('Mes réunions : la liste, pas la fiche ouverte :', !list.url().includes('event='));
     await c.click('#btn-new'); await c.waitForFunction(() => document.getElementById('kit').hidden); verify('nouvelle conversation : plus de ligne :', true);
     same('erreurs de page', errors, []);
   } finally { await ctx.close(); server.close(); }

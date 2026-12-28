@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Conversation d'une réunion : un clic sur son nom, en haut, ouvre le détail de cette réunion (fiche, participants, enregistreur) au lieu de la liste de vos réunions.
 - Agir dans les pages (expérimental), mode auto : au premier clic ou à la première saisie, « … et piloter cet onglet » confie l'onglet à Mia. Elle clique, écrit et navigue ensuite sans vous demander, tant que l'onglet reste sur le même site et le temps de la conversation. Elle s'arrête encore avant d'envoyer, publier, supprimer ou payer, et avant de quitter le site ; jamais de mot de passe. La pastille « Mode auto » au-dessus de la saisie l'arrête d'un clic. Ce bouton remplace « faire confiance à ce site », qui ne valait que pour les clics.
 - Expérimental, « Animer mes réunions » (Réglages → Fonctions & services → Tableau de bord des réunions) : dans la fiche ou la conversation d'une réunion, « Animer » ouvre l'appel et, dans un nouvel onglet, la page qui vous sert à la mener (board du sprint, rétro, document…). Collez son lien une fois, il revient à chaque séance.
 - Extrait, capture ou image que Mia ajoute à la fin d'une réponse : il ne disparaît plus par moments, et une réponse terminée pendant que le panneau était caché n'est plus récrite quand vous y revenez.
