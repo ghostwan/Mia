@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Participants d'une réunion : en ajouter ou en retirer un est immédiat, même avec beaucoup de personnes et de voix apprises (la page pouvait rester figée plusieurs secondes).
 - Transcription d'une réunion : « Arrêter la transcription » l'interrompt sans perdre le son, dans l'enregistreur comme dans la conversation de la réunion. Corrigez les participants ou le modèle, puis « Recommencer du début » ; une personne retirée ne revient pas par sa voix.
 - Suivre une discussion Teams (expérimental) : en plus d'une personne ou d'un groupe, suivez le fil d'un canal. Collez le lien d'un message (« … » du message → Copier le lien) à la place du nom : Mia ouvre le fil, le lit depuis son premier message et tient compte des réponses suivantes, sans les autres fils du canal.
 - Lieux sur une carte : cherchez une adresse, des restaurants, les étapes d'un trajet ou posez une question de géographie, Mia place les lieux sur une carte dans sa réponse. Elle se déplace à la souris et se zoome ; un clic sur un lieu de la liste y centre la carte, et chaque lieu a son lien vers Google Maps. Active par défaut (Réglages → Personnalisation, « Montrer les lieux sur une carte ») : le fond vient d'OpenStreetMap, ou de Google Maps si vous y saisissez une clé (un lieu à la fois, avec sa fiche).

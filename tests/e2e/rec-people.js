@@ -65,6 +65,20 @@ const { EXT, ID, tmp, shot } = require('../lib');
   check('saisie → diminutif gardé tel quel:', (await qchips()).endsWith(',Big Sarah'));
   await q.close();
 
+  // Gros annuaire (200 personnes, 60 voix) : retirer un participant ne fige pas la page (plus de 20 s avant la 2.4.0.24).
+  await sw.evaluate(() => {
+    const names = Array.from({ length: 200 }, (_, i) => `Nom${i} Famille${i}`);
+    return chrome.storage.local.set({ voices: Object.fromEntries(names.slice(0, 60).map((x) => [x, { vec: [1, 0, 0], n: 5, at: 1 }])),
+      recSettings: { userName: 'Moi', people: names.slice(0, 15).map((_, i) => `N${i}`).join('\n'), nicknames: names.map((x, i) => `${x} = N${i}`).join('\n') } });
+  });
+  const big = await ctx.newPage(); big.on('pageerror', (e) => errors.push(e.message));
+  await big.goto(`chrome-extension://${ID}/record/recorder.html`);
+  await big.waitForFunction(() => document.querySelectorAll('#people-chips .chip.voice').length === 15);
+  const ms = await big.evaluate(() => { const t = performance.now(); document.querySelector('#people-chips .chip-x').click(); return performance.now() - t; });
+  console.log('   retrait avec un gros annuaire :', Math.round(ms), 'ms');
+  check('gros annuaire : participant retiré sans figer la page:', ms < 1000 && await big.evaluate(() => document.querySelectorAll('#people-chips .chip.voice').length === 14 && document.querySelector('.people-voices').options.length === 47));
+  await big.close();
+
   if (errors.length) console.log(errors.join(' | '));
   check('aucune erreur de page:', !errors.length);
   await ctx.close();

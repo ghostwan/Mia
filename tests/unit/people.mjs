@@ -51,4 +51,6 @@ assert.strictEqual(fp('Erwan Lemoal', d2)?.nick, 'Erwan', 'annuaire en « NOM Pr
 assert.deepStrictEqual([...vc(['Erwan'], d2, { 'Erwan LEMOAL': {} })], [['Erwan LEMOAL', 'Erwan']], 'voix retrouvée quel que soit l’ordre');
 assert.deepStrictEqual(lv(['Paul'], [], ['DURAND Paul']).renames, [['Paul', 'DURAND Paul']], 'agenda en « NOM Prénom »');
 assert.deepStrictEqual(lv(['Paul Durand'], [{ full: 'durand paul', nick: 'Paul' }], []).renames, [], 'déjà l’identité, autre ordre');
+const { parseDirectory: pd } = await import('../../lib/people.js');
+assert.deepStrictEqual(pd('Erwan LEMOAL = Erwan\nLemoal, Erwan = Autre\nsans égal\nLéa Roy → Léa'), [{ full: 'Erwan LEMOAL', nick: 'Erwan' }, { full: 'Léa Roy', nick: 'Léa' }], 'annuaire : première ligne gardée par personne');
 console.log('people: ok');
