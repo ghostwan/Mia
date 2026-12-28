@@ -51,7 +51,7 @@ import { quickToday, openInCalendar } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
 import { piloting } from '../lib/pilot.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
-import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation, publishDiffers } from '../lib/publish.js';
+import { publishedUrl, discussConvId, meetingAttachment, publishTargets, publishRequest, crInConversation, publishDiffers } from '../lib/publish.js';
 import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle, track, LOGINS, getLogins, loginLabel, showLogin, forgetLogin } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
@@ -929,6 +929,13 @@ function adoptEdits({ oldValue = [], newValue = [] }) {
     if (!now) continue;
     // Discussion Teams suivie dans un autre panneau : ce qu'il en a déjà lu.
     if (!follows.has(conv.id) && JSON.stringify(now.discussion) !== JSON.stringify(was.discussion)) { conv.discussion = now.discussion; if (state.conv === conv) renderDiscuss(); }
+    // Vidée (« /clear ») ou remise ailleurs : ce qui était affiché ici ne doit ni rester ni être réenregistré.
+    if (!conv.live && !conv.abort && clearedAt(now) !== clearedAt(was) && clearedAt(now) !== clearedAt(conv)) {
+      resetConv(conv, now.messages, pickFields(now));
+      seenConversation(conv);
+      if (state.conv === conv) renderConversation();
+      continue;
+    }
     let changed = false;
     let rewritten = false;
     // Échanges ajoutés ailleurs à la suite des nôtres (autre panneau, autre ordinateur) : repris et affichés ici.
@@ -1858,7 +1865,7 @@ async function openTabIcon(tabId) {
 }
 
 /** Messages envoyés au modèle : depuis le dernier compactage (son résumé compris). */
-const modelMessages = (conv) => conv.messages.slice(Math.max(0, conv.messages.findLastIndex((m) => m.compact)));
+const modelMessages = (conv) => conv.messages.slice(Math.max(0, conv.messages.findLastIndex((m) => m.compact))).filter((m) => !m.cleared);
 
 /** Séparateur « Conversation compactée » (date, si connue), avec le résumé repliable. */
 function compactNode(msg) {
@@ -1868,6 +1875,94 @@ function compactNode(msg) {
   return el('div', { className: 'msg compact-sep', title: 'Les échanges au-dessus restent lisibles mais ne sont plus envoyés au modèle : il repart de ce résumé.' },
     el('details', {}, el('summary', {}, icon('compact', 'i'), el('span', { textContent: 'Conversation compactée' }),
       ...(when ? [el('small', { textContent: when })] : []), el('em', { textContent: 'Voir le résumé' })), body));
+}
+
+// ---------- « /clear » : conversation vidée ----------
+// Les échanges sont remplacés par un seul message, daté : { role: 'assistant', text, cleared }, jamais envoyé au modèle. La
+// conversation garde ainsi sa place partout (historique, onglet, réunion et son enregistrement). Ce dont elle parle
+// (`contexts`) reste attaché, et sera relu à la prochaine question (`conv.reread`).
+const CLEAR_FIELDS = ['title', 'contexts', 'reread', 'untrusted', 'ticks', 'acpSessionId', 'acpCwd', 'cliContext', 'cliModel', 'ctxParts', 'crApproved'];
+const clearedAt = (conv) => conv?.messages[0]?.cleared || 0;
+const clearUndo = new Map(); // id de conversation → { at, messages, fields } d'avant ; en mémoire seulement
+const pickFields = (conv) => Object.fromEntries(CLEAR_FIELDS.filter((k) => conv[k] !== undefined).map((k) => [k, conv[k]]));
+/** Remplace les échanges et l'état qui en dépend ; le modèle repart sans rien savoir d'avant. */
+function resetConv(conv, messages, fields) {
+  for (const k of CLEAR_FIELDS) delete conv[k];
+  Object.assign(conv, { title: '' }, fields, { messages, sent: {}, lastError: null });
+  // La session de l'agent local garde l'historique : la suivante repartira de zéro.
+  acpSessions.delete(conv.id);
+  // Autorisations et adresses connues : données pour les échanges d'avant.
+  trustedSites.delete(conv.id);
+  seenUrls.delete(conv.id);
+  if (dock?.conv === conv) dock.heard = 0;
+  if (pinBack?.conv === conv) pinBack = null;
+}
+
+/** Réunion jointe comme simple pièce (« Discuter de cette réunion », compte rendu) : le contexte qui la garde attachée. */
+async function attachedMeeting(conv) {
+  if (conv.contexts?.length || conv.crBatch) return [];
+  const { recMeetings = [] } = await chrome.storage.local.get('recMeetings');
+  const m = recMeetings.find((x) => conv.id === discussConvId(x) || conv.messages.some((y) => y.crMeeting === x.id));
+  return m ? [meetingContext(m)] : [];
+}
+
+async function clearConversation(conv, rest = '') {
+  input.value = rest; autosize();
+  state.quotes = state.quotes.filter((q) => q.convId !== conv.id);
+  renderChips();
+  if (!conv.abort && !turns.has(conv)) {
+    const { held = [] } = await navigator.locks.query().catch(() => ({}));
+    if (held.some((l) => l.name === `mia-conv:${conv.id}`)) return showBanner('Mia répond à cette conversation dans une autre fenêtre : attendez la fin, ou arrêtez-la, avant de la vider.');
+  }
+  // Réponse en cours : arrêtée, puis rangée, avant de tout effacer.
+  while (conv.abort || turns.has(conv)) {
+    conv.queued?.splice(0);
+    conv.abort?.abort();
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  await releaseHeld(conv);
+  if (!conv.messages.some((m) => !m.cleared)) { conv.lastError = null; if (state.conv === conv) renderConversation(); return; }
+  const contexts = [...(conv.contexts || []), ...await attachedMeeting(conv)];
+  const before = { messages: conv.messages, fields: pickFields(conv) };
+  // Titre tiré de la première question : il part avec elle. Un titre choisi, ou celui de la réunion, reste.
+  const auto = conv.title === (conv.messages.find((m) => m.role === 'user')?.text || '').slice(0, 70);
+  const at = Date.now();
+  resetConv(conv, [{ role: 'assistant', text: 'Conversation vidée.', cleared: at }],
+    { title: auto && !contexts.length ? '' : conv.title, ...(contexts.length ? { contexts, reread: true } : {}) });
+  clearUndo.set(conv.id, { at, ...before });
+  await keepCleared(conv);
+}
+
+async function undoClear(conv) {
+  const was = clearUndo.get(conv.id);
+  if (!was || conv.abort || conv.messages.length > 1 || clearedAt(conv) !== was.at) return;
+  clearUndo.delete(conv.id);
+  resetConv(conv, was.messages, was.fields);
+  await keepCleared(conv);
+}
+
+async function keepCleared(conv) {
+  if (state.conv === conv) renderConversation();
+  if (!state.deletedConvs.has(conv.id)) await saveConversation(conv, { replace: true }).catch((e) => showBanner(`Conversation non enregistrée : ${e.message || e}`));
+}
+
+/** Ligne « Conversation vidée », avec « Annuler » tant que rien n'a été écrit depuis. */
+function clearedNode(conv, msg) {
+  const line = el('div', { className: 'msg clear-sep', role: 'status' }, icon('eraser', 'i'), el('span', { textContent: 'Conversation vidée' }),
+    el('small', { textContent: new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(msg.cleared) }));
+  if (clearUndo.get(conv.id)?.at === msg.cleared && conv.messages.length === 1 && !conv.live) {
+    const undo = el('button', { type: 'button', className: 'link', textContent: 'Annuler', title: 'Remettre les échanges effacés' });
+    undo.addEventListener('click', () => undoClear(conv));
+    line.append(undo);
+  }
+  return line;
+}
+
+/** Première question après « /clear » : ce dont parle la conversation est relu avec elle (une réunion transcrite remplace son invitation). */
+function rereadList(conv) {
+  if (!conv.reread) return [];
+  const list = conv.contexts || [];
+  return list.some((c) => c.kind === 'meeting') ? list.filter((c) => c.kind !== 'event') : list;
 }
 
 // Tours de la CLI rendus avant leur fin (voir holdTurn) : id de conversation -> { client, turn }.
@@ -1905,7 +2000,7 @@ function renderConversation({ stay = false } = {}) {
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
   const cut = conv.messages.findLastIndex((m) => m.compact);
   messagesEl.replaceChildren(...conv.messages.map((m, i) => {
-    const node = m.compact ? compactNode(m) : m.role === 'user' ? userNode(m) : assistantNode(m);
+    const node = m.cleared ? clearedNode(conv, m) : m.compact ? compactNode(m) : m.role === 'user' ? userNode(m) : assistantNode(m);
     if (i < cut) node.classList.add('compacted'); // n'est plus envoyé au modèle
     return node;
   }));
@@ -2442,6 +2537,9 @@ async function send(raw, { onQueued, meta } = {}) {
   // Passages cités (saisie de l'utilisateur seulement, pas une demande venue d'une autre page) : à la suite du texte.
   const typed = typeof raw !== 'string';
   finishCell(true);
+  // « /clear » : tapée ici par l'utilisateur seulement (jamais une demande venue d'ailleurs), même pendant une réponse.
+  const asks = parseSkill((typed ? input.value : raw).trim());
+  if (asks.skill?.local === 'clear') { closePopup(); return typed ? clearConversation(conv, asks.rest) : undefined; }
   const quotes = typed ? quotesBlock(currentQuotes()) : '';
   const report = typed ? reportBlock(currentReports()) : '';
   const withQuotes = (t) => [t.trim(), quotes].filter(Boolean).join('\n\n');
@@ -2583,7 +2681,13 @@ async function send(raw, { onQueued, meta } = {}) {
   const todo = skill?.id === 'todo';
   // Adresses citées dans la question : lues avant de répondre, et ajoutées à ce dont parle la conversation.
   const links = talk && !skill ? linksIn(rest).map((u) => linkContext(u)).filter((c) => !conv.contexts?.some((k) => contextKey(k) === contextKey(c))) : [];
-  const read = links.length && ((msg, paint, { signal }) => readContexts(conv, asked, links, msg, paint, { signal }));
+  const again = rereadList(conv);
+  const read = (links.length || again.length) && (async (msg, paint, { signal }) => {
+    // Relus pour la question posée : la consigne propre à l'élément (« Imprègne-toi… ») ne la remplace pas.
+    if (again.length) await readContexts(conv, asked, again, msg, paint, { signal, load: async (c, s) => ({ ...await loadContext(c, s), request: '' }) });
+    if (!signal.aborted) delete conv.reread;
+    if (links.length) await readContexts(conv, asked, links, msg, paint, { signal });
+  });
   await complete(conv, started, { prepare: todo ? openWorkTabs : read || undefined, task: todo ? 'todo' : undefined });
 }
 
@@ -3129,11 +3233,18 @@ function syncModelPicker() {
   select.title = own !== null ? 'Modèle de cette conversation (le changer ne vaut que pour elle)' : '';
 }
 
+const turns = new Map(); // conversation → réponse en cours, jusqu'à son enregistrement (« /clear » l'attend)
+function complete(conv, ...args) {
+  const turn = runTurn(conv, ...args).finally(() => { if (turns.get(conv) === turn) turns.delete(conv); });
+  turns.set(conv, turn);
+  return turn;
+}
+
 // Boucle de réponse : le modèle peut enchaîner plusieurs recherches avant de répondre.
 // started : envoi de la question (pour le temps de réponse affiché, en option, sous la réponse).
 // `resume` : suite d'un tour de la CLI rendu avant sa fin (voir heldTurns), affichée comme une nouvelle réponse.
 /** `prepare(msg, paint)` : travail fait avant le modèle, montré en étapes (ex. onglets Teams et Outlook de /todo). */
-async function complete(conv, started = Date.now(), { prepare, task, resume, replaced } = {}) {
+async function runTurn(conv, started = Date.now(), { prepare, task, resume, replaced } = {}) {
   const msg = { role: 'assistant', text: '', steps: [] };
   conv.live = msg;
   conv.abort = new AbortController();

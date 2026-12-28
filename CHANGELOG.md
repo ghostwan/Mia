@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- `/clear` vide la conversation affichée pour repartir de zéro ; « Annuler » remet les échanges tant que vous n'avez rien écrit. La conversation d'une réunion garde sa réunion, son enregistrement et sa transcription : Mia les relit à votre question suivante.
 - Tempo avec Jira Cloud (adresse en atlassian.net) : lecture et saisie du temps, avec un jeton Tempo à coller dans Réglages → Fonctions & services → Jira. Le bouton « Tester » vérifie qu'il marche. Jusqu'ici, seul Tempo Data Center était pris en charge.
 - Tempo, « Me proposer chaque soir le temps de la journée » (Réglages → Fonctions & services → Jira, décoché par défaut) : en semaine, à l'heure de votre choix (18 h au départ), Mia reconstitue votre journée d'après vos réunions, vos tickets Jira, le minuteur et vos connecteurs, puis vous notifie. Corrigez durées, tickets et commentaires dans la réponse, ajoutez ou retirez une ligne, et saisissez le tout d'un clic. Le temps sans ticket connu va sur votre ticket par défaut. Un soir manqué se rattrape à la réouverture de Chrome, et Mia vous prévient si du temps a été saisi entre-temps.
 - Expérimental, « Trier les messages reçus, une décision par ligne » (Réglages → Personnalisation) : demandez « qu'est-ce qui m'attend ? », Mia liste les demandes de vos mails et messages avec une décision proposée pour chacune : répondre, to-do, rappel, déléguer ou ignorer. Corrigez, puis validez en une fois : les tâches s'ajoutent à votre to-do et Mia prépare les brouillons. Rien n'est envoyé sans votre accord.
