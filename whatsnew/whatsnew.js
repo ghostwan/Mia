@@ -162,6 +162,7 @@ Object.assign(ART, {
   actions: fieldsArt('Actions à mener', [['Paul', 'Maquette · vendredi'], ['Léa', 'Devis · lundi']], 'Ajouter à ma to-do'),
   meetings: fieldsArt('Mes réunions', [['09:30', 'Daily de l’équipe'], ['11:00', 'Revue d’architecture', true], ['14:00', 'Point 1:1']]),
   signal: chatArt('Qu’ai-je reçu sur Signal ?', '3 messages de Léa', 'Réponse à valider'),
+  triage: fieldsArt('À traiter', [['Paul', 'Répondre', true], ['Léa', 'To-do'], ['Fournisseur', 'Ignorer']], 'Valider'),
   slots: fieldsArt('30 min avec Paul', [['Mardi', '10:00'], ['Mardi', '14:30', true], ['Mercredi', '09:00']], 'Créer la réunion'),
   terminal: chatArt('!git status', 'Sur la branche master, rien à valider', 'Sans passer par le modèle'),
   remind: chatArt('Rappelle-moi demain à 14 h d’appeler le dentiste', null, 'Dans votre agenda · demain 14:00'),

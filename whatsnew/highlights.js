@@ -40,6 +40,13 @@ export const HIGHLIGHTS = [
         settings: 'perso/live-tables',
       },
       {
+        icon: 'sort', art: 'triage', tint: '#6d3df5', size: 'half',
+        title: 'Ce qui vous attend, trié en une fois',
+        text: '« Qu’est-ce qui m’attend ? » : Mia liste les demandes de vos mails et messages et propose une décision pour chacune. Corrigez, validez : les tâches s’ajoutent, les brouillons se préparent. Rien ne part sans votre accord.',
+        setting: { path: 'experimental.triage', experimental: true },
+        settings: 'perso/exp-triage',
+      },
+      {
         icon: 'flag', tint: '#257de0', size: 'half',
         title: 'Vos tickets en carte',
         text: 'Statut, porteur, dernier commentaire, lus en direct dans Jira. Changez le statut ou prenez le ticket en deux clics, sans ouvrir d’onglet. Les merge requests GitLab aussi, en lecture.',

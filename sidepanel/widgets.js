@@ -1,10 +1,11 @@
-// Affichage des widgets d'une réponse (lib/widgets.js) : choix, liste d'actions, brouillon, créneaux, ticket, carte. Posés comme les visuels
+// Affichage des widgets d'une réponse (lib/widgets.js) : choix, liste d'actions, brouillon, créneaux, ticket, carte, tri. Posés comme les visuels
 // dans une `<figure class="visual">` ; ce que l'utilisateur change est récrit dans le bloc par `ctx.change`.
 import { icon } from './icons.js';
 import {
   parseChoices, choicesSrc, choicesAnswer, parseActions, actionsSrc, actionTodo, actionTicket, dayLabel,
   parseDraft, draftSrc, draftType, draftText, draftAsk, draftMailto, parseSlots, slotDay, slotHours, slotAsk, slotLinks,
   parseTicket, ticketSrc, ticketName, ticketAsk, parseMap, placeName,
+  parseTriage, triageSrc, triageTodo, triageAsk, ageLabel, DECISIONS,
 } from '../lib/widgets.js';
 import { located, fit, tiles, place, pan, zoomed, tileUrl, mapsLink, embedUrl, placeQueries, locate } from '../lib/maps.js';
 
@@ -365,8 +366,69 @@ function map(fig, src, ctx) {
   fig.append(head('pin', m.title || (places.length > 1 ? 'Carte' : placeName(places[0])), el('span', { className: 'w-count', textContent: count })), frame, el('ul', { className: 'w-places' }, ...rows));
 }
 
-const SHOW = { choices, actions, draft, slots, ticket, map };
-const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['checklist', 'Mia liste les actions…'], draft: ['pen', 'Mia rédige le brouillon…'], slots: ['calendar', 'Mia prépare les créneaux…'], ticket: ['flag', 'Mia prépare la carte…'], map: ['pin', 'Mia prépare la carte des lieux…'] };
+// ---------- Tri des messages reçus ----------
+function triage(fig, src, ctx) {
+  const l = parseTriage(src);
+  // Sans le module Liste de tâches, ni to-do ni rappel : une telle proposition redevient « à décider ».
+  const allowed = Object.keys(DECISIONS).filter((k) => ctx.todo || !DECISIONS[k].todo);
+  for (const e of l.items) if (!e.done && !allowed.includes(e.choice)) e.choice = '';
+  const ready = () => l.items.filter((e) => e.choice && !e.done);
+  const count = el('span', { className: 'w-count' });
+  const hint = el('span', { className: 'w-hint', role: 'status' });
+  const go = el('button', { type: 'button', className: 'w-main' });
+  const bar = el('div', { className: 'w-bar' }, hint, go);
+  let busy = false;
+  const row = (e) => {
+    const about = [e.source, e.at && ageLabel(e.at)].filter(Boolean).join(' · ');
+    const name = e.who || e.text;
+    const open = e.url && el('a', { className: 'w-tool', href: e.url, target: '_blank', rel: 'noopener noreferrer', title: 'Ouvrir le message', ariaLabel: `Ouvrir le message : ${name}` }, icon('external'));
+    if (open) open.addEventListener('click', (ev) => ev.stopPropagation());
+    const buttons = allowed.map((k) => {
+      const b = el('button', { type: 'button', className: 'w-decide', title: DECISIONS[k].name, ariaLabel: DECISIONS[k].name }, icon(DECISIONS[k].icon), el('span', { textContent: DECISIONS[k].name }));
+      b.addEventListener('click', () => { if (busy) return; e.choice = e.choice === k ? '' : k; mark(); paint(); ctx.change(triageSrc(l)); });
+      return b;
+    });
+    const mark = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(allowed[i] === e.choice)));
+    const choice = e.done || !ctx.active
+      ? e.choice && el('div', { className: 'w-decided' }, icon(e.done ? 'check' : DECISIONS[e.choice].icon), DECISIONS[e.choice].name)
+      : el('div', { className: 'w-decisions', role: 'group', ariaLabel: `Décision : ${name}` }, ...buttons);
+    mark();
+    return el('li', { className: e.done ? 'done' : '' },
+      el('div', { className: 'w-from' }, e.who && el('b', { textContent: e.who, title: e.who }), about && el('small', { textContent: about, title: about }), open && el('span', { className: 'visual-tools' }, open)),
+      el('div', { className: 'w-text', textContent: e.text }), choice);
+  };
+  const rows = el('ul', { className: 'w-triage' });
+  const paint = () => {
+    const done = l.items.filter((e) => e.done).length; const left = l.items.length - done; const n = ready().length;
+    count.textContent = done ? `${done} sur ${l.items.length}` : `${l.items.length} élément${l.items.length > 1 ? 's' : ''}`;
+    bar.hidden = !ctx.active || !left;
+    go.textContent = n > 1 ? `Valider les ${n} décisions` : 'Valider';
+    go.disabled = busy || !n;
+    hint.textContent = n === left ? '' : left - n > 1 ? `${left - n} à décider` : '1 à décider';
+  };
+  const list = () => { rows.replaceChildren(...l.items.map(row)); paint(); };
+  go.addEventListener('click', async () => {
+    const batch = ready();
+    if (busy || !batch.length) return;
+    busy = true; paint();
+    try {
+      const tasks = batch.filter((e) => e.choice === 'todo');
+      const res = tasks.length ? await ctx.todo(tasks.map(triageTodo)) : null;
+      const old = (res?.skipped || []).filter((s) => s.reason !== 'déjà présente');
+      if (old.length) ctx.warn(`Pas ajouté à la to-do : ${old.map((s) => `« ${s.title} » (${s.reason})`).join(', ')}.`);
+    } catch (err) { busy = false; paint(); return ctx.warn(`Tâches non ajoutées : ${err.message || err}`); }
+    for (const e of batch) e.done = true;
+    busy = false; list();
+    ctx.change(triageSrc(l));
+    const text = triageAsk(batch);
+    if (text) ctx.send(text);
+  });
+  list();
+  fig.append(head('sort', l.title || 'À traiter', count), rows, bar);
+}
+
+const SHOW = { choices, actions, draft, slots, ticket, map, triage };
+const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['checklist', 'Mia liste les actions…'], draft: ['pen', 'Mia rédige le brouillon…'], slots: ['calendar', 'Mia prépare les créneaux…'], ticket: ['flag', 'Mia prépare la carte…'], map: ['pin', 'Mia prépare la carte des lieux…'], triage: ['sort', 'Mia trie vos messages…'] };
 
 /**
  * Remplit un widget. `ctx` : active (réponse terminée et gardée), last (dernier message de la conversation), writing,

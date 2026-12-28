@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Expérimental, « Trier les messages reçus, une décision par ligne » (Réglages → Personnalisation) : demandez « qu'est-ce qui m'attend ? », Mia liste les demandes de vos mails et messages avec une décision proposée pour chacune : répondre, to-do, rappel, déléguer ou ignorer. Corrigez, puis validez en une fois : les tâches s'ajoutent à votre to-do et Mia prépare les brouillons. Rien n'est envoyé sans votre accord.
 - Conversation d'une réunion : un clic sur son nom, en haut, ouvre le détail de cette réunion (fiche, participants, enregistreur) au lieu de la liste de vos réunions.
 - Agir dans les pages (expérimental), mode auto : au premier clic ou à la première saisie, « … et piloter cet onglet » confie l'onglet à Mia. Elle clique, écrit et navigue ensuite sans vous demander, tant que l'onglet reste sur le même site et le temps de la conversation. Elle s'arrête encore avant d'envoyer, publier, supprimer ou payer, et avant de quitter le site ; jamais de mot de passe. La pastille « Mode auto » au-dessus de la saisie l'arrête d'un clic. Ce bouton remplace « faire confiance à ce site », qui ne valait que pour les clics.
 - Expérimental, « Animer mes réunions » (Réglages → Fonctions & services → Tableau de bord des réunions) : dans la fiche ou la conversation d'une réunion, « Animer » ouvre l'appel et, dans un nouvel onglet, la page qui vous sert à la mener (board du sprint, rétro, document…). Collez son lien une fois, il revient à chaque séance.

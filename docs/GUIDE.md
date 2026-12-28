@@ -1696,6 +1696,12 @@ donne du texte simple.
   possibles pour vous et **Me l'assigner** ; un second clic confirme avant toute écriture. Un changement qui demande de remplir un
   champ s'ouvre dans Jira. Les merge requests **GitLab** montrent relecteurs, pipeline et conflits, en lecture seule. Sans ces
   services, avec un connecteur, la carte montre ce que Mia a lu ; ses boutons lui envoient la demande.
+- **Tri** (*Expérimental*, décochée) : « qu'est-ce qui m'attend ? », « trie mes mails ». Mia liste jusqu'à quinze demandes reçues,
+  lues dans vos services et connecteurs, avec une décision proposée pour chacune : **Répondre**, **Déléguer**, **Ignorer**, et
+  avec le module To-do, **To-do** ou **Rappel**. Un clic sur une autre icône change la décision, un second l'enlève ; la flèche
+  ouvre le message. **Valider** traite toutes les lignes décidées : les tâches s'ajoutent à la to-do aussitôt, sans passer par
+  le modèle ; Mia reçoit le reste et prépare brouillons et rappels, sans rien envoyer avant votre accord. Les lignes
+  sans décision restent à trier. « Ignorer » ne fait que clore la ligne : le message n'est ni archivé ni marqué comme lu.
 
 ### Trier, filtrer et exporter un tableau
 

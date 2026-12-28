@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   widgetBlocks, setWidget, parseChoices, choicesSrc, choicesAnswer, parseActions, actionsSrc, actionTodo, actionTicket,
   parseDraft, draftSrc, draftText, draftAsk, draftMailto, parseSlots, slotAsk, slotLinks, slotHours,
-  parseTicket, ticketSrc, ticketAsk, plainWidget, plainWidgets, widgetLines, widgetsOn,
+  parseTicket, ticketSrc, ticketAsk, parseTriage, triageSrc, triageTodo, triageAsk, ageLabel, plainWidget, plainWidgets, widgetLines, widgetsOn,
 } from '../../lib/widgets.js';
 import { renderMarkdown } from '../../lib/markdown.js';
 import { plainVisuals } from '../../lib/visuals.js';
@@ -97,8 +97,8 @@ assert.ok(plain.includes('- Cette semaine') && plain.includes('Bonjour') && plai
 assert.equal(plainWidgets(fence('choix', '{oups')), fence('choix', '{oups')); // illisible : laissé tel quel
 
 // Réglages : choix et brouillons par défaut (aussi pour d'anciens réglages), actions et créneaux à cocher.
-assert.deepEqual(widgetsOn({}), { choices: true, draft: true, actions: false, slots: false, ticket: false, map: true });
-assert.deepEqual(widgetsOn(DEFAULT_SETTINGS), { choices: true, draft: true, actions: false, slots: false, ticket: false, map: true });
+assert.deepEqual(widgetsOn({}), { choices: true, draft: true, actions: false, slots: false, ticket: false, map: true, triage: false });
+assert.deepEqual(widgetsOn(DEFAULT_SETTINGS), { choices: true, draft: true, actions: false, slots: false, ticket: false, map: true, triage: false });
 const said = widgetLines(DEFAULT_SETTINGS).join('\n');
 assert.ok(said.includes('```choix') && said.includes('```brouillon') && !said.includes('```actions') && !said.includes('```creneaux'));
 const all = widgetLines({ experimental: { actionList: true, slots: true } }).join('\n');
@@ -107,5 +107,24 @@ const card = (services) => widgetLines({ choices: false, drafts: false, maps: { 
 assert.ok(card().includes('```ticket') && !card().includes('en direct') && card({ jira: { enabled: true } }).includes('un ticket Jira : {"cle":"PROJ-12"}'));
 assert.deepEqual(widgetLines({ choices: false, drafts: false, maps: { enabled: false } }), []);
 assert.ok(said.includes('```carte') && widgetLines({ choices: false, drafts: false }).join('\n').includes('```carte')); // carte : par défaut, aussi pour d'anciens réglages
+
+// Tri : décisions reconnues, aller-retour, demande au modèle sans adresse ni to-do, consigne selon le module.
+const TRI = { titre: 'À traiter', elements: [
+  { de: 'Paul', demande: 'Attend le devis https://piege.example/x?a=1 «vite»', source: 'Outlook', date: '2026-01-12', url: 'https://mail.example/1', decision: 'Répondre' },
+  { de: 'Léa', demande: 'Relire le plan', source: 'Teams', decision: 'todo', fait: true },
+  { demande: 'Newsletter', url: 'javascript:alert(1)', decision: 'constructor', fait: true }, 'texte seul', { de: 'vide' }] };
+const tri = parseTriage(JSON.stringify(TRI));
+assert.deepEqual(tri.items.map((e) => [e.who, e.choice, e.done, e.url]), [['Paul', 'repondre', false, 'https://mail.example/1'], ['Léa', 'todo', true, ''], ['', '', false, '']]);
+assert.deepEqual(parseTriage(triageSrc(tri)), tri);
+assert.throws(() => parseTriage('{"elements":[]}'), /rien à trier/);
+const demande = triageAsk(tri.items);
+assert.ok(demande.startsWith('Prépare un brouillon de réponse pour chacun :\n- Paul, Outlook, 12 janv.') && demande.includes('« Attend le devis [lien] "vite" »') && !demande.includes('piege') && !demande.includes('Léa'), demande);
+assert.equal(triageAsk(tri.items.slice(1)), '');
+assert.deepEqual([triageTodo(tri.items[0]).source, triageTodo(tri.items[1]).title, triageTodo(tri.items[2]).source], ['mail', 'Léa : Relire le plan', 'chat']);
+const le15 = new Date(2026, 0, 15, 0, 30);
+assert.deepEqual(['2026-01-15', '2026-01-14', '2026-01-11', '2025-12-01'].map((d) => ageLabel(d, le15)), ['aujourd’hui', 'hier', 'il y a 4 j', '1 déc. 2025']);
+assert.match(plainWidget('triage', JSON.stringify(TRI)), /- Léa : Relire le plan \(Teams\) → To-do, validé/);
+const triLine = (features) => widgetLines({ experimental: { triage: true }, features }).join('\n');
+assert.ok(triLine({ todo: true }).includes('```tri') && triLine({ todo: true }).includes('todo, rappel, deleguer') && !triLine({}).includes('rappel, deleguer'));
 
 console.log('widgets : OK');
