@@ -3467,13 +3467,13 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     // Modèle choisi par la CLI quand Mia laisse « par défaut » (coût des requêtes premium dans la jauge).
     if (session.currentModel) conv.cliModel = session.currentModel;
     // Une session neuve ne connaît ni les consignes de Mia ni les échanges précédents.
-    prefix = sessionPreamble(system, history.slice(0, -1), { shellWrite });
+    prefix = sessionPreamble(system, history.slice(0, -1), { shellWrite, workiq: cliConnector(state.settings, 'workiq') });
     client.primed.add(sessionId);
     for (const m of conv.messages) delete m.cliUnseen; // l'historique les contient
   }
   // Session reprise : elle a son historique, mais pas encore les consignes ni les outils de Mia.
   if (!client.primed.has(sessionId)) {
-    prefix = sessionPreamble(system, [], { shellWrite });
+    prefix = sessionPreamble(system, [], { shellWrite, workiq: cliConnector(state.settings, 'workiq') });
     client.primed.add(sessionId);
   }
   // Commandes de terminal lancées par l'utilisateur depuis le dernier échange (lib/terminal.js) : la session ne les a pas vues.

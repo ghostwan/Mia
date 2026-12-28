@@ -813,7 +813,8 @@ Outlook, n'ouvre aucune fenêtre, ne démarre pas Work IQ et ne propose que l'ag
 dans l'ordre et passe au suivant quand l'un manque ou échoue ; la carte montre l'état de chacun et celui qui sert :
 
 1. **Application Entra** connectée (Microsoft Graph, le plus complet) ;
-2. **Work IQ**, connecteur de Copilot CLI ou Claude Code (licence Microsoft 365 Copilot ; case « Désactiver Work IQ ») ;
+2. **Work IQ**, connecteur de Copilot CLI ou Claude Code (licence Microsoft 365 Copilot ; case « Désactiver Work IQ » :
+   désactivé, coupé ou absent de la CLI, Mia ne le tente pas et n'en parle pas) ;
 3. **Session d'un onglet** Teams ou Outlook réutilisée pour Microsoft Graph (case à décocher si vous n'en voulez pas) ;
 4. **Lecture des pages**, dernier recours : dans un onglet en arrière-plan de Mia, ou dans vos onglets.
 

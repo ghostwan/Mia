@@ -161,7 +161,9 @@ le bon écran, de lancer la page et de coller le rapport. Un point confirmé par
 
 1. **CLI Copilot réelle** : connecteurs MCP (Work IQ, Atlassian, Notion, Google) et « tout autoriser » ; lectures
    acceptées d'office par `kind: "read"` (vérifié avec la CLI 1.0.118 sur `mcp-atlassian` seulement : Work IQ,
-   Notion, Google marquent-ils leurs lectures `readOnlyHint` ?) ; hôte natif à mettre à jour (`native/install.sh`) :
+   Notion, Google marquent-ils leurs lectures `readOnlyHint` ?) ; Work IQ inutilisable (`cliConnector(s, 'workiq')` faux) :
+   aucune consigne ne le cite (`sessionPreamble` option `workiq`, `how` des sources de to-do, fiche de réunion) — à
+   vérifier qu'un vrai modèle n'annonce plus son absence ; hôte natif à mettre à jour (`native/install.sh`) :
    un ancien hôte ajoute encore `--disable-builtin-mcps` et coupe les connecteurs ; liens du registre
    `github.com/mcp/<dépôt>` des suggestions de connecteurs (`lib/mcpsuggest.js`) non vérifiés ;
    carte d'approbation du terminal / de l'écriture ; **reprise de session** (`loadSession`, `session/list`,
