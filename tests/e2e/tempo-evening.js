@@ -56,6 +56,22 @@ const server = http.createServer((req, res) => {
     same('proposée, rien d’écrit', logs.length, 0);
     verify('notification', Object.keys(await sw.evaluate(() => new Promise((ok) => chrome.notifications.getAll(ok)))).some((k) => k.startsWith('routine:tempo:')));
     await o.screenshot({ path: shot('tempo-evening-reglages.png') });
+    // Jira Cloud : le champ du jeton apparaît avec l'adresse ; « Tester » lit la journée chez Tempo. Tempo Data Center : pas de jeton.
+    verify('Data Center : pas de champ de jeton', !(await o.isVisible('#tempo-token')));
+    await o.route(/^https:\/\/(acme\.atlassian\.net|api\.tempo\.io)\//, (r) => {
+      const url = r.request().url();
+      if (/myself/.test(url)) return r.fulfill({ json: { accountId: 'me' } });
+      if (r.request().headers().authorization !== 'Bearer TOK') return r.fulfill({ status: 401, json: {} });
+      return r.fulfill({ json: { results: /schedule/.test(url) ? [{ date: today, requiredSeconds: 25200, type: 'WORKING_DAY' }] : [{ issue: { id: 1 }, startDate: today, timeSpentSeconds: 7200 }], metadata: {} } });
+    });
+    await o.fill('#jira-url', 'https://acme.atlassian.net'); await o.locator('#tempo-token').waitFor();
+    await o.click('#tempo-test'); await o.waitForFunction(() => /demande un jeton/.test(document.querySelector('#tempo-result').textContent));
+    await o.fill('#tempo-token', 'faux'); await o.click('#tempo-test'); await o.waitForFunction(() => /jeton refusé/.test(document.querySelector('#tempo-result').textContent));
+    await o.fill('#tempo-token', 'TOK'); await o.click('#tempo-test'); await o.waitForFunction(() => /^✓/.test(document.querySelector('#tempo-result').textContent));
+    same('jeton testé', await o.innerText('#tempo-result'), "✓ Connecté à Tempo. Aujourd'hui : 2 h saisies sur 7 h.");
+    await o.locator('#tempo-token').scrollIntoViewIfNeeded(); await o.screenshot({ path: shot('tempo-cloud-reglages.png') });
+    await o.fill('#tempo-token', ''); await o.press('#tempo-token', 'Tab'); await o.fill('#jira-url', `${base}/jira`); await o.press('#jira-url', 'Tab');
+    await waitFor(o, async () => { const { services } = (await chrome.storage.local.get('settings')).settings; return !services.tempo.token && /127\.0\.0\.1/.test(services.jira.baseUrl); });
     const href = await o.getAttribute('#tempo-evening-result a', 'href');
 
     const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));

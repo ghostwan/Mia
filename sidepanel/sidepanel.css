@@ -479,6 +479,24 @@ body:not(.full) #talk-mode button.on { background: var(--accent-soft); box-shado
 .live-status .ls-time::before { content: "· "; }
 .live-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; animation: mia-pulse 1.2s ease-in-out infinite; }
 @keyframes mia-pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+.consulted { margin: 0 0 6px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; overflow: hidden; }
+.consulted > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 7px; padding: 6px 9px; color: var(--muted); min-width: 0; }
+.consulted > summary::-webkit-details-marker { display: none; }
+.consulted > summary::after { content: "›"; margin-left: auto; flex: none; transition: transform .15s; }
+.consulted[open] > summary::after { transform: rotate(90deg); }
+.consulted > summary:hover { color: var(--text); }
+.consulted svg { width: 14px; height: 14px; flex: none; }
+.consulted .c-title { flex: none; color: var(--text); }
+.consulted summary small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.consulted .c-parts { max-height: 320px; overflow: auto; border-top: 1px solid var(--line); padding: 0 9px; }
+.consulted section { padding: 8px 0; }
+.consulted section + section { border-top: 1px solid var(--line); }
+.consulted .c-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.consulted .c-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.consulted section p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; color: var(--muted); }
+.consulted .c-open { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 2px 4px; border-radius: 6px; font: inherit; color: var(--accent); cursor: pointer; }
+.consulted .c-open:hover { background: var(--accent-soft); }
+.consulted > .c-open { margin: 5px; }
 .steps-box { margin-bottom: 4px; }
 .steps-box > summary { cursor: pointer; list-style: none; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .steps-box > summary::-webkit-details-marker { display: none; }
