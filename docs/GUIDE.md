@@ -584,7 +584,8 @@ disque au fil de la réunion, sans attendre la transcription.
 « Arrêter la transcription » l'interrompt ; le son est conservé. Corrigez les participants (dans le cadre de la réunion ;
 dans une conversation, les **Options** du bloc s'ouvrent d'elles-mêmes) ou le modèle, puis « Recommencer du début » refait tout avec ces choix.
 **Chaque réunion garde ses participants** : rouverte, elle affiche les siens (« Participants de cette réunion »), modifiables sur place
-ou repris d'un groupe enregistré ; la liste du haut ne sert qu'au prochain enregistrement. Cette liste fait foi : un nom donné pendant
+ou repris d'un groupe enregistré. Tant qu'une transcription est ouverte, l'enregistreur et ses réglages sont masqués ; « Nouvel
+enregistrement » (ou × sur la transcription) les fait revenir. Cette liste fait foi : un nom donné pendant
 la réunion (clic ou Teams) puis retiré de la liste n'est pas repris (voix reconnue, sinon « ? »). Pour une réunion enregistrée avant
 cette fonction, la liste est déduite des noms de la transcription et de vos clics, sans les voix oubliées depuis : ajoutez les absents
 avant de retranscrire. Ces participants se synchronisent avec la transcription.

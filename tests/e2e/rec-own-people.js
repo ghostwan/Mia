@@ -46,6 +46,7 @@ const { EXT, ID, FIX, tmp, verify, same, waitFor, withTodayAgo } = require('../l
 
   await showing('Alice,Bruno');
   same('réunion rouverte : ses participants, ceux du prochain enregistrement à part', await chips('#people-chips'), ['Zoé']);
+  verify('transcription ouverte : enregistreur réduit à un bouton', await p.isVisible('#rec-new') && await p.isHidden('#rec-start') && await p.isHidden('#people-chips') && await p.isHidden('#rec-combo'), '| erreurs toujours visibles', await p.evaluate(() => { const e = document.getElementById('rec-error'); e.hidden = false; const ok = getComputedStyle(e).display !== 'none'; e.hidden = true; return ok; }));
   await p.click('#meetings .meeting >> text=ancienne'); await showing('Bruno');
   verify('ancienne réunion : liste déduite, sans la voix oubliée ni vous', true, '| rien écrit à l’ouverture', (await stored('ancienne')).people === undefined);
   await p.click('#meetings .meeting >> text=muette'); await showing('Zoé');
@@ -65,6 +66,9 @@ const { EXT, ID, FIX, tmp, verify, same, waitFor, withTodayAgo } = require('../l
   }
 
   // Nouvel enregistrement : la liste du haut est gardée avec la réunion, y compris une personne ajoutée en cours de route.
+  if (process.env.SHOTS) for (const width of [900, 380]) { await p.setViewportSize({ width, height: 700 }); await p.screenshot({ path: path.join(process.env.SHOTS, `vue-${width}.png`) }); }
+  await p.click('#rec-new');
+  verify('« Nouvel enregistrement » : enregistreur rendu, transcription fermée', await p.isVisible('#rec-start') && await p.isVisible('#people-chips') && await p.isHidden('#rec-new') && await p.isHidden('#view'));
   await p.fill('#rec-title', 'Direct');
   await p.click('#rec-start'); await p.waitForSelector('#rec-live:not([hidden])');
   await p.click('#rec-speakers .add-person'); await p.fill('.add-person-input', 'Lina'); await p.press('.add-person-input', 'Enter');

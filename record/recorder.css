@@ -228,3 +228,9 @@ body.dock:has(#view:not([hidden])) :is(.group-row, label[for="people-chips"], #p
 .view-people-head { gap: 8px; }
 #view-group { font: inherit; font-size: 12.5px; color: inherit; max-width: 15em; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 3px 6px; }
 #view-group[hidden] { display: none; }
+/* Une seule chose à la fois : transcription ouverte, l'enregistreur se réduit à un bouton (les erreurs restent visibles). */
+body:not(.viewing) #rec-new-row { display: none; }
+body.viewing #rec-idle > :not(#rec-new-row, #rec-error) { display: none; }
+body.viewing .card:has(> #rec-idle:not([hidden])) { padding: 0; border: 0; background: none; box-shadow: none; }
+#rec-new { display: inline-flex; align-items: center; gap: 6px; }
+#rec-new svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

@@ -635,6 +635,8 @@ function showMeeting(id, scroll = false) {
   // Réunion d'un autre jour (lien, réunion à traiter) : la liste passe à sa journée, sauf si elle y est déjà en tête.
   if (meeting && dayOf(meeting.startedAt) !== shownDay() && !waiting(meeting)) state.day = dayOf(meeting.startedAt) >= today() ? null : dayOf(meeting.startedAt);
   $('view').hidden = !meeting || (!!DOCK && meeting.status === 'done' && !transcribing.has(meeting.id));
+  // Transcription ouverte : l'enregistreur se réduit à « Nouvel enregistrement », ses réglages ne concernent pas cette réunion.
+  document.body.classList.toggle('viewing', !DOCK && !!meeting);
   renderMeetings();
   if (!meeting) return;
   $('view-title').textContent = label(meeting);
@@ -964,6 +966,7 @@ $('view-retranscribe').addEventListener('click', async () => {
   transcribeMeeting(m);
 });
 $('view-close').addEventListener('click', () => showMeeting(null));
+$('rec-new').addEventListener('click', () => { showMeeting(null); window.scrollTo(0, 0); $('rec-title').focus(); });
 $('view-rename').addEventListener('click', async () => {
   const m = shown();
   if (!m) return;
@@ -992,6 +995,7 @@ async function removeMeeting(m) {
 }
 $('view-rename').prepend(icon('pen'));
 $('view-close').append(icon('x'));
+$('rec-new').prepend(icon('mic'));
 $('day-prev').append(icon('prev'));
 $('day-next').append(icon('next'));
 $('day-today').addEventListener('click', () => goToDay(null));
