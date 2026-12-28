@@ -11,13 +11,17 @@ const cards = new Map(); // boîte → carte affichée
 /** Séance à venir, en cours ou finie depuis moins d'une heure : elle peut encore s'animer. */
 const live = (ctx) => Date.now() < ctx.end + 3600000;
 
-/** Affiche la ligne dans `box` pour la réunion `ctx` (eventContext), ou la retire (null). Rappelé sans changement, ne touche à rien. */
-export function showKit(box, ctx) {
+/**
+ * Affiche la ligne dans `box` pour la réunion `ctx` (eventContext), ou la retire (null). Rappelé sans changement, ne touche à
+ * rien. `lead` (conversation) : { when, hint, open }, nom et heure de la réunion en tête de ligne ; un seul bouton y tient lieu
+ * de « Rejoindre » et d'« Animer ».
+ */
+export function showKit(box, ctx, lead = null) {
   const old = cards.get(box);
   if (!ctx) { cards.delete(box); box.hidden = true; box.replaceChildren(); return; }
   const sign = JSON.stringify([ctx.ref, ctx.start, ctx.title, ctx.desc, joinUrlOf(ctx), live(ctx)]);
-  if (old?.sign === sign) return;
-  const card = { box, ctx, sign, draft: old?.ctx.ref === ctx.ref ? old.draft : null }; // draft : texte en cours de saisie, null = pas de saisie
+  if (old?.sign === sign) { old.lead = lead; const when = box.querySelector('.kit-when'); if (when) when.textContent = lead?.when || ''; return; }
+  const card = { box, ctx, sign, lead, draft: old?.ctx.ref === ctx.ref ? old.draft : null }; // draft : texte en cours de saisie, null = pas de saisie
   cards.set(box, card);
   paint(card);
 }
@@ -43,17 +47,19 @@ function row(card, page) {
   const join = joinUrlOf(card.ctx);
   // Toujours là, même sans page ni appel connus : il ouvre ce qu'il a, et demande la page s'il n'a rien.
   const what = [join && 'l’appel', page && `« ${page.name} »`].filter(Boolean).join(' et ');
-  const go = live(card.ctx) && button('kit-go', what ? `Ouvrir ${what}` : 'Indiquer la page à ouvrir', 'Animer');
+  const go = live(card.ctx) && button('kit-go', what ? `Ouvrir ${what}` : 'Indiquer la page à ouvrir', card.lead && join && !page ? 'Rejoindre' : 'Animer');
   // La page d'abord, en arrière-plan s'il y a un appel, puis l'appel au premier plan : on le rejoint avant de partager.
   if (go) go.addEventListener('click', async () => {
     if (!what) { card.draft = ''; paint(card, { focus: true }); return; }
     if (page) await chrome.tabs.create({ url: page.url, active: !join });
     if (join) await chrome.tabs.create({ url: join });
   });
-  if (!page) return [el('div', { className: 'kit-row' }, edit('Page à ouvrir avec l’appel (board, rétro, document…), gardée pour les prochaines séances', 'kit-page kit-new', icon('plus'), el('span', { className: 't', textContent: 'Ajouter la page à animer' })), go)];
+  const title = card.lead && button('kit-page kit-title', `${card.ctx.title}\n${card.lead.hint}`, icon('calendar'), el('span', { className: 't', textContent: card.ctx.title }), el('small', { className: 'kit-when', textContent: card.lead.when }));
+  if (title) title.addEventListener('click', () => card.lead.open());
+  if (!page) return [el('div', { className: 'kit-row' }, title, edit('Page à ouvrir avec l’appel (board, rétro, document…), gardée pour les prochaines séances', 'kit-page kit-new', icon('plus'), el('span', { className: 't', textContent: card.lead ? 'Ajouter une page' : 'Ajouter la page à animer' })), go)];
   const open = button('kit-page', page.url, icon('link'), el('span', { className: 't', textContent: page.name }), page.invite && el('small', { textContent: 'dans l’invitation' }));
   open.addEventListener('click', () => chrome.tabs.create({ url: page.url }));
-  return [el('div', { className: 'kit-row' }, open, edit('Changer la page', 'kit-icon', icon('pen')), go)];
+  return [el('div', { className: 'kit-row' }, title, open, edit('Changer la page', 'kit-icon', icon('pen')), go)];
 }
 
 function form(card, page) {

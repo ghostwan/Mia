@@ -16,8 +16,7 @@ cleanSelectionCopy('#m-prep');
 let windowId = null;
 chrome.windows.getCurrent().then((w) => { windowId = w.id; }).catch(() => {});
 // Jour de la réunion (paramètre « day » de l'adresse, aujourd'hui par défaut).
-const params = new URLSearchParams(location.search);
-const shownDay = parseDayKey(params.get('day')) ?? Date.now();
+const shownDay = parseDayKey(new URLSearchParams(location.search).get('day')) ?? Date.now();
 
 export async function showMeeting(id) {
   $('meeting').hidden = false;
@@ -25,7 +24,7 @@ export async function showMeeting(id) {
   if (!isToday(shownDay)) { $('to-day').href = dayUrl(shownDay); $('to-day').textContent = `← ${dayTitle(shownDay)}`; }
   const wait = loading('Lecture de votre agenda…');
   $('m-when').replaceChildren(wait.box);
-  const event = await findEvent(id, shownDay, { title: params.get('titre') || '', start: Number(params.get('debut')) }).catch(() => null).finally(wait.stop);
+  const event = await findEvent(id, shownDay).catch(() => null).finally(wait.stop);
   $('m-when').replaceChildren();
   if (!event) {
     $('m-subject').textContent = isToday(shownDay) ? 'Réunion introuvable dans l’agenda du jour' : `Réunion introuvable dans l’agenda du ${longDay(shownDay)}`;

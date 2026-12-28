@@ -1780,13 +1780,15 @@ fiche que vous avez déjà consultée vous-même ne s'ouvre plus d'elle-même (l
   « qui parle » et reconnaissance des voix prêts) ; « Ouvrir à part » l'ouvre dans son propre onglet ;
 - « Discuter avec Mia » ouvre une conversation avec la réunion et la fiche en pièce jointe.
 
-Dans la conversation d'une réunion, un clic sur son nom, en haut, ouvre cette fiche.
+Dans la conversation d'une réunion, un clic sur son nom, en haut, ouvre l'événement dans votre agenda : sa page si l'agenda en a donné
+l'adresse (Microsoft 365, Work IQ, Google) ; sinon Mia ouvre le calendrier d'Outlook et y clique la réunion, ou la journée dans Google Agenda.
 
 **Animer une réunion** (*Expérimental*, décochée : Réglages → Fonctions & services → Tableau de bord des réunions → **Animer mes
 réunions**). Dans la fiche de la réunion, et en haut de sa conversation dans « Tout en conversation », **Animer** ouvre la page qui
 vous sert à la mener dans un nouvel onglet, puis l'appel, au premier plan. Collez le lien de cette page une fois (board Jira, Miro,
 Klaxoon, document…) : elle revient à chaque séance de la même réunion, reconnue à son titre sans la date ni le numéro de sprint. Le
-crayon la change ou la retire. Sans page gardée, un board écrit dans l'invitation est repris ; sans rien, le bouton ouvre l'appel seul.
+crayon la change ou la retire. Sans page gardée, un board écrit dans l'invitation est repris ; sans rien, le bouton ouvre l'appel seul
+(dans la conversation, il s'appelle alors « Rejoindre » et remplace celui du même nom).
 Il est là pour toute réunion en cours ou à venir, que vous l'organisiez ou non. Les liens suivent la synchronisation
 (`kits.json`).
 

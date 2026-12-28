@@ -27,3 +27,9 @@ const ctx = { ...eventContext(e({ joinUrl: teams })), end: 10 * 3600000 };
 assert.equal(joinUrlOf(ctx, ctx.end + 59 * 60000), teams); assert.equal(joinUrlOf(ctx, ctx.end + 61 * 60000), '');
 assert.equal(joinUrlOf({ ...ctx, url: 'https://outlook.office365.com/owa/?itemid=AA' }, 0), '');
 console.log('lien pour rejoindre : tout est bon', true);
+// Page de l'événement dans son agenda : gardée à part du lien pour rejoindre, jamais l'accueil d'un agenda ni un autre site.
+const { eventPage } = await import('../../lib/joinlink.js');
+const PAGE = 'https://outlook.office365.com/owa/?itemid=AA';
+assert.deepEqual([PAGE, 'https://www.google.com/calendar/event?eid=x1', 'https://outlook.office.com/calendar/view/week', 'https://pirate.test/?itemid=AA', undefined].map(eventPage), [PAGE, 'https://www.google.com/calendar/event?eid=x1', '', '', '']);
+assert.equal(e({ link: PAGE }).pageUrl, PAGE);
+assert.ok(!('pageUrl' in e({})));

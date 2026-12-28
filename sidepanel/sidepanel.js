@@ -47,7 +47,7 @@ import { openBeside } from '../lib/splitview.js';
 import { kitOn } from '../lib/meetingkit.js';
 import { showKit } from '../meetings/kit.js';
 import { discussOn, DISCUSS_EVERY, DISCUSS_IDLE, DISCUSS_SYSTEM, newDiscussion, pendingMessages, mergeMessages, discussDue, discussWhen, discussText, discussBlock, discussRequest, guessName, openDiscussion, readDiscussion, teamsLink, LINK_HELP } from '../lib/teamschat.js';
-import { quickToday, meetingPageUrl, dayKey } from '../lib/dashboard.js';
+import { quickToday, openInCalendar } from '../lib/dashboard.js';
 import { speakText } from '../lib/voice.js';
 import { piloting } from '../lib/pilot.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
@@ -1334,17 +1334,22 @@ let contextPaint = 0;
 /** Bloc « Animer » de la réunion dont parle la conversation, jusqu'à une heure après sa fin prévue. */
 function renderKit() {
   const { conv, settings } = state;
-  const ctx = kitOn(settings) && conv?.messages.length && conv.contexts?.find((c) => c.kind === 'event' && !c.free && Date.now() < c.end + 3600000);
-  showKit($('kit'), ctx || null);
+  const all = (kitOn(settings) && conv?.messages.length && conv.contexts) || [];
+  const ctx = (!all.some((c) => c.kind === 'meeting') && all.find((c) => c.kind === 'event' && !c.free && Date.now() < c.end + 3600000)) || null;
+  showKit($('kit'), ctx, ctx && { when: eventWhen(ctx), hint: eventHint(ctx), open: () => openEvent(ctx) });
+  return ctx;
 }
+/** Clic sur le nom de la réunion : l'événement dans son agenda ; une réunion hors agenda mène à Mes réunions. */
+const openEvent = (ctx) => (ctx.free ? openPage(meetingsUrl()) : openInCalendar({ id: ctx.ref, subject: ctx.title, start: ctx.start, pageUrl: ctx.pageUrl }));
+const eventHint = (ctx) => (ctx.free ? 'Voir mes réunions' : 'Ouvrir l’événement dans votre agenda');
 /** Ligne « de quoi on parle », en haut du fil. */
 async function renderContext() {
-  renderKit();
+  const animated = renderKit(); // cette réunion a sa propre ligne, avec « Animer »
   const box = $('context');
   const conv = state.conv;
   // Réunion enregistrée : sa transcription remplace l'invitation, une seule ligne par réunion.
   const all = (conv.messages.length && conv.contexts) || [];
-  const list = all.some((c) => c.kind === 'meeting') ? all.filter((c) => c.kind !== 'event') : all;
+  const list = all.some((c) => c.kind === 'meeting') ? all.filter((c) => c.kind !== 'event') : all.filter((c) => c !== animated);
   const turn = ++contextPaint;
   box.hidden = !list.length;
   if (!list.length) { box.replaceChildren(); return; }
@@ -1354,8 +1359,8 @@ async function renderContext() {
     const kind = CONTEXT_KINDS[ctx.kind];
     if (!kind) return null; // contexte d'une version plus récente de Mia
     const url = ctx.kind === 'meeting' ? chrome.runtime.getURL(`record/recorder.html?meeting=${encodeURIComponent(ctx.ref)}`) : ctx.url;
-    const open = () => (ctx.kind === 'event' ? openPage(ctx.free ? meetingsUrl() : `${meetingPageUrl(ctx.ref, dayKey(ctx.start))}&${new URLSearchParams({ titre: ctx.title, debut: ctx.start })}`) : url ? openBeside(url) : openPage(todoPageUrl()));
-    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Voir la transcription', event: ctx.free ? 'Voir mes réunions' : 'Voir le détail de la réunion' }[ctx.kind]}` },
+    const open = () => (ctx.kind === 'event' ? openEvent(ctx) : url ? openBeside(url) : openPage(todoPageUrl()));
+    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Voir la transcription', event: eventHint(ctx) }[ctx.kind]}` },
       icon(kind.icon), el('span', { className: 't', textContent: ctx.title }), ...(ctx.kind === 'event' && !ctx.free ? [el('small', { className: 'pin-state', textContent: eventWhen(ctx) })] : []), icon('external', 'i chev'));
     go.addEventListener('click', open);
     const out = el('div', { className: 'pin-row' }, go);

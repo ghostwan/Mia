@@ -1,17 +1,22 @@
 // Animer une réunion (expérimental) : rien par défaut ; page collée une fois puis reprise, « Animer » ouvre la page et l'appel
 // dans de nouveaux onglets (même avec l'écran partagé), board de l'invitation, même ligne dans la conversation.
 const http = require('node:http');
+const https = require('node:https');
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, verify, same, waitFor } = require('../lib');
+const { EXT, ID, tmp, shot, certs, verify, same, waitFor } = require('../lib');
 const server = http.createServer((req, res) => {
   req.resume();
   if (req.url === '/v1/models') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"data":[{"id":"mock"}]}'); }
   res.writeHead(200, { 'content-type': 'text/event-stream' }); return res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Point du jour avec l’équipe.' } }] })}\n\ndata: [DONE]\n\n`);
 });
+const T0 = Date.now(); const START = new Date(T0 + 5 * 60000);
+const hm = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false });
+const outlook = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(`<title>Calendrier</title><button aria-label="Daily Mobile, ${hm(START)} à ${hm(+START + 1800000)}, lundi ${START.getDate()} décembre 2026, Busy" onclick="document.title='ouvert'">Daily</button>`); });
 (async () => {
+  await new Promise((r) => outlook.listen(0, '127.0.0.1', r));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const ctx = await chromium.launchPersistentContext(tmp('meeting-kit'), { channel: 'chromium', headless: true, viewport: { width: 1000, height: 900 },
-    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--no-proxy-server', '--host-resolver-rules=MAP *.test 127.0.0.1:9'] });
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--no-proxy-server', `--host-resolver-rules=MAP *.test 127.0.0.1:9, MAP outlook.* 127.0.0.1:${outlook.address().port}`, '--ignore-certificate-errors'] });
   ctx.setDefaultTimeout(15000);
   try {
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
@@ -22,7 +27,7 @@ const server = http.createServer((req, res) => {
         settings: { provider: 'custom', custom: { baseUrl: `${base}/v1` }, model: { custom: 'mock' }, experimental: { dashboard: true, splitView: true }, dashboard: { autoOpen: false, notify: false } },
         dashboardAgenda: { source: 'Google Agenda', events: [ev('d1', 'Daily Mobile', now + 5 * 60000), ev('d2', 'Daily Mobile 29/12', now + 3600000), { ...ev('s1', 'Point équipe', now + 7200000), joinUrl: '' }, ev('r1', 'Rétro sprint 49', now + 60000, 'Notre board : https://miro.com/app/board/r49=/ à tout de suite')], day: new Date(now).toDateString(), at: Date.now(), pick: 'auto' },
       });
-    }, { base: `http://127.0.0.1:${server.address().port}`, now: Date.now() });
+    }, { base: `http://127.0.0.1:${server.address().port}`, now: T0 });
     const p = await ctx.newPage(); watch(p);
     const sheet = async (id) => { await p.goto(`chrome-extension://${ID}/meetings/meetings.html?event=${id}`); await p.waitForFunction(() => document.querySelector('#m-people span')); };
     const save = (patch) => p.evaluate(async (x) => { await (await import('/lib/storage.js')).saveSettings(x); }, patch);
@@ -65,14 +70,21 @@ const server = http.createServer((req, res) => {
     await c.setViewportSize({ width: 380, height: 860 }); await c.waitForSelector('.msg.assistant:not(.live) .actions'); await c.locator('#kit .kit-go').waitFor();
     for (const width of [470, 380]) { await c.setViewportSize({ width, height: 860 }); verify(`conversation ${width} px : rien ne déborde :`, await fits(c, '#kit')); await c.screenshot({ path: shot(`meeting-kit-conv-${width}.png`) }); }
     same('conversation : nouveaux onglets, même avec l’écran partagé', await launch(c, c.locator('#kit')), [[BOARD, false, false], ['https://meet.test/d1', true, false]]);
-    // Le nom de la réunion mène à son détail, même si l'agenda relu a changé son identifiant.
-    await sw.evaluate(async () => { const { dashboardAgenda: a } = await chrome.storage.local.get('dashboardAgenda'); a.events.find((e) => e.id === 'd1').id = 'd1-relu'; await chrome.storage.local.set({ dashboardAgenda: a }); });
-    const [d] = await Promise.all([ctx.waitForEvent('page'), c.click('#context .pin-go')]); watch(d);
-    await d.waitForFunction(() => document.getElementById('m-subject')?.textContent); same('nom de la réunion : son détail', await d.locator('#m-subject').innerText(), 'Daily Mobile');
-    await line.close(); await p.close(); // seul onglet de réunions encore ouvert : la fiche
+    same('une seule ligne : réunion, page, bouton', [await c.locator('#kit .kit-title .t').innerText(), await c.locator('#context').isVisible(), await c.locator('#kit .kit-go').innerText()], ['Daily Mobile', false, 'Animer']);
+    // Le nom de la réunion mène à l'événement : sa page si l'agenda l'a donnée (identifiant changé par une relecture compris).
+    const opened = async (act) => { const [t] = await Promise.all([ctx.waitForEvent('page'), act()]); await t.waitForURL(/outlook/, { waitUntil: 'commit' }); return t; };
+    const agenda = (link) => sw.evaluate(async (pageUrl) => { const { dashboardAgenda: a } = await chrome.storage.local.get('dashboardAgenda'); const e = a.events.find((x) => x.subject === 'Daily Mobile'); e.id = 'd1-relu'; e.pageUrl = pageUrl; a.source = 'Onglet Outlook'; await chrome.storage.local.set({ dashboardAgenda: a }); }, link);
+    await agenda('https://outlook.office365.com/owa/?itemid=AA&path=/calendar/item');
+    let d = await opened(() => c.click('#kit .kit-title')); verify('nom : page de l’événement :', d.url().includes('itemid=AA')); await d.close();
+    await agenda(''); d = await opened(() => c.click('#kit .kit-title'));
+    await d.waitForFunction(() => document.title === 'ouvert', null, { polling: 200 }); verify('sans lien : cliqué dans le calendrier d’Outlook :', /calendar\/view\/week/.test(d.url())); await d.close();
+    // Sans page gardée : « Rejoindre », pour l'appel seul.
+    await c.locator('#kit [title="Changer la page"]').click(); await c.locator('#kit [title="Retirer la page"]').click(); await c.waitForFunction(() => document.querySelector('#kit .kit-go')?.textContent === 'Rejoindre');
+    verify('sans page 380 px : rien ne déborde :', await fits(c, '#kit')); await c.screenshot({ path: shot('meeting-kit-conv-sans-page.png') });
+    await line.close(); // seul onglet de réunions encore ouvert : la fiche
     const [list] = await Promise.all([ctx.waitForEvent('page'), c.evaluate(() => document.getElementById('btn-dash').click())]);
     await list.waitForSelector('.lrow'); verify('Mes réunions : la liste, pas la fiche ouverte :', !list.url().includes('event='));
     await c.click('#btn-new'); await c.waitForFunction(() => document.getElementById('kit').hidden); verify('nouvelle conversation : plus de ligne :', true);
     same('erreurs de page', errors, []);
-  } finally { await ctx.close(); server.close(); }
+  } finally { await ctx.close(); server.close(); outlook.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -8,6 +8,11 @@
 .kit button:focus-visible, .kit input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .kit .kit-page { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; margin-right: auto; padding: 0 8px; text-align: left; }
 .kit-page svg { color: var(--accent); }
+.kit .kit-title { flex: 0 1 auto; }
+.kit .kit-title ~ .kit-page { flex: 0 2 auto; margin-right: 0; }
+.kit-when { font-variant-numeric: tabular-nums; }
+/* Panneau étroit : le nom de la page et « Ajouter une page » se réduisent à leur icône (l'infobulle les dit). */
+@media (max-width: 520px) { .kit .kit-title ~ .kit-page { flex: none; padding: 0 7px; } .kit .kit-title ~ .kit-page > :not(svg) { display: none; } }
 .kit .kit-new { color: var(--accent); font-weight: 600; }
 .kit .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
 .kit small { flex: none; font-size: 12px; color: var(--muted); }
