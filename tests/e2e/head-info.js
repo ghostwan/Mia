@@ -8,7 +8,11 @@ const server = http.createServer((req, res) => {
   hits++;
   const path = new URL(req.url, 'http://x').pathname;
   const json = (o, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
-  if (path === '/rest/api/2/field') return json([{ id: 'customfield_7', schema: { custom: 'com.pyxis.greenhopper.jira:gh-sprint' } }]);
+  if (path === '/rest/api/2/field') return json([{ id: 'customfield_9', name: 'Team', schema: { custom: 'com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team' } }, { id: 'customfield_7', schema: { custom: 'com.pyxis.greenhopper.jira:gh-sprint' } }]);
+  const q = new URL(req.url, 'http://x').searchParams;
+  if (path === '/rest/api/2/issue/PROJ-3') return json({ fields: { customfield_9: { id: 'u3', name: 'Data' } } });
+  if (q.get('fields') === 'customfield_9') return json({ issues: [{ fields: { customfield_9: { id: 'u1', name: 'Paiement' } } }, { fields: { customfield_9: { id: 'u2', name: 'Mobile' } } }] });
+  if (/cf\[9\]/.test(q.get('jql'))) return json({ issues: [43, 44, 44].map((id) => ({ fields: { customfield_7: [{ id, state: 'active', name: `Sprint ${id}`, goal: 'Paiement' }] } })) });
   if (path === '/rest/api/2/search/jql') return json({ issues: [{ fields: { customfield_7: [{ id: 42, state: 'active', name: 'Sprint 42', goal: 'Fiabiliser la synchronisation hors ligne et préparer le paiement', startDate: '2026-12-21T09:00:00Z', endDate: '2099-01-08T18:00:00Z' }] } }] });
   return json({}, 404);
 });
@@ -40,6 +44,19 @@ const server = http.createServer((req, res) => {
     verify('thème et dates au survol :', /Thème : Fiabiliser[\s\S]*Du 21 décembre/.test(await p.locator('.hi-goal').getAttribute('title')));
 
     // En rétrécissant : dans l'ordre, avant tout bouton, et rien ne déborde.
+    // Équipes : proposées d'après le champ Team ; cochées, leur sprint remplace celui de mes tickets.
+    await o.bringToFront(); await o.locator('#head-team-list label', { hasText: 'Mobile' }).waitFor();
+    same('une seule lecture du sprint (2 requêtes) et des équipes (2)', hits, 4);
+    await o.waitForFunction(() => /^Sprint trouvé : Sprint 42, 1 ticket à vous/.test(document.getElementById('head-status').textContent));
+    await o.locator('#head-team-list label', { hasText: 'Mobile' }).locator('input').check();
+    await o.waitForFunction(() => /^Sprint trouvé : Sprint 44, 2 tickets de votre équipe/.test(document.getElementById('head-status').textContent));
+    await o.fill('#head-team-ticket', 'PROJ-3'); await o.click('#head-team-add');
+    await o.locator('#head-team-list label', { hasText: 'Data' }).waitFor();
+    same('équipes', await o.locator('#head-team-list label').evaluateAll((l) => l.map((x) => [x.textContent.trim(), x.querySelector('input').checked])), [['Data', true], ['Mobile', true], ['Paiement', false]]);
+    await o.waitForFunction(() => /de vos équipes/.test(document.getElementById('head-status').textContent));
+    await p.bringToFront(); await p.waitForFunction(() => document.querySelector('.hi-sprint')?.textContent === 'Sprint 44');
+    await o.bringToFront(); for (const t of ['Data', 'Mobile']) await o.locator('#head-team-list label', { hasText: t }).locator('input').uncheck();
+    await p.bringToFront(); await p.waitForFunction(() => document.querySelector('.hi-sprint')?.textContent === 'Sprint 42');
     // La fenêtre à 470 px garde l'heure : « Quoi de neuf » et la version partent avant elle.
     await p.setViewportSize({ width: 470, height: 800 }); await p.locator('.hi-time').waitFor(); await p.setViewportSize({ width: 1400, height: 800 }); await p.locator('.hi-goal').waitFor();
     const gone = []; let button = false, over = false;
@@ -62,10 +79,10 @@ const server = http.createServer((req, res) => {
     await o.bringToFront(); await o.locator('#head-week').check();
     await p.waitForFunction(() => document.querySelector('.hi-week')); await o.reload();
     await o.evaluate(() => document.querySelector('[data-tab="perso"]').click());
-    await o.waitForFunction(() => document.getElementById('head-status').textContent === 'Sprint trouvé : Sprint 42');
-    same('sprint gardé en cache : deux requêtes en tout', hits, 2);
+    await o.waitForFunction(() => document.getElementById('head-status').textContent.startsWith('Sprint trouvé : Sprint 42'));
     same('aucune erreur', errors, []);
-    await o.locator('#head-detail').scrollIntoViewIfNeeded(); await o.screenshot({ path: shot('head-info-options.png') });
+    await o.locator('#head-team-list label', { hasText: 'Mobile' }).locator('input').check(); await o.waitForFunction(() => /Sprint 44/.test(document.getElementById('head-status').textContent));
+    await o.locator('#head-status').scrollIntoViewIfNeeded(); await o.screenshot({ path: shot('head-info-options.png') });
     await p.bringToFront(); await p.waitForSelector('.hi-week');
     // Pleine page, puis panneau latéral (fenêtre compagne : même en-tête).
     const snap = async (page, name) => { await page.waitForTimeout(150); await page.screenshot({ path: shot(name), clip: { x: 0, y: 0, width: page.viewportSize().width, height: 60 } }); };

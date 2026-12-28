@@ -284,8 +284,9 @@ les couleurs de Mia. Deux options, décochées par défaut, se trouvent dans Ré
 heure, date, numéro de semaine (ISO), sprint en cours et thème du sprint, chacun avec sa case. Ils n'apparaissent que s'il reste de
 la place : tous en pleine page, peu ou aucun dans le panneau étroit. Quand la fenêtre rétrécit, le thème s'efface
 d'abord, puis la semaine, la date, le sprint et l'heure ; aucun bouton n'est masqué pour eux. Le sprint demande le **service
-Jira** : Mia le lit avec la session du navigateur, une fois par heure au plus, sans passer par le modèle. Elle prend le sprint actif qui contient
-le plus de vos tickets assignés, à défaut de ceux que vous avez créés ou que vous suivez. Le thème est l'objectif du
+Jira** : Mia le lit avec la session du navigateur, une fois par heure au plus, sans passer par le modèle. Cochez vos **équipes suivies** :
+Mia propose celles du champ « Team » de vos tickets récents, et la clé d'un ticket suffit pour en ajouter une autre. Elle prend le
+sprint actif qui contient le plus de tickets de ces équipes, quel que soit leur porteur. Sans équipe cochée, elle se fie à vos propres tickets. Le thème est l'objectif du
 sprint écrit dans Jira. Au survol : thème entier et dates. Sous les cases, les réglages disent quel sprint a été trouvé, ou pourquoi aucun.
 
 **Modèle par fonction** (Réglages → Modèle) : un modèle moins cher pour les tâches répétitives, sans toucher à celui

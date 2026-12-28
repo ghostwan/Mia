@@ -9,7 +9,7 @@ globalThis.chrome = {
   }, onChanged: { addListener() {} } },
   runtime: { id: 'test', getURL: (p) => `chrome-extension://test/${p}` },
 };
-const { isoWeek, parseSprint, pickSprint, readSprint, refreshSprint, sprintStale, headItems, sprintStatus, SPRINT_TTL } = await import('../../lib/headinfo.js');
+const { isoWeek, parseSprint, pickSprint, readSprint, refreshSprint, sprintStale, teamsIn, teamsJql, findTeams, teamsOfTicket, headItems, sprintStatus, SPRINT_TTL } = await import('../../lib/headinfo.js');
 const { getSettings } = await import('../../lib/storage.js');
 
 for (const [d, w] of [[[2026, 11, 28], 53], [[2027, 0, 3], 53], [[2027, 0, 4], 1], [[2024, 11, 30], 1], [[2021, 0, 1], 53], [[2026, 5, 15], 25]]) assert.equal(isoWeek(new Date(...d)), w, d.join('-'));
@@ -47,6 +47,25 @@ answer = (u) => (u.pathname.endsWith('/field') ? FIELDS : { issues: [issue({ id:
 await Promise.all([refreshSprint(settings), refreshSprint(settings)]);
 assert.equal(asked.filter((a) => a.endsWith('/field')).length, 3, 'une seule lecture pour deux demandes simultanées');
 assert.equal(store.headSprint.sprint.name, 'Sprint 7');
+
+// Équipes suivies (champ Team) : tous leurs tickets comptent, l'emporte le sprint qui en a le plus ; changer d'équipe relit.
+const CLOUD = { id: 'customfield_9', name: 'Team', schema: { custom: 'com.atlassian.jira.plugin.system.customfieldtypes:atlassian-team' } };
+assert.deepEqual(teamsIn({ fields: { a: { id: 'uuid-1', name: 'Paiement' }, b: '12', c: { id: '5', value: 'Mobile' }, d: null } }, ['a', 'b', 'c', 'd']), [{ field: 'a', id: 'uuid-1', name: 'Paiement' }, { field: 'b', id: '12', name: '' }, { field: 'c', id: 'Mobile', name: 'Mobile' }]);
+assert.equal(teamsJql([{ field: 'customfield_9', id: 'uuid-1' }, { field: 'customfield_9', id: '12' }, { field: 'customfield_8', id: 'A "B"' }]), '(cf[9] in ("uuid-1", 12) OR cf[8] in ("A \\"B\\""))');
+const team = (id, name) => ({ fields: { customfield_9: { id, name } } });
+answer = (u) => (u.pathname.endsWith('/field') ? [...FIELDS, CLOUD] : u.pathname.endsWith('/issue/PROJ-3') ? team('u3', 'Data') : u.pathname.includes('/issue/') ? { fields: {} } : { issues: [team('u1', 'Paiement'), team('u2', 'Mobile'), team('u2', 'Mobile')] });
+assert.deepEqual((await findTeams(settings)).map((t) => t.name), ['Mobile', 'Paiement'], 'la plus fréquente d’abord');
+assert.deepEqual(await teamsOfTicket(settings, 'https://jira.exemple.test/browse/proj-3'), [{ field: 'customfield_9', id: 'u3', name: 'Data' }]);
+await assert.rejects(teamsOfTicket(settings, 'PROJ-4'), /pas d’équipe/); await assert.rejects(teamsOfTicket(settings, 'bonjour'), /clé de ticket/);
+answer = (u) => (u.pathname.endsWith('/field') ? [{ id: 'customfield_9', name: 'Team', schema: { custom: 'com.atlassian.teams:rm-teams-custom-field-team' } }] : u.pathname.endsWith('/team/12') ? { title: 'Équipe douze' } : { issues: [{ fields: { customfield_9: '12' } }] });
+assert.deepEqual((await findTeams(settings)).map((t) => [t.id, t.name]), [['12', 'Équipe douze']], 'Data Center : nom lu à part');
+const lead = { ...settings, headInfo: { ...settings.headInfo, teams: [{ field: 'customfield_9', id: 'u1', name: 'Paiement' }, { field: 'customfield_9', id: 'u2', name: 'Mobile' }] } };
+assert.equal(sprintStale(lead, store.headSprint), true, 'équipes changées : à relire'); assert.equal(headItems(lead, store.headSprint).some((i) => i.id === 'sprint'), false, 'ancien sprint pas montré');
+const sp = (id) => issue({ id, state: 'active', name: `Sprint ${id}`, goal: 'G' });
+answer = (u) => (u.pathname.endsWith('/field') ? FIELDS : { issues: u.searchParams.get('jql').startsWith('(cf[9] in ("u1", "u2")) AND sprint in openSprints()') ? [sp(1), sp(2), sp(2)] : [sp(1)] });
+assert.deepEqual([(await readSprint(lead)).name, (await readSprint(lead)).tickets], ['Sprint 2', 2]);
+answer = (u) => (u.pathname.endsWith('/field') ? FIELDS : { issues: /assignee/.test(u.searchParams.get('jql')) ? [sp(1)] : [] });
+assert.equal(await readSprint(lead), null, 'équipes sans sprint : pas de repli sur ses tickets');
 
 // Cache : une heure, plus court après un échec ou une fin de sprint ; un échec garde le dernier sprint connu.
 const c = store.headSprint; const min = 60000;
