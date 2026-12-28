@@ -27,6 +27,11 @@ export const HIGHLIGHTS = [
         settings: 'services/guard-sec',
       },
       {
+        icon: 'text-color', art: 'annotate', tint: '#c92a2a', size: 'half',
+        title: 'Annotez ses réponses',
+        text: 'Sélectionnez un passage : gras, italique, souligné ou couleur. Votre brouillon garde vos repères, et Mia les comprend : « ne reporte pas dans le doc les parties en rouge ».',
+      },
+      {
         icon: 'pin', tint: '#e0662a', size: 'half',
         title: 'Vos lieux sur une carte',
         text: 'Une adresse, des restaurants, les étapes d’un trajet : Mia les place sur une carte dans sa réponse. Déplacez-la, zoomez, ouvrez un lieu dans Google Maps. Fond OpenStreetMap, ou Google Maps avec votre clé.',

@@ -101,6 +101,7 @@ const shownCr = `Voici le compte rendu :\n\n${cr}\n\nJe publie ?`;
 const asked = ['Publie-le sous la page parente 4242 (espace EQ), avec le titre « CR 12/03 – Rétro ».'];
 const mia = { space: 'EQ', parent_id: '4242', title: 'CR 12/03 – Rétro', content: cr };
 assert.strictEqual(publishDiffers(shownCr, mia, asked), '', 'même brouillon');
+assert.ok(publishDiffers(shownCr.replace('Décision', '<span color="red">Décision</span>'), mia, asked), 'passages en couleur : la carte montre ce qui part');
 assert.strictEqual(publishDiffers(shownCr, { ...mia, content: cr.replaceAll('**', '').replace('- Décision', '* Décision') }, asked), '', 'mise en forme seule');
 assert.strictEqual(publishDiffers(shownCr, { cloudId: 'abc', spaceId: '98765', parentId: '4242', title: mia.title, body: cr, contentFormat: 'markdown' }, asked), '', 'connecteur Atlassian');
 const notionPage = '0123456789abcdef0123456789abcdef';

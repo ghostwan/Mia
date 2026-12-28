@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Annoter les réponses de Mia : sélectionnez un passage et mettez-le en gras, en italique, en souligné ou dans l’une des six couleurs, depuis la barre qui apparaît ou avec ⌘B, ⌘I, ⌘U (Ctrl sous Windows et Linux). C’est gardé dans la conversation, copié vers Teams, Outlook ou Word, et annulable avec ⌘Z / Ctrl+Z. Mia sait ce que vous avez coloré : dites-lui par exemple « ne reporte pas dans le doc les parties en rouge ». Avant de publier un texte qui a des couleurs, elle vous montre toujours ce qui part. Les tableaux et les blocs de code ne se mettent pas en forme.
 - Supprimer un échange : survolez l'une de vos questions et cliquez sur la corbeille à gauche de sa bulle. La question et sa réponse quittent la conversation, et Mia ne les relit plus : pratique pour écarter une réponse fausse ou hors sujet qui pesait sur la suite. « Annuler » ou ⌘Z / Ctrl+Z les remet à leur place.
 - Ce que Mia a lu pour vous répondre : quand elle consulte Teams, Outlook ou une page web en arrière-plan, un bloc replié « Consulté dans Teams » s'affiche au-dessus de sa réponse. Dépliez-le pour lire les messages, mails ou pages sur lesquels elle s'appuie, et ouvrez l'original d'un clic.
 - Tempo avec Jira Cloud (adresse en atlassian.net) : lecture et saisie du temps, avec un jeton Tempo à coller dans Réglages → Fonctions & services → Jira. Le bouton « Tester » vérifie qu'il marche. Jusqu'ici, seul Tempo Data Center était pris en charge.

@@ -1,7 +1,7 @@
 // Rendu Markdown : bloc de code clôturé en retrait sous une puce de liste (affiché comme un bloc, dans la puce),
 // sans déplacer les numéros de ligne des cases à cocher ni toucher aux blocs en début de ligne.
 import assert from 'node:assert';
-import { renderMarkdown } from '../../lib/markdown.js';
+import { renderMarkdown, stripStyles, clipboardHtml } from '../../lib/markdown.js';
 
 const count = (html, re) => (html.match(re) || []).length;
 const src = [
@@ -56,4 +56,12 @@ for (const path of ['todo/../sidepanel/sidepanel.html?ctx=link', 'viewer/%2e%2e/
   html = renderMarkdown(`[Ouvrir ma to-do](${page}${path})`);
   assert.ok(!html.includes('<a ') && html.includes('Ouvrir ma to-do'), path);
 }
+// Souligné et couleurs : noms de la liste seulement, jamais un autre attribut ; le code et le texte ordinaire ne bougent pas.
+html = renderMarkdown('<u>a</u> <span color="red">**b** <u>c</u></span> <b>d</b>e <i>f</i>');
+assert.ok(html.includes('<u>a</u>') && /<span data-color="red" style="color:var\(--c-red,#c92a2a\)"><strong>b<\/strong> <u>c<\/u><\/span>/.test(html) && html.includes('<strong>d</strong>e <em>f</em>'));
+for (const bad of ['<span color="red;x">a</span>', '<span color="red" onclick="x">a</span>', '<span style="x">a</span>', '<u onclick="x">a</u>', '<img src=x>', '<u>seul']) assert.ok(!/<(span|u|img)/.test(renderMarkdown(bad)), bad);
+assert.ok(renderMarkdown('`<u>a</u>`').includes('<code>&lt;u&gt;a&lt;/u&gt;</code>'));
+assert.ok(renderMarkdown('<u>https://a.test/x</u>').includes('<u><a href="https://a.test/x"'));
+assert.ok(clipboardHtml('<span color="blue">a</span>').includes('<span style="color:#1c64c8">a</span>'));
+assert.strictEqual(stripStyles('<u>a</u> <span color="red">b</span> `<u>c</u>`'), 'a b `<u>c</u>`');
 console.log('markdown OK');

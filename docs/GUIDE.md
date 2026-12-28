@@ -208,7 +208,16 @@ remplacer. Entrée ou un clic ailleurs garde, Échap annule, `⌘Z` / `Ctrl+Z` a
 de tableau ont leur propre saisie (ci-dessous). La correction est gardée avec la conversation (et synchronisée), reprise par **Copier**, et signalée à Mia avec
 votre message suivant.
 
-Mia en tire aussi ce qu'il faut pour ne pas refaire l'erreur, sans question ; une ligne au-dessus de la saisie le dit, et `⌘Z` l'annule avec la
+**Mettre en forme et annoter une réponse** : sélectionnez un passage, sur une ou plusieurs lignes ; la barre propose **gras**, *italique*, souligné et
+**couleur** (rouge, orange, vert, bleu, violet, gris, ou sans couleur). `⌘B`, `⌘I`, `⌘U` (`Ctrl` sous Windows et Linux) font de même ; recliquer
+retire, `⌘Z` / `Ctrl+Z` annule. Vos annotations restent dans la conversation (synchronisée) et suivent **Copier** vers Teams, Outlook ou Word.
+Les tableaux et les blocs de code ne se mettent pas en forme.
+
+Mia connaît vos couleurs dès votre message suivant : « ne reporte pas dans le doc les parties en rouge », « détaille ce qui est en bleu ». Avant de
+publier un texte qui a des couleurs, elle montre toujours la carte de validation : vérifiez-y que rien de trop ne part. Sans consigne, elle garde la
+mise en forme si la destination la permet ; par un connecteur (Notion, Atlassian), la couleur peut se perdre.
+
+D'une correction de texte, Mia tire aussi ce qu'il faut pour ne pas refaire l'erreur, sans question ; une ligne au-dessus de la saisie le dit, et `⌘Z` l'annule avec la
 correction. Un court appel au modèle tranche, avec la phrase et le passage de la transcription :
 - **mal écrit ou mal entendu** (« Mael » → « Maelle ») : ajouté au *lexique de transcription*, donc corrigé dans toutes les transcriptions. Une
   expression sélectionnée puis réécrite est retenue en entier (« OmniPlus Security » → « Home + Security ») ;

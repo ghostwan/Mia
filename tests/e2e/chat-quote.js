@@ -58,7 +58,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   }));
   await select('Les noms sont approximatifs');
   await p.waitForSelector('#quote-bar:not([hidden])');
-  check('barre affichée : Citer seul :', (await p.$$eval('#quote-bar button', (b) => b.map((x) => x.textContent))).join() === 'Citer');
+  check('barre affichée, avec Citer :', await p.isVisible('#quote-bar button:has-text("Citer")'));
   check('380 px : barre dans la fenêtre :', await p.$eval('#quote-bar', (b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
   await p.screenshot({ path: shot('chat-quote-bar.png') });
   await p.click('#quote-bar button:has-text("Citer")');
@@ -80,7 +80,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, quoteBar: false } }); });
   await p.waitForFunction(() => true); await p.waitForTimeout(300);
   await select('Nadiya'); await p.waitForTimeout(100);
-  check('réglage décoché : pas de barre :', await p.isHidden('#quote-bar'));
+  check('réglage décoché : la mise en forme seule :', await p.isVisible('#quote-bar .fmt') && await p.isHidden('#quote-bar button:has-text("Citer")'));
   check(`aucune erreur de page (${errors.join(' | ')}) :`, !errors.length);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

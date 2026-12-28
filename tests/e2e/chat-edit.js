@@ -67,7 +67,7 @@ const server = http.createServer((req, res) => {
   // Mot en gras : double-clic, frappe, Entrée ; l'adresse du lien et les autres « Mael » ne bougent pas.
   await dbl('Mael', 1);
   await p.waitForSelector('#quote-bar:not([hidden])');
-  same('sélection : « Citer » seul', await p.$$eval('#quote-bar:not([hidden]) button', (b) => b.map((x) => x.textContent).join()), 'Citer');
+  same('sélection : mise en forme et « Citer »', await p.$$eval('#quote-bar:not([hidden]) button', (b) => b.filter((x) => x.checkVisibility()).map((x) => x.textContent || x.ariaLabel.split(' ')[0]).join()), 'Gras,Italique,Souligné,Couleur,Citer');
   await p.keyboard.type('Maelle');
   await p.screenshot({ path: shot('chat-edit-380.png') });
   await p.keyboard.press('Enter');
