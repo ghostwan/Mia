@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Retirer une puce d'une réponse, par exemple d'un compte rendu avant de le publier : survolez-la (ou touchez-la) et cliquez sur la corbeille à sa gauche. Ses sous-points partent avec elle ; « Annuler » ou ⌘Z (Ctrl+Z) la remet. « Oui, publier » vaut alors pour le texte sans elle.
 - Participants d'une réunion : en ajouter ou en retirer un est immédiat, même avec beaucoup de personnes et de voix apprises (la page pouvait rester figée plusieurs secondes).
 - Transcription d'une réunion : « Arrêter la transcription » l'interrompt sans perdre le son, dans l'enregistreur comme dans la conversation de la réunion. Corrigez les participants ou le modèle, puis « Recommencer du début » ; une personne retirée ne revient pas, ni par sa voix, ni par le nom que vous aviez cliqué pendant la réunion.
 - Voix oubliée : son nom ne réapparaît plus dans la transcription d'une réunion enregistrée avant, et Mia ne la réapprend plus toute seule.
