@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Copilot CLI : une carte de validation (publication Confluence, enregistrement d'un skill…) vous attend jusqu'à 30 minutes. Elle disparaissait au bout de 3 minutes avec « validation expirée », et il fallait tout redemander.
 - Participants d'une réunion : en ajouter ou en retirer un est immédiat, même avec beaucoup de personnes et de voix apprises (la page pouvait rester figée plusieurs secondes).
 - Transcription d'une réunion : « Arrêter la transcription » l'interrompt sans perdre le son, dans l'enregistreur comme dans la conversation de la réunion. Corrigez les participants ou le modèle, puis « Recommencer du début » ; une personne retirée ne revient pas, ni par sa voix, ni par le nom que vous aviez cliqué pendant la réunion.
 - Voix oubliée : son nom ne réapparaît plus dans la transcription d'une réunion enregistrée avant, et Mia ne la réapprend plus toute seule.

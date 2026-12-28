@@ -146,19 +146,45 @@ async function mcp(rpc, conn = {}) {
   }
 }
 
+// La CLI Copilot abandonne un outil muet depuis 180 s, sans réglage possible par ACP (MCP_TOOL_TIMEOUT est ignoré) ; une
+// notification d'avancement repousse ce délai. Une carte de validation peut ainsi attendre 30 min, comme avec Claude Code.
+const ALIVE_MS = Number(process.env.MIA_MCP_ALIVE_MS) || 10000; // variable : tests seulement
+const ALIVE_MAX_MS = 30 * 60 * 1000;
+/** Tient en vie l'appel d'outil `rpc` : passé ALIVE_MS, la réponse devient un flux SSE, avec un avancement à chaque période. */
+function keepAlive(req, res, rpc) {
+  const progressToken = rpc?.params?._meta?.progressToken;
+  if (engine !== 'copilot' || rpc?.method !== 'tools/call' || progressToken === undefined || !/text\/event-stream/.test(req.headers.accept || '')) return () => {};
+  const since = Date.now();
+  let progress = 0;
+  const timer = setInterval(() => {
+    if (res.destroyed || Date.now() - since > ALIVE_MAX_MS) { clearInterval(timer); return; }
+    if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+    res.write(sse({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken, progress: ++progress } }));
+  }, ALIVE_MS);
+  res.on('close', () => clearInterval(timer));
+  return () => clearInterval(timer);
+}
+const sse = (message) => `event: message\ndata: ${JSON.stringify(message)}\n\n`;
+
 const server = createServer((req, res) => {
   if (req.url !== `/mcp/${token}`) { res.writeHead(404).end(); return; }
   if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }).end(); return; }
   let body = '';
   req.setEncoding('utf8').on('data', (c) => { body += c; });
   req.on('end', async () => {
+    let settled = () => {};
     try {
       const parsed = JSON.parse(body);
+      settled = keepAlive(req, res, parsed);
       const conn = { onClose: (fn) => res.on('close', () => { if (!res.writableEnded) fn(); }) };
       const answers = (await Promise.all([].concat(parsed).map((rpc) => mcp(rpc, conn)))).filter(Boolean);
+      settled();
+      if (res.headersSent) { res.end(sse(answers[0])); return; }
       if (!answers.length) { res.writeHead(202).end(); return; }
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(Array.isArray(parsed) ? answers : answers[0]));
     } catch (e) {
+      settled();
+      if (res.headersSent) { res.end(); return; }
       res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: e.message } }));
     }
   });
@@ -242,7 +268,7 @@ function startAgent(options = {}) {
   const asked = [...names, ...Object.keys(mia)];
   const { env } = agentEnv(hostEnv, { names, mia, shell: asked.some((n) => !hostEnv[n]) ? loginShellEnv() : {} });
   // Un outil de Mia qui attend la validation de l'utilisateur peut durer : Claude Code abandonne sinon un appel MCP
-  // au bout de 60 s, alors que la carte reste ouverte (l'agent croit à un échec et recommence).
+  // au bout de 60 s, alors que la carte reste ouverte (l'agent croit à un échec et recommence). CLI Copilot : keepAlive.
   if (!env.MCP_TOOL_TIMEOUT) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000);
   // Connecteurs MCP : tous ceux de la CLI (Work IQ, Atlassian, Notion, Google…) sont actifs, sauf ceux désactivés
   // pour Mia dans les réglages, coupés au lancement, avant toute connexion OAuth. Leurs outils ne sont pas autorisés
