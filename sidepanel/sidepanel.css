@@ -887,3 +887,48 @@ th.sortable[aria-sort="ascending"] .tb-arrow path:last-child, th.sortable[aria-s
 .login-note .line > svg.i { width: 15px; height: 15px; flex: none; color: var(--accent); }
 .login-note .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .login-note .go { flex: none; border: 0; border-radius: 8px; padding: 5px 10px; background: var(--accent); color: #fff; font-size: 12.5px; }
+
+/* Document Mia (expérimental, docview.js) : à la place du fil, le document et la dernière réponse, collée en bas */
+#doc-bar .icon.on { background: var(--accent-soft); color: var(--accent); }
+.doc-list { padding-top: 2px; }
+.doc-list .pin-go { width: 100%; }
+.doc-list .pin-state { margin-left: auto; }
+.doc-list .doc-off-btn { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0; color: var(--muted); }
+.doc-list .doc-off-btn .t { font-weight: 400; }
+.doc-none { margin: 4px 8px; color: var(--muted); font-size: 12.5px; }
+.doc-view > .msg.user:not(.queued), .doc-view > .msg.compact-sep, .doc-view > .msg.clear-sep, .doc-view > .msg.assistant:not(.doc-page, .doc-reply, .live, .error) { display: none; }
+main.doc-view { padding-bottom: 0; }
+.doc-page { flex: 1 0 auto; }
+.doc-page > :is(.steps, .steps-box, .note) { display: none; }
+.doc-page > .actions > button { opacity: 1; }
+.doc-page .body > .doc-ins:first-child + * { margin-top: 0; }
+.doc-page .doc-new { background: var(--accent-soft); border-radius: 5px; box-shadow: 0 0 0 4px var(--accent-soft), -6px 0 0 -3px var(--accent); }
+.doc-page tr.doc-new { box-shadow: none; }
+/* Écrire entre deux blocs : un filet et un « + » au survol */
+.doc-ins { position: relative; height: 0; user-select: none; }
+.doc-ins button { position: absolute; inset: -8px 0 auto; height: 16px; display: grid; place-items: center; width: 100%; padding: 0; border: 0; background: none; color: var(--accent); opacity: 0; cursor: pointer; z-index: 1; transition: opacity .12s; }
+.doc-ins button::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--accent); opacity: .45; }
+.doc-ins svg.i { position: relative; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); }
+.doc-ins button:hover, .doc-ins button:focus-visible { opacity: 1; }
+.doc-more { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px; border: 1px dashed var(--line); border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.doc-more svg.i { width: 14px; height: 14px; }
+.doc-more:hover, .doc-more:focus-visible { border-color: var(--accent); color: var(--accent); }
+.doc-area { display: block; width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; line-height: 1.5; resize: none; overflow: hidden; outline: none; }
+.doc-area.whole { font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.doc-write { margin: .6em 0; scroll-margin: 12px; }
+.doc-write-acts { display: flex; gap: 6px; margin-top: 6px; }
+.doc-write-acts button { height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
+.doc-write-acts .primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+/* Dernière réponse, sous les yeux sans quitter le document */
+.doc-view > :is(.doc-reply, .live, .error) { position: sticky; bottom: 0; z-index: 3; flex: none; max-height: 45%; overflow-y: auto; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 -4px 18px rgba(20, 10, 60, .08), 0 12px 0 var(--bg); }
+.doc-reply { padding-right: 38px !important; }
+.doc-reply.short { flex-direction: row; align-items: center; padding-right: 9px !important; }
+.doc-reply.short > .body { flex: 1; }
+.doc-reply.short > :is(.steps, .steps-box, .actions, .consulted) { display: none; }
+.doc-reply-acts { flex: none; display: flex; align-items: center; gap: 2px; }
+.doc-reply:not(.short) .doc-reply-acts { position: absolute; top: 5px; right: 6px; }
+.doc-reply-acts .icon { min-width: 26px; height: 26px; padding: 0 5px; }
+.doc-reply-acts .icon svg.i { width: 14px; height: 14px; }
+.doc-undo { height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.doc-undo:hover { background: var(--accent-soft); }
+@media (hover: none) { .doc-ins button { opacity: .3; } }

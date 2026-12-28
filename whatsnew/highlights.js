@@ -47,6 +47,13 @@ export const HIGHLIGHTS = [
         settings: 'perso/exp-triage',
       },
       {
+        icon: 'note', tint: '#6d3df5', size: 'half',
+        title: 'Un document écrit à deux',
+        text: 'Transformez une réponse en document. Vous y écrivez, Mia le modifie sur place quand vous le demandez et surligne ce qui a changé. Chaque version se reprend d’un clic.',
+        setting: { path: 'experimental.docs', experimental: true },
+        settings: 'perso/exp-docs',
+      },
+      {
         icon: 'flag', tint: '#257de0', size: 'half',
         title: 'Vos tickets en carte',
         text: 'Statut, porteur, dernier commentaire, lus en direct dans Jira. Changez le statut ou prenez le ticket en deux clics, sans ouvrir d’onglet. Les merge requests GitLab aussi, en lecture.',

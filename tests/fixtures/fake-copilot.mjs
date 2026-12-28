@@ -128,6 +128,12 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       say(`Suite: commande finie, ${t.content[0].text.startsWith('Erreur') ? 'outil refusé' : 'outil servi'}. `);
       return out({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn', usage: { inputTokens: 2000, outputTokens: 150, totalTokens: 2150 } } });
     }
+    // Document Mia (lib/doc.js) : reçu en entier, ou simple rappel ; DOC_MODIF : deux changements dans la même réponse.
+    if (asked.includes('[Document Mia ouvert')) say(`Document: ${asked.includes('<document>') ? 'entier' : 'rappel'}. `);
+    if (/DOC_MODIF/.test(asked)) for (const [summary, append] of [['Ajout A', 'Passage A'], ['Ajout B', 'Passage B']]) {
+      const r = await mcp('tools/call', { name: 'edit_document', arguments: { summary, append } });
+      say(`${r.content[0].text.slice(0, 4)} `);
+    }
     // Agent qui rédige longtemps sans rien envoyer (un gros appel d'outil n'arrive qu'une fois écrit).
     if (/SILENCE/.test(asked)) { say('J’envoie la retouche. '); await new Promise((r) => setTimeout(r, 13000)); say('Fini. '); }
     // Appel d'un outil à valider abandonné au bout de 1,5 s (comme le délai MCP de Claude Code) : la carte doit se retirer.

@@ -1753,6 +1753,28 @@ donne du texte simple.
   le modèle ; Mia reçoit le reste et prépare brouillons et rappels, sans rien envoyer avant votre accord. Les lignes
   sans décision restent à trier. « Ignorer » ne fait que clore la ligne : le message n'est ni archivé ni marqué comme lu.
 
+### Écrire un document avec Mia
+
+*Expérimental*, décoché : Réglages → Personnalisation, *Transformer une réponse en document à écrire avec Mia*.
+
+Sous une réponse, l'icône de page (**En faire un document**) la transforme en document. Il prend la place du fil et garde tout ce
+qu'une réponse permet : cases, tableaux, blocs interactifs, corrections sur place, copie, lecture à voix haute.
+
+- **Demander un changement** : écrivez-le dans la saisie. Mia modifie le document au lieu d'ajouter une réponse, surligne les
+  passages changés et dit en une ligne ce qu'elle a fait ; **Annuler** remet le document comme avant. Une simple question reçoit
+  sa réponse en bas, sans toucher au document.
+- **Écrire vous-même** : cliquez dans une phrase pour la corriger ; survolez l'espace entre deux blocs et cliquez sur « + », ou
+  **Ajouter du texte** à la fin (⌘/Ctrl + Entrée pour valider). Le crayon ouvre tout le document en Markdown, enregistré au fil
+  de la frappe. Pas d'écriture libre pendant que Mia travaille.
+- **Versions** : l'horloge liste les changements ; un clic reprend le document tel qu'il était avant l'un d'eux, sans perdre la
+  version actuelle. Les 20 dernières sont gardées. Une case cochée ou un mot corrigé ne crée pas de version (⌘Z / Ctrl+Z l'annule).
+- **Échanges** montre la conversation, **Document** y revient. Sous une autre réponse, **Ajouter au document** la met à la suite.
+- **Redevenir une simple réponse**, sous les versions, rend le texte à la conversation et oublie ses versions.
+
+Il y a un document par conversation. On le retrouve dans l'historique (« Document · titre ») ; il se synchronise avec sa
+conversation, qui est gardée au-delà des 300. Modifié sur deux ordinateurs entre deux synchronisations, c'est le changement le
+plus récent qui reste. `/clear` et la suppression de son échange l'emportent aussi (« Annuler » le remet).
+
 ### Trier, filtrer et exporter un tableau
 
 Dans une réponse terminée, un tableau d'au moins quatre lignes s'explore sans rien redemander à Mia :

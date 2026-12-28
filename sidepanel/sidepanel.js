@@ -61,6 +61,8 @@ import { appShortcuts, openApp } from '../lib/apps.js';
 import { showVisuals, slug as fileSlug } from './visuals.js';
 import { enableLiveTables } from './livetable.js';
 import { mountFocus } from './focus.js';
+import { mountDocs } from './docview.js';
+import { docBlock, docPointer, withDoc } from '../lib/doc.js';
 import { headItems, refreshSprint } from '../lib/headinfo.js';
 import { startFocus, focusName, focusMinutes, durationText } from '../lib/focus.js';
 import { addConsulted, consultedLabel, WEB_SITE } from '../lib/consulted.js';
@@ -125,6 +127,7 @@ function openConv(saved) {
 // ---------- Rendu des messages ----------
 
 function scrollToEnd(force) {
+  if (messagesEl.classList.contains('doc-view')) return; // le document ne défile pas quand Mia répond (sidepanel/docview.js)
   const nearEnd = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 120;
   if (force || nearEnd) messagesEl.scrollTop = messagesEl.scrollHeight;
 }
@@ -776,6 +779,7 @@ function fixNote(text, mark = 'book', ms = 5000, undo = null) {
 async function undoEdit(edit) {
   if (edit.turn) { undoExchange(edit); return; }
   if (edit.row) { undoRow(edit); return; }
+  if (edit.doc) { docs.undo(edit); return; }
   const { conv, msg, start, before, after, was, now, tick, memory, stop } = edit;
   edits.splice(edits.indexOf(edit), 1);
   finishText(false);
@@ -893,6 +897,24 @@ function tasksNote(conv) {
   return `${cells ? `${cells}\n\n` : ''}[Cases que l'utilisateur a changées dans tes réponses depuis son dernier message ; pour information, n'agis dessus que s'il le demande]\n${ticks.map((t) => `- [${t.done ? 'x' : ' '}] ${setTask(conv.messages[t.index]?.text || '', t.line, t.done)?.label ?? t.label}`).join('\n')}`;
 }
 
+// ---------- Document Mia (expérimental, sidepanel/docview.js) ----------
+const docs = mountDocs({
+  el, messagesEl, bar: $('doc-bar'), edits,
+  settings: () => state.settings, conv: () => state.conv, busy: (conv) => !!(conv.abort || conv.live),
+  render: (options) => renderConversation(options), note: fixNote, banner: showBanner,
+  finish: () => { finishCell(true); finishText(true); },
+  store: (conv, msg, before, doc) => {
+    const editedAt = retouch(msg, before, msg.text);
+    tickConversation(conv.id, { index: conv.messages.indexOf(msg), before, after: msg.text, ticks: conv.ticks, editedAt, doc }).catch((e) => showBanner(`Document non enregistré : ${e.message || e}`));
+    if (msg.pinned) renderPins();
+  },
+});
+/** Échanges envoyés au modèle ; le document y est remplacé par un repère, son texte à jour accompagne le dernier message. */
+function turnHistory(conv) {
+  const doc = docs.docOf(conv);
+  return modelMessages(conv).map((m) => ({ role: m.role, content: m === doc ? docPointer(docs.title(conv)) : m.api ?? m.text }));
+}
+
 // ---------- Réponses épinglées ----------
 // Une réponse épinglée (msg.pinned, date) reste à sa place dans le fil ; une ligne en haut de la conversation y mène, puis
 // ramène où l'on était (pinBack). L'historique les liste aussi. Désépingler ne supprime rien.
@@ -931,6 +953,7 @@ function refreshPins(conv) {
 
 function jumpToPin(msg) {
   const conv = state.conv;
+  if (docs.inDoc(conv) && docs.docOf(conv) !== msg) docs.toggle(conv, false);
   const node = messagesEl.children[conv.messages.indexOf(msg)];
   if (!node) return;
   // D'une épingle à l'autre, on revient toujours au point de départ.
@@ -1041,8 +1064,11 @@ function adoptEdits({ oldValue = [], newValue = [] }) {
     now.messages.forEach((m, i) => {
       const mine = conv.messages[i];
       const prev = was.messages[i];
-      if (m.role === 'assistant' && prev?.role === 'assistant' && prev.text !== m.text && mine?.text === prev.text) {
+      const doc = JSON.stringify(m.doc);
+      if (m.role === 'assistant' && prev?.role === 'assistant' && mine?.text === prev.text && (prev.text !== m.text || (JSON.stringify(prev.doc) !== doc && JSON.stringify(mine.doc) !== doc))) {
         Object.assign(mine, { text: m.text, ...(m.filled ? { filled: m.filled } : {}), ...(m.editedAt ? { editedAt: m.editedAt, origin: m.origin } : {}) });
+        if (m.doc) mine.doc = m.doc; else delete mine.doc;
+        if (m.api === undefined) delete mine.api;
         conv.ticks = now.ticks;
         rewritten = true;
       }
@@ -1103,6 +1129,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   // Cases actives une fois la réponse terminée et gardée (ni en cours d'écriture, ni message d'erreur).
   const tasks = !streaming && state.conv.messages.includes(msg);
   body.innerHTML = renderMarkdown(msg.text || '', { tasks, visuals: true });
+  if (tasks) docs.mark(body, state.conv, msg);
   if (!msg.error) showVisuals(body, { find: (id) => visualOf(state.conv, msg, id), writing: streaming, widget: (n) => widgetCtx(state.conv, msg, n, tasks) });
   if (tasks) { enableTasks(body, state.conv, msg); enableTables(body, state.conv, msg); enableTexts(body, state.conv, msg); enableDeletes(body, state.conv, msg); }
   // Terminal (expérimental) : bouton « Lancer » sur les commandes d'une réponse terminée (jamais pendant l'écriture,
@@ -1153,11 +1180,16 @@ function assistantNode(msg, { streaming = false } = {}) {
       paintPinButton(pin, msg);
       pin.addEventListener('click', () => setPin(conv, msg, !msg.pinned));
       actions.append(pin);
+      const doc = docs.action(conv, msg);
+      if (doc) actions.append(doc);
     }
     if (state.conv.messages[state.conv.messages.length - 1] === msg) {
-      const redo = el('button', { title: 'Régénérer', ariaLabel: 'Régénérer' }, icon('refresh'));
-      redo.addEventListener('click', regenerate);
-      actions.append(redo);
+      // Ni le document, ni une réponse qui l'a modifié : la refaire perdrait l'un, ou répéterait l'autre.
+      if (!msg.docEdit && docs.docOf(state.conv) !== msg) {
+        const redo = el('button', { title: 'Régénérer', ariaLabel: 'Régénérer' }, icon('refresh'));
+        redo.addEventListener('click', regenerate);
+        actions.append(redo);
+      }
       if (discussOn(state.settings) && !msg.error && !state.conv.discussion) {
         const follow = el('button', { className: 'follow', title: 'Suivre une discussion Teams : Mia tient compte des réponses', ariaLabel: 'Suivre une discussion Teams' }, icon('chat'));
         follow.addEventListener('click', () => askDiscussion(state.conv));
@@ -1187,6 +1219,7 @@ function assistantNode(msg, { streaming = false } = {}) {
     }
     node.append(actions);
   }
+  if (tasks) docs.dress(node, body, state.conv, msg);
   return node;
 }
 
@@ -2125,7 +2158,10 @@ function renderConversation({ stay = false } = {}) {
   renderDiscuss();
   resumeDiscussion(conv);
   attachMeeting(conv).catch((e) => console.warn('Transcription', e));
-  const reading = pinBack || stay || editedConv ? messagesEl.scrollTop : null;
+  const wasDoc = messagesEl.classList.contains('doc-view');
+  const docWas = docs.before(conv);
+  paintHint(wasDoc, docs.inDoc(conv));
+  const reading = docWas.top ?? (pinBack || stay || editedConv ? messagesEl.scrollTop : null);
   if (!conv.messages.length && !conv.live) { renderEmpty(); return; }
   const cut = conv.messages.findLastIndex((m) => m.compact);
   messagesEl.replaceChildren(...conv.messages.map((m, i) => {
@@ -2153,6 +2189,7 @@ function renderConversation({ stay = false } = {}) {
     else if (conv.messages.at(-1)?.role === 'user') unanswered(conv);
   }
   if (drafts.has(conv.id) && !input.value.trim()) { input.value = drafts.get(conv.id); drafts.delete(conv.id); autosize(); }
+  docs.after(conv, docWas);
   if (reading === null) scrollToEnd(true); else messagesEl.scrollTop = reading;
   if (editedConv) resume(editing, messagesEl.children[editedAt]?.querySelector('.body'));
 }
@@ -2176,7 +2213,9 @@ function renderLive(conv) {
   if (state.conv !== conv || !conv.live) return;
   const node = assistantNode(conv.live, { streaming: true });
   const current = messagesEl.querySelector('.msg.live');
+  const [top, atEnd] = current ? [current.scrollTop, current.scrollHeight - current.scrollTop - current.clientHeight < 40] : [0, true];
   if (current) current.replaceWith(node); else messagesEl.querySelector('.msg.queued')?.before(node) ?? messagesEl.append(node);
+  if (docs.inDoc(conv)) node.scrollTop = atEnd ? node.scrollHeight : top; // réponse en bas du document : elle défile sur place
   scrollToEnd();
 }
 
@@ -2505,11 +2544,18 @@ function setMode(mode, { conv } = {}) {
   if (conv) state.globalConv = conv;
   document.querySelectorAll('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   delete input.dataset.idle; // invite « préciser » remise par renderConversation si la conversation travaille
-  input.placeholder = mode === 'global'
-    ? 'Cherchez dans vos onglets, Jira, Confluence, Outlook, Teams…'
-    : 'Une question sur cette page…  @ pour citer un onglet, / pour un skill';
+  input.placeholder = homeHint();
   renderChips();
   return syncConversation().then(() => renderConversation());
+}
+/** Invite de la saisie au repos : document affiché, chat global ou page. */
+const homeHint = () => (docs.inDoc(state.conv) ? 'Demandez un changement dans le document…'
+  : state.mode === 'global' ? 'Cherchez dans vos onglets, Jira, Confluence, Outlook, Teams…'
+    : 'Une question sur cette page…  @ pour citer un onglet, / pour un skill');
+/** L'invite suit l'entrée et la sortie du document, sans toucher à celle de la dictée. */
+function paintHint(was, now) {
+  if (was === now) return;
+  if (input.dataset.idle) input.dataset.idle = homeHint(); else if (!input.placeholder.startsWith('À l’écoute')) input.placeholder = homeHint();
 }
 
 // ---------- Envoi ----------
@@ -2676,6 +2722,7 @@ async function send(raw, { onQueued, meta } = {}) {
   if (conv.abort) { const p = queuePrecision(conv, [withQuotes(typed ? input.value : raw), report].filter(Boolean).join('\n\n')); renderChips(); return p; }
   const text = withQuotes(typed ? input.value : raw);
   if (!text && !report && !state.attachments.length) return;
+  docs.sending();
   const started = Date.now();
   closePopup();
   // Tout en conversation (expérimental) : une adresse seule nourrit une conversation au lieu de s'ouvrir.
@@ -3414,6 +3461,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
       show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
+      doc: { text: () => docs.docOf(conv)?.text ?? null, edit: (args) => docs.edit(conv, args, msg) },
       discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
       consulted: (read) => { msg.consulted = addConsulted(msg.consulted, read); renderLive(conv); },
       // Outil long : son avancement remplace le libellé de l'étape en cours.
@@ -3431,8 +3479,10 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     let tools = toolkit.defs;
     const messages = [
       { role: 'system', content: system },
-      ...modelMessages(conv).map((m) => ({ role: m.role, content: m.api ?? m.text })),
+      ...turnHistory(conv),
     ];
+    const docMsg = docs.docOf(conv);
+    if (docMsg && messages.at(-1).role === 'user') messages.at(-1).content = withDoc(messages.at(-1).content, docBlock(docs.title(conv), docMsg.text));
     const viaCli = !!resume || settings.provider === 'copilot-cli';
     const meter = { use: usageOf(conv), conv: conv.id, ctx: contextTokens(modelMessages(conv)) };
     // Copie de la requête (réglage expérimental) : les tableaux sont lus à la fin, outils et résultats compris.
@@ -3766,7 +3816,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     return precision ? `${out}\n\n<message_utilisateur cle="${PRECISION_KEY}">\n${precision}\n</message_utilisateur>` : out;
   };
 
-  const history = modelMessages(conv).map((m) => ({ role: m.role, content: m.api ?? m.text }));
+  const history = turnHistory(conv);
   const last = history[history.length - 1];
   const shellWrite = !!client.options?.shellWrite;
   const entry = acpSessions.get(conv.id);
@@ -3821,6 +3871,9 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     for (const m of unseen) delete m.cliUnseen;
   }
   if (!resume) client.tools.set(sessionId, toolsKey);
+  // Document ouvert : son texte part avec le message, sauf si cette session l'a déjà tel quel.
+  const docMsg = docs.docOf(conv);
+  if (docMsg && !resume && last.role === 'user') last.content = withDoc(last.content, docBlock(docs.title(conv), docMsg.text, acpSessions.get(conv.id)?.doc === docMsg.text));
   if (resume) { addStep(msg, 'Suite, après une commande en arrière-plan'); status(`${cli} continue…`); } else status(`Demande envoyée à ${cli}, en attente de sa réponse…`);
   const calls = new Map(); // toolCallId -> étape
   let thought = null;
@@ -3965,6 +4018,8 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
   }
   if (signal.aborted) throw new DOMException('Interrompu', 'AbortError');
   if (stopReason === 'refusal') throw new Error('Copilot a décliné cette demande.');
+  const session = acpSessions.get(conv.id);
+  if (session && docMsg) session.doc = docs.docOf(conv)?.text;
   addUsage(msg, usage);
   // Requête premium : multiplicateur du modèle choisi (connu une fois la session ouverte).
   const used = (await cachedCliModels(cliEngine(state.settings))).find((m) => m.id === (model || conv.cliModel || ''));
@@ -4824,6 +4879,7 @@ async function openHistory(archivedView = false) {
     try { host = url ? new URL(url).hostname.replace(/^www\./, '') : ''; } catch {}
     const source = c.mode === 'global' ? 'Chat global'
       : `Page · ${[host, c.pageTitle].filter(Boolean).join(' — ') || 'page inconnue'}`;
+    const docSource = docs.docOf(c) ? `Document · ${docs.title(c)}` : source;
     const row = el('div', { className: `conv${c.mode === 'global' ? '' : ' conv-page'}`, title: c.mode === 'global' ? 'Conversation du chat global' : `Conversation de la page : ${c.pageTitle || ''}\n${url || ''}`.trim() });
     // Symbole et couleur choisis pour la conversation, sinon son origine (chat global ou page).
     const glyph = convGlyph(c);
@@ -4833,9 +4889,9 @@ async function openHistory(archivedView = false) {
       ico,
       el('span', { className: 'conv-body' },
         el('span', { className: 't', textContent: c.title || 'Sans titre' }),
-        el('small', { className: 'conv-src', textContent: source })),
+        el('small', { className: 'conv-src', textContent: docSource })),
       el('small', { textContent: fmt.format(c.updatedAt) }), convActions(c, row, refresh));
-    row.filterData = { conv: c, title: fold(c.title), source };
+    row.filterData = { conv: c, title: fold(c.title), source: docSource };
     row.addEventListener('click', () => { if (row.classList.contains('confirming') || row.classList.contains('renaming')) return; $('history').hidden = true; showConversation(c); });
     return row;
   }) : [el('p', { className: 'note', textContent: empty })];

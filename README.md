@@ -146,6 +146,8 @@ Réglages → Expérimental.
 - **Temps du jour** (à activer) : chaque soir, Mia reconstitue votre journée et prépare la saisie Tempo, à corriger et à valider.
 - **Repères dans l'en-tête** (à activer) : heure, date, numéro de semaine, sprint en cours et son thème lus dans Jira.
 - **Tableaux à explorer** : trier par colonne, filtrer, exporter en CSV, sans rien redemander au modèle.
+- **Écrire un document à deux** (expérimental) : une réponse devient un document que vous corrigez et complétez, et que Mia
+  modifie sur place quand vous le demandez, avec ses versions.
 - **Travailler dans la réponse** : cocher les étapes que Mia vous donne, remplir son tableau de suivi (un clic passe un
   statut à OK ou KO) puis lui demander de le reporter dans Confluence ou Jira, corriger son texte comme dans un document.
 - **Tout en conversation** (expérimental) : un clic sur un lien, une tâche ou une réunion ouvre une conversation à son
