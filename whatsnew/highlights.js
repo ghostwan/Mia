@@ -87,6 +87,11 @@ export const HIGHLIGHTS = [
         setting: { path: 'headInfo.on' },
         settings: 'perso/head-info',
       },
+      {
+        icon: 'eye', tint: '#0f9d76',
+        title: 'Voyez ce que Mia a consulté',
+        text: 'Mia a lu Teams, Outlook ou une page web pour vous répondre ? Un bloc replié montre les messages, mails et pages sur lesquels elle s’appuie. Ouvrez l’original d’un clic.',
+      },
     ],
   },
   {

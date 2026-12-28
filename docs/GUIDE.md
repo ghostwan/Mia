@@ -369,6 +369,12 @@ arguments, la commande lancée et son résultat, et s'ajoutent le lancement et l
 réflexion. Cocher une option qui ajoute des outils (comme « Agir dans les pages ») en cours de conversation
 ouvre une nouvelle session de la CLI, qui reçoit l'historique : la CLI ne relit pas la liste des outils.
 
+**Voir ce que Mia a consulté.** Quand Mia lit Teams, Outlook, une source de la to-do ou une page web sans vous la montrer, sa
+réponse porte un bloc replié : « Consulté dans Teams · 3 extraits », « Consulté sur le web · 2 pages ». Déplié, il montre le texte
+lu (coupé à 3 000 caractères par extrait) ; « Ouvrir » mène au mail ou à la page, « Ouvrir dans Teams » à l'application. Un onglet que
+vous avez vous-même ouvert et que Mia lit n'y figure pas, ni ce que lit un connecteur de la CLI (Work IQ, Atlassian…). Le bloc est
+gardé avec la conversation ; il n'est synchronisé qu'avec l'option « conversations complètes ».
+
 **Commande en arrière-plan** (Copilot CLI). Quand Copilot laisse tourner une commande longue après avoir répondu, Mia vous
 rend la saisie au bout de quelques secondes et affiche « Une commande tourne encore en arrière-plan ». Si la commande
 apporte une suite, elle s'ajoute comme une nouvelle réponse. Vous pouvez écrire sans attendre : la commande continue, et
@@ -1967,7 +1973,7 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
 - **Transcriptions des réunions enregistrées**, cochée par défaut : le texte de chaque transcription terminée est déposé dans
   `meetings/<id>.json` (jamais le son), repris sur les autres ordinateurs ; une correction ou une suppression se propage.
   Décochée, ce qui est déjà dans le dépôt y reste.
-- Options, **décochées par défaut** : conversations complètes (contenu des pages, images), contenu des
+- Options, **décochées par défaut** : conversations complètes (contenu des pages, images, textes consultés), contenu des
   1 to 1, empreintes vocales, jetons et clés d'API (Copilot, Microsoft, clés des services). Un jeton
   reçu ne remplace jamais celui d'un appareil qui en a déjà un.
 - Jamais envoyés : le jeton GitHub de synchronisation lui-même, la connexion Google, les

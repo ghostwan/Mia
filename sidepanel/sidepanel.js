@@ -52,7 +52,7 @@ import { speakText } from '../lib/voice.js';
 import { piloting } from '../lib/pilot.js';
 import { AcpClient, claudeUsage, CONNECTORS_LATE, toAcpBlocks, sessionPreamble, cliOptions, cliName, cliEngine, cachedCliModels, fetchCliModels, saveCliModels, listMcpServers, cliTrust, permissionPreview } from '../lib/acp.js';
 import { publishedUrl, meetingAttachment, publishTargets, publishRequest, crInConversation, publishDiffers } from '../lib/publish.js';
-import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle, track, LOGINS, getLogins, loginLabel, showLogin, forgetLogin } from '../lib/worktabs.js';
+import { WORK_TABS, ensureWorkTab, waitWorkTab, showTab, closeOpenedWorkTabs, setWorkTabsTitle, track, isMiaTab, LOGINS, getLogins, loginLabel, showLogin, forgetLogin } from '../lib/worktabs.js';
 import { requestSync } from '../lib/sync.js';
 import { onBeforeReload } from '../lib/reload.js';
 import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
@@ -62,6 +62,7 @@ import { enableLiveTables } from './livetable.js';
 import { mountFocus } from './focus.js';
 import { headItems, refreshSprint } from '../lib/headinfo.js';
 import { startFocus, focusName, focusMinutes, durationText } from '../lib/focus.js';
+import { addConsulted, consultedLabel, WEB_SITE } from '../lib/consulted.js';
 import { placeVisuals, plainVisuals, docsOf } from '../lib/visuals.js';
 import { setWidget, widgetBlocks, plainWidget, ticketName } from '../lib/widgets.js';
 import { canRead, readTicket, moveTicket, assignToMe } from '../lib/ticketcard.js';
@@ -966,6 +967,39 @@ async function openPin(c, index) {
 /** Contenu d'un visuel (lib/visuals.js) : de cette réponse, ou d'une précédente que Mia remontre. */
 const visualOf = (conv, msg, id) => [msg, ...conv.messages].find((m) => m.visuals && Object.hasOwn(m.visuals, id))?.visuals[id];
 
+// ---------- Consulté dans Teams, Outlook ou un site (lib/consulted.js) ----------
+const openConsulted = new WeakMap(); // réponse → sources dépliées et leur défilement (non enregistré) : l'affichage est refait pendant la réponse
+const SITE_ICONS = { Teams: 'chat', Outlook: 'mail' };
+/** Affiche la page : l'onglet de l'utilisateur déjà dessus, sinon un nouveau. Celui de Mia, caché, se referme tout seul. */
+async function openSource(url) {
+  const tabs = (await chrome.tabs.query({})).filter((t) => t.url === url);
+  for (const t of tabs) if (!await isMiaTab(t)) return showTab(t.id);
+  return openBeside(url);
+}
+function consultedNodes(msg) {
+  return (msg.consulted || []).map((source) => {
+    const { title, detail } = consultedLabel(source);
+    const opened = openConsulted.get(msg) || new Map();
+    const box = el('details', { className: 'consulted', open: opened.has(source.site) },
+      el('summary', { title: `${title} : ${detail}` }, icon(SITE_ICONS[source.site] || 'globe'), el('span', { className: 'c-title', textContent: title }), el('small', { textContent: detail })));
+    box.addEventListener('toggle', () => { if (!box.open) opened.delete(source.site); else if (!opened.has(source.site)) opened.set(source.site, 0); openConsulted.set(msg, opened); });
+    const go = (url, text) => {
+      const b = el('button', { type: 'button', className: 'c-open', title: url }, icon('external'), el('span', { textContent: text }));
+      b.addEventListener('click', () => openSource(url));
+      return b;
+    };
+    const list = el('div', { className: 'c-parts' }, ...source.parts.map((p) => el('section', {},
+      el('div', { className: 'c-head' }, el('strong', { textContent: p.title, title: p.title }), ...(p.url ? [go(p.url, 'Ouvrir')] : [])),
+      el('p', { textContent: p.text }))));
+    list.addEventListener('scroll', () => { if (box.isConnected && box.open) opened.set(source.site, list.scrollTop); });
+    const at = opened.get(source.site);
+    if (at) queueMicrotask(() => { list.scrollTop = at; }); // une fois dans la page
+    box.append(list);
+    if (source.site !== WEB_SITE && source.url) box.append(go(source.url, `Ouvrir dans ${source.site}`));
+    return box;
+  });
+}
+
 function assistantNode(msg, { streaming = false } = {}) {
   const body = el('div', { className: `body${streaming ? ' cursor' : ''}` });
   // Cases actives une fois la réponse terminée et gardée (ni en cours d'écriture, ni message d'erreur).
@@ -994,6 +1028,7 @@ function assistantNode(msg, { streaming = false } = {}) {
     box.addEventListener('toggle', () => { if (box.open) openSteps.add(msg); else openSteps.delete(msg); });
     node.append(box);
   }
+  node.append(...consultedNodes(msg));
   if (streaming) { const line = el('div', { className: 'live-status' }); if (paintLiveStatus(line, msg)) node.append(line); }
   node.append(body);
   // Le même nœud est réattaché à chaque rendu pour ne pas perdre les corrections en cours.
@@ -3175,6 +3210,7 @@ async function complete(conv, started = Date.now(), { prepare, task, resume, rep
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
       show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
       discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
+      consulted: (read) => { msg.consulted = addConsulted(msg.consulted, read); renderLive(conv); },
       // Outil long : son avancement remplace le libellé de l'étape en cours.
       progress: (text) => { const step = msg.steps?.findLast((s) => typeof s === 'object' && s.state === 'run' && !s.tech); if (step && step.text !== text) { step.text = text; renderLive(conv); } } });
     const selfDir = await selfImproveDir(settings, await devMode);
