@@ -47,6 +47,7 @@ import { toolsInstaller, devInstallCommand, versionLabel } from '../lib/config.j
 import { restoreSettings, settingsBackup, requestSync, syncProvider, setSyncProvider } from '../lib/sync.js';
 import { githubConfigured, githubSyncStatus } from '../lib/githubsync.js';
 import { shareOn, catalogsOf, catalogById, newCatalog, syncCatalog, removeCatalog, cachedCatalogs, catalogView, configureCatalog, publishesDirect, migrateSkillsRepo, renameInCatalog } from '../lib/catalog.js';
+import { refreshSprint, sprintStatus } from '../lib/headinfo.js';
 import { openSkillSheet, skillOrigin, lineEditor, sheetDialog } from '../viewer/skillsheet.js';
 import { openShareDialog, openUpdateDialog, openConflictDialog, shareChip, openSkillImportDialog, republishes, republishTitle } from '../viewer/share.js';
 
@@ -865,6 +866,8 @@ $('usage-history').addEventListener('change', async (e) => { settings = await sa
 $('usage-token').addEventListener('change', () => chrome.storage.local.remove('copilotQuota'));
 
 const CONV_FIRST = ['links', 'todos', 'meetings', 'replies']; // ce qui ouvre une conversation (lib/convcontext.js)
+// Repères de l'en-tête : [case, champ de settings.headInfo].
+const HEAD_INFO = [['head-info', 'on'], ['head-time', 'time'], ['head-date', 'date'], ['head-week', 'week'], ['head-sprint', 'sprint'], ['head-goal', 'goal']];
 function paintLabs() {
   paintUsage();
   $('exp-propose-access').checked = !!settings.experimental?.proposeAccess;
@@ -877,6 +880,7 @@ function paintLabs() {
   $('exp-action-list').checked = !!settings.experimental?.actionList;
   $('exp-slots').checked = !!settings.experimental?.slots;
   $('exp-focus-timer').checked = !!settings.experimental?.focusTimer;
+  paintHeadInfo();
   $('exp-ticket-card').checked = !!settings.experimental?.ticketCard;
   $('rooms-detail').hidden = !settings.experimental?.rooms;
   $('exp-teams-speaker').checked = !!settings.experimental?.teamsSpeaker;
@@ -959,6 +963,22 @@ for (const name of SERVICES) {
 $('dash-weekdays').addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { weekDays: e.target.value } }); });
 for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], ['dash-week', 'week'], ['dash-calendar', 'openCalendar'], ['dash-teams', 'openTeams']]) {
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { [key]: e.target.checked } }); });
+}
+// Repères dans l'en-tête (lib/headinfo.js) : ce que Mia a trouvé pour le sprint est dit sous les cases.
+async function paintHeadInfo() {
+  for (const [id, key] of HEAD_INFO) $(id).checked = !!settings.headInfo?.[key];
+  $('head-detail').hidden = !settings.headInfo?.on;
+  const say = async () => {
+    const text = sprintStatus(settings, (await chrome.storage.local.get('headSprint')).headSprint);
+    $('head-status').textContent = text;
+    $('head-status').hidden = !text;
+  };
+  await say();
+  await refreshSprint(settings);
+  await say();
+}
+for (const [id, key] of HEAD_INFO) {
+  $(id).addEventListener('change', async (e) => { settings = await saveSettings({ headInfo: { [key]: e.target.checked } }); paintHeadInfo(); });
 }
 for (const key of CONV_FIRST) {
   $(`conv-${key}`).addEventListener('change', async (e) => { settings = await saveSettings({ convFirst: { [key]: e.target.checked } }); });

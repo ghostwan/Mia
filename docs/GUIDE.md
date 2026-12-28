@@ -280,6 +280,14 @@ les couleurs de Mia. Deux options, décochées par défaut, se trouvent dans Ré
   synchronisées. Avec la CLI Copilot : le préambule de session (consignes et historique, à l'ouverture) et le
   message ; les outils propres à la CLI ne passent pas par Mia.
 
+**Repères dans l'en-tête** (Réglages → Personnalisation → *Afficher des repères dans l'en-tête de Mia*, décoché par défaut) :
+heure, date, numéro de semaine (ISO), sprint en cours et thème du sprint, chacun avec sa case. Ils n'apparaissent que s'il reste de
+la place : tous en pleine page, peu ou aucun dans le panneau étroit. Quand la fenêtre rétrécit, le thème s'efface
+d'abord, puis la semaine, la date, le sprint et l'heure ; aucun bouton n'est masqué pour eux. Le sprint demande le **service
+Jira** : Mia le lit avec la session du navigateur, une fois par heure au plus, sans passer par le modèle. Elle prend le sprint actif qui contient
+le plus de vos tickets assignés, à défaut de ceux que vous avez créés ou que vous suivez. Le thème est l'objectif du
+sprint écrit dans Jira. Au survol : thème entier et dates. Sous les cases, les réglages disent quel sprint a été trouvé, ou pourquoi aucun.
+
 **Modèle par fonction** (Réglages → Modèle) : un modèle moins cher pour les tâches répétitives, sans toucher à celui
 du chat. **Par défaut** : le modèle de chaque nouvelle conversation et de toutes les fonctions qui n'ont pas le leur (routines,
 fiches de réunion, agenda, pages surveillées, traduction, bulle de sélection…) ; le sélecteur du chat ne change alors que la

@@ -56,6 +56,7 @@ import { appShortcuts, openApp } from '../lib/apps.js';
 import { showVisuals, slug as fileSlug } from './visuals.js';
 import { enableLiveTables } from './livetable.js';
 import { mountFocus } from './focus.js';
+import { headItems, refreshSprint } from '../lib/headinfo.js';
 import { startFocus, focusName, focusMinutes, durationText } from '../lib/focus.js';
 import { placeVisuals, plainVisuals, docsOf } from '../lib/visuals.js';
 import { setWidget, widgetBlocks, plainWidget, ticketName } from '../lib/widgets.js';
@@ -4696,23 +4697,41 @@ async function paintSyncAge() {
   box.setAttribute('role', st.error ? 'button' : 'status');
   fitTopbar();
 }
+/** Repères de l'en-tête (réglage headInfo) : affichés tant qu'il reste de la place (fitTopbar), remis à l'heure chaque minute. */
+let headTimer;
+async function paintHeadInfo() {
+  clearTimeout(headTimer);
+  const on = !!state.settings?.headInfo?.on;
+  const { headSprint } = on ? await chrome.storage.local.get('headSprint') : {};
+  const items = headItems(state.settings, headSprint);
+  const box = $('head-info');
+  box.replaceChildren(...items.map((i) => el('span', { className: `hi-${i.id}`, textContent: i.text, title: i.title })));
+  box.hidden = !items.length;
+  fitTopbar();
+  if (!on) return;
+  clearTimeout(headTimer); // deux rendus rapprochés : un seul rendez-vous
+  headTimer = setTimeout(paintHeadInfo, 60000 - (Date.now() % 60000) + 50);
+  // Le résultat revient par storage.onChanged, dans tous les onglets de Mia.
+  if (!document.hidden) refreshSprint(state.settings).catch((e) => console.warn('Sprint', e));
+}
+// Onglet resté caché (minuteurs ralentis) ou ordinateur en veille : à l'heure dès qu'on y revient.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.settings?.headInfo?.on) paintHeadInfo(); });
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.headSprint) paintHeadInfo(); });
+// Ce qui s'efface de l'en-tête quand la place manque, le premier d'abord, jamais au détriment d'un bouton : repères (.hi-…),
+// date de synchronisation, « Quoi de neuf » et version (pleine page). L'heure reste la dernière.
+const HEAD_FOLD = ['.hi-goal', '#sync-age', '#app-whatsnew', '.hi-week', '.hi-date', '#app-version', '.hi-sprint', '.hi-time'];
 function fitTopbar() {
   closeMoreMenu();
   const more = $('btn-more');
   for (const id of FOLD) $(id).classList.remove('overflowed');
   more.hidden = true;
-  // La date de synchronisation, « Quoi de neuf » puis la version (pleine page) s'effacent les premières : jamais au
-  // détriment d'un bouton.
-  $('sync-age').classList.remove('squeezed');
-  $('app-whatsnew').classList.remove('squeezed');
-  $('app-version').classList.remove('squeezed');
+  const extras = HEAD_FOLD.map((q) => topbar.querySelector(q)).filter(Boolean);
+  for (const x of extras) x.classList.remove('squeezed');
   if (topbar.scrollWidth <= topbar.clientWidth) return;
-  $('sync-age').classList.add('squeezed');
-  if (topbar.scrollWidth <= topbar.clientWidth) return;
-  $('app-whatsnew').classList.add('squeezed');
-  if (topbar.scrollWidth <= topbar.clientWidth) return;
-  $('app-version').classList.add('squeezed');
-  if (topbar.scrollWidth <= topbar.clientWidth) return;
+  for (const x of extras) {
+    x.classList.add('squeezed');
+    if (topbar.scrollWidth <= topbar.clientWidth) return;
+  }
   more.hidden = false;
   // Seulement les icônes affichées (les modules décochés en masquent par une classe du body).
   for (const b of FOLD.map($).filter((b) => b.offsetWidth)) {
@@ -4996,6 +5015,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {
       state.settings = fresh;
       paintFocus();
+      paintHeadInfo();
       applyConvMarks(); paintFavStar(); paintMcpSuggest(); applyDiaMode(); renderMeter();
       if (state.conv && state.started) renderDock();
       if (state.fullPage && !state.conv?.messages.length && !state.conv?.live) renderEmpty();
@@ -5065,6 +5085,7 @@ chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
   autosize();
   state.settings = await getSettings();
   paintFocus();
+  paintHeadInfo();
   // La liste des modèles (réseau, parfois lent) ne retarde pas une demande venue d'une autre page de Mia.
   state.providerReady = refreshProvider();
   [state.skills] = await Promise.all([getAllSkills(), refreshActiveTab()]);
