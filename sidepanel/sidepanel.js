@@ -1,6 +1,7 @@
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { chatTurn, listModels } from '../lib/providers.js';
 import { getToolkit, splitSide, toolArgs, logTempo, tempoOn } from '../lib/tools.js';
+import { logDay } from '../lib/tempoday.js';
 import { createGuard, cliReader } from '../lib/guard.js';
 import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
@@ -468,6 +469,7 @@ function widgetCtx(conv, msg, n, active) {
     ticket: serviceOn(settings, 'jira'),
     ticketLive: (t) => ticketLive(settings, t),
     focus: settings?.experimental?.focusTimer ? startTimer : null,
+    time: settings && tempoOn(settings) ? (day) => logDay(settings, day) : null,
     mapKey: settings?.maps?.apiKey || '',
   };
 }

@@ -1,11 +1,13 @@
-// Affichage des widgets d'une réponse (lib/widgets.js) : choix, liste d'actions, brouillon, créneaux, ticket, carte. Posés comme les visuels
+// Affichage des widgets d'une réponse (lib/widgets.js) : choix, liste d'actions, brouillon, créneaux, ticket, carte, temps à saisir. Posés comme les visuels
 // dans une `<figure class="visual">` ; ce que l'utilisateur change est récrit dans le bloc par `ctx.change`.
 import { icon } from './icons.js';
 import {
   parseChoices, choicesSrc, choicesAnswer, parseActions, actionsSrc, actionTodo, actionTicket, dayLabel,
   parseDraft, draftSrc, draftType, draftText, draftAsk, draftMailto, parseSlots, slotDay, slotHours, slotAsk, slotLinks,
   parseTicket, ticketSrc, ticketName, ticketAsk, parseMap, placeName,
+  parseTimes, timesSrc, timesTotal, timesDay,
 } from '../lib/widgets.js';
+import { ISSUE, parseDuration, durationText } from '../lib/focus.js';
 import { located, fit, tiles, place, pan, zoomed, tileUrl, mapsLink, embedUrl, placeQueries, locate } from '../lib/maps.js';
 
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children.filter((c) => c !== null && c !== false && c !== undefined)); return n; };
@@ -365,13 +367,96 @@ function map(fig, src, ctx) {
   fig.append(head('pin', m.title || (places.length > 1 ? 'Carte' : placeName(places[0])), el('span', { className: 'w-count', textContent: count })), frame, el('ul', { className: 'w-places' }, ...rows));
 }
 
-const SHOW = { choices, actions, draft, slots, ticket, map };
-const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['checklist', 'Mia liste les actions…'], draft: ['pen', 'Mia rédige le brouillon…'], slots: ['calendar', 'Mia prépare les créneaux…'], ticket: ['flag', 'Mia prépare la carte…'], map: ['pin', 'Mia prépare la carte des lieux…'] };
+// ---------- Temps d'une journée (Tempo) ----------
+// Ce qui est montré est ce qui est saisi, ligne par ligne ; une ligne saisie est gardée telle quelle, jamais renvoyée.
+function time(fig, src, ctx) {
+  const t = parseTimes(src);
+  const can = ctx.active && !!ctx.time;
+  const list = el('ul', { className: 'w-times' });
+  const count = el('span', { className: 'w-count' });
+  const note = el('span', { className: 'w-hint', role: 'status' });
+  const go = el('button', { type: 'button', className: 'w-main' });
+  const left = () => t.rows.filter((r) => !r.done);
+  let busy = false; let sure = false;
+  const commit = () => ctx.change(timesSrc(t));
+  const say = (text, bad) => { note.textContent = text; note.classList.toggle('w-problem', !!bad); };
+  const paint = () => {
+    const sum = timesTotal(t.rows) + (t.logged || 0);
+    count.textContent = t.required ? `${durationText(sum)} sur ${durationText(t.required)}` : durationText(sum);
+    count.classList.toggle('over', !!t.required && sum > t.required);
+    count.title = [t.logged ? `dont ${durationText(t.logged)} déjà dans Tempo` : '', t.logged === null ? 'Heures déjà saisies inconnues' : ''].filter(Boolean).join('');
+    go.textContent = sure ? 'Saisir quand même' : `Saisir ${durationText(timesTotal(left()))} dans Tempo`;
+    go.disabled = busy || !left().length;
+    bar.hidden = !can || !left().length;
+  };
+  const edited = () => { sure = false; say(''); paint(); commit(); };
+  const row = (r) => {
+    const ro = !can || r.done || busy;
+    const field = (cls, value, label, read) => {
+      const input = el('input', { type: 'text', className: cls, value, readOnly: ro, spellcheck: cls === 'w-time-note', ariaLabel: label, title: label, placeholder: cls === 'w-time-issue' ? 'PROJ-123' : cls === 'w-time-note' ? 'Commentaire' : '' });
+      input.addEventListener('change', () => { if (ro) return; input.classList.toggle('bad', !read(input.value, input)); edited(); });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+      return input;
+    };
+    const about = el('span', { className: 'w-time-about' });
+    const describe = () => {
+      // Plusieurs lignes sur le même ticket : c'est leur origine qui les distingue.
+      const same = t.rows.filter((x) => x.issue === r.issue).length > 1;
+      about.textContent = (same ? [r.from, r.title] : [r.title, r.from]).filter(Boolean).join(' · '); about.title = about.textContent;
+    };
+    describe();
+    // Une valeur illisible n'est jamais remplacée en silence : la ligne reste à corriger, et la saisie l'attend.
+    const span = field('w-time-span', r.minutes ? durationText(r.minutes) : '', 'Durée', (v, input) => { const m = parseDuration(v); r.minutes = m || 0; if (m) input.value = durationText(m); return !!m; });
+    const issue = field('w-time-issue', r.issue, 'Ticket', (v, input) => {
+      const key = v.trim().toUpperCase(); const ok = ISSUE.test(key);
+      if (key !== r.issue) { r.title = ''; describe(); }
+      r.issue = ok ? key : ''; if (ok) input.value = key;
+      return ok;
+    });
+    const comment = field('w-time-note', r.comment, 'Commentaire', (v) => { r.comment = v.replace(/\s+/g, ' ').trim().slice(0, 300); return true; });
+    const end = r.done ? el('span', { className: 'w-in-todo', title: 'Saisi dans Tempo' }, icon('check'))
+      : can && tool('trash', 'Retirer cette ligne', () => { if (busy) return; t.rows.splice(t.rows.indexOf(r), 1); fill(); edited(); });
+    return el('li', { className: r.done ? 'done' : '' }, el('div', { className: 'w-time-top' }, span, issue, about, el('span', { className: 'visual-tools' }, end)), comment);
+  };
+  const fill = () => list.replaceChildren(...t.rows.map(row));
+  const add = can && tool('plus', 'Ajouter une ligne', () => {
+    if (busy) return;
+    t.rows.push({ issue: '', title: '', minutes: Math.max(0, (t.required || 0) - (t.logged || 0) - timesTotal(t.rows)), comment: '', from: '', done: false });
+    fill(); edited(); list.lastChild.querySelector('.w-time-issue').focus();
+  });
+  go.addEventListener('click', async () => {
+    if (busy) return;
+    const rows = left();
+    const wrong = rows.find((r) => !r.issue || !r.minutes);
+    if (wrong) {
+      const li = list.children[t.rows.indexOf(wrong)];
+      const input = li.querySelector(wrong.issue ? '.w-time-span' : '.w-time-issue');
+      input.classList.add('bad'); input.focus();
+      return say(wrong.issue ? 'Durée à écrire « 1 h 30 » ou « 45 min ».' : 'Choisissez le ticket de cette ligne.', true);
+    }
+    busy = true; fill(); paint(); say('Vérification de Tempo…');
+    try {
+      const warning = await ctx.time({ day: t.day, rows, sure, known: (t.logged || 0) + timesTotal(t.rows.filter((r) => r.done)), onRow: (i) => { rows[i].done = true; commit(); say(`Saisie dans Tempo… ${i + 1} sur ${rows.length}`); } });
+      if (warning) { sure = true; say(warning, true); } else { sure = false; say(''); }
+    } catch (e) {
+      sure = false; say(e.message || String(e), true);
+    }
+    busy = false; fill(); paint();
+  });
+  const bar = el('div', { className: 'w-bar' }, note, go);
+  fill(); paint();
+  if (t.logged === null && can && left().length) say('Heures déjà saisies inconnues : vérifiez dans Tempo.');
+  fig.append(head('timer', `Temps du ${timesDay(t.day)}`, count, el('span', { className: 'visual-tools' }, add)), list, bar);
+}
+
+const SHOW = { choices, actions, draft, slots, ticket, map, time };
+const WAIT = { choices: ['checklist', 'Mia prépare les choix…'], actions: ['checklist', 'Mia liste les actions…'], draft: ['pen', 'Mia rédige le brouillon…'], slots: ['calendar', 'Mia prépare les créneaux…'], ticket: ['flag', 'Mia prépare la carte…'], map: ['pin', 'Mia prépare la carte des lieux…'], time: ['timer', 'Mia prépare la saisie de temps…'] };
 
 /**
  * Remplit un widget. `ctx` : active (réponse terminée et gardée), last (dernier message de la conversation), writing,
  * change(src), send(texte), fill(texte), warn(texte), redraw(), todo(tâches) et ticket (absents sans le module), calendars,
  * mapKey : clé Google Maps (vide : carte OpenStreetMap) ;
+ * time({ day, rows, known, sure, onRow }) : saisit dans Tempo, ou rend un avertissement à confirmer (absent sans Tempo) ;
  * focus({ issue, title, url }) : lance le minuteur (absent si décoché) ; ticketLive(ticket) : { read, move, assign, recent } quand Mia lit elle-même le service, null sinon.
  */
 export function showWidget(fig, src, ctx) {

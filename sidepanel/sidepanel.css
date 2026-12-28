@@ -261,6 +261,22 @@ main { flex: 1; overflow-y: auto; padding: 14px max(12px, calc((100% - var(--cha
 .w-body { display: block; width: 100%; min-height: 4.5em; max-height: 420px; padding: 10px 12px; border: 0; outline: none; resize: none; background: none; color: var(--text); font: inherit; line-height: 1.5; field-sizing: content; }
 .w-field:focus-within, .w-body:focus { background: var(--bg); }
 /* Carte de lieux : tuiles OpenStreetMap dessinées ici, ou carte intégrée Google Maps (clé dans les réglages). */
+.body ul.w-times { list-style: none; margin: 0; padding: 2px 0; }
+.body .w-times li { margin: 0; padding: 6px 6px 7px 10px; }
+.w-times li + li { border-top: 1px solid var(--line); }
+.w-time-top { display: flex; align-items: center; gap: 6px; }
+.w-times input { min-width: 0; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px; outline: none; background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; text-overflow: ellipsis; }
+.w-times input:focus { border-color: var(--accent); }
+.w-times input.bad { border-color: var(--danger); }
+.w-times input:read-only { padding: 0; border-color: transparent; background: none; }
+.w-times .w-time-span { flex: none; width: 68px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.w-times .w-time-issue { flex: none; width: 104px; color: var(--accent); font-weight: 600; }
+.w-time-about { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.w-times .visual-tools { margin-left: auto; }
+.w-times .w-time-note { display: block; box-sizing: border-box; width: calc(100% - 4px); margin-top: 5px; }
+.w-times li.done .w-time-note { margin-top: 0; color: var(--muted); }
+.w-count.over { color: var(--danger); }
+
 .w-map { position: relative; height: 220px; overflow: hidden; background: #e8eaed; cursor: grab; user-select: none; }
 .w-map.dragging { cursor: grabbing; }
 .w-map.google { cursor: default; }

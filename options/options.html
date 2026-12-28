@@ -312,6 +312,13 @@
             <label>Commentaire par défaut (facultatif) <input id="tempo-comment" placeholder="Développement" spellcheck="false">
               <span class="hint">Exemple : « remplis ma feuille de temps de la semaine ». Mia lit les jours ouvrés, retire vos absences, propose le détail, et n'écrit qu'après votre validation.
               Si Tempo refuse l'écriture, capturez un appel « Log work » réel depuis le navigateur : les chemins exacts varient selon la version.</span></label>
+            <label class="check"><input id="tempo-evening" type="checkbox"> Me proposer chaque soir le temps de la journée
+              <span class="hint">En semaine, à l'heure choisie, Mia reconstitue votre journée (réunions, tickets Jira, minuteur de focus, connecteurs) et vous présente une saisie à corriger et à valider ; une notification vous prévient. Ce qu'elle ne sait rattacher à aucun ticket va sur le ticket par défaut. Rien n'est saisi sans votre clic. Un soir manqué est rattrapé à la réouverture de Chrome, dans les quatre jours. Chaque proposition utilise votre modèle. Réglage propre à cet ordinateur.</span></label>
+            <div id="tempo-evening-detail" class="sub-opts routine-when">
+              <input id="tempo-evening-time" type="time" required style="width:9em" aria-label="Heure de la proposition">
+              <button type="button" id="tempo-evening-run" class="small">Proposer maintenant</button>
+              <span id="tempo-evening-result" class="hint" role="status"></span>
+            </div>
           </div>
         </div>
       </div>

@@ -1057,6 +1057,27 @@ les outils dont il dispose (Outlook, Teams, et le mail via Work IQ en mode Copil
 Tempo varient selon la version : si une écriture échoue, capturez un appel « Log work » réel depuis le
 navigateur pour ajuster. Tempo Cloud (api.tempo.io, avec jeton) n'est pas encore pris en charge.
 
+### Proposition du soir
+
+Cochez **Me proposer chaque soir le temps de la journée** sous « Saisie de temps Tempo » (décoché par défaut) et choisissez
+l'heure (18 h au départ). En semaine, Mia prépare la saisie du jour et vous prévient par une notification ; un clic ouvre la
+conversation « Temps du jour ». **Proposer maintenant** la lance sans attendre.
+
+- **D'où viennent les lignes** : agenda, réunions enregistrées, minuteur de focus, tickets Jira modifiés ou consultés ce
+  jour-là, saisies Tempo des deux dernières semaines (une réunion récurrente retrouve son ticket), et ce que le modèle trouve
+  avec vos services et connecteurs. Les durées du minuteur et des réunions sont sûres, les autres sont des **estimations**.
+- **Ticket par défaut** : il reçoit les réunions sans ticket et le temps que rien n'explique ; le total proposé vaut toujours le
+  temps qui manque dans Tempo. Sans ticket par défaut, vous choisissez celui de ces lignes.
+- **Corriger puis saisir** : durée, ticket et commentaire se modifient sur place, « + » ajoute une ligne, la corbeille en retire
+  une. **Saisir … dans Tempo** écrit exactement ce qui est affiché. Vous pouvez aussi répondre à Mia : « ce matin j'étais sur
+  PROJ-12 ». En cas d'échec, les lignes déjà saisies sont cochées et ne repartent pas ; si du temps a été saisi entre-temps, Mia
+  vous le dit avant d'écrire.
+- **Rien à proposer** : jour non ouvré ou déjà complet dans Tempo, aucune notification et aucun appel au modèle.
+- **Soir manqué** (ordinateur éteint, VPN coupé) : rattrapé dès que possible, dans les quatre jours, pour le dernier soir prévu.
+  Les autres jours incomplets de la semaine écoulée sont signalés sous la proposition.
+
+Le réglage vaut pour cet ordinateur seulement, pour ne pas être sollicité deux fois. La conversation suit la synchronisation.
+
 ### Minuteur de focus
 
 *Expérimental* (Réglages → Personnalisation, *Mesurer le temps passé sur un ticket*) ; avec ou sans Tempo.

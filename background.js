@@ -18,7 +18,7 @@ import { checkUpdate, applyUpdate, presentUpdate, openUpdatePage, updateState, p
 import { initSwitcher } from './lib/switcher.js';
 import { checkGrammar } from './lib/grammar.js';
 import { checkDueWatches, getWatches } from './lib/watch.js';
-import { getRoutines, dueRoutines, runRoutine } from './lib/routines.js';
+import { getRoutines, dueRoutines, runRoutine, lastOccurrence, routineAllowed } from './lib/routines.js';
 import { isDevMode } from './lib/selfimprove.js';
 import { refreshDue } from './lib/topics.js';
 import { watchTabMarks } from './lib/tabmarks.js';
@@ -623,11 +623,12 @@ chrome.notifications.onClicked.addListener(async (id) => {
 const ROUTINES = 'mia-routines';
 // Un réveil toutes les 5 minutes lance les routines dont l'échéance est passée (rattrapage dans les 12 h).
 async function scheduleRoutines() {
-  const on = (await getSettings()).experimental?.routines && (await getRoutines()).some((r) => r.enabled);
+  const settings = await getSettings();
+  const on = (await getRoutines()).some((r) => r.enabled && routineAllowed(r, settings));
   if (on) { if (!(await chrome.alarms.get(ROUTINES))) chrome.alarms.create(ROUTINES, { periodInMinutes: 5, delayInMinutes: 1 }); } else chrome.alarms.clear(ROUTINES);
 }
 scheduleRoutines().catch(() => {});
-chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.routines) scheduleRoutines().catch(() => {}); });
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && (changes.routines || changes.settings)) scheduleRoutines().catch(() => {}); });
 
 function notifyRoutine({ routine, error }) {
   if (!routine) return;
@@ -639,10 +640,10 @@ function notifyRoutine({ routine, error }) {
 }
 let routineRunning = false; // une routine à la fois
 async function runDueRoutines() {
-  if (routineRunning || !(await getSettings()).experimental?.routines) return;
+  if (routineRunning) return;
   routineRunning = true;
   try {
-    for (const r of await dueRoutines()) notifyRoutine(await runRoutine(r));
+    for (const r of await dueRoutines()) notifyRoutine(await runRoutine(r, { at: lastOccurrence(r) }));
   } catch (e) {
     console.warn('Routines', e.message);
   } finally {
@@ -661,7 +662,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== 'mia:routine-run' || !fromMia(sender)) return undefined;
   getRoutines().then((list) => list.find((r) => r.id === msg.id))
     .then((r) => (r ? runRoutine(r) : { error: 'Routine introuvable.' }))
-    .then((res) => { notifyRoutine(res); reply({ error: res.error || '' }); }, (e) => reply({ error: e.message }));
+    .then((res) => { notifyRoutine(res); reply({ error: res.error || '', quiet: res.quiet || '' }); }, (e) => reply({ error: e.message }));
   return true;
 });
 chrome.notifications.onClicked.addListener(async (id) => {

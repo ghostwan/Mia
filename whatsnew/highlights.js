@@ -61,6 +61,12 @@ export const HIGHLIGHTS = [
         settings: 'perso/exp-focus-timer',
       },
       {
+        icon: 'timer', tint: '#257de0',
+        title: 'Votre journée, prête pour Tempo',
+        text: 'Chaque soir, à votre heure, Mia reconstitue la journée d’après vos réunions et vos tickets. Corrigez une durée ou un ticket, puis saisissez tout d’un clic.',
+        settings: 'services/tempo-evening',
+      },
+      {
         icon: 'play', tint: '#6d3df5',
         title: 'Animer une réunion d’un clic',
         text: '« Animer » ouvre l’appel et, dans un nouvel onglet, la page de la réunion : board du sprint, rétro, document. Collez son lien une fois, il revient à chaque séance.',

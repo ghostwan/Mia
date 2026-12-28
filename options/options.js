@@ -30,7 +30,7 @@ import { initSettingsSearch } from './search.js';
 import { pickVoice, localVoices } from '../lib/meetask.js';
 import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
 import { signalStatus, signalLink } from '../lib/signal.js';
-import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES } from '../lib/routines.js';
+import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES, TEMPO_ROUTINE, isTempo, getTempoRoutine } from '../lib/routines.js';
 import { appsDir, listApps, openApp, stopApp, approvalPatch, shortcutPatch, chooseApp } from '../lib/apps.js';
 import { isDevMode, detectSelfDir, selfRepo, chosenSelfDir, chooseSelfDir } from '../lib/selfimprove.js';
 import { getWatches, removeWatch, setWatchEvery, watchStatus, everyLabel, WATCH_EVERY } from '../lib/watch.js';
@@ -1076,7 +1076,7 @@ const DAY_LETTERS = [[1, 'L', 'lundi'], [2, 'M', 'mardi'], [3, 'M', 'mercredi'],
 let editedRoutine = null;
 async function renderRoutines() {
   if (!settings.experimental?.routines) return;
-  const list = await getRoutines();
+  const list = (await getRoutines()).filter((r) => !isTempo(r)); // proposition du soir : réglée sous Tempo
   const fmt = (t) => new Date(t).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('routines').replaceChildren(...(list.length ? list.map((r) => {
     const on = el('input', { type: 'checkbox', checked: r.enabled, title: r.enabled ? 'Active' : 'Désactivée' });
@@ -1752,6 +1752,29 @@ async function reloadFromStorage() {
   const paintTempo = () => { $('tempo-enabled').checked = !!settings.services.tempo.enabled; $('tempo-detail').hidden = !settings.services.tempo.enabled; };
   paintTempo();
   $('tempo-enabled').addEventListener('change', async (e) => { settings = await saveSettings({ services: { tempo: { enabled: e.target.checked } } }); paintTempo(); });
+  // Proposition du soir : une routine de cet ordinateur (lib/routines.js, lib/tempoday.js).
+  const paintEvening = async () => {
+    const r = await getTempoRoutine();
+    $('tempo-evening').checked = r.enabled;
+    $('tempo-evening-detail').hidden = !r.enabled;
+    if (document.activeElement !== $('tempo-evening-time')) $('tempo-evening-time').value = r.time;
+  };
+  await paintEvening();
+  // La routine enregistrée garde son heure : seuls les champs absents viennent du modèle.
+  const setEvening = async (patch) => { const r = (await getRoutines()).find(isTempo); await upsertRoutine(r ? { id: r.id, ...patch } : { ...TEMPO_ROUTINE, ...patch }); await paintEvening(); };
+  $('tempo-evening').addEventListener('change', (e) => setEvening({ enabled: e.target.checked }));
+  $('tempo-evening-time').addEventListener('change', (e) => { if (e.target.value) setEvening({ time: e.target.value }); });
+  $('tempo-evening-run').addEventListener('click', async () => {
+    const [run, out] = [$('tempo-evening-run'), $('tempo-evening-result')];
+    run.disabled = true;
+    const t0 = Date.now(); const tick = () => { out.textContent = `Mia reconstitue votre journée… ${Math.round((Date.now() - t0) / 1000)} s`; };
+    tick(); const timer = setInterval(tick, 1000);
+    const r = await getTempoRoutine();
+    const res = await chrome.runtime.sendMessage({ type: 'mia:routine-run', id: r.id }).catch((e) => ({ error: e.message }));
+    clearInterval(timer); run.disabled = false;
+    if (res?.error || res?.quiet) out.textContent = res.error || res.quiet;
+    else out.replaceChildren(el('a', { href: chrome.runtime.getURL(`sidepanel/sidepanel.html?conv=${encodeURIComponent(r.convId)}`), target: '_blank', textContent: 'Voir la proposition' }));
+  });
 
   // Connecteurs MCP (mode Copilot CLI) : tous actifs ; « tout autoriser » approuve aussi leurs écritures.
   $('self-update').checked = settings.selfUpdate?.auto !== false;

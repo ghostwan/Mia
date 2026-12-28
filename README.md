@@ -143,6 +143,7 @@ Réglages → Expérimental.
 - **Réponses sur lesquelles on agit** : choix à cliquer quand il manque une précision, brouillon de mail ou de message à
   corriger sur place ; en expérimental, liste d'actions (to-do, ticket), créneaux de réunion, carte de ticket Jira et
   minuteur dont le temps se saisit dans Tempo.
+- **Temps du jour** (à activer) : chaque soir, Mia reconstitue votre journée et prépare la saisie Tempo, à corriger et à valider.
 - **Repères dans l'en-tête** (à activer) : heure, date, numéro de semaine, sprint en cours et son thème lus dans Jira.
 - **Tableaux à explorer** : trier par colonne, filtrer, exporter en CSV, sans rien redemander au modèle.
 - **Travailler dans la réponse** : cocher les étapes que Mia vous donne, remplir son tableau de suivi (un clic passe un

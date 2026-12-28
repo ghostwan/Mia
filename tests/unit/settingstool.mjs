@@ -32,6 +32,7 @@ for (const s of SWITCHES) {
 // Toute case de la page de réglages est soit modifiable depuis le chat, soit écartée ici pour une raison dite :
 // une nouvelle case oblige à choisir (SWITCHES, ou LOCKED si elle fait sortir des données ou élargit l'agent).
 const APART = {
+  'tempo-evening': 'proposition Tempo du soir : une routine propre à cet ordinateur, pas un réglage',
   'gh-full': 'synchronisation', 'gh-private': 'synchronisation', 'gh-transcripts': 'synchronisation', 'gh-agenda': 'synchronisation', 'gh-voices': 'synchronisation', 'gh-secrets': 'synchronisation',
   'cli-allow-all': "autorisation de l'agent", 'cli-shell-write': "autorisation de l'agent", 'exp-terminal': 'terminal', 'exp-self-improve': 'auto-amélioration',
   'guard-on': 'protection contre les consignes cachées',
