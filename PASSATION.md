@@ -152,7 +152,10 @@ le bon écran, de lancer la page et de coller le rapport. Un point confirmé par
 - **Minuteur de focus** (27/12/2026) : saisie sur un vrai Tempo (durée non ronde, période close), minuteur retrouvé d'un ordinateur à
   l'autre par la synchronisation, usage de `focus_start` / `focus_stop` par Copilot.
 - **Carte de ticket** (27/12/2026) : transitions, assignation et `transitions.fields` sur un vrai Jira (Cloud : `accountId` ; Data Center :
-  `name`), jeton XSRF des écritures PUT ; état d'une vraie merge request GitLab ; `actions` proposées à bon escient avec un connecteur.
+  `name`), jeton XSRF des écritures PUT (le `POST` des transitions passe le contrôle XSRF de Jira Cloud avec l'origine
+  du site, vérifié sans session le 28/12/2026 : reste à faire avec session, et sur Data Center) ; état d'une vraie merge request GitLab ; `actions` proposées à bon escient avec un connecteur.
+- **Origin vers Jira et Confluence** (`installOriginRule`, `background.js`) : remplacé par l'origine du site (port compris), jamais retiré
+  (Jira Cloud refuse alors les `POST` du navigateur). Écriture Confluence à confirmer en réel.
 - **Visuels des réponses** (23/12/2026) : qualité des graphiques et dessins produits par Copilot et Claude, et leur fréquence (consigne
   `visualLines` de `lib/prompt.js`, à ajuster s'il y en a trop ou pas assez) ; capture dans Jira, Confluence, Teams (conteneurs défilants,
   zoom) ; génération d'images avec une vraie clé Gemini et OpenAI (format des requêtes repris de leurs SDK officiels, jamais appelé).

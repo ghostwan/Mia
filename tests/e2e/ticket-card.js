@@ -7,7 +7,7 @@ const { EXT, tmp, shot, verify, same, waitFor } = require('../lib');
 const fence = (body) => `\`\`\`ticket\n${typeof body === 'string' ? body : JSON.stringify(body)}\n\`\`\``;
 const SAID = { cle: 'PROJ-12', titre: 'Connexion lente depuis la mise à jour du serveur de recette', statut: 'À faire', porteur: 'Paul', priorite: 'Haute', echeance: '2026-01-16', url: 'https://jira.test/browse/PROJ-12',
   commentaire: { qui: 'Paul', date: '2026-01-12', texte: 'Reproduit en recette avec un compte neuf ; les journaux du serveur montrent plusieurs appels en double au premier lancement, je regarde pourquoi et je reviens vers vous.' }, actions: ['Passer en revue', 'Me l’assigner'] };
-let base, turns = [], system = '', asked = '', down = false; const writes = [], reads = [];
+let base, turns = [], system = '', asked = '', down = false, refuse = false; const writes = [], reads = [];
 const issue = { status: ['À faire', 'new'], assignee: { name: 'paul', displayName: 'Paul Durand' } };
 const MOVES = [{ id: '11', name: 'Démarrer', to: { name: 'En cours', statusCategory: { key: 'indeterminate' } } }, { id: '21', name: 'Clore', to: { name: 'Terminé' }, fields: { resolution: { required: true, hasDefaultValue: false } } }];
 const server = http.createServer((req, res) => {
@@ -22,6 +22,8 @@ const server = http.createServer((req, res) => {
       return res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: turns.shift() ?? 'Entendu.' } }] })}\n\ndata: [DONE]\n\n`);
     }
     if (path === '/jira/rest/api/2/myself') return json({ name: 'lea', key: 'lea', displayName: 'Léa Martin' });
+    // Comme Jira Cloud : un POST du navigateur sans l'origine du site est refusé, en texte brut annoncé comme du JSON.
+    if (req.method === 'POST' && path.startsWith('/jira/') && (refuse || req.headers.origin !== base)) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end('XSRF check failed'); }
     if (path === '/jira/rest/api/2/issue/PROJ-12/transitions') { writes.push(['transition', JSON.parse(raw)]); const m = MOVES.find((x) => x.id === JSON.parse(raw).transition.id); issue.status = [m.to.name, m.to.statusCategory.key]; res.writeHead(204); return res.end(); }
     if (path === '/jira/rest/api/2/issue/PROJ-12/assignee') { writes.push([req.method, JSON.parse(raw)]); issue.assignee = { name: 'lea', displayName: 'Léa Martin' }; res.writeHead(204); return res.end(); }
     if (path === '/jira/rest/api/2/issue/PROJ-12') {
@@ -81,6 +83,10 @@ const server = http.createServer((req, res) => {
     same('confirmation, rien d\'écrit', [await flat('.w-ask'), writes.length], ['Passer PROJ-12 de « À faire » à « En cours » dans Jira ?', 0]);
     await p.screenshot({ path: shot('ticket-confirmer-380.png') });
     await card.locator('button', { hasText: 'Annuler' }).click(); same('annulé', [await card.locator('.w-ask').count(), writes.length], [0, 0]);
+    refuse = true;
+    await card.locator('button', { hasText: 'Démarrer' }).click(); await card.locator('.w-main').click(); await card.locator('.w-problem').waitFor();
+    same('refus : la raison de Jira', await card.locator('.w-problem').innerText(), 'Jira a répondu 403 (accès refusé) : XSRF check failed');
+    refuse = false;
     await card.locator('button', { hasText: 'Démarrer' }).click(); await card.locator('.w-main').click();
     await p.waitForFunction(() => document.querySelector('.msg.assistant:last-of-type .w-status')?.textContent === 'En cours');
     await card.locator('button', { hasText: 'assigner' }).click(); same('à la place de qui', await flat('.w-ask'), 'Vous assigner PROJ-12 dans Jira, à la place de Paul Durand ?');
