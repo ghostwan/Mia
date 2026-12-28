@@ -102,6 +102,15 @@
         <span class="spacer"></span>
         <button id="view-delete" class="danger">Supprimer</button>
       </div>
+      <div id="view-people-row">
+        <div class="row view-people-head">
+          <label for="view-people-chips">Participants de cette réunion · <svg class="mic-key" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg> voix apprise</label>
+          <span class="spacer"></span>
+          <select id="view-group" title="Remplacer les participants de cette réunion par ceux d'un groupe enregistré" hidden></select>
+        </div>
+        <div id="view-people-chips" class="chips"></div>
+        <textarea id="view-people" hidden></textarea>
+      </div>
       <div id="view-notes" class="notes"></div>
       <div id="view-transcript" class="transcript tall"></div>
     </section>

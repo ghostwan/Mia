@@ -1,6 +1,5 @@
 // Nom rangé avec le son (clic « qui parle ») d'une personne oubliée ou retirée des participants : il ne revient pas dans la
-// transcription et sa voix n'est pas réapprise. Une première transcription garde les noms cliqués simplement absents de
-// la liste (celle d'une autre réunion) ; « Retranscrire » suit la liste des participants.
+// transcription et sa voix n'est pas réapprise. Réunion d'avant `meeting.people` : les noms cliqués rejoignent sa liste.
 const { chromium } = require('playwright');
 const fs = require('fs'); const path = require('path');
 const { EXT, ID, FIX, tmp, verify, same, waitFor, withTodayAgo } = require('../lib');
@@ -44,11 +43,13 @@ const { EXT, ID, FIX, tmp, verify, same, waitFor, withTodayAgo } = require('../l
   same('voix oubliée depuis la réunion : la voix décide, sinon « ? » ; les autres noms cliqués sont gardés', r.speakers, ['Kevin', '', 'Kevin', 'Marie', 'Kevin', 'Sofien']);
   same('   voix oubliée pas réapprise', r.voices, ['Kevin']);
 
+  await p.evaluate(() => [...document.querySelectorAll('#view-people-chips .chip')].find((c) => c.textContent === 'Marie').querySelector('.chip-x').click());
+  await waitFor(p, async () => (await chrome.storage.local.get('recMeetings')).recMeetings[0].people === 'Kevin\nSofien');
   await p.waitForSelector('#view-retranscribe:visible');
   await p.click('#view-retranscribe');
   await waitFor(p, async () => (await chrome.storage.local.get('recMeetings')).recMeetings[0].status === 'pending'); await done();
   r = await result();
-  verify('retranscrite : personne hors de la liste des participants', !r.speakers.includes('Marie') && !r.speakers.includes('yes'), JSON.stringify(r.speakers), '| nom cliqué d’un participant gardé', r.speakers[5] === 'Sofien');
+  verify('retranscrite : la personne retirée ne revient pas', !r.speakers.includes('Marie') && !r.speakers.includes('yes'), JSON.stringify(r.speakers), '| nom cliqué d’un participant gardé', r.speakers[5] === 'Sofien');
   verify('aucune erreur de page', errors.length === 0, errors.join(' ; '));
   await ctx.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

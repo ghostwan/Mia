@@ -222,4 +222,9 @@ body.dock #rec-status { min-width: 0; overflow: hidden; text-overflow: ellipsis;
 @media (max-width: 460px) { body.dock .meter { display: none; } }
 body.dock #rec-transcript { max-height: 96px; }
 body.dock #rec-live > .row:last-child, body.dock #rec-float { display: none; }
-body.dock #view > :not(#view-status):not(.row:has(#view-transcribe)), body.dock #view .row:has(#view-transcribe) > :not(#view-transcribe, #view-stop, #view-redo), body.dock #view-combo { display: none; }
+body.dock #view > :not(#view-status, #view-people-row):not(.row:has(#view-transcribe)), body.dock:not(.options) #view-people-row, body.dock #view .row:has(#view-transcribe) > :not(#view-transcribe, #view-stop, #view-redo), body.dock #view-combo { display: none; }
+/* Bloc d'une conversation, réunion à transcrire : ses participants remplacent ceux du prochain enregistrement. */
+body.dock:has(#view:not([hidden])) :is(.group-row, label[for="people-chips"], #people-chips) { display: none; }
+.view-people-head { gap: 8px; }
+#view-group { font: inherit; font-size: 12.5px; color: inherit; max-width: 15em; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 3px 6px; }
+#view-group[hidden] { display: none; }

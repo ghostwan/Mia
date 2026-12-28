@@ -581,11 +581,13 @@ Il en va de même si le moteur ne répond plus (5 minutes sur un passage, 2 minu
 disque au fil de la réunion, sans attendre la transcription.
 
 **Arrêter et relancer** : pendant une transcription après coup, ou pendant la fin de transcription qui suit « Terminer »,
-« Arrêter la transcription » l'interrompt ; le son est conservé. Corrigez les participants ou le modèle (en haut de l'enregistreur ;
-dans une conversation, les **Options** du bloc s'ouvrent d'elles-mêmes), puis « Recommencer du début » refait tout avec ces choix.
-La liste des participants fait alors foi : un nom donné pendant la réunion (clic ou Teams) mais absent de la liste n'est pas repris (voix
-reconnue, sinon « ? ») ; vérifiez-la avant de retranscrire une ancienne réunion. Une voix oubliée depuis la réunion est ignorée
-dès la première transcription, sauf si vous la gardez dans les participants.
+« Arrêter la transcription » l'interrompt ; le son est conservé. Corrigez les participants (dans le cadre de la réunion ;
+dans une conversation, les **Options** du bloc s'ouvrent d'elles-mêmes) ou le modèle, puis « Recommencer du début » refait tout avec ces choix.
+**Chaque réunion garde ses participants** : rouverte, elle affiche les siens (« Participants de cette réunion »), modifiables sur place
+ou repris d'un groupe enregistré ; la liste du haut ne sert qu'au prochain enregistrement. Cette liste fait foi : un nom donné pendant
+la réunion (clic ou Teams) puis retiré de la liste n'est pas repris (voix reconnue, sinon « ? »). Pour une réunion enregistrée avant
+cette fonction, la liste est déduite des noms de la transcription et de vos clics, sans les voix oubliées depuis : ajoutez les absents
+avant de retranscrire. Ces participants se synchronisent avec la transcription.
 « Transcrire la suite » garde le texte déjà obtenu. Avec « Garder le son » à 0 jour, le son est effacé au fil de la
 transcription : seule la suite peut être transcrite. Pendant la réunion elle-même, cliquez d'abord sur « Terminer ».
 

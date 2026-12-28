@@ -48,7 +48,7 @@ const DEFAULTS = {
   times: true,      // heure de chaque prise de parole dans le texte copié
   keepAudioDays: 7, // son gardé après transcription, pour pouvoir retranscrire (0 : effacé aussitôt)
   userName: '',
-  people: '',       // participants, un par ligne
+  people: '',       // participants du prochain enregistrement (et de celui en cours), un par ligne ; chaque réunion garde les siens (meeting.people)
   nicknames: '',    // diminutifs, une ligne « Nom complet = diminutif » : remplacent le nom des participants ajoutés
   firstNames: true, // réduire les participants ajoutés (agenda, saisie) à leur prénom
   voicesAll: true,  // aucun participant indiqué : reconnaître parmi toutes les voix apprises
@@ -70,7 +70,8 @@ const comboOf = (meeting) => (meeting.model ? { model: meeting.model, language: 
 const comboLabel = (c) => comboLabelOf(state.mia, c);
 
 async function load() {
-  const { recSettings, recMeetings } = await chrome.storage.local.get(['recSettings', 'recMeetings']);
+  const { recSettings, recMeetings, voices, tombstones } = await chrome.storage.local.get(['recSettings', 'recMeetings', 'voices', 'tombstones']);
+  followVoices({ voices, tombstones });
   // Un réglage ajouté dans une version ultérieure prend sa valeur par défaut.
   state.settings = { ...DEFAULTS, ...(recSettings || {}) };
   state.mia = await ensureCombos();
@@ -81,6 +82,8 @@ async function load() {
 }
 async function saveSettings(patch) {
   state.settings = { ...state.settings, ...patch };
+  // Pendant l'enregistrement, la liste du haut est celle de la réunion : gardée avec elle.
+  if (rec && 'people' in patch && rec.meeting.people !== patch.people) { rec.meeting.people = patch.people; persist(); }
   // Seul ce qui change ici est écrit : l'annuaire et les réglages modifiés ailleurs entre-temps sont gardés.
   await exclusive(async () => {
     const { recSettings = {} } = await chrome.storage.local.get('recSettings');
@@ -214,10 +217,48 @@ function startTranscriber(settings, onStatus) {
 /** Réglages au format attendu par lib/transcribe.js (moteur local uniquement). */
 const engineSettings = (combo = defaultCombo()) => ({ transcription: { engine: 'local', model: combo.model || DEFAULT_MODEL, language: combo.language || '' } });
 
-const people = () => [...new Set([state.settings.userName, ...state.settings.people.split(/[\n,;]/)].map((n) => n.trim()).filter(Boolean))];
-/** Ajoute un participant reconnu à sa voix (liste vide au départ) : pastille, boutons « qui parle ». */
-async function addParticipant(name) {
-  await saveSettings({ people: unique([...splitPeople(state.settings.people), name]).join('\n'), groupId: '' });
+const withMe = (text) => [...new Set([state.settings.userName, ...text.split(/[\n,;]/)].map((n) => n.trim()).filter(Boolean))];
+/** Participants de la liste du haut : prochain enregistrement, ou enregistrement en cours. */
+const people = () => withMe(state.settings.people);
+
+// Participants d'une réunion : meeting.people (texte, un par ligne), posé au début de l'enregistrement. Une réunion d'avant
+// ce champ n'est pas réécrite : sa liste est déduite (noms de la transcription et du son gardé), puis enregistrée quand
+// l'utilisateur la modifie ou relance la transcription.
+const deduced = new Map(); // id → liste déduite d'une réunion sans `people`
+let heard = { voices: [], forgotten: [] }; // noms des voix apprises, et voix oubliées [nom, date]
+function followVoices({ voices = {}, tombstones = {} }) {
+  heard = { voices: Object.keys(voices), forgotten: Object.entries(tombstones).filter(([k]) => k.startsWith('voice:')).map(([k, at]) => [k.slice(6), at]) };
+}
+/** Voix oubliée depuis la réunion (et pas réapprise) : ce nom n'est plus à suivre. */
+function forgottenSince(name, meeting) {
+  if (!heard.forgotten.some(([, at]) => at > meeting.startedAt)) return false;
+  const id = voiceKey(name, directory());
+  const mine = (n) => sameName(n, name) || sameName(n, id);
+  return !heard.voices.some(mine) && heard.forgotten.some(([n, at]) => at > meeting.startedAt && mine(n));
+}
+function deduce(meeting, clicked = []) {
+  const said = unique([...new Set([...meeting.segments.map((s) => s.speaker), ...clicked])].filter(Boolean))
+    .filter((n) => n !== 'Mia' && !sameName(n, state.settings.userName) && !forgottenSince(n, meeting));
+  // Pas encore (toute) transcrite, ou personne de nommé : la liste du haut complète, rien ne dit qui d'autre était là.
+  const list = meeting.status === 'done' && said.length ? said : unique([...splitPeople(state.settings.people), ...said]);
+  deduced.set(meeting.id, list.join('\n'));
+  return deduced.get(meeting.id);
+}
+const peopleText = (meeting) => meeting.people ?? deduced.get(meeting.id) ?? deduce(meeting);
+/** Participants d'une réunion, vous compris. */
+const peopleOf = (meeting) => withMe(peopleText(meeting));
+/** Liste complète d'une réunion d'avant `people` : les noms désignés pendant la réunion sont rangés avec le son. */
+const loadPeople = async (meeting) => meeting.people ?? deduce(meeting, (await chunkList(meeting.id).catch(() => [])).map((c) => c.speaker));
+
+/** Ajoute à la réunion un participant reconnu à sa voix ou vu dans Teams : pastille, boutons « qui parle ». */
+async function addParticipant(name, meeting) {
+  const list = unique([...splitPeople(peopleText(meeting)), name]).join('\n');
+  if (rec?.meeting !== meeting) {
+    meeting.people = list;
+    if (state.shownId === meeting.id) renderViewPeople(meeting);
+    return;
+  }
+  await saveSettings({ people: list, groupId: '' });
   $('people').value = state.settings.people; peopleUi.render();
   if (rec) renderSpeakers();
 }
@@ -251,7 +292,7 @@ async function chunks(mode, run) {
   });
 }
 const chunkKeys = (meetingId) => chunks('readonly', (s) => s.index('meeting').getAllKeys(IDBKeyRange.only(meetingId)));
-/** Morceaux d'une réunion, sans charger le son : [{ key, t, done }]. */
+/** Morceaux d'une réunion, sans charger le son : [{ key, t, done, speaker }]. */
 function chunkList(meetingId) {
   return audioDb.then((db) => new Promise((resolve, reject) => {
     const list = [];
@@ -259,7 +300,7 @@ function chunkList(meetingId) {
     cursor.onsuccess = () => {
       const c = cursor.result;
       if (!c) return resolve(list);
-      list.push({ key: c.primaryKey, t: c.value.t, done: !!c.value.done });
+      list.push({ key: c.primaryKey, t: c.value.t, done: !!c.value.done, speaker: c.value.speaker || '' });
       c.continue();
     };
     cursor.onerror = () => reject(cursor.error);
@@ -294,19 +335,13 @@ async function dropChunks(meetingId) {
 const voiceMemo = new Map();
 
 /**
- * Nom rangé avec le son (clic, Teams) à ne plus suivre : retiré des participants quand la liste fait foi (transcription
- * recommencée ou reprise après un arrêt), ou voix oubliée depuis la réunion. Le son garde ce nom : remettre la personne
- * dans la liste suffit à le retrouver.
+ * Nom rangé avec le son (clic, Teams) à ne plus suivre : la personne n'est plus dans les participants de la réunion. Le son
+ * garde ce nom : la remettre dans la liste suffit à le retrouver.
  */
-async function dismissed(name, meeting) {
+function dismissed(name, meeting) {
   const dir = directory();
   const id = voiceKey(name, dir);
-  if (people().some((n) => sameName(n, name) || sameName(voiceKey(n, dir), id))) return false;
-  if (listRules.has(meeting.id)) return true;
-  const { voices = {}, tombstones = {} } = await chrome.storage.local.get(['voices', 'tombstones']);
-  const mine = (n) => sameName(n, name) || sameName(n, id);
-  return !Object.keys(voices).some(mine)
-    && Object.entries(tombstones).some(([k, at]) => k.startsWith('voice:') && at > meeting.startedAt && mine(k.slice(6)));
+  return !peopleOf(meeting).some((n) => sameName(n, name) || sameName(voiceKey(n, dir), id));
 }
 
 /** Transcrit, dans l'ordre, le son en attente d'une réunion ; chaque morceau est marqué transcrit (ou effacé) aussitôt. */
@@ -317,7 +352,7 @@ async function drain(meeting, transcriber, onProgress) {
     const { text: raw, emb } = await transcriber.analyze(chunk.wav, { voice: state.settings.voices });
     const text = raw.trim();
     let { speaker } = chunk;
-    if (speaker && await dismissed(speaker, meeting)) speaker = ''; // la voix décide, et rien n'est appris sous ce nom
+    if (speaker && dismissed(speaker, meeting)) speaker = ''; // la voix décide, et rien n'est appris sous ce nom
     let auto = false;
     if (emb && text) {
       voiceMemo.set(`${meeting.id}:${chunk.t}`, emb);
@@ -335,16 +370,17 @@ async function drain(meeting, transcriber, onProgress) {
         // Aucun participant indiqué (vous mis à part) : toutes les voix apprises, avec des seuils plus stricts ;
         // la personne reconnue rejoint les participants (pastille retirable si Mia s'est trompée).
         // Mode fixé au début de l'enregistrement (meeting.openVoices) : les personnes reconnues rejoignent la liste
-        // sans le refermer ; une réunion ancienne sans ce champ suit la liste du moment.
-        const others = people().filter((n) => !sameName(n, state.settings.userName));
+        // sans le refermer ; sans ce champ, la liste de la réunion fait foi.
+        const names = peopleOf(meeting);
+        const others = names.filter((n) => !sameName(n, state.settings.userName));
         const open = state.settings.voicesAll !== false && (meeting.openVoices === true || !others.length);
         const cands = open
-          ? new Map([...voiceCandidates(people(), directory(), voices), ...Object.keys(voices).map((k) => [k, state.settings.firstNames ? displayOfKey(k, directory()) : k])])
-          : voiceCandidates(people(), directory(), voices);
+          ? new Map([...voiceCandidates(names, directory(), voices), ...Object.keys(voices).map((k) => [k, state.settings.firstNames ? displayOfKey(k, directory()) : k])])
+          : voiceCandidates(names, directory(), voices);
         const hit = identify(emb, voices, [...cands.keys()], { strict: open });
         if (hit) {
           speaker = cands.get(hit.name); auto = true;
-          if (open && !people().some((n) => sameName(n, speaker))) await addParticipant(speaker);
+          if (open && !names.some((n) => sameName(n, speaker))) await addParticipant(speaker, meeting);
         }
       }
     }
@@ -381,7 +417,7 @@ async function copy(text, note) {
 const HUES = [210, 25, 145, 285, 345, 185, 45, 255, 95, 320];
 function tint(node, name, meeting) {
   if (!name) { node.classList.remove('spk'); return node; }
-  const order = [...new Set([...people(), ...(meeting?.segments || []).map((s) => s.speaker).filter(Boolean)])];
+  const order = [...new Set([...(meeting ? peopleOf(meeting) : people()), ...(meeting?.segments || []).map((s) => s.speaker).filter(Boolean)])];
   const i = order.indexOf(name);
   node.classList.add('spk');
   node.style.setProperty('--h', HUES[(i < 0 ? order.length : i) % HUES.length]);
@@ -391,7 +427,7 @@ function tint(node, name, meeting) {
 function segmentRow(meeting, seg, editable) {
   let who = seg.speaker ? el('b', { textContent: `${seg.speaker} : ` }) : '';
   if (editable) {
-    const names = ['', ...new Set([...people(), seg.speaker].filter(Boolean))];
+    const names = ['', ...new Set([...peopleOf(meeting), seg.speaker].filter(Boolean))];
     who = el('select', { title: 'Corriger la personne qui parle' }, ...names.map((n) => el('option', { value: n, textContent: n || '?', selected: n === seg.speaker })));
     who.addEventListener('change', async () => {
       seg.speaker = who.value;
@@ -627,11 +663,50 @@ function showMeeting(id, scroll = false) {
   }
   renderPublish(meeting);
   renderNotes(meeting);
-  $('view-transcript').replaceChildren(...(meeting.segments.length
-    ? meeting.segments.map((seg) => segmentRow(meeting, seg, true))
-    : [el('p', { className: 'pending', textContent: 'Aucune parole transcrite pour le moment.' })]));
+  deduced.delete(meeting.id);
+  renderViewPeople(meeting);
+  renderTranscript(meeting);
+  if (meeting.people === undefined) {
+    const before = peopleText(meeting);
+    loadPeople(meeting).then((text) => { if (text !== before && state.shownId === meeting.id) { renderViewPeople(meeting); renderTranscript(meeting); } });
+  }
   if (scroll) $('view').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
+
+const renderTranscript = (meeting) => $('view-transcript').replaceChildren(...(meeting.segments.length
+  ? meeting.segments.map((seg) => segmentRow(meeting, seg, true))
+  : [el('p', { className: 'pending', textContent: 'Aucune parole transcrite pour le moment.' })]));
+
+// ---------- Participants de la réunion affichée (meeting.people), à part de ceux du prochain enregistrement ----------
+
+function renderViewPeople(meeting) {
+  // En cours d'enregistrement : la liste est celle des boutons « qui parle ».
+  $('view-people-row').hidden = meeting.status === 'recording';
+  $('view-people').dataset.meeting = meeting.id;
+  $('view-people').value = peopleText(meeting);
+  viewPeopleUi.render();
+  $('view-group').hidden = !state.settings.groups.length;
+  $('view-group').replaceChildren(el('option', { value: '', textContent: 'Reprendre un groupe…' }),
+    ...[...state.settings.groups].sort((a, b) => a.name.localeCompare(b.name)).map((g) => el('option', { value: g.id, textContent: g.name })));
+}
+/** Liste corrigée à la main : elle fait foi, une personne retirée ne revient pas par la recherche dans toutes les voix. */
+function setMeetingPeople(meeting, text) {
+  if (peopleText(meeting) === text) return;
+  meeting.people = text;
+  if (splitPeople(text).some((n) => !sameName(n, state.settings.userName))) delete meeting.openVoices;
+  else if (state.settings.voicesAll !== false) meeting.openVoices = true;
+  persist();
+  if (state.shownId === meeting.id) renderTranscript(meeting); // choix de la personne et couleurs
+}
+$('view-people').addEventListener('change', (e) => {
+  const meeting = state.meetings.find((m) => m.id === e.target.dataset.meeting);
+  if (meeting) setMeetingPeople(meeting, e.target.value);
+});
+$('view-group').addEventListener('change', (e) => {
+  const meeting = shown();
+  const group = state.settings.groups.find((g) => g.id === e.target.value);
+  if (meeting && group) { setMeetingPeople(meeting, group.people); renderViewPeople(meeting); }
+});
 
 // ---------- Précisions : ce que la transcription fait mal comprendre (m.notes, ajoutées aussi depuis le chat) ----------
 
@@ -812,8 +887,6 @@ async function afterTranscription(meeting) {
 const transcribing = new Set();
 const running = new Map(); // réunion → moteur de sa transcription après coup, pour l'arrêter
 const stoppedHere = new Set(); // réunions dont la transcription a été arrêtée ici
-const listRules = new Set(); // réunions recommencées ou reprises ici : la liste des participants l'emporte sur les noms rangés avec le son
-const peopleUsed = new Map(); // réunion → participants à la fin (ou à l'arrêt) de sa dernière transcription ici
 /** Tout le texte peut-il être refait ? Il faut encore le son de chaque prise de parole (effacé au fil de l'eau si « son gardé » vaut 0). */
 function canRestart(meeting, list) {
   const kept = new Set(list.map((c) => c.t));
@@ -838,7 +911,6 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
   if (transcribing.has(meeting.id)) return;
   transcribing.add(meeting.id);
   const say = (text, error = false) => { if (state.shownId === meeting.id) { $('view-status').textContent = text; $('view-status').className = error ? 'error' : 'muted small'; } };
-  if (stoppedHere.has(meeting.id)) listRules.add(meeting.id);
   stoppedHere.delete(meeting.id);
   showMeeting(state.shownId);
   say(`Préparation de la transcription (${comboLabel(combo)})…`);
@@ -846,6 +918,8 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
   running.set(meeting.id, transcriber);
   let failure = null;
   try {
+    const list = await loadPeople(meeting);
+    meeting.people ??= list; // réunion d'avant ce champ : liste fixée avant de transcrire
     await transcriber.ready;
     await drain(meeting, transcriber, (done, total) => {
       say(`Transcription : ${done} / ${total} prises de parole…`);
@@ -860,7 +934,6 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
   transcriber.close();
   running.delete(meeting.id);
   transcribing.delete(meeting.id);
-  peopleUsed.set(meeting.id, state.settings.people);
   if (failure?.aborted) stoppedHere.add(meeting.id);
   showMeeting(state.shownId);
   if (failure?.aborted) await sayAborted(meeting);
@@ -876,12 +949,11 @@ $('view-retranscribe').addEventListener('click', async () => {
   const m = shown();
   if (!m || transcribing.has(m.id)) return;
   const combo = DOCK ? defaultCombo() : comboById($('view-combo').value);
-  if (m.segments.length && !confirm(`Retranscrire « ${label(m)} » avec « ${combo.name} » (${combo.model}${combo.language ? `, langue ${combo.language}` : ', langue automatique'}) ?\nParticipants : ${people().join(', ') || 'aucun'}.\nLa transcription actuelle et vos corrections de prénoms seront remplacées.`)) return;
   const list = await chunkList(m.id);
   if (!canRestart(m, list)) return showMeeting(m.id);
-  // Participants corrigés depuis : la liste fait foi, une personne retirée ne revient pas par la recherche dans toutes les voix.
-  if (peopleUsed.has(m.id) && peopleUsed.get(m.id) !== state.settings.people && people().some((n) => !sameName(n, state.settings.userName))) delete m.openVoices;
-  listRules.add(m.id);
+  const names = await loadPeople(m);
+  if (m.segments.length && !confirm(`Retranscrire « ${label(m)} » avec « ${combo.name} » (${combo.model}${combo.language ? `, langue ${combo.language}` : ', langue automatique'}) ?\nParticipants : ${peopleOf(m).join(', ') || 'aucun'}.\nLa transcription actuelle et vos corrections de prénoms seront remplacées.`)) return;
+  m.people ??= names; // réunion d'avant ce champ : déduite de la transcription, qui va être effacée
   await markChunks(list.map((c) => c.key), false);
   m.segments = [];
   m.status = 'pending';
@@ -1275,7 +1347,7 @@ async function teamsSpeaker(session, raw) {
     people: people(), userName: state.settings.userName, dir: directory(), shorten: state.settings.firstNames !== false, voiceNames: await voiceNames(),
   });
   if (!name || rec !== session) return;
-  if (!known && !people().some((n) => sameName(n, name))) await addParticipant(name);
+  if (!known && !people().some((n) => sameName(n, name))) await addParticipant(name, session.meeting);
   if (session.speaker !== name) { changeSpeaker(name, 'teams'); renderSpeakers(); }
 }
 
@@ -1529,7 +1601,7 @@ async function openRecording() {
   }
 
   const combo = defaultCombo();
-  const meeting = { id: crypto.randomUUID(), ...(DOCK ? { convId: DOCK } : {}), title: $('rec-title').value.trim(), startedAt: Date.now(), durationSec: 0, segments: [], status: 'recording', model: combo.model, language: combo.language };
+  const meeting = { id: crypto.randomUUID(), ...(DOCK ? { convId: DOCK } : {}), title: $('rec-title').value.trim(), startedAt: Date.now(), durationSec: 0, segments: [], people: state.settings.people, status: 'recording', model: combo.model, language: combo.language };
   // Aucun participant indiqué (vous mis à part) : reconnaissance parmi toutes les voix pour toute la réunion (champ facultatif).
   if (state.settings.voicesAll !== false && !people().some((n) => !sameName(n, state.settings.userName))) meeting.openVoices = true;
   rec = {
@@ -1618,7 +1690,6 @@ async function stopRecording() {
   }
   await persist();
   afterTranscription(meeting);
-  peopleUsed.set(meeting.id, state.settings.people);
   const stopped = session.failed?.aborted && remaining;
   if (stopped) stoppedHere.add(meeting.id);
   showMeeting(meeting.id, true);
@@ -1674,6 +1745,7 @@ const FIELDS = [['people', 'people']];
 
 // Participants en pastilles ; la zone de texte cachée #people reste la valeur de référence.
 const peopleUi = mountPeople({ box: $('people-chips'), field: $('people'), shorten: () => state.settings.firstNames, nicknames: () => state.settings.nicknames, suggest: knownFullNames, remember: (full, nick) => { rememberPerson(full, nick).catch(() => {}); } });
+const viewPeopleUi = mountPeople({ box: $('view-people-chips'), field: $('view-people'), shorten: () => state.settings.firstNames, nicknames: () => state.settings.nicknames, suggest: knownFullNames, remember: (full, nick) => { rememberPerson(full, nick).catch(() => {}); } });
 const voiceNames = async () => Object.keys(await getVoices());
 // Prénom, prénoms seulement, diminutifs et durée du son se règlent dans les réglages de Mia (onglet Transcription) :
 // l'enregistreur les relit à chaque changement, sans toucher au reste de ses réglages.
@@ -1699,7 +1771,11 @@ async function followShared(recSettings = {}) {
     if (rec) renderSpeakers();
   }
 }
-chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.recSettings) followShared(changes.recSettings.newValue); });
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if (changes.recSettings) followShared(changes.recSettings.newValue);
+  if (changes.voices || changes.tombstones) chrome.storage.local.get(['voices', 'tombstones']).then(followVoices);
+});
 
 // ---------- Groupes de participants ----------
 // Pour les réunions qui reviennent avec les mêmes personnes (cérémonies du sprint…). Choisir un groupe
@@ -1786,6 +1862,7 @@ async function followMeetings(list) {
   if (state.shownId && !state.meetings.some((m) => m.id === state.shownId)) showMeeting(null);
   // Précision ajoutée depuis le chat : affichée, sauf pendant une saisie dans cette zone.
   else if (shown() && !$('view-notes').contains(document.activeElement)) renderNotes(shown());
+  if (shown() && !busy(shown()) && $('view-people').value !== peopleText(shown())) renderViewPeople(shown()); // corrigés sur un autre ordinateur
 }
 
 // Combinaisons modifiées ailleurs (réglages, page Sprint, synchronisation).

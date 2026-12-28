@@ -57,8 +57,8 @@ const { EXT, ID, FIX, tmp, todayAgo, withTodayAgo, verify, same, waitFor } = req
   await p.click('#view-stop'); await halted(p);
   verify('arrêtée : à transcrire, rien de perdu', (await meeting('m1')).status === 'pending', '| un seul bouton de reprise', await p.isHidden('#view-transcribe') && (await p.textContent('#view-retranscribe')) === 'Recommencer du début' && await p.isVisible('#view-retranscribe'),
     '| moteur non signalé en panne', (await sw.evaluate(async () => (await chrome.storage.local.get('recEngineOk')).recEngineOk)) !== false);
-  await p.evaluate(() => { const f = document.getElementById('people'); f.value = 'Zoé'; f.dispatchEvent(new Event('input')); f.dispatchEvent(new Event('change')); });
-  await waitFor(p, async () => (await chrome.storage.local.get('recSettings')).recSettings.people === 'Zoé');
+  await p.evaluate(() => { [...document.querySelectorAll('#view-people-chips .chip')].find((c) => c.textContent === 'Paul').querySelector('.chip-x').click(); });
+  await waitFor(p, async () => (await chrome.storage.local.get('recMeetings')).recMeetings.find((x) => x.id === 'm1').people === 'Zoé');
   fs.writeFileSync(reply, '');
   await p.click('#view-retranscribe'); await finished(p);
   let m = await meeting('m1');
@@ -79,7 +79,7 @@ const { EXT, ID, FIX, tmp, todayAgo, withTodayAgo, verify, same, waitFor } = req
   await d.click('#view-transcribe'); await running(d);
   verify('conversation : arrêt visible', await d.isVisible('#view-stop'));
   await d.click('#view-stop'); await halted(d); await d.waitForSelector('#view-redo:not([hidden])');
-  verify('   participants accessibles', await d.isVisible('#people-chips'), '| les deux reprises', await d.isVisible('#view-transcribe') && await d.isVisible('#view-retranscribe'), '| modèle : celui des Options', await d.isHidden('#view-combo'));
+  verify('   participants accessibles', await d.isVisible('#view-people-chips'), '| une seule liste', await d.isHidden('#people-chips'), '| les deux reprises', await d.isVisible('#view-transcribe') && await d.isVisible('#view-retranscribe'), '| modèle : celui des Options', await d.isHidden('#view-combo'));
   for (const width of [380, 470]) {
     await d.setViewportSize({ width, height: 700 });
     verify(`   rien ne déborde à ${width} px`, await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -90,7 +90,7 @@ const { EXT, ID, FIX, tmp, todayAgo, withTodayAgo, verify, same, waitFor } = req
   await waitFor(d, async () => (await chrome.storage.local.get('recMeetings')).recMeetings.find((x) => x.id === 'm3').status === 'done');
   m = await meeting('m3');
   same('   recommencée : l’ancien texte est remplacé', m.segments.map((s) => s.text), ['Parole 1.', 'Parole 2.']);
-  verify('   confirmée, participants rappelés', asked.length === 1 && /Participants : Erwan, Zoé\./.test(asked[0]));
+  verify('   confirmée, participants rappelés', asked.length === 1 && /Participants : Erwan, Paul, Zoé\./.test(asked[0]));
   await d.close();
 
   // ----- Après « Terminer » : l'attente de la fin s'arrête aussi, sans relancer d'elle-même.
