@@ -6,7 +6,8 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open('mia-reveil').then((c) => c.add(new Request(WAKE, { cache: 'reload' }))));
 });
 // Ouverture d'une page : si ce n'est pas Mia qui répond (Codespace endormi, serveur arrêté), page de réveil.
-// Une redirection (connexion à GitHub) passe telle quelle ; « ?sans-reveil » laisse tout passer.
+// Une redirection hors de Mia aussi : GitHub y demande une connexion, mais répond 404 si la machine dort. La page de
+// réveil y va elle-même (« ?connexion ») une fois la machine prête ; « ?sans-reveil » laisse tout passer.
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.mode !== 'navigate' || e.request.destination !== 'document' || e.request.method !== 'GET' || u.searchParams.has('sans-reveil')) return;
@@ -14,7 +15,8 @@ self.addEventListener('fetch', (e) => {
     let timer; let res;
     try { res = await Promise.race([fetch(e.request), new Promise((_, no) => { timer = setTimeout(() => no(new Error('trop long')), 15000); })]); } catch { /* injoignable */ }
     clearTimeout(timer);
-    if (res && (res.ok || res.type === 'opaqueredirect' || res.headers.has('x-mia'))) return res;
+    if (res && (res.ok || res.headers.has('x-mia'))) return res;
+    if (res?.type === 'opaqueredirect' && (u.searchParams.has('connexion') || u.searchParams.has('k') || u.pathname === '/')) return res;
     return await caches.match(WAKE) || res || Response.error();
   })());
 });

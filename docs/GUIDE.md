@@ -1837,7 +1837,7 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   le fichier mais efface l'installation et les connexions).
 - **Réveiller le Codespace en ouvrant Mia** : si la machine dort, Mia affiche une page de réveil, attend que le serveur
   réponde et ouvre le chat d'elle-même. Ouvrez Mia une première fois machine allumée, pour que le téléphone garde cette page.
-  « Réveiller » ouvre le Codespace ; revenez ensuite sur Mia. Pour vous en passer, touchez « Réveiller sans ouvrir GitHub » et
+  « Réveiller sur GitHub » ouvre la liste de vos Codespaces : touchez le vôtre, puis revenez sur Mia. Pour vous en passer, touchez « Réveiller sans ouvrir GitHub » et
   collez un jeton GitHub classique, créé avec le compte qui possède le Codespace et le seul droit `codespace` (il donne accès à
   tous vos Codespaces ; si votre organisation l'exige, autorisez-le pour le SSO). Il reste dans le navigateur du téléphone et
   n'est envoyé qu'à GitHub ; « Oublier le jeton », sur la même page, l'efface. Un chat resté affiché ne rallume pas la machine

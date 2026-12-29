@@ -58,13 +58,25 @@ function startServer() {
     mode = 'asleep';
     await page.goto(`${base}/sidepanel/sidepanel.html`);
     await page.waitForFunction(() => document.getElementById('step')?.textContent === 'La machine de Mia dort');
-    same('sans jeton : lien vers le Codespace', await page.getAttribute('#open', 'href'), 'https://essai-abc123.github.dev');
+    same('sans jeton : lien vers les Codespaces', await page.getAttribute('#open', 'href'), 'https://github.com/codespaces');
     same('sans jeton : GitHub n’est pas appelé', calls.length, 0);
     same('sans la clé : rien de la page de réveil', (await fetch(`http://127.0.0.1:${port}/__mia/wake.html`)).status, 401);
     await page.screenshot({ path: shot('remote-wake.png') });
     await page.click('#auto');
     await page.waitForSelector('#token:focus');
     await page.screenshot({ path: shot('remote-wake-jeton.png') });
+
+    // --- Endormie, et le relais renvoie à la connexion GitHub (404 à cet instant) : page de réveil quand même.
+    mode = 'login';
+    await page.goto(`${base}/sidepanel/sidepanel.html`);
+    await page.waitForSelector('#login:visible');
+    await page.screenshot({ path: shot('remote-wake-connexion.png') });
+    same('redirection non suivie, machine endormie', [page.url(), await page.textContent('#step')], [`${base}/sidepanel/sidepanel.html`, 'La machine de Mia dort']);
+    await page.click('#login');
+    await page.waitForURL(`${base}/connexion`);
+    mode = 'asleep';
+    await page.goto(`${base}/sidepanel/sidepanel.html`);
+    await page.click('#auto');
 
     // --- Jeton refusé : dit pourquoi, n'insiste pas.
     status = 404;

@@ -39,8 +39,8 @@
     <p id="clock"></p>
     <p id="error" role="alert" hidden></p>
     <div class="stack">
-      <button id="login" class="main" type="button" hidden>Se connecter à GitHub</button>
-      <a id="open" class="main" target="_blank" rel="noopener" hidden>Réveiller</a>
+            <a id="open" class="main" target="_blank" rel="noopener" href="https://github.com/codespaces" hidden>Réveiller sur GitHub</a>
+      <button id="login" class="link" type="button" hidden>Machine déjà allumée : se connecter</button>
       <button id="auto" class="link" type="button" hidden>Réveiller sans ouvrir GitHub</button>
       <button id="forget" class="link" type="button" hidden>Oublier le jeton</button>
       <a id="raw" class="link" hidden>Ouvrir l’adresse quand même</a>
@@ -65,10 +65,11 @@
 
     const target = () => {
       const u = new URL(location.href);
-      u.searchParams.delete('sans-reveil');
+      u.searchParams.delete('sans-reveil'); u.searchParams.delete('connexion');
       return u.pathname.startsWith('/__mia/') ? '/sidepanel/sidepanel.html' : u.pathname + u.search;
     };
-    const go = () => { gone = true; location.replace(target()); };
+    const plus = (q) => `${target()}${target().includes('?') ? '&' : '?'}${q}=1`;
+    const go = (to = target()) => { gone = true; location.replace(to); };
     const step = (t) => { if ($('step').textContent !== t) $('step').textContent = t; };
     const fail = (t) => { $('error').textContent = t || ''; $('error').hidden = !t; };
     function buttons() {
@@ -116,7 +117,7 @@
     }
     function describe(seen) {
       if (!navigator.onLine) return 'Pas de réseau';
-      if (seen === 'login' && (!token || blocked || state === 'Available')) return 'GitHub demande votre connexion';
+      if (seen === 'login' && token && !blocked && state === 'Available') return 'GitHub demande votre connexion';
       if (!NAME) return 'La machine de Mia ne répond pas';
       if (!token || blocked) return 'La machine de Mia dort';
       if (state === 'ShuttingDown') return 'La machine finit de s’arrêter…';
@@ -133,7 +134,7 @@
         const login = seen === 'login' && (!token || blocked || state === 'Available');
         if (login && token && !blocked && Date.now() - Number(get(sessionStorage, KEY)) > 120000) {
           // Une fois d'office ; ensuite, un bouton, pour ne jamais tourner en rond.
-          try { sessionStorage.setItem(KEY, String(Date.now())); go(); return; } catch { /* stockage refusé : bouton */ }
+          try { sessionStorage.setItem(KEY, String(Date.now())); go(plus('connexion')); return; } catch { /* stockage refusé : bouton */ }
         }
         $('login').hidden = !login;
         $('raw').hidden = Date.now() - began < 20000;
@@ -143,9 +144,8 @@
       } finally { busy = false; }
     }
 
-    if (NAME) $('open').href = `https://${NAME}.github.dev`;
-    $('raw').href = `${target()}${target().includes('?') ? '&' : '?'}sans-reveil=1`;
-    $('login').onclick = go;
+    $('raw').href = plus('sans-reveil');
+    $('login').onclick = () => go(plus('connexion'));
     $('auto').onclick = () => { $('form').hidden = false; buttons(); $('token').focus(); };
     $('forget').onclick = () => { try { localStorage.removeItem(KEY); } catch { /* rien à retirer */ } token = ''; state = ''; upSince = 0; blocked = false; fail(''); buttons(); tick(); };
     $('form').onsubmit = (e) => {
