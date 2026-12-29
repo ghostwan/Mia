@@ -893,6 +893,11 @@ plus tard (option « transcriptions » des réglages de synchronisation). Une **
 (et « Sauvegardée sur GitHub » dans le détail) confirme qu'elle y est, à jour. Sans coche : transcription
 encore en cours ou « à transcrire », ou synchronisation pas encore passée depuis la dernière modification.
 
+**Onglet en arrière-plan** : l'enregistrement et la transcription continuent, tant que l'onglet reste ouvert ; Mia demande à
+Chrome de ne pas le mettre en veille entre-temps. Avec les « Fonctions à l'essai » (Réglages → Fonctions), son icône porte un
+point rouge pendant l'enregistrement (gris en pause), puis un anneau qui se remplit pendant la transcription, avec le
+pourcentage devant le titre.
+
 ### Reconnaissance des voix
 
 Avec le moteur local, Mia reconnaît qui parle. Elle apprend une voix quand vous cliquez sur un
@@ -1335,7 +1340,7 @@ carte des lieux, écran partagé…) n'ont pas d'onglet : demandez à Mia (« d�
 **« Modifiés par moi »**, sous la recherche, liste tout ce que vous avez changé par rapport au départ, avec « Rétablir ».
 
 **Fonctions à l'essai** (*Réglages → Fonctions → Avancé*, *Expérimental*, désactivé au départ) : un seul interrupteur pour les
-fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia.
+fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia, et l'avancement d'une transcription sur l'icône de l'onglet.
 
 ### Changer un réglage depuis le chat
 

@@ -185,6 +185,7 @@ Object.assign(ART, {
   host: launchArt([['play', 'Appel', '#257de0'], ['table', 'Board', '#6d3df5']]),
   headinfo: cloudArt(['09:41', 'Mar. 29 décembre', 'Semaine 53', 'Sprint 42']),
   sources: chipsArt([['#6d3df5', 'chat', 'Teams · Léa, 10:12'], ['#257de0', 'note', 'Mail · Devis'], ['#0f9d76', 'link', 'Page · Tarifs']]),
+  tabprog: chipsArt([['#e0662a', 'mic', '64 % · Point projet'], ['#257de0', 'note', 'Spec paiement']]),
   wake: rowsArt('Réveil de la machine', [['Codespace', 'ok', 'allumé'], ['Mia', 'ok', 'prête'], ['Chat', 'todo', 'ouverture…']]),
 });
 
