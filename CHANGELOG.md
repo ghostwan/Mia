@@ -8,6 +8,8 @@
 - Capture : partie visible ou page entière au choix.
 - Conversation temporaire : rien n'en est gardé. Avec un agent local, mettez à jour les outils de Mia.
 - Expérimental : transformer une réponse en document à écrire avec Mia.
+- Expérimental : avancement d'une transcription sur l'icône de l'onglet.
+- Chrome ne met plus en veille un onglet qui transcrit une réunion.
 - Trier les messages reçus, une décision par ligne.
 - Tickets et merge requests affichés en carte.
 - Mode auto pour « Agir dans les pages ».

@@ -15,6 +15,7 @@ import { exclusive, withTombstones, stampOf } from '../lib/lock.js';
 import { icon } from '../sidepanel/icons.js';
 import { convFirst, openContext, meetingContext } from '../lib/convcontext.js';
 import { recStamp } from '../lib/sync.js';
+import { tabProgress, tabDocument } from '../lib/tabprogress.js';
 import { parseAsk, recentTranscript, askPrompt, speakable } from '../lib/meetask.js';
 import { findLeads, leadsDue, leadRequest, LEADS_SHOWN } from '../lib/meetleads.js';
 import { speakText } from '../lib/voice.js';
@@ -889,6 +890,7 @@ async function afterTranscription(meeting) {
 }
 
 const transcribing = new Set();
+const progress = new Map(); // réunion → { done, total } de sa transcription après coup, pour l'onglet
 const running = new Map(); // réunion → moteur de sa transcription après coup, pour l'arrêter
 const stoppedHere = new Set(); // réunions dont la transcription a été arrêtée ici
 /** Tout le texte peut-il être refait ? Il faut encore le son de chaque prise de parole (effacé au fil de l'eau si « son gardé » vaut 0). */
@@ -920,6 +922,7 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
   say(`Préparation de la transcription (${comboLabel(combo)})…`);
   const transcriber = startTranscriber(engineSettings(combo), say);
   running.set(meeting.id, transcriber);
+  progress.set(meeting.id, { done: 0, total: 0 }); paintTab();
   let failure = null;
   try {
     const list = await loadPeople(meeting);
@@ -927,6 +930,7 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
     await transcriber.ready;
     await drain(meeting, transcriber, (done, total) => {
       say(`Transcription : ${done} / ${total} prises de parole…`);
+      progress.set(meeting.id, { done, total }); paintTab();
       if (state.shownId === meeting.id) $('view-transcript').replaceChildren(...meeting.segments.map((seg) => segmentRow(meeting, seg, true)));
     });
     meeting.status = 'done';
@@ -937,6 +941,7 @@ async function transcribeMeeting(meeting, combo = comboOf(meeting)) {
   }
   transcriber.close();
   running.delete(meeting.id);
+  progress.delete(meeting.id); paintTab();
   transcribing.delete(meeting.id);
   if (failure?.aborted) stoppedHere.add(meeting.id);
   showMeeting(state.shownId);
@@ -1025,8 +1030,30 @@ $('view-delete').addEventListener('click', async () => {
 
 // ---------- Enregistrement ----------
 
-/** Dans Mia, l'icône ouvre le panneau : pas de pastille d'enregistrement ici. */
-function badge() {}
+// Onglet marqué par l'enregistrement ou l'avancement de la transcription (lib/tabprogress.js, « Fonctions à l'essai »).
+const tabMark = tabProgress(tabDocument());
+/** Où en est cette page : enregistrement, fin de la transcription en direct, transcriptions après coup (cumulées), ou rien. */
+function tabState() {
+  if (rec?.finishing) return { done: rec.finishing - rec.waiting, total: rec.finishing };
+  if (rec) return { rec: rec.paused ? 'paused' : 'on' };
+  if (!progress.size) return null;
+  const all = [...progress.values()];
+  return { done: all.reduce((n, p) => n + p.done, 0), total: all.reduce((n, p) => n + p.total, 0) };
+}
+let tabKept = false;
+function paintTab() {
+  const now = tabState();
+  tabMark.show(state.mia?.experimental?.tabProgress ? now : null);
+  // Économiseur de mémoire de Chrome : un onglet qui enregistre ou transcrit n'est pas déchargé (sans interrupteur).
+  if (!!now !== tabKept) keepTab(!!now);
+}
+async function keepTab(on) {
+  tabKept = on;
+  try {
+    const tab = await chrome.tabs.getCurrent();
+    if (tab) await chrome.tabs.update(tab.id, { autoDiscardable: !on });
+  } catch { /* navigateur sans ce réglage : comme avant */ }
+}
 
 function showError(text) {
   $('rec-error').textContent = text;
@@ -1465,7 +1492,7 @@ function flushChunk() {
         if (!transcriber) return; // différé, ou moteur en panne : le son attend
         await transcriber.ready;
         // Le son étant rangé sans attendre, un passage peut transcrire plusieurs prises de parole : le compteur suit chacune.
-        await drain(meeting, transcriber, () => { session.waiting = Math.max(0, session.waiting - 1); if (rec === session) renderLive(); });
+        await drain(meeting, transcriber, () => { session.waiting = Math.max(0, session.waiting - 1); if (rec === session) { renderLive(); paintTab(); } });
       } catch (e) {
         degrade(session, e);
       }
@@ -1487,6 +1514,7 @@ async function finishLive(session) {
   };
   let tick = 0;
   if (session.transcriber && total) {
+    session.finishing = total; paintTab(); // l'onglet passe du point rouge à l'avancement
     session.transcriber.hurry(); tell(); tick = setInterval(tell, 1000);
     // La réunion est finie : « Pause » et « Terminer » laissent la place à l'arrêt de la transcription.
     $('rec-pause').hidden = $('rec-stop').hidden = true;
@@ -1637,7 +1665,7 @@ async function openRecording() {
   $('rec-live').hidden = false;
   $('rec-live').classList.remove('paused');
   $('rec-pause').textContent = 'Pause';
-  badge('rec');
+  paintTab();
   renderSpeakers();
   renderLive();
   renderMeetings();
@@ -1670,7 +1698,7 @@ async function stopRecording() {
   session.unlock?.();
   rec = null;
   closeFloating();
-  badge('off');
+  paintTab();
   $('rec-stop').disabled = false;
   $('rec-live').hidden = true;
   $('rec-idle').hidden = false;
@@ -1720,10 +1748,10 @@ $('rec-pause').addEventListener('click', () => {
   $('rec-live').classList.toggle('paused', rec.paused);
   $('rec-pause').textContent = rec.paused ? 'Reprendre' : 'Pause';
   renderFloatingState();
-  badge(rec.paused ? 'paused' : 'rec');
+  paintTab();
 });
-// Onglet fermé en plein enregistrement : la pastille ne doit pas rester (le service worker fait de même).
-window.addEventListener('pagehide', () => { if (rec) badge('off'); });
+// Cadre retiré de sa page (autre conversation) : l'onglet, qui reste, reprend son icône et son titre.
+window.addEventListener('pagehide', () => { tabMark.show(null); if (tabKept) keepTab(false); });
 window.addEventListener('beforeunload', (e) => { if (rec) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- Réglages ----------
@@ -1873,7 +1901,7 @@ async function followMeetings(list) {
 
 // Combinaisons modifiées ailleurs (réglages, page Sprint, synchronisation).
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); paintAsk(); if (rec) paintTeamsRow(rec); });
+  if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); paintAsk(); paintTab(); if (rec) paintTeamsRow(rec); });
   if (area === 'local' && changes.githubSyncStatus && state.meetings) loadSynced().then(() => { renderMeetings(); if (state.shownId) showMeeting(state.shownId); });
   if (area === 'local' && changes.recMeetings && state.meetings) followMeetings(changes.recMeetings.newValue || []);
   // Compte rendu publié par le chat : le lien est relevé sans attendre un clic.
@@ -1925,7 +1953,6 @@ $('test').addEventListener('click', async () => {
     $('install-row').replaceChildren(Object.assign(document.createElement('a'), { href: toolsInstaller(), target: '_blank', rel: 'noopener', textContent: 'Télécharger les outils de Mia ↗' }));
   }
   chrome.storage.local.get('recEngineOk').then(({ recEngineOk }) => showEngineState(recEngineOk ?? null)).catch(() => {});
-  badge('off'); // une pastille restée d'une session interrompue
   await load();
   // Un enregistrement interrompu (onglet fermé, navigateur quitté) : son reste à transcrire, rien n'est perdu.
   // Une réunion « à transcrire » dont il ne reste plus de son en attente (transcription finie sans être notée) : transcrite.
