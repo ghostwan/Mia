@@ -38,6 +38,30 @@ export function withPath(env = process.env, platform = process.platform, home = 
   return { env: out, dirs: out[key].split(sep).filter(Boolean) };
 }
 
+// ---------- Codespace réveillé sans éditeur : ni jeton GitHub ni secrets dans l'environnement ----------
+const SHARED = '/workspaces/.codespaces/shared';
+const isGitHubToken = (v) => /^(gh[a-z]|github_pat)_\w+$/.test(v);
+const fromBase64 = (v) => Buffer.from(v, 'base64').toString('utf8').trim();
+/** Variables déposées par GitHub dans un fichier du Codespace ; le jeton dit si les valeurs y sont en clair ou en base64. */
+function codespaceFile(file) {
+  const vars = {};
+  try { for (const m of readFileSync(file, 'utf8').matchAll(/^(?:export\s+)?([A-Za-z_]\w*)=["']?(.*?)["']?\s*$/gm)) vars[m[1]] = m[2]; } catch { return {}; }
+  if (isGitHubToken(vars.GITHUB_TOKEN || '')) return vars;
+  if (!isGitHubToken(fromBase64(vars.GITHUB_TOKEN || ''))) return {};
+  return Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, fromBase64(v)]));
+}
+/**
+ * Dans un terminal, le Codespace donne son jeton GitHub (c'est lui qui connecte la CLI Copilot) et les secrets de
+ * l'utilisateur. Lancée à l'allumage, Mia ne les a pas : ils sont lus là où GitHub les dépose, à chaque lancement
+ * d'agent car le jeton est renouvelé. Rien n'est recopié ailleurs ; une variable déjà présente est gardée.
+ */
+export function codespaceEnv(env = process.env, dir = SHARED) {
+  if (env.CODESPACES !== 'true' || env.GITHUB_TOKEN) return env;
+  const secrets = codespaceFile(path.posix.join(dir, '.env-secrets'));
+  const token = secrets.GITHUB_TOKEN || codespaceFile(path.posix.join(dir, '.env')).GITHUB_TOKEN;
+  return { ...secrets, ...(token ? { GITHUB_TOKEN: token } : {}), ...env };
+}
+
 const isFile = (f) => { try { return statSync(f).isFile(); } catch { return false; } };
 
 /** Cherche un exécutable dans des dossiers ; sous Windows, avec les extensions de PATHEXT (.exe, .cmd…). */

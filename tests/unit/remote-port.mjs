@@ -3,17 +3,21 @@ import assert from 'node:assert';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { codespaceToken, openPort } from '../../native/remote/port.mjs';
+import { openPort } from '../../native/remote/port.mjs';
+import { codespaceEnv } from '../../native/platform.mjs';
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'mia-port-'));
 const until = async (ok, what) => { for (let i = 0; i < 100; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 30)); } assert.fail(what); };
 const b64 = (t) => Buffer.from(t).toString('base64');
-assert.equal(codespaceToken({}, dir), '', 'aucun fichier');
+const inside = { CODESPACES: 'true', PATH: '/bin' };
+assert.deepEqual(codespaceEnv(inside, dir), inside, 'aucun fichier');
 writeFileSync(path.join(dir, '.env'), 'AUTRE=1\nGITHUB_TOKEN=ghu_clair\n');
-assert.equal(codespaceToken({}, dir), 'ghu_clair');
-writeFileSync(path.join(dir, '.env-secrets'), `AUTRE=${b64('x')}\nGITHUB_TOKEN=${b64('ghu_ancien')}\n`);
-assert.equal(codespaceToken({}, dir), 'ghu_ancien', 'base64');
-assert.equal(codespaceToken({ GITHUB_TOKEN: 'ghu_env' }, dir), 'ghu_env');
+assert.deepEqual(codespaceEnv(inside, dir), { ...inside, GITHUB_TOKEN: 'ghu_clair' }, 'le reste de .env est laissé');
+writeFileSync(path.join(dir, '.env-secrets'), `SECRET=${b64('a=b c')}\nPATH=${b64('/piege')}\nGITHUB_TOKEN=${b64('ghu_ancien')}\n`);
+assert.deepEqual(codespaceEnv(inside, dir), { ...inside, SECRET: 'a=b c', GITHUB_TOKEN: 'ghu_ancien' }, 'base64, variables présentes gardées');
+assert.deepEqual(codespaceEnv({ PATH: '/bin' }, dir), { PATH: '/bin' }, 'hors Codespace : rien');
+const already = { ...inside, GITHUB_TOKEN: 'ghu_env' };
+assert.equal(codespaceEnv(already, dir), already, 'terminal ou éditeur : rien à ajouter');
 
 // Jeton périmé à l'allumage, renouvelé ensuite par GitHub : le deuxième essai passe et reste ouvert.
 const gh = path.join(dir, 'gh'); const calls = path.join(dir, 'appels');

@@ -20,7 +20,7 @@ import { tmpdir, homedir } from 'node:os';
 import { join, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
-import { withPath, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec, askpassScript, askpassEnv } from './platform.mjs';
+import { withPath, codespaceEnv, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec, askpassScript, askpassEnv } from './platform.mjs';
 import { signalOp, stopSignal } from './signal.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
@@ -264,7 +264,7 @@ function startAgent(options = {}) {
     cwd = mkdtempSync(join(tmpdir(), 'mia-acp-')); ephemeralCwd = true;
   }
   // Chrome lance l'hôte avec un PATH minimal : on y ajoute les emplacements d'installation usuels.
-  const { env: hostEnv, dirs } = withPath(process.env);
+  const { env: hostEnv, dirs } = withPath(codespaceEnv(process.env));
   pathDirs = dirs;
   // Variables des skills : celles de l'ordinateur (y compris le shell de connexion), sinon celles saisies dans Mia.
   const names = Array.isArray(options.envNames) ? options.envNames.map(String) : [];
