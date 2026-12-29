@@ -164,6 +164,8 @@ const free = await on(P, () => T.search_conversations.run({ query: 'Orion' }, ct
 verify('   sans période : le dit, au lieu de laisser croire qu’il n’y a rien', /2 ancienne\(s\).*titre seulement/.test(free));
 verify('   par leur titre', (await on(P, () => T.search_conversations.run({ query: 'cadrage' }, ctx))).includes('id mars'));
 verify('lecture entière', (await on(P, () => T.read_conversation.run({ id: 'mars' }))).includes('Le budget Orion est de 40 k€.'));
+verify('   avec le lien exact à citer', (await on(P, () => T.read_conversation.run({ id: 'mars' }))).includes('sidepanel/sidepanel.html?conv=mars)'));
+verify('   la liste donne la forme du lien', list.includes('sidepanel/sidepanel.html?conv=ID)'));
 verify('   jamais un 1 to 1', (await on(P, () => T.read_conversation.run({ id: 'secret' }))) === 'Conversation introuvable.');
 const paged = await on(P, () => T.list_conversations.run({ days: 5, page: 2 }, ctx));
 verify('longue liste : par pages', /300 conversations, page 2 sur 8\. Suite : page 3/.test(paged));

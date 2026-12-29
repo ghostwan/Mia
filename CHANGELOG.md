@@ -57,6 +57,7 @@
 - Une question en réunion ne part plus deux fois.
 - Images et extraits en fin de réponse ne disparaissent plus.
 - Une option cochée apporte sa commande `/…` tout de suite.
+- Un lien vers une ancienne conversation est cliquable dans les réponses.
 - Barre d'onglets verticale retirée : Chrome a la sienne.
 
 ## 2.4.0 — 26/12/2026

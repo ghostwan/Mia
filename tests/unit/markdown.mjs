@@ -57,6 +57,9 @@ for (const path of ['todo/../sidepanel/sidepanel.html?ctx=link', 'viewer/%2e%2e/
   html = renderMarkdown(`[Ouvrir ma to-do](${page}${path})`);
   assert.ok(!html.includes('<a ') && html.includes('Ouvrir ma to-do'), path);
 }
+// Conversation de Mia : ?conv= seul ; un autre paramètre du chat (demande à lancer) reste du texte.
+assert.ok(renderMarkdown(`[monthly](${page}sidepanel/sidepanel.html?conv=7b9f864a-dac1-4db6)`).includes(`href="${page}sidepanel/sidepanel.html?conv=7b9f864a-dac1-4db6"`));
+for (const q of ['', '?ctx=link&ref=x', '?conv=a&ctx=link', '?ctx=link&conv=a', '?conv=a#x', '?conv=']) assert.ok(!renderMarkdown(`[x](${page}sidepanel/sidepanel.html${q})`).includes('<a '), q);
 // Souligné et couleurs : noms de la liste seulement, jamais un autre attribut ; le code et le texte ordinaire ne bougent pas.
 html = renderMarkdown('<u>a</u> <span color="red">**b** <u>c</u></span> <b>d</b>e <i>f</i>');
 assert.ok(html.includes('<u>a</u>') && /<span data-color="red" style="color:var\(--c-red,#c92a2a\)"><strong>b<\/strong> <u>c<\/u><\/span>/.test(html) && html.includes('<strong>d</strong>e <em>f</em>'));
