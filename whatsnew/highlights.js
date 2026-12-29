@@ -120,6 +120,11 @@ export const HIGHLIGHTS = [
         title: 'Voyez ce que Mia a consulté',
         text: 'Mia a lu Teams, Outlook ou une page web pour vous répondre ? Un bloc replié montre les messages, mails et pages sur lesquels elle s’appuie. Ouvrez l’original d’un clic.',
       },
+      {
+        icon: 'server', art: 'phone', tint: '#12b886',
+        title: 'Sur le téléphone, Mia réveille sa machine',
+        text: 'Votre Codespace dort ? Ouvrez Mia : elle montre où en est le réveil, puis affiche le chat dès qu’il est prêt. Avec un jeton GitHub, gardé sur le téléphone, plus besoin d’ouvrir le Codespace. Expérimental : voir le guide.',
+      },
     ],
   },
   {

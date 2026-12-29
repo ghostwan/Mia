@@ -1,5 +1,5 @@
 // Mia à distance — profil du Chromium distant.
-import { readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, readlinkSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 const RELOADING = 4; // raison « rechargement en cours » de Chromium (disable_reason::DISABLE_RELOAD)
@@ -22,5 +22,18 @@ export function finishReload(profile, id) {
   else { delete ext.disable_reasons; if (ext.state === 0) ext.state = 1; }
   writeFileSync(`${file}.mia`, JSON.stringify(prefs), { mode: 0o600 });
   renameSync(`${file}.mia`, file);
+  return true;
+}
+
+/**
+ * Machine arrêtée net : Chromium n'a pas retiré le verrou de son profil. Au réveil, il refuse de démarrer (code 21) si la
+ * machine a changé de nom, ou croit le profil pris si le numéro a été réutilisé. Le verrou n'est gardé que si un
+ * programme lancé sur ce profil porte bien ce numéro. Rend true si un verrou périmé a été retiré.
+ */
+export function clearStaleLock(profile, commandOf = (pid) => readFileSync(`/proc/${pid}/cmdline`, 'utf8')) {
+  let pid;
+  try { pid = /-(\d+)$/.exec(readlinkSync(path.join(profile, 'SingletonLock')))?.[1]; } catch { return false; } // pas de verrou
+  try { if (pid && commandOf(pid).includes(`--user-data-dir=${profile}`)) return false; } catch { /* plus de programme à ce numéro */ }
+  for (const f of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(path.join(profile, f), { force: true });
   return true;
 }

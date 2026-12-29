@@ -319,13 +319,31 @@
         post({ dialog: { accept: value !== null && value !== false, value: typeof value === 'string' ? value : '' } });
       } else if (m.t === 'gone') { note('Mia redémarre…'); setTimeout(() => location.reload(), 1500); }
     };
-    source.onerror = () => { if (source.readyState === EventSource.CLOSED) setTimeout(connect, 1500); else note('Reconnexion…'); };
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) { clearTimeout(retry); retry = setTimeout(connect, 1500); } else note('Reconnexion…');
+      checkAsleep();
+    };
+  }
+  // Machine endormie : l'adresse répond, mais pas Mia. La recharger montre la page de réveil. D'office au retour sur
+  // le chat, sinon sur un appui : une page restée affichée ne doit pas rallumer la machine toute seule.
+  let retry = 0; let checking = false; let back = 0;
+  async function checkAsleep() {
+    if (checking || document.hidden || !navigator.serviceWorker?.controller) return;
+    checking = true;
+    try {
+      const r = await fetch('/__mia/ping', { cache: 'no-store', redirect: 'manual' });
+      if (!r.headers.get('x-mia')) {
+        if (Date.now() - back < 10000) location.reload();
+        else note('La machine de Mia dort.', null, { label: 'Réveiller', run: () => location.reload() });
+      }
+    } catch { /* pas de réseau : la reconnexion suffit */ } finally { checking = false; }
   }
   connect();
   window.addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => post({ size: size() }), 200); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => post({ size: size() }));
   // Retour au premier plan après une longue absence : le flux a pu être coupé sans que le navigateur le voie.
   document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) back = Date.now();
     if (!document.hidden && source.readyState !== EventSource.OPEN) connect();
     else if (me) seen();
   });
@@ -371,6 +389,8 @@
       await fetch('/__mia/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
     } catch (e) { console.warn('Mia à distance : notifications indisponibles', e); }
   }
+  // Toujours là, même sans notifications : c'est lui qui montre la page de réveil quand la machine dort.
+  navigator.serviceWorker?.register('/__mia/sw.js', { scope: '/' }).catch((e) => console.warn('Mia à distance : page de réveil indisponible', e));
   subscribe(false);
   let asked = false;
   document.addEventListener('click', (e) => { if (!asked && e.target.closest?.('#btn-send')) { asked = true; subscribe(true); } }, true);

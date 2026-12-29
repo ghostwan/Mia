@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6d3df5">
+  <title>Mia</title>
+  <link rel="manifest" href="/__mia/app.webmanifest" crossorigin="use-credentials">
+  <!-- Page de réveil : gardée sur le téléphone par sw.js, affichée quand la machine de Mia dort. Elle se suffit
+       à elle-même (aucun autre fichier n'est joignable à ce moment-là) ; wake.mjs y pose le nom du Codespace. -->
+  <style>
+    :root { color-scheme: light dark; --bg: #fbfaff; --ink: #1c1b22; --muted: #6f6b7d; --line: #dedaea; --accent: #6d3df5; --err: #b3261e; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #17161c; --ink: #f1eff7; --muted: #a9a4b8; --line: #3a3745; --accent: #8b66ff; --err: #ff9a92; } }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; padding: 24px; display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width: 100%; max-width: 340px; text-align: center; }
+    img { width: 72px; height: 72px; border-radius: 18px; animation: pulse 2s ease-in-out infinite; }
+    main.still img { animation: none; opacity: .75; }
+    @keyframes pulse { 50% { opacity: .55; } }
+    @media (prefers-reduced-motion: reduce) { img { animation: none; } }
+    h1 { margin: 18px 0 4px; font-size: 19px; }
+    p { margin: 0; color: var(--muted); }
+    #clock { font-variant-numeric: tabular-nums; font-size: 13px; margin-top: 4px; }
+    #error { color: var(--err); margin-top: 14px; }
+    .stack { display: grid; gap: 10px; margin-top: 22px; }
+    .main, input { width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 12px; font: inherit; }
+    .main { display: block; border: 0; background: #6d3df5; color: #fff; font-weight: 600; text-decoration: none; cursor: pointer; line-height: 26px; }
+    input { border: 1px solid var(--line); background: transparent; color: inherit; font-size: 16px; }
+    .link { border: 0; background: none; padding: 6px; font: inherit; font-size: 14px; color: var(--accent); text-decoration: none; cursor: pointer; }
+    form { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+    form p { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="__ICON__" alt="">
+    <h1 id="step" role="status">Mia ne répond pas encore…</h1>
+    <p id="clock"></p>
+    <p id="error" role="alert" hidden></p>
+    <div class="stack">
+      <button id="login" class="main" type="button" hidden>Se connecter à GitHub</button>
+      <a id="open" class="main" target="_blank" rel="noopener" hidden>Réveiller</a>
+      <button id="auto" class="link" type="button" hidden>Réveiller sans ouvrir GitHub</button>
+      <button id="forget" class="link" type="button" hidden>Oublier le jeton</button>
+      <a id="raw" class="link" hidden>Ouvrir l’adresse quand même</a>
+    </div>
+    <form id="form" hidden>
+      <p>Collez un jeton GitHub du compte qui possède le Codespace, avec le seul droit « codespace ». Il reste sur ce téléphone et n’est envoyé qu’à GitHub.</p>
+      <a class="link" target="_blank" rel="noopener" href="https://github.com/settings/tokens/new?scopes=codespace&amp;description=Mia%20-%20r%C3%A9veil">Créer le jeton</a>
+      <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Jeton GitHub" placeholder="Jeton GitHub">
+      <button class="main">Enregistrer et réveiller</button>
+    </form>
+  </main>
+  <script>
+  (() => {
+    // Nom donné par le serveur, sinon lu dans l'adresse. Vide : pas un Codespace, la page attend seulement son retour.
+    const NAME = __CODESPACE__ || /^([\w-]+)-\d+\.app\.github\.dev$/.exec(location.hostname)?.[1] || '';
+    const KEY = 'mia-remote-reveil'; // jeton GitHub, propre à cet appareil
+    const $ = (id) => document.getElementById(id);
+    const get = (s, k) => { try { return s.getItem(k) || ''; } catch { return ''; } };
+    const began = Date.now();
+    let token = NAME ? get(localStorage, KEY) : '';
+    let state = ''; let asked = 0; let upSince = 0; let checked = 0; let busy = false; let gone = false; let blocked = false;
+
+    const target = () => {
+      const u = new URL(location.href);
+      u.searchParams.delete('sans-reveil');
+      return u.pathname.startsWith('/__mia/') ? '/sidepanel/sidepanel.html' : u.pathname + u.search;
+    };
+    const go = () => { gone = true; location.replace(target()); };
+    const step = (t) => { if ($('step').textContent !== t) $('step').textContent = t; };
+    const fail = (t) => { $('error').textContent = t || ''; $('error').hidden = !t; };
+    function buttons() {
+      $('open').hidden = !NAME || (!!token && !blocked);
+      $('auto').hidden = !NAME || !!token || !$('form').hidden;
+      $('forget').hidden = !token;
+      document.querySelector('main').classList.toggle('still', !token && !!NAME);
+    }
+
+    /** « mia » : elle répond ; « login » : GitHub demande de se connecter ; « none » : rien derrière l'adresse. */
+    async function ping() {
+      const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 8000);
+      try {
+        const r = await fetch('/__mia/ping', { cache: 'no-store', redirect: 'manual', signal: ctl.signal });
+        return r.type === 'opaqueredirect' ? 'login' : r.headers.get('x-mia') ? 'mia' : 'none';
+      } catch { return 'none'; } finally { clearTimeout(timer); }
+    }
+    async function github(method, action = '') {
+      const r = await fetch(`https://api.github.com/user/codespaces/${encodeURIComponent(NAME)}${action}`, { method, cache: 'no-store', headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' } });
+      if (r.ok) return (await r.json()).state || '';
+      if (r.status === 304 || r.status === 409) return ''; // déjà en route
+      const why = {
+        401: 'Jeton refusé par GitHub : expiré ou mal copié.',
+        402: 'GitHub refuse de démarrer la machine : quota ou budget Codespaces épuisé.',
+        403: 'Jeton refusé : il lui manque le droit « codespace », ou l’autorisation SSO de votre organisation.',
+        404: 'Codespace introuvable : le jeton doit venir du compte qui le possède.',
+      }[r.status];
+      throw Object.assign(new Error(why || `GitHub a répondu ${r.status}.`), { stop: !!why });
+    }
+    /** Avec un jeton : suit l'état de la machine et la démarre si elle dort. */
+    async function wake() {
+      if (!token || blocked || Date.now() - checked < 4000) return;
+      checked = Date.now();
+      try {
+        state = await github('GET') || state;
+        // Une seule demande de démarrage par minute : la machine met un moment à changer d'état.
+        if (state === 'Shutdown' && Date.now() - asked > 60000) { asked = Date.now(); state = await github('POST', '/start') || 'Starting'; }
+        upSince = state === 'Available' ? upSince || Date.now() : 0;
+        fail('');
+      } catch (e) {
+        if (e.stop) blocked = true;
+        fail(e.stop ? e.message : 'GitHub ne répond pas, nouvel essai…');
+        buttons();
+      }
+    }
+    function describe(seen) {
+      if (!navigator.onLine) return 'Pas de réseau';
+      if (seen === 'login' && (!token || blocked || state === 'Available')) return 'GitHub demande votre connexion';
+      if (!NAME) return 'La machine de Mia ne répond pas';
+      if (!token || blocked) return 'La machine de Mia dort';
+      if (state === 'ShuttingDown') return 'La machine finit de s’arrêter…';
+      if (state === 'Available') return 'Machine prête, Mia démarre…';
+      return state ? 'Réveil de la machine…' : 'Recherche de la machine…';
+    }
+    async function tick() {
+      if (busy || gone || document.hidden) return;
+      busy = true;
+      try {
+        const seen = await ping();
+        if (seen === 'mia') { step('Mia est prête'); go(); return; }
+        await wake();
+        const login = seen === 'login' && (!token || blocked || state === 'Available');
+        if (login && token && !blocked && Date.now() - Number(get(sessionStorage, KEY)) > 120000) {
+          // Une fois d'office ; ensuite, un bouton, pour ne jamais tourner en rond.
+          try { sessionStorage.setItem(KEY, String(Date.now())); go(); return; } catch { /* stockage refusé : bouton */ }
+        }
+        $('login').hidden = !login;
+        $('raw').hidden = Date.now() - began < 20000;
+        step(describe(seen));
+        // Machine allumée depuis longtemps sans Mia : son serveur n'est pas parti.
+        if (upSince && Date.now() - upSince > 90000) { fail('La machine tourne mais Mia n’a pas démarré. Ouvrez le Codespace pour la lancer.'); $('open').textContent = 'Ouvrir le Codespace'; $('open').hidden = false; }
+      } finally { busy = false; }
+    }
+
+    if (NAME) $('open').href = `https://${NAME}.github.dev`;
+    $('raw').href = `${target()}${target().includes('?') ? '&' : '?'}sans-reveil=1`;
+    $('login').onclick = go;
+    $('auto').onclick = () => { $('form').hidden = false; buttons(); $('token').focus(); };
+    $('forget').onclick = () => { try { localStorage.removeItem(KEY); } catch { /* rien à retirer */ } token = ''; state = ''; upSince = 0; blocked = false; fail(''); buttons(); tick(); };
+    $('form').onsubmit = (e) => {
+      e.preventDefault();
+      const v = $('token').value.trim();
+      if (!v) return;
+      try { localStorage.setItem(KEY, v); } catch { /* gardé le temps de la page */ }
+      token = v; blocked = false; checked = 0; $('token').value = ''; $('form').hidden = true;
+      fail(''); buttons(); step(describe('')); tick();
+    };
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('online', tick);
+    setInterval(tick, 2500);
+    setInterval(() => { const s = Math.floor((Date.now() - began) / 1000); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+    buttons(); step(describe('')); tick();
+  })();
+  </script>
+</body>
+</html>

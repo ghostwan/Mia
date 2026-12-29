@@ -1,6 +1,23 @@
-// Mia à distance — service worker du téléphone : affiche la notification quand Mia a répondu. Le message
-// poussé est vide ; le texte est demandé au serveur de Mia, derrière la clé.
-self.addEventListener('install', () => self.skipWaiting());
+// Mia à distance — service worker du téléphone : page de réveil quand la machine dort, et notification quand Mia
+// a répondu (le message poussé est vide ; le texte est demandé au serveur de Mia, derrière la clé).
+const WAKE = '/__mia/wake.html';
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+  e.waitUntil(caches.open('mia-reveil').then((c) => c.add(new Request(WAKE, { cache: 'reload' }))));
+});
+// Ouverture d'une page : si ce n'est pas Mia qui répond (Codespace endormi, serveur arrêté), page de réveil.
+// Une redirection (connexion à GitHub) passe telle quelle ; « ?sans-reveil » laisse tout passer.
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.mode !== 'navigate' || e.request.destination !== 'document' || e.request.method !== 'GET' || u.searchParams.has('sans-reveil')) return;
+  e.respondWith((async () => {
+    let timer; let res;
+    try { res = await Promise.race([fetch(e.request), new Promise((_, no) => { timer = setTimeout(() => no(new Error('trop long')), 15000); })]); } catch { /* injoignable */ }
+    clearTimeout(timer);
+    if (res && (res.ok || res.type === 'opaqueredirect' || res.headers.has('x-mia'))) return res;
+    return await caches.match(WAKE) || res || Response.error();
+  })());
+});
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (e) => e.waitUntil((async () => {
   let n = null;

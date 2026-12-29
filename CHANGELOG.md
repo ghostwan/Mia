@@ -50,7 +50,8 @@
 - Synchronisation : le contenu des 1 to 1 ne part plus quand l'option est décochée.
 - Une application disparue d'un ordinateur n'est plus supprimée des autres d'office.
 - Outils de Mia : démarrage réparé. Réinstallez-les si vous les avez installés avec la 2.4.0.
-- Mia à distance : redémarrage fiable du serveur.
+- Mia à distance : démarrage et redémarrage fiables du serveur.
+- Mia sur le téléphone : ouvrir Mia réveille le Codespace.
 - Work IQ désactivé n'est plus appelé.
 - Résultats partiels et réponses coupées signalés.
 - Routines : arrêt au bout de 30 minutes sans réponse.

@@ -28,7 +28,8 @@ import { createUpdater } from './update.mjs';
 import { spawn as spawnProcess } from 'node:child_process';
 import { qrTerminal } from './qr.mjs';
 import { device } from './device.mjs';
-import { finishReload } from './profile.mjs';
+import { finishReload, clearStaleLock } from './profile.mjs';
+import { WAKE_CSP, wakePage, workerSource } from './wake.mjs'; // page de réveil gardée sur le téléphone
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXT = realpathSync(path.resolve(HERE, '..', '..'));
@@ -96,6 +97,7 @@ function cdp(method, params = {}, sessionId) {
 }
 function startChrome() {
   const bin = findChrome();
+  if (process.platform === 'linux' && clearStaleLock(PROFILE)) log('Profil réparé : verrou laissé par un arrêt brutal de la machine.');
   // Arrêté pendant un rechargement de Mia, Chromium l'aurait gardée désactivée.
   if (finishReload(PROFILE, ID)) log('Profil réparé : Mia y était restée en cours de rechargement.');
   // Conteneur (Codespace, Docker) ou compte root : le bac à sable de Chromium ne peut pas s'y installer.
@@ -328,8 +330,9 @@ const webManifest = () => JSON.stringify({
 });
 
 function send(res, code, body, headers = {}) {
+  // x-mia : c'est bien Mia qui répond, pas le relais du Codespace (sw.js, wake.html).
   // Accept-CH : Chrome donne alors le modèle du téléphone, pour le journal des sessions.
-  res.writeHead(code, { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'accept-ch': 'Sec-CH-UA-Model', ...headers });
+  res.writeHead(code, { 'x-mia': '1', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'accept-ch': 'Sec-CH-UA-Model', ...headers });
   res.end(body);
 }
 function sendText(req, res, type, text, headers = {}) {
@@ -521,7 +524,9 @@ const server = createServer(async (req, res) => {
     // Le chat : affichage de la page tenue par le Chromium distant (?direct=1 : l'ancienne page, qui tourne sur le téléphone).
     if (url.pathname === '/sidepanel/sidepanel.html' && url.searchParams.get('direct') !== '1') return sendText(req, res, TYPES.html, readFileSync(path.join(HERE, 'chat.html'), 'utf8'), { 'content-security-policy': `${PAGE_CSP}; base-uri 'none'`, 'cache-control': 'no-cache' });
     if (url.pathname === '/__mia/update') return send(res, 200, JSON.stringify(await updater.status(url.searchParams.get('now') === '1')), { 'content-type': TYPES.json, 'cache-control': 'no-store' });
-    if (url.pathname === '/__mia/sw.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'sw.js'), 'utf8'), { 'service-worker-allowed': '/' });
+    if (url.pathname === '/__mia/sw.js') return sendText(req, res, TYPES.js, workerSource(), { 'service-worker-allowed': '/' });
+    if (url.pathname === '/__mia/ping') return send(res, 200, 'ok', { 'content-type': 'text/plain' });
+    if (url.pathname === '/__mia/wake.html') return sendText(req, res, TYPES.html, wakePage(), { 'content-security-policy': WAKE_CSP });
     if (url.pathname === '/__mia/push/key') return send(res, 200, push.publicKey, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
     if (url.pathname === '/__mia/push/last') return send(res, 200, JSON.stringify(push.last || {}), { 'content-type': TYPES.json, 'cache-control': 'no-store' });
     if (url.pathname === '/__mia/chat.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'chat.js'), 'utf8'));

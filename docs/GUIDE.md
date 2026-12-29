@@ -1830,11 +1830,20 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
 ```
 
 - **Redémarrage automatique** (Codespace) : une fois Mia à distance lancée une première fois à la main, elle repart seule à
-  chaque réveil du Codespace (`.devcontainer/devcontainer.json` appelle `native/remote/autostart.sh`). Depuis le téléphone :
-  ouvrez le Codespace sur `github.com/codespaces` pour le réveiller, attendez une minute, puis ouvrez Mia. Même adresse, même clé.
+  chaque réveil du Codespace (`.devcontainer/devcontainer.json` appelle `native/remote/autostart.sh`) et se relance après une
+  erreur. Même adresse, même clé.
   Journal : `~/.mia-remote/serveur.log` ; arrêt : `kill $(cat ~/.mia-remote/serveur.pid)`. Sur un Codespace créé avant ce
   fichier, ajoutez plutôt `sh /workspaces/Mia/native/remote/autostart.sh` à la fin de `~/.bashrc` (un « Rebuild » appliquerait
   le fichier mais efface l'installation et les connexions).
+- **Réveiller le Codespace en ouvrant Mia** : si la machine dort, Mia affiche une page de réveil, attend que le serveur
+  réponde et ouvre le chat d'elle-même. Ouvrez Mia une première fois machine allumée, pour que le téléphone garde cette page.
+  « Réveiller » ouvre le Codespace ; revenez ensuite sur Mia. Pour vous en passer, touchez « Réveiller sans ouvrir GitHub » et
+  collez un jeton GitHub classique, créé avec le compte qui possède le Codespace et le seul droit `codespace` (il donne accès à
+  tous vos Codespaces ; si votre organisation l'exige, autorisez-le pour le SSO). Il reste dans le navigateur du téléphone et
+  n'est envoyé qu'à GitHub ; « Oublier le jeton », sur la même page, l'efface. Un chat resté affiché ne rallume pas la machine
+  sans un appui.
+- **Mise en veille** : un Codespace s'arrête après 30 minutes sans activité dans son terminal ou son éditeur, et l'usage de Mia peut
+  ne pas compter. Ce délai se règle jusqu'à 4 heures dans les réglages Codespaces de GitHub.
 - **Mettre à jour depuis le téléphone** : quand une nouvelle version de Mia est disponible sur la branche suivie par la machine,
   le chat l'annonce en bas de l'écran avec un bouton « Mettre à jour ». Un appui récupère la version et relance le serveur (une
   vingtaine de secondes, la page revient seule ; une réponse en cours est interrompue). Rien n'est fait si des fichiers ont été
