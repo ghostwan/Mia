@@ -64,7 +64,7 @@ const lastUser = () => {
   await panel.waitForSelector('.msg.assistant:not(.live) .actions', { timeout: 20000 });
   const t1 = lastUser();
   verify('envoyé : transcription', t1.includes('MARQUEUR_RETRO'), '| corrigée par le lexique', t1.includes('Kubernetes'), '| identifiant', t1.includes('(id m1)'));
-  const conv = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.messages?.length));
+  const conv = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.messages?.length));
   verify('conversation titrée', conv?.title === 'Réunion : Rétro sprint');
 
   // Deuxième clic : la discussion précédente est rouverte (comme le chat d'un onglet), sans nouvelle transcription jointe.
@@ -76,7 +76,7 @@ const lastUser = () => {
   await rec.click('#view-publish button.discuss');
   await panel.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Quelles décisions ?')));
   verify('discussion rouverte : même conversation', conv?.id === 'reunion-m1', '| pas de nouvelle pièce jointe', (await panel.$$('#chips .chip')).length === 0);
-  const convCount = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.filter((c) => c.id.startsWith('reunion-m1')).length);
+  const convCount = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.filter((c) => c.id.startsWith('reunion-m1')).length);
   verify('une seule conversation pour la réunion', convCount === 1);
   await panel.bringToFront();
 

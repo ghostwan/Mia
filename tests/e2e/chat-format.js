@@ -70,7 +70,7 @@ const server = http.createServer((req, res) => {
   same('Confluence : couleur et souligné', pure.storage, '<p><span style="color: #c92a2a;">a <u>b</u></span></p>');
 
   // À la souris et au clavier.
-  const text = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'a').messages[1].text);
+  const text = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.id === 'a').messages[1].text);
   const becomes = async (want) => { for (let i = 0; i < 100; i++) { if ((await text()) === want) return true; await p.waitForTimeout(30); } console.log(await text()); return false; };
   const dbl = async (word) => {
     const at = await p.evaluate((w) => {

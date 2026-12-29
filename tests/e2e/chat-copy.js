@@ -123,7 +123,7 @@ const server = http.createServer((req, res) => {
   verify('temps affiché:', JSON.stringify(took), /^\d+,\d s$|^\d+ s$/.test(took));
   const tokens = await panel.$$eval('.msg.assistant:not(.live) .took', (e) => e.map((x) => [x.textContent, x.title]).pop());
   verify('tokens affichés:', JSON.stringify(tokens), tokens[0] === '1,5 k tokens' && /entrée : 1\s200 · sortie : 345/.test(tokens[1]));
-  const saved = (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations;
+  const saved = (await sw.evaluate(() => chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })))).conversations;
   const last = saved.flatMap((c) => c.messages).filter((m) => m.role === 'assistant').pop();
   verify('tokens enregistrés:', last.tokens?.input === 1200 && last.tokens?.output === 345);
   verify('temps enregistré (ms ≥ 300):', last.took >= 300, '| pas de champ waited:', !('waited' in last));

@@ -150,7 +150,18 @@ messages, sans tenir compte des accents). Au survol d'une conversation de l'hist
 « Archivées » et dans la recherche de la barre de saisie) et **Supprimer** l'efface après confirmation. Le
 menu **⋯** de l'en-tête fait de même pour la conversation ouverte.
 Les conversations existantes restent disponibles ; les pages non accessibles en HTTP, HTTPS ou fichier
-conservent le fonctionnement habituel. La limite habituelle de 300 conversations enregistrées s'applique ; celles qui ont une réponse épinglée sont gardées au-delà.
+conservent le fonctionnement habituel. Aucune conversation n'est supprimée d'office.
+
+**Anciennes conversations** : avec un dépôt de synchronisation, l'ordinateur garde les 300 plus récentes ; les autres restent dans le
+dépôt, et dans l'historique à leur date, avec un petit nuage. En ouvrir une la relit dans le dépôt (connexion nécessaire) et la garde ici
+quelques jours ; la continuer, la renommer ou l'épingler la ramène pour de bon. Restent toujours sur l'ordinateur : celles qui ont une
+réponse épinglée ou un document, et celles dont le dépôt n'aurait pas une copie complète (images ou contenu de pages sans l'option
+« conversations complètes », 1 to 1 sans la leur, chats trop anciens pour être envoyés). Sans dépôt, tout reste sur l'ordinateur.
+
+**Retrouver une période** : « regarde ce qu'on a fait l'an dernier », « qu'a-t-on dit du budget en mars ? ». Mia parcourt les conversations
+de la période, anciennes comprises, qu'elle relit dans le dépôt en disant où elle en est. Sans période, elle ne cherche les anciennes que
+par leur titre, comme le filtre de l'historique, et le signale. Les 1 to 1 n'y figurent jamais. Le texte relu part à votre modèle : une
+longue période consomme des tokens en conséquence.
 
 ### Écrire, dicter, préciser
 
@@ -671,7 +682,7 @@ installés comme skills perso, suivis avec leurs nouvelles versions ; un skill p
 | **Confluence** (Cloud ou Data Center) | Idem (pour le Cloud, l'URL se termine par `/wiki`) | Recherche plein texte ou CQL, lecture d'une page, **publication de page** |
 | **Outlook** | Microsoft Graph, application Entra ID | Recherche et lecture de mails |
 | **Teams** | Microsoft Graph, application Entra ID | Recherche dans les messages, mentions qui vous concernent, réunions récentes et leurs transcriptions |
-| **Conversations Mia** | Aucune | Recherche par mots-clés, liste des chats récents, relecture d'un chat (300 derniers) |
+| **Conversations Mia** | Aucune | Recherche par mots-clés, liste des chats récents ou d'une période, relecture d'un chat, même ancien |
 | **Onglets, historique** | Aucune | Liste et lecture des onglets, recherche dans l'historique |
 
 ### Créer un ticket Jira, publier un compte rendu Confluence
@@ -1860,7 +1871,7 @@ qu'une réponse permet : cases, tableaux, blocs interactifs, corrections sur pla
 - **Redevenir une simple réponse**, sous les versions, rend le texte à la conversation et oublie ses versions.
 
 Il y a un document par conversation. On le retrouve dans l'historique (« Document · titre ») ; il se synchronise avec sa
-conversation, qui est gardée au-delà des 300. Modifié sur deux ordinateurs entre deux synchronisations, c'est le changement le
+conversation, qui reste toujours sur l'ordinateur. Modifié sur deux ordinateurs entre deux synchronisations, c'est le changement le
 plus récent qui reste. `/clear` et la suppression de son échange l'emportent aussi (« Annuler » le remet).
 
 ## Barre d'onglets rétractable
@@ -1938,6 +1949,8 @@ peu après chaque changement), sans git ni hôte natif — Mia passe par l'API G
   l'ordinateur qui synchronise l'emporte (l'autre reste dans l'historique du dépôt). Fichiers cachés,
   `node_modules` et fichiers de plus de 700 Ko ne sont pas synchronisés. Sans hôte natif, le reste se synchronise
   quand même.
+- **Anciennes conversations** : au-delà des 300 plus récentes, elles quittent l'ordinateur et restent dans `old-conversations/<id>.json`
+  (liste dans `old-conversations.json`), voir *Conversation d'un onglet et historique*. Ne supprimez pas ce dossier : il en a la seule copie.
 - **Chats anciens** : un chat inactif depuis plus de 60 jours (réglable, 0 = jamais) n'est plus envoyé au dépôt ; il reste
   sur l'ordinateur, redevient synchronisé quand vous le reprenez, et la copie déjà déposée y reste. Les transcriptions,
   comptes rendus et sujets ne sont jamais concernés.

@@ -35,7 +35,7 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
     recMeetings: [{ id: 'm1', title: 'Rétro sprint', startedAt: todayAgo(3600000), status: 'done', durationSec: 600, segments: [{ t: 0, speaker: 'Alice', text: 'MARQUEUR_RETRO on migre.' }] }],
   }), base);
   const chat = `chrome-extension://${ID}/sidepanel/sidepanel.html`;
-  const convs = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations || []);
+  const convs = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations || []);
   const answered = (p, n) => p.waitForFunction((n) => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === n, n, { timeout: 40000 });
   const send = async (p, t) => { await p.fill('#input', t); await p.press('#input', 'Enter'); };
 

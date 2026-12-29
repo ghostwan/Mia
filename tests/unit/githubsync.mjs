@@ -1,5 +1,6 @@
 // Synchronisation avec un dépôt GitHub privé : deux appareils, un faux GitHub en mémoire (API git données).
 import { createHash } from 'node:crypto';
+import { withConvs } from '../fixtures/fake-github.mjs';
 
 const ok = (label, cond) => { console.log(label, cond); if (!cond) process.exitCode = 1; };
 const sha = (text) => createHash('sha1').update(`blob ${Buffer.byteLength(text)}\0`).update(text).digest('hex');
@@ -44,8 +45,8 @@ const file = (path) => { const t = trees[commits[refs.main].tree]; return t[path
 
 // ---------- Deux appareils (stockage chrome séparé) ----------
 const device = (data) => {
-  const store = structuredClone(data);
-  const pick = (keys) => keys == null ? { ...store } : Object.fromEntries([keys].flat().filter((k) => k in store).map((k) => [k, structuredClone(store[k])]));
+  const store = withConvs(structuredClone(data));
+  const pick = (keys) => keys == null ? { ...store } : Object.fromEntries([keys].flat().filter((k) => Object.keys(store).includes(k)).map((k) => [k, structuredClone(store[k])]));
   return { identity: { getRedirectURL: () => '' }, storage: { local: {
     get: async (keys) => pick(keys), set: async (o) => { Object.assign(store, structuredClone(o)); }, remove: async (k) => { for (const x of [k].flat()) delete store[x]; },
   } }, store };
@@ -79,7 +80,7 @@ ok('   jetons reçus (il n\'en avait pas) ; garde son jeton GitHub:', B.store.co
 // B oublie une voix et ajoute une conversation.
 const { forgetVoice } = await import('../../lib/voices.js');
 await forgetVoice('Nadia');
-B.store.conversations.push({ id: 'c2', updatedAt: 20, messages: [{ role: 'user', content: 'Depuis B' }] });
+B.store.conversations = [...B.store.conversations, { id: 'c2', updatedAt: 20, messages: [{ role: 'user', content: 'Depuis B' }] }];
 await githubSync();
 
 globalThis.chrome = A;
@@ -118,7 +119,7 @@ ok('   dernier skill supprimé : propagé:', A.store.customSkills.length === 0 &
 
 // Options décochées : conversations allégées et 1 to 1 laissé en place, rien de plus.
 A.store.settings.sync.github = { ...A.store.settings.sync.github, full: false, private: false, voices: false, secrets: false, chatDays: 0 };
-A.store.conversations[0] = { ...A.store.conversations[0], updatedAt: 30 };
+A.store.conversations = A.store.conversations.map((c, i) => (i ? c : { ...c, updatedAt: 30 }));
 await githubSync();
 ok('5. option décochée : conversation modifiée envoyée allégée:', !file('conversations/c_1.json').messages[0].api);
 
@@ -129,7 +130,7 @@ globalThis.fetch = async (url, opts = {}) => {
   if (!raced && opts.method === 'PATCH') { raced = true; refs.main = put(commits, { tree: commits[refs.main].tree, parent: refs.main }); }
   return realFetch(url, opts);
 };
-A.store.conversations[0] = { ...A.store.conversations[0], updatedAt: 40 };
+A.store.conversations = A.store.conversations.map((c, i) => (i ? c : { ...c, updatedAt: 40 }));
 st = await githubSync();
 ok('6. avance concurrente : synchronisation rejouée et réussie:', raced && st.commit === refs.main);
 globalThis.fetch = realFetch;

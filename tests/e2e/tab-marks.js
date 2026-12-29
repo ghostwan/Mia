@@ -191,7 +191,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   check('   icône rendue depuis le chat, sans carte', /rendue/.test(toolResult) && await fav('/b', /site\.png/));
 
   await ask('rename_conversation', { title: 'Projet  Lune' });
-  const convs = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations);
+  const convs = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations);
   check('conversation renommée, gardée après la réponse', convs[0].title === 'Projet Lune' && /Projet Lune/.test(await p.title()));
 
   await strict.close(); await bare.close();

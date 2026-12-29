@@ -30,7 +30,7 @@ const path = require('path');
   await panel.screenshot({ path: shot('cli-arriere-plan-380.png') });
   verify('2. suite ajoutée à la fin de la commande', await done(2), '| texte et outil de Mia', /Suite: commande finie, outil servi/.test((await bodies())[1]),
     '| mention retirée', !(await panel.$('.bg-command')));
-  const saved = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations[0].messages.map((m) => [m.role, m.text.slice(0, 200)]));
+  const saved = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations[0].messages.map((m) => [m.role, m.text.slice(0, 200)]));
   verify('   conversation enregistrée : question, réponse, suite', saved.map((m) => m[0]).join() === 'user,assistant,assistant' && /Suite/.test(saved[2][1]));
 
   await send('ARRIERE_LONG');

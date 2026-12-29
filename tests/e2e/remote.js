@@ -91,7 +91,7 @@ function startServer() {
     // --- Un second téléphone voit la conversation enregistrée et les changements du premier.
     const second = await open(DIRECT);
     await second.waitForSelector('#model option', { state: 'attached' });
-    same('conversation enregistrée dans Mia', await second.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations?.[0]?.messages?.[0]?.text), 'Combien ai-je d’onglets ?');
+    same('conversation enregistrée dans Mia', await second.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.[0]?.messages?.[0]?.text), 'Combien ai-je d’onglets ?');
     await second.evaluate(() => { window.seen = []; chrome.storage.onChanged.addListener((ch, area) => { if (ch.sonde) window.seen.push([area, ch.sonde.newValue]); }); });
     await phone.evaluate(() => chrome.storage.local.set({ sonde: 1 }));
     await second.waitForFunction(() => window.seen.length === 1);
@@ -293,7 +293,7 @@ function startServer() {
     same('notifications : abonnement accepté', (await chat.request.post(`${base}/__mia/push/subscribe`, { headers: { 'x-mia-remote': '1' }, data: { endpoint: `http://127.0.0.1:${pushSite.address().port}/envoi` } })).status(), 200);
     same('notifications : service worker servi pour tout le site', (await chat.request.get(`${base}/__mia/sw.js`)).headers()['service-worker-allowed'], '/');
     await chat.close(); // le téléphone s'en va pendant la réponse
-    await waitFor(second, async () => (await chrome.storage.local.get('conversations')).conversations?.some((c) => c.messages?.some((m, i) => m.text === 'Reste-t-il du café ?' && c.messages[i + 1]?.role === 'assistant')), null, { timeout: 20000 });
+    await waitFor(second, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.some((c) => c.messages?.some((m, i) => m.text === 'Reste-t-il du café ?' && c.messages[i + 1]?.role === 'assistant')), null, { timeout: 20000 });
     for (let i = 0; i < 80 && !pushed.length; i++) await new Promise((r) => setTimeout(r, 250)); // la réponse se termine sans personne devant le chat
     chat = await ctx.newPage();
     chat.on('pageerror', (e) => errors.push(e.message));

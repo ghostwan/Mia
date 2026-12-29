@@ -25,7 +25,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
   await p.waitForSelector('#model option', { state: 'attached' });
-  const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations);
+  const stored = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations);
   const accent = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
   const logoColor = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--icon').trim());
   const favicon = () => p.getAttribute('link[rel="icon"]', 'href');
@@ -141,7 +141,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
 
   // Symbole inconnu (version plus récente sur un autre ordinateur) : étoile, sans erreur.
   await sw.evaluate(async () => {
-    const { conversations } = await chrome.storage.local.get('conversations');
+    const { conversations } = await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }));
     await chrome.storage.local.set({ conversations: conversations.map((c) => (c.id === 'b' ? { ...c, glyph: 'inconnu' } : c)) });
   });
   await open('Recette de crêpes');

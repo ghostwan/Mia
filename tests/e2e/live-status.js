@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
   verify('sans débordement à 380 px', await page.$eval('.live-status', (n) => n.scrollWidth <= n.clientWidth + 1 && n.getBoundingClientRect().height < 24).catch(() => false));
   await page.screenshot({ path: shot('live-status-380.png') });
   await page.waitForSelector('.msg.assistant:not(.live) .body', { timeout: 10000 });
-  const saved = await sw.evaluate(async () => JSON.stringify((await chrome.storage.local.get('conversations')).conversations || []));
+  const saved = await sw.evaluate(async () => JSON.stringify((await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations || []));
   verify('rien de provisoire enregistré', !/statusAt|statusSeen|"at":/.test(saved));
   verify('erreurs de page', errors.length === 0 || errors);
   await ctx.close(); server.close();

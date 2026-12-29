@@ -79,7 +79,7 @@ const server = http.createServer((req, res) => {
     verify('demande : réponse et rappel seulement, sans adresse :', calls === before + 1 && asked.startsWith('Prépare un brouillon de réponse pour chacun :\n- Paul Durand') && asked.includes('Crée un rappel') && !asked.includes('piege') && !/plan de reprise|démonstration|Blocs interactifs/.test(asked), asked);
 
     // ---- Réouverture : lignes closes, la dernière se décide encore, sans appeler le modèle.
-    await waitFor(p, async () => (await chrome.storage.local.get('conversations')).conversations.some((c) => c.messages.some((m) => /"decision": "ignorer",\s*"fait": true/.test(m.text))));
+    await waitFor(p, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.some((c) => c.messages.some((m) => /"decision": "ignorer",\s*"fait": true/.test(m.text))));
     await p.reload(); await p.waitForSelector('#model option', { state: 'attached' });
     await p.waitForSelector('.widget-triage');
     const kept = p.locator('.widget-triage').last();

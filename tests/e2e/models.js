@@ -50,7 +50,7 @@ async function fakeAnthropic(route) {
   const [r1, r2] = reqs;
   same('requête à l’API', { v: r1.headers['anthropic-version'], beta: r1.headers['anthropic-beta'], model: r1.body.model, max: r1.body.max_tokens, fallbacks: r1.body.fallbacks, system: typeof r1.body.system, tool0: Object.keys(r1.body.tools[0]), thinking: r1.body.thinking, temp: r1.body.temperature }, { v: '2026-10-21', beta: 'server-side-fallback-2026-07-01', model: 'claude-opus-5-5', max: 64000, fallbacks: 'default', system: 'string', tool0: ['name', 'description', 'input_schema'] });
   same('second tour : réflexion signée et résultat d’outil', r2.body.messages.slice(1).map((m) => ({ role: m.role, blocks: m.content.map((b) => b.type + (b.signature ? ':' + b.signature : '') + (b.tool_use_id ? ':' + b.tool_use_id : '')) })), [{ role: 'assistant', blocks: ['thinking:SIG123', 'text', 'tool_use'] }, { role: 'user', blocks: ['tool_result:toolu_1'] }]);
-  const conv = (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations;
+  const conv = (await sw.evaluate(() => chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })))).conversations;
   const reply = conv.flatMap((c) => c.messages).filter((m) => m.role === 'assistant').pop();
   verify('tokens cumulés sur les deux tours (450 entrée, 60 sortie):', reply?.tokens?.input === 450 && reply?.tokens?.output === 60);
   same('réponse', await panel.$eval('.msg.assistant .body', (e) => e.innerHTML), '<p>Je regarde vos onglets.</p><p>Vous avez <strong>3 onglets</strong> ouverts.</p>'); same('   étapes', await panel.$$eval('.steps div', (e) => e.map((x) => x.textContent)), ['› Onglets ouverts']);

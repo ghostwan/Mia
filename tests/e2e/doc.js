@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
   const start = async () => { await p.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`); await p.waitForSelector('#model option', { state: 'attached' }); };
   const until = async (fn) => { for (let i = 0; i < 150; i++) { if (await fn()) return true; await p.waitForTimeout(30); } return false; };
-  const saved = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations?.[0]);
+  const saved = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.[0]);
   const docText = async () => (await saved()).messages[1].text;
   const ask = async (t) => { await p.fill('#input', t); await p.press('#input', 'Enter'); };
   const idle = () => p.waitForFunction(() => !document.querySelector('.msg.live') && !document.querySelector('#btn-send.stop'));

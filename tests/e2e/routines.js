@@ -54,7 +54,7 @@ const server = http.createServer((req, res) => {
   const toolMsgs = calls[1].messages.filter((m) => m.role === 'tool');
   verify('   todo_add refusé', /indisponible dans une routine/.test(toolMsgs[0].content), '| list_tabs exécuté', /\|/.test(toolMsgs[1].content));
   verify('   to-do intacte', ((await sw.evaluate(() => chrome.storage.local.get('todos'))).todos || []).length === 0);
-  const conv = await sw.evaluate(async (id) => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.routineId === id), r.id);
+  const conv = await sw.evaluate(async (id) => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.routineId === id), r.id);
   verify('conversation:', conv?.title === 'Routine : PR en attente', '| 2 messages', conv?.messages.length === 2, '| résultat', /PR 12/.test(conv?.messages[1].text || ''));
   const notes = await sw.evaluate(() => new Promise((ok) => chrome.notifications.getAll(ok)));
   verify('notification:', Object.keys(notes).some((k) => k.startsWith(`routine:${r.id}:`)));
@@ -82,7 +82,7 @@ const server = http.createServer((req, res) => {
     const start = now + 3600000;
     await chrome.storage.local.set({ dashboardAgenda: { source: 'Google Agenda', day: day.toDateString(), at: now, pick: 'auto', events: [{ id: 'ev1', subject: 'Point produit', start, end: start + 1800000, attendees: ['Léa Martin'], organizer: '', self: '', joinUrl: '', location: '', preview: '' }] } });
     const res = await R.runRoutine(t, { now });
-    const { conversations } = await chrome.storage.local.get('conversations');
+    const { conversations } = await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }));
     return { error: res.error, text: conversations.find((c) => c.routineId === t.id)?.messages.at(-1).text || '', convId: t.convId };
   });
   const sent = calls.at(-1).messages.find((m) => m.role === 'user').content;

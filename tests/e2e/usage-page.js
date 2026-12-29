@@ -53,7 +53,7 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
 
     // Historique de démonstration : 20 mois sur cet ordinateur, et un mois d'un autre.
     await sw.evaluate(async () => {
-      const { conversations } = await chrome.storage.local.get('conversations');
+      const { conversations } = await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }));
       const device = (await chrome.storage.local.get('usageDevice')).usageDevice;
       const now = new Date(); const items = {};
       const pad = (n) => String(n).padStart(2, '0');

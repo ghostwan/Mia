@@ -94,7 +94,7 @@ const server = http.createServer((req, res) => {
     await p.waitForFunction(() => /Léa Martin/.test(document.querySelector('.msg.assistant:last-of-type .w-facts')?.textContent));
     same('écritures faites', writes, [['transition', { transition: { id: '11' } }], ['PUT', { name: 'lea' }]]);
     same('déjà à moi : plus proposé', await card.locator('button', { hasText: 'assigner' }).count(), 0);
-    await waitFor(p, async () => JSON.stringify((await chrome.storage.local.get('conversations')).conversations).includes('Léa Martin'));
+    await waitFor(p, async () => JSON.stringify((await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations).includes('Léa Martin'));
     await ask('La merge request ?', fence({ mr: 42, projet: 'mobile/app' }));
     verify('Mia apprend le changement :', asked.includes('Blocs interactifs') && /PROJ-12\].*: Connexion lente \(En cours, Léa Martin/.test(asked), asked.slice(0, 400));
 

@@ -407,7 +407,7 @@ async function refreshGithubSync(message) {
   sizeBox.hidden = !(st.size && st.repo === gh.repo);
   if (!sizeBox.hidden) {
     const mo = (n) => (n < 1e5 ? `${Math.max(1, Math.round(n / 1e3))} Ko` : `${(n / 1e6).toFixed(1).replace('.', ',')} Mo`);
-    const names = { conversations: 'chats', meetings: 'transcriptions', pages: 'pages', crs: 'comptes rendus', topics: 'sujets', apps: 'applications', skills: 'skills', usage: 'consommation', autres: 'réglages' };
+    const names = { conversations: 'chats', 'old-conversations': 'anciens chats', meetings: 'transcriptions', pages: 'pages', crs: 'comptes rendus', topics: 'sujets', apps: 'applications', skills: 'skills', usage: 'consommation', autres: 'réglages' };
     const parts = Object.entries(st.size.groups).filter(([, n]) => n >= 1e3).sort((a, b) => b[1] - a[1]).map(([g, n]) => `${names[g] || g} ${mo(n)}`);
     const repo = st.size.repoKb ? ` · dépôt GitHub avec historique : ${mo(st.size.repoKb * 1024)}` : '';
     sizeBox.textContent = `Taille des données de Mia dans le dépôt : ${mo(st.size.total)} (${parts.join(', ') || 'vide'})${repo}`;

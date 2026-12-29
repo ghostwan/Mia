@@ -43,7 +43,7 @@ const TALK = [{ role: 'user', text: 'Capitale du Pérou ?' }, { role: 'assistant
   };
   const openConv = async (page, title) => { await page.click('#btn-history'); await page.click(`#history-list .conv:not(.conv-pin):has-text("${title}")`); await page.waitForSelector('.msg.assistant .actions'); };
   const p = await openPage();
-  const stored = (id) => sw.evaluate(async (c) => (await chrome.storage.local.get('conversations')).conversations.find((x) => x.id === c), id);
+  const stored = (id) => sw.evaluate(async (c) => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((x) => x.id === c), id);
   const texts = async (id) => (await stored(id))?.messages.map((m) => m.text);
   const until = async (fn) => { for (let i = 0; i < 100; i++) { if (await fn()) return true; await p.waitForTimeout(30); } return false; };
   const kept = (id, want) => until(async () => JSON.stringify(await texts(id)) === JSON.stringify(want));
@@ -73,7 +73,7 @@ const TALK = [{ role: 'user', text: 'Capitale du Pérou ?' }, { role: 'assistant
   verify('question et réponse supprimées, le reste intact', await kept('a', less));
   same('   à l’écran aussi', (await shown()).length, 4);
   verify('   épingle partie avec la réponse', await p.locator('#pins').isHidden());
-  same('   place dans l’historique inchangée', (await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.map((c) => c.id).join())), 'a,b');
+  same('   place dans l’historique inchangée', (await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.map((c) => c.id).join())), 'a,b');
   same('   annoncé, avec « Annuler »', await p.textContent('#fix-note span'), 'Question et réponse supprimées');
   verify('   rien ne déborde', await fits());
   await p.screenshot({ path: shot('chat-delete-undo-380.png') });

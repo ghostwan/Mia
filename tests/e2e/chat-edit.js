@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
   await p.waitForSelector('#model option', { state: 'attached' });
   await p.click('#btn-history'); await p.click('#history-list .conv:not(.conv-pin):has-text("Daily")'); await p.waitForSelector('.msg.assistant h2');
   const until = async (fn) => { for (let i = 0; i < 100; i++) { if (await fn()) return true; await p.waitForTimeout(30); } return false; };
-  const text = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'a').messages[1].text);
+  const text = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.id === 'a').messages[1].text);
   const becomes = (want) => until(async () => (await text()) === want);
   const lexicon = () => sw.evaluate(async () => ((await chrome.storage.local.get('settings')).settings.transcription?.lexicon?.entries || []).map((e) => `${e.term}<${e.variants}`).join());
   const learned = (want) => until(async () => (await lexicon()) === want);
@@ -140,7 +140,7 @@ const server = http.createServer((req, res) => {
 
   // Tri par le modèle, réunion à l'appui : contresens → précision de la réunion, pas le lexique ; Ctrl+Z la retire.
   await sw.evaluate(async () => {
-    const { conversations } = await chrome.storage.local.get('conversations');
+    const { conversations } = await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }));
     conversations.push({ id: 'b', mode: 'global', title: 'Rétro', pageKeys: [], updatedAt: Date.now() + 1000, contexts: [{ kind: 'meeting', ref: 'mtg-7', title: 'Rétro' }],
       messages: [{ role: 'user', text: 'Parlons-en' }, { role: 'assistant', text: 'Le bug est sur Android selon Lina.' }] });
     await chrome.storage.local.set({ conversations, recMeetings: [{ id: 'mtg-7', title: 'Rétro', startedAt: Date.now(), status: 'done', segments: [{ t: 0, speaker: 'Lina', text: 'Sur Android ça marche, le bug est ailleurs.' }] }] });

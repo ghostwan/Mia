@@ -74,7 +74,7 @@ const server = http.createServer((req, res) => {
 
   // Conversation d'origine : gardée sur les tâches nées dans le chat, rouverte depuis la to-do.
   const all = await todos();
-  const convs = (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations || [];
+  const convs = (await sw.evaluate(() => chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })))).conversations || [];
   const todoConv = convs.find((c) => c.messages?.some((m) => m.text === '/todo'));
   const chatTodo = all.find((x) => x.title === 'Relancer Léa sur le planning');
   const pageTodo = all.find((x) => x.title === 'Valider la spec avec le design');

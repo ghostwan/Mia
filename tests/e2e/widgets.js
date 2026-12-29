@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
     const ask = async (text, ...then) => { const n = await replies(); turns = then; await p.fill('#input', text); await p.press('#input', 'Enter'); await settle(n + 1); };
     const last = '.msg.assistant:last-of-type';
     const inside = () => p.evaluate(() => [...document.querySelectorAll('.widget, .widget *')].every((x) => x.getBoundingClientRect().right <= document.documentElement.clientWidth + 1) && document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-    const stored = (find) => waitFor(p, async (f) => { const { conversations = [] } = await chrome.storage.local.get('conversations'); return conversations.some((c) => c.messages.some((m) => m.role === 'assistant' && m.text.includes(f))); }, find);
+    const stored = (find) => waitFor(p, async (f) => { const { conversations = [] } = await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })); return conversations.some((c) => c.messages.some((m) => m.role === 'assistant' && m.text.includes(f))); }, find);
 
     // ---- Choix : un clic envoie la réponse ; le bloc garde ce qui a été choisi et ne se rejoue pas.
     await ask('Cherche les mails du fournisseur', `Il me faut une précision.\n\n${fence('choix', CHOIX)}`);
@@ -187,7 +187,7 @@ const server = http.createServer((req, res) => {
     same('bloc illisible : dit, avec son contenu', await p.locator(`${last} .visual.failed`).innerText().then((t) => t.replace(/\s+/g, ' ')), 'Visuel impossible à afficher : description illisible. {oups');
 
     // ---- Copie : du texte, pas du JSON.
-    const texts = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.flatMap((c) => c.messages).filter((m) => m.role === 'assistant').map((m) => m.text));
+    const texts = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.flatMap((c) => c.messages).filter((m) => m.role === 'assistant').map((m) => m.text));
     const plain = await p.evaluate(async (t) => { const { plainVisuals } = await import('/lib/visuals.js'); return plainVisuals(t); }, texts.find((t) => t.includes('```actions')));
     verify('copie de la liste :', plain.includes('- [ ] Relancer le fournisseur') && !plain.includes('"actions"'), plain);
     same('aucune erreur dans la page', errors, []);

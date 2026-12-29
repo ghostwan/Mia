@@ -80,7 +80,7 @@ const server = http.createServer((req, res) => {
   await panel.waitForFunction(() => document.querySelectorAll('.msg.assistant .actions').length === 2);
   const s2 = requests[requests.length - 1].body;
   verify('2nd req messages:', s2.messages.length === 4, '| system has memory:', s2.messages[0].content.includes('développeur Android'), '| page jointe:', s2.messages[s2.messages.length - 1].content.startsWith('<onglet id=') && s2.messages[s2.messages.length - 1].content.includes('ALPHA_MARKER'));
-  verify('une conversation enregistrée', (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations.length === 1);
+  verify('une conversation enregistrée', (await sw.evaluate(() => chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })))).conversations.length === 1);
 
   // selection bubble on page a
   await a.bringToFront();

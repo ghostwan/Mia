@@ -76,7 +76,7 @@ const check = (label, ok) => { console.log(label, ok); if (ok !== true) { consol
     await rec.waitForFunction(() => window.spoken.some((s) => s.includes('noté')), null, { timeout: 60000 }).catch(() => {});
     check('tâche dictée : accusé de réception, pas de question au modèle', (await rec.evaluate(() => window.spoken)).some((s) => s.endsWith('C’est noté.')) && !requests.some((r) => JSON.stringify(r.messages).includes('relancer Paul')));
     check('jamais de voix en ligne', !(await rec.evaluate(() => window.spoken)).some((s) => s.startsWith('Google')));
-    const conv = (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations?.find((c) => /^Questions — Daily/.test(c.title || ''));
+    const conv = (await sw.evaluate(() => chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })))).conversations?.find((c) => /^Questions — Daily/.test(c.title || ''));
     check('conversation de la réunion dans le chat', !!conv && conv.messages.some((m) => m.role === 'assistant' && m.text.includes('jeudi')));
 
     // Recherches proposées : activées en cours de route.

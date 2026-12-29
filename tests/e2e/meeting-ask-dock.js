@@ -66,7 +66,7 @@ const check = (label, ok) => { console.log(label, ok); if (ok !== true) { consol
     for (const w of [380, 470]) { await chat.setViewportSize({ width: w, height: 860 }); await chat.waitForTimeout(200); check(`bloc ${w} px : rien ne déborde`, !(await f.evaluate(() => document.documentElement.scrollWidth > innerWidth))); await chat.screenshot({ path: shot(`meeting-ask-bloc-${w}.png`) }); }
     await f.click('.lead .go');
     await chat.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 3);
-    const convs = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.map((c) => c.title));
+    const convs = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.map((c) => c.title));
     check('bloc : une seule conversation pour la réunion', convs.length === 1 || convs);
     await f.click('#rec-stop');
     check('erreurs de page', errors.length === 0 || errors);

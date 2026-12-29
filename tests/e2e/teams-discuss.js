@@ -98,7 +98,7 @@ const teamsSrv = https.createServer(certs(), (q, r) => {
   verify('   sans aucun outil', !requests[0].tools);
   verify('   réponses montrées comme venant de Teams', /Teams · Zoé MARTIN/.test(await p.textContent('.msg.from-teams')));
   await p.screenshot({ path: shot('teams-discuss-470.png') });
-  const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'a'));
+  const stored = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.id === 'a'));
   const saved = await stored();
   verify('gardé avec la conversation', saved.messages.length === 4 && saved.discussion.messages.length === 3 && saved.discussion.messages.every((m) => m.sent));
 

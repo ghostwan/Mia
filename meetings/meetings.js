@@ -1,7 +1,9 @@
 // Mes réunions : une seule page pour Mia normale et « Tout en conversation ». Deux vues des mêmes réunions, le fil (passées,
 // en cours et à venir à la suite, ce fichier) et le jour par jour (day.js), plus la fiche d'une réunion (sheet.js). Seul ce
 // qu'ouvre un clic change avec le mode : la fiche de la réunion, ou sa conversation (`openEvent` de ui.js, `openRow` ici).
-import { getSettings, getConversations, saveSettings } from '../lib/storage.js';
+import { getSettings, saveSettings } from '../lib/storage.js';
+import { allConversations } from '../lib/oldchats.js';
+import { convChanges } from '../lib/convstore.js';
 import { dashboardEnabled, isImportant, weekDays, weeksAgenda } from '../lib/dashboard.js';
 import { m365Status } from '../lib/m365.js';
 import { convFirst, openContext, openConversation, freeMeetingContext, linkMeeting } from '../lib/convcontext.js';
@@ -201,7 +203,7 @@ $('record').addEventListener('click', () => (talk() ? openContext(freeMeetingCon
 
 const local = async () => {
   const { recMeetings = [] } = await chrome.storage.local.get('recMeetings');
-  [meetings, convs] = [recMeetings, await getConversations().catch(() => [])];
+  [meetings, convs] = [recMeetings, await allConversations().catch(() => [])];
 };
 
 // ---------- Vues : le fil ou le jour par jour ----------
@@ -244,7 +246,7 @@ for (const b of $('views').children) {
   direct = ['auto', 'm365'].includes(settings.dashboard?.source || 'auto') && !!(await m365Status().catch(() => ({}))).connected;
   await local();
   chrome.storage.onChanged.addListener(async (ch, area) => {
-    if (area !== 'local' || !(ch.recMeetings || ch.conversations)) return;
+    if (area !== 'local' || !(ch.recMeetings || convChanges(ch))) return;
     await local(); if (lineStarted) render();
   });
   // Vue : celle de l'adresse, sinon la dernière choisie, sinon le fil en conversation et le jour par jour dans Mia normale.

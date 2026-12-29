@@ -30,6 +30,8 @@ se lit dans le code (`grep` du nom cité).
 | `tabbar/`, `content/`, `viewer/` | Barre d'onglets verticale ; bulle sur la sélection ; pages web créées par le chat (`create_web_page` / `update_web_page`, stockage `pages` ≤ 100, synchronisé, images intégrées par `lib/pageimages.js`, `external` facultatif = réseau autorisé dans `sandbox.html`). `sites/` du dépôt GitHub : ancien format, dans `MANAGED` pour être supprimé. |
 | `lib/storage.js` | Réglages (`DEFAULT_SETTINGS` fusionnés), conversations (`saveConversation` : fusion avec ce qui a été ajouté ailleurs depuis la lecture, `seenConversation`), mémoire, skills perso. **Modules** `feature()` / `diaBase()` / `withFeatures()` ; **services** `serviceOn()` / `withServices()` ; `cliConnector` (connecteur CLI utilisable : pas dans `mcpOff`, connecté dans `mcpSeen` = clé locale `cliMcp`). Migrations à la lecture, jamais au démarrage. **Modèles** : `taskModel` (par fonction) et `defaultModel` (réglage `taskModels.default`, sinon le dernier choisi dans le chat) ; un appel au modèle passe par eux, jamais par `settings.model` directement. Avec `taskModels.default`, le sélecteur du chat écrit dans la conversation (`conv.model`), pas dans les réglages. |
 | `lib/confluencewidth.js` | Largeur d'une page Confluence mise à jour par un connecteur MCP (mode CLI) : `widthGuard` lit `content-appearance-published` à l'annonce de l'appel (`UPDATE_PAGE`, `pageIdOf`), la rétablit (publiée et brouillon) une fois l'appel réussi ; service Confluence de Mia requis. Branché dans `completeWithCopilotCli` (sidepanel). Test : `e2e/copilot-cli.js` (`MAJ_PAGE`). |
+| `lib/convstore.js` | **Rangement des conversations** : une clé `conv:<id>` chacune, ordre de l'historique dans `convIndex` ; un message n'écrit que sa conversation. Passer par `getConversations` / `getConversation` et les fonctions de `lib/storage.js`, jamais par les clés. Ancien format (clé `conversations`, jusqu'à la 2.4) : lu tel quel, converti au démarrage ou à la première écriture (`migrateConversations`, ancienne clé retirée après relecture). `convChanges` / `convEdited` pour `storage.onChanged`. Test : `unit/oldchats.mjs`. |
+| `lib/oldchats.js`, `lib/convtools.js` | **Anciennes conversations** (dépôt relié, au-delà de `CONVERSATIONS_MAX`) : `planOld` (pur, appelé par `lib/githubsync.js`) les dépose dans `old-conversations/` avec leurs fiches (`old-conversations.json`, clé locale `oldConvs`), `settleOld` ne les retire d'ici qu'après le commit, si la copie est complète. `recallConversation` les relit et les remet ici (`convKept` : 7 jours), `readOldConversation` les lit sans les garder. Dossier hors de `MANAGED` : une version d'avant n'y touche pas ; ses copies remises dans `conversations/` sont ignorées (`splitEchoes`). Retoucher une ancienne la ramène d'abord (`onConversation` de `lib/storage.js`). `convtools.js` : outils `search_conversations`, `list_conversations` (période `from` / `to`, par pages), `read_conversation`. Tests : `unit/oldchats.mjs`, `e2e/old-chats.js`. |
 | `lib/clipboard.js` | Presse-papiers : `copyText` (bouton Copier, outil) et `cleanSelectionCopy(sélecteur)` (⌘C sur une sélection) : balises seules, sans les styles calculés de la page que Chrome ajouterait ; styles en ligne communs dans `clipboardStyles` (`lib/markdown.js`). |
 | `lib/markdown.js` | Rendu Markdown sûr. Liens internes : liste fermée de pages de Mia dans `inline` (une nouvelle page à citer s'y ajoute) ; l'enregistreur seulement avec `?meeting=`, car `people=` écrit dans les réglages à l'ouverture. |
 | `lib/highlight.js`, `.css` | Coloration des blocs de code, sans dépendance : une expression par famille de langages (`LANGS`, `ALIASES`), approximative par choix (pas de grammaire) ; retirée à la copie (`stripHighlight`). Une page qui affiche du Markdown avec du code charge `lib/highlight.css`. |
@@ -118,6 +120,8 @@ se lit dans le code (`grep` du nom cité).
 
 ## Jamais vérifié en réel (testé seulement en simulation)
 
+- **Anciennes conversations** (29/12/2026) : conversion de vraies données et rangement avec le vrai GitHub (fichiers de plus de 1 Mo relus
+  par leur empreinte, quota d'appels quand une longue période en relit beaucoup).
 - **Document Mia** (`lib/doc.js`) : si les vrais modèles appellent bien `edit_document` plutôt que de récrire le texte dans leur réponse,
   recopient les passages exactement (`find` unique) et s'en tiennent à une phrase ; coût en tokens d'un long document en Copilot CLI.
 
@@ -478,6 +482,8 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
 
 ## Décisions prises (à ne pas défaire sans l'utilisateur)
 
+- **Anciennes conversations** (29/12/2026, demande de l'utilisateur) : avec un dépôt relié, aucune ne se perd, sans réglage à cocher ; la
+  limite de 300 ne vaut plus que pour ce que l'ordinateur garde. Une période demandée dans le chat fouille aussi les anciennes.
 - **Document Mia** (28/12/2026, choix de l'utilisateur) : expérimental, décoché ; il vit dans sa conversation (pas de liste « Mes
   documents » pour l'essai) et prend la place du fil. Conflit entre ordinateurs : la retouche la plus récente gagne, comme pour toute réponse.
 

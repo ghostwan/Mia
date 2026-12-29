@@ -153,7 +153,7 @@ const server = http.createServer((req, res) => {
     await p.locator('.msg.assistant .actions .copy').nth(0).click(); await p.waitForFunction(() => window.copied);
     verify('copie : le graphique en tableau :', await p.evaluate(() => window.copied.includes('| 5.2 | 610\u00a0ms | 590\u00a0ms |') && !window.copied.includes('```')));
     await p.reload(); await p.waitForSelector('#model option', { state: 'attached' });
-    const conv = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations[0]);
+    const conv = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations[0]);
     same('visuels gardés avec les réponses', conv.messages.filter((m) => m.visuals).map((m) => Object.values(m.visuals)[0].kind), ['excerpt', 'excerpt', 'capture', 'image']);
 
     // Réglage décoché : plus d'outils ni de consigne.

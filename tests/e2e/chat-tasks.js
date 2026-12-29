@@ -41,7 +41,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   const send = async (text) => { const n = requests.length; await p.fill('#input', text); await p.press('#input', 'Enter'); while (requests.length === n) await p.waitForTimeout(20); };
   const done = (n) => p.waitForFunction((k) => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === k, n);
   const boxes = (n = 0) => p.locator('.msg.assistant').nth(n).locator('li.task > input');
-  const stored = (find) => sw.evaluate(async (t) => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.title === t), find);
+  const stored = (find) => sw.evaluate(async (t) => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.title === t), find);
   const until = async (fn) => { for (let i = 0; i < 100; i++) { if (await fn()) return true; await p.waitForTimeout(30); } return false; };
   const lastUser = () => JSON.stringify(requests.at(-1).messages.at(-1).content);
 
@@ -86,7 +86,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await openConv('Ancienne liste');
   await boxes().nth(1).click();
   check('conversation existante : case gardée', await until(async () => (await stored('Ancienne liste')).messages[1].text === '- [ ] Farine\n- [x] Œufs'));
-  const order = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.map((c) => c.title).join());
+  const order = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.map((c) => c.title).join());
   check('   place dans l’historique inchangée', order === 'Que vérifier ?,Récente,Ancienne liste');
 
   await p.setViewportSize({ width: 470, height: 700 });

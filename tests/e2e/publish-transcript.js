@@ -59,7 +59,7 @@ const server = http.createServer((req, res) => {
   verify('   résumé et questions demandés après publication', /résumé en cinq lignes/.test(text));
 
   // La réunion garde le lien vers sa conversation : bouton « Conversation du compte rendu ».
-  const stored = await sw.evaluate(async () => { const { recMeetings, conversations } = await chrome.storage.local.get(['recMeetings', 'conversations']); return { chatId: recMeetings[0].chatId, convs: conversations.map((c) => ({ id: c.id, title: c.title })) }; });
+  const stored = await sw.evaluate(async () => { const { recMeetings, conversations } = await chrome.storage.local.get(null).then((s) => ({ recMeetings: s.recMeetings, conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })); return { chatId: recMeetings[0].chatId, convs: conversations.map((c) => ({ id: c.id, title: c.title })) }; });
   const conv = stored.convs.find((c) => c.id === stored.chatId);
   verify('conversation liée:', !!conv, '| titre', conv?.title === 'Réunion : Rétro');
   await rec.waitForSelector('#view-publish button:has-text("Conversation du compte rendu")');
@@ -74,7 +74,7 @@ const server = http.createServer((req, res) => {
 
   // Mia donne l'adresse de la page publiée : la réunion la garde et l'affiche.
   await sw.evaluate(async (id) => {
-    const { conversations } = await chrome.storage.local.get('conversations');
+    const { conversations } = await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }));
     const c = conversations.find((x) => x.id === id);
     c.messages.push({ role: 'assistant', text: 'Publié : https://exemple.atlassian.net/wiki/spaces/~1/pages/456/CR+25+11+Retro' });
     await chrome.storage.local.set({ conversations });

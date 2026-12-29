@@ -54,7 +54,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
   await p.waitForSelector('#model option', { state: 'attached' });
-  const stored = async (id) => (await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations)).find((c) => c.id === id);
+  const stored = async (id) => (await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations)).find((c) => c.id === id);
   const favicon = () => p.getAttribute('link[rel="icon"]', 'href');
   const logoPath = () => p.evaluate(() => document.querySelector('.brand .logo path')?.getAttribute('d') || '');
   const fits = (sel) => p.$eval(sel, (n) => { const r = n.getBoundingClientRect(); return n.scrollWidth <= n.clientWidth && r.left >= 0 && r.right <= innerWidth && [...n.querySelectorAll('button')].filter((b) => b.offsetWidth).every((b) => { const q = b.getBoundingClientRect(); return q.right <= r.right - 4 && q.left >= r.left + 4; }); });
@@ -142,7 +142,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   check('   adoptée dans une autre conversation, sans nouveau dessin', (await stored('b')).glyphSvg.includes(D.rocket) && drawings.length === drawnBefore);
   // Remise en état pour la suite, et liste pleine pour la capture.
   await sw.evaluate(async (d) => {
-    const { conversations } = await chrome.storage.local.get('conversations');
+    const { conversations } = await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }));
     for (const c of conversations) if (c.id === 'b') { delete c.glyph; delete c.glyphSvg; delete c.glyphText; delete c.color; }
     const colors = [null, 'vert', 'bleu', 'rouge'];
     await chrome.storage.local.set({ conversations, recentIcons: Array.from({ length: 16 }, (_, i) => ({ svg: `<path d="${Object.values(d)[i % 3]}"/><path d="M${i} 1h1"/>`, text: `icône ${i}`, color: colors[i % 4], at: 1 })) });

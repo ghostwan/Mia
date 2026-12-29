@@ -1,7 +1,9 @@
 // Page de la to-do list : tâches ouvertes par urgence, faites cette semaine, archives par semaine.
 import { SOURCES, getTodos, addTodos, updateTodo, todoConv, weekStart, isArchived, bucketOf, treatPrompt, startTodo, stopTodo, similar, pinTodo, isPinned, PRIORITIES, priorityOf, priorityRank, setTodoNote, cleanNote } from '../lib/todos.js';
 import { icon } from '../sidepanel/icons.js';
-import { getSettings, serviceOn, getConversations } from '../lib/storage.js';
+import { getSettings, serviceOn } from '../lib/storage.js';
+import { allConversations } from '../lib/oldchats.js';
+import { convChanges } from '../lib/convstore.js';
 import { askPanel } from '../lib/panel.js';
 import { convFirst, openContext, todoContext, contextConv } from '../lib/convcontext.js';
 
@@ -160,7 +162,7 @@ let convs = [];
 let settings = null;
 async function render() {
   const all = (await getTodos()).filter((t) => !t.deleted);
-  [convs, settings] = await Promise.all([getConversations().catch(() => []), getSettings().catch(() => null)]);
+  [convs, settings] = await Promise.all([allConversations().catch(() => []), getSettings().catch(() => null)]);
   const live = all.filter((t) => !isArchived(t));
   const open = live.filter((t) => !t.done);
 
@@ -235,7 +237,7 @@ $('add-title').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $(
 
 $('refresh').addEventListener('click', () => askPanel(windowId, { mode: 'global', text: '/todo', autoSend: true }));
 
-chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && (changes.todos || changes.settings || (changes.conversations && convFirst(settings, 'todos')))) render(); });
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && (changes.todos || changes.settings || (convFirst(settings, 'todos') && convChanges(changes)))) render(); });
 // Le passage à une nouvelle semaine archive les tâches faites : on rafraîchit au retour sur l'onglet.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 render();

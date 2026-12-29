@@ -1,9 +1,9 @@
 // Document Mia : retouches demandées par le modèle, insertion, versions, ce que reçoit le modèle, synchronisation, stockage.
 import assert from 'node:assert/strict';
 const store = {};
-globalThis.chrome = { storage: { local: { get: async (k) => (k ? { [k]: store[k] } : { ...store }), set: async (o) => Object.assign(store, structuredClone(o)) } }, runtime: {} };
+globalThis.chrome = { storage: { local: { get: async (k) => (k ? Object.fromEntries([k].flat().filter((x) => Object.keys(store).includes(x)).map((x) => [x, store[x]])) : { ...store }), set: async (o) => Object.assign(store, structuredClone(o)), remove: async (k) => { for (const x of [k].flat()) delete store[x]; } } }, runtime: {} };
 const { applyEdits, insertAfter, pushVersion, docBlock, docTitle, docMessage, docsOn, withDoc, docTools } = await import('../../lib/doc.js');
-const { keepConversations } = await import('../../lib/pins.js');
+const { beyondLimit } = await import('../../lib/pins.js');
 const { mergeEdits, slimConversation } = await import('../../lib/sync.js');
 const { tickConversation, getSettings } = await import('../../lib/storage.js');
 const { getToolkit } = await import('../../lib/tools.js');
@@ -75,17 +75,17 @@ assert.ok(docTools((name) => name).edit_document);
 // Stockage : le document suit son texte, ce qui visait l'ancien est oublié ; null le rend à une simple réponse
 store.conversations = [conv];
 await tickConversation('c', { index: 1, before: DOC, after: 'neuf', doc: { at: 1, versions: [{ text: DOC }] } });
-let m = store.conversations[0].messages[1];
+let m = store['conv:c'].messages[1];
 assert.equal(m.text, 'neuf'); assert.equal(m.doc.versions[0].text, DOC); assert.ok(!('api' in m) && !('filled' in m) && m.origin);
 await tickConversation('c', { index: 1, before: 'neuf', after: 'neuf 2' });
-assert.ok(store.conversations[0].messages[1].doc, 'une correction garde le document');
+assert.ok(store['conv:c'].messages[1].doc, 'une correction garde le document');
 await tickConversation('c', { index: 1, before: 'neuf 2', after: 'neuf 2', doc: null });
-assert.ok(!('doc' in store.conversations[0].messages[1]));
+assert.ok(!('doc' in store['conv:c'].messages[1]));
 
 // Gardée au-delà de la limite, et synchronisée avec ses versions
 const many = Array.from({ length: 5 }, (_, i) => ({ id: `c${i}`, messages: [{ role: 'assistant', text: 'r', ...(i === 4 ? { doc: {} } : {}) }] }));
-assert.deepEqual(keepConversations(many, 2).map((c) => c.id), ['c0', 'c1', 'c4']);
-const other = { ...conv, updatedAt: 1, messages: [conv.messages[0], { role: 'assistant', text: 'de là-bas', origin: (m = store.conversations[0].messages[1]).origin, editedAt: 9e12, doc: { at: 1, versions: [{ text: DOC }] } }] };
+assert.deepEqual(beyondLimit(many, 2).map((c) => c.id), ['c2', 'c3']);
+const other = { ...conv, updatedAt: 1, messages: [conv.messages[0], { role: 'assistant', text: 'de là-bas', origin: (m = store['conv:c'].messages[1]).origin, editedAt: 9e12, doc: { at: 1, versions: [{ text: DOC }] } }] };
 const merged = mergeEdits({ ...conv, updatedAt: 2 }, other);
 assert.equal(merged.messages[1].text, 'de là-bas'); assert.equal(merged.messages[1].doc.versions.length, 1);
 assert.equal(slimConversation(merged).messages[1].doc.versions.length, 1);

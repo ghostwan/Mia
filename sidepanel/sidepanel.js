@@ -7,9 +7,11 @@ import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, li
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
-  getSettings, saveSettings, addMemories, getConversations, saveConversation, seenConversation, spliceConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
+  getSettings, saveSettings, addMemories, getConversations, getConversation, saveConversation, seenConversation, spliceConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
+import { allConversations, getOldConversations, readOldConversation, recallConversation, keepHere } from '../lib/oldchats.js';
+import { convChanges } from '../lib/convstore.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
 import { getAllSkills, skillPrompt, builtinSkill } from '../lib/skills.js';
 import { todoSources, todoSourceIds, seenSources, suggestedSources, sourcePicker, sourcesPatch } from '../lib/todosources.js';
@@ -1479,7 +1481,7 @@ onBeforeReload(async () => {
 /** Conversation de l'élément, dans cette page : celle déjà menée sur lui, sinon une nouvelle, que Mia commence. */
 async function startContext(ctx, { refresh = false } = {}) {
   if (ctx.free) return startFreeMeeting(ctx);
-  const convs = await getConversations();
+  const convs = await allConversations();
   const known = contextConv(ctx, convs);
   if (known) {
     await showConversation(known);
@@ -1800,7 +1802,7 @@ async function attachMeeting(conv, meetings) {
     // Conversation affichée dans plusieurs panneaux : un seul y fait entrer la réunion.
     await navigator.locks.request(`mia-attach:${conv.id}`, { ifAvailable: true }, async (mine) => {
       if (!mine) return;
-      const saved = (await getConversations()).find((c) => c.id === conv.id);
+      const saved = await getConversation(conv.id);
       if (conv.abort || saved?.contexts?.some((c) => c.kind === 'meeting' && c.ref === m.id)) return;
       await contextTurn(conv, meetingContext(m), { ask: CONTEXT_KINDS.meeting.joined });
     });
@@ -2622,11 +2624,13 @@ async function syncConversation() {
     // Les pages d'une vue scindée partagent une seule conversation.
     if (!started(conv)) conv = state.splitTabs.map((t) => state.tabConvs.get(t.id)).find(started) || conv;
     if (!started(conv)) {
-      const [{ tabConvs = {} }, all] = await Promise.all([chrome.storage.session.get('tabConvs'), getConversations()]);
+      const [{ tabConvs = {} }, all] = await Promise.all([chrome.storage.session.get('tabConvs'), allConversations()]);
       const open = all.filter((c) => !c.archived);
-      const saved = open.find((c) => c.id === tabConvs[tab.id])
+      let saved = open.find((c) => c.id === tabConvs[tab.id])
         || open.find((c) => state.splitTabs.some((t) => c.id === tabConvs[t.id]))
         || (key && open.find((c) => c.mode !== 'global' && c.pageKeys?.includes(key)));
+      // Page revue après longtemps : sa conversation revient du dépôt ; hors ligne, une nouvelle commence.
+      if (saved?.old) saved = await recallConversation(saved.id).catch((e) => { showBanner(e.message); return null; });
       conv = saved ? rememberConv(openConv(saved)) : conv || newConv('page');
       state.tabConvs.set(tab.id, conv);
     }
@@ -2679,8 +2683,8 @@ function parseSkill(text) {
 async function mentionedConversations(mentions) {
   const ids = mentions.filter((m) => m.convId).map((m) => m.convId);
   if (!ids.length) return [];
-  const all = await getConversations();
-  return ids.map((id) => all.find((c) => c.id === id && !c.private)).filter(Boolean).map((c) => ({
+  const all = await Promise.all(ids.map((id) => readOldConversation(id).catch((e) => { showBanner(e.message); return null; })));
+  return all.filter((c) => c && !c.private).map((c) => ({
     name: `Conversation Mia « ${c.title || 'sans titre'} » (id ${c.id})`,
     text: c.messages.map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Mia'} : ${plainVisuals(m.text, m.visuals)}`).join('\n\n').slice(0, 40000),
   }));
@@ -4873,6 +4877,14 @@ async function resumeCopilotSession(s) {
 
 /** Rouvre une conversation enregistrée (historique, ou suggestion de la barre de saisie). */
 async function showConversation(c) {
+  if (c.old) {
+    // Ancienne conversation : relue dans le dépôt GitHub, puis gardée ici quelques jours.
+    const note = `Relecture de « ${c.title || 'Sans titre'} » dans le dépôt GitHub…`;
+    showBanner(note);
+    try { c = await recallConversation(c.id); } catch (e) { showBanner(`Conversation non rouverte : ${e.message}`); return; }
+    if ($('banner').textContent.startsWith(note)) showBanner('');
+    if (!c) { showBanner('Cette conversation n’est plus dans le dépôt GitHub.'); return; }
+  } else keepHere(c).catch(() => {});
   // Une conversation rouverte depuis l'historique s'affiche détachée des onglets.
   // Réunion en cours d'enregistrement ici : la même conversation, pas une copie.
   await setMode('global', { conv: dockLive() && dock.conv.id === c.id ? dock.conv : openConv(c) });
@@ -4962,12 +4974,17 @@ function convActions(c, row, refresh) {
 }
 
 async function openHistory(archivedView = false) {
-  const conversations = await getConversations();
+  const here = await getConversations();
+  const older = await getOldConversations(here);
+  // Anciennes, gardées dans le dépôt : à leur date parmi les autres.
+  const conversations = older.length ? [...here, ...older].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)) : here;
   const archived = conversations.filter((c) => c.archived);
   const list = archivedView ? archived : conversations.filter((c) => !c.archived);
   const refresh = () => openHistory(archivedView);
   $('history-title').textContent = archivedView ? 'Conversations archivées' : 'Conversations';
   const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' });
+  const fmtYear = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric' });
+  const fmtOf = (at) => (new Date(at).getFullYear() === new Date().getFullYear() ? fmt : fmtYear).format(at);
   const resume = [];
   if (archivedView) {
     const b = el('button', { className: 'link', textContent: '← Conversations' });
@@ -4999,7 +5016,8 @@ async function openHistory(archivedView = false) {
       el('span', { className: 'conv-body' },
         el('span', { className: 't', textContent: c.title || 'Sans titre' }),
         el('small', { className: 'conv-src', textContent: docSource })),
-      el('small', { textContent: fmt.format(c.updatedAt) }), convActions(c, row, refresh));
+      ...(c.old ? [el('span', { className: 'conv-old', title: 'Gardée dans le dépôt GitHub : Mia la relit à l’ouverture' }, icon('cloud'))] : []),
+      el('small', { textContent: fmtOf(c.updatedAt) }), convActions(c, row, refresh));
     row.filterData = { conv: c, title: fold(c.title), source: docSource };
     row.addEventListener('click', () => { if (row.classList.contains('confirming') || row.classList.contains('renaming')) return; $('history').hidden = true; showConversation(c); });
     return row;
@@ -5025,12 +5043,16 @@ async function openHistory(archivedView = false) {
     more.push(b);
   }
   const none = el('p', { className: 'note', textContent: 'Aucune conversation ne correspond.', hidden: true });
-  $('history-list').replaceChildren(...resume, ...rows, none, ...more);
+  // Le texte des anciennes n'est pas ici : le filtre ne voit que leur titre, et le dit.
+  const oldCount = list.filter((c) => c.old).length;
+  const oldNote = oldCount ? el('p', { className: 'note', id: 'history-old', hidden: true, textContent: `${oldCount} ancienne${oldCount > 1 ? 's' : ''} conversation${oldCount > 1 ? 's' : ''} cherchée${oldCount > 1 ? 's' : ''} par titre seulement. Pour fouiller leur contenu, demandez à Mia avec une période : « qu’a-t-on dit sur… l’an dernier ? »` }) : null;
+  $('history-list').replaceChildren(...resume, ...rows, none, ...(oldNote ? [oldNote] : []), ...more);
   $('history').hidden = false;
   const filter = $('history-filter');
   filter.hidden = !list.length;
-  filter.oninput = () => filterHistory(rows, none, filter.value);
-  filterHistory(rows, none, filter.value);
+  const apply = () => { filterHistory(rows, none, filter.value); if (oldNote) oldNote.hidden = !filter.value.trim(); };
+  filter.oninput = apply;
+  apply();
 }
 
 /** Filtre de l'historique : chaque mot doit figurer dans le titre ou le texte des messages (sans accents ni casse). */
@@ -5373,7 +5395,7 @@ async function consumePending(pending) {
   if (pending.crBatch) return;
   if (pending.convId) {
     // Conversation désignée par une autre page de Mia ou une notification (routine).
-    const conv = (await getConversations()).find((c) => c.id === pending.convId);
+    const conv = await recallConversation(pending.convId).catch((e) => { showBanner(e.message); return null; });
     if (conv) await setMode('global', { conv: openConv(conv) });
   } else if (pending.mode && !state.fullPage && pending.mode !== state.mode) await setMode(pending.mode);
   // Nouvelle conversation (ex. : publication d'une transcription), pour ne pas la mêler au fil en cours,
@@ -5459,11 +5481,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.customSkills || changes.repoSkills || changes.settings) getAllSkills() /* réglages : une option cochée apporte sa commande */.then((s) => { state.skills = s; });
     // Une routine vient de déposer son résultat dans la conversation affichée.
     const shown = state.conv;
-    if (changes.conversations && shown.routineId && !shown.live) {
-      const fresh = (changes.conversations.newValue || []).find((c) => c.id === shown.id);
+    const talks = convChanges(changes);
+    if (talks && shown.routineId && !shown.live) {
+      const fresh = talks.newValue.find((c) => c.id === shown.id);
       if (fresh && (fresh.messages.length !== shown.messages.length || fresh.messages.at(-1)?.text !== shown.messages.at(-1)?.text)) setMode('global', { conv: openConv(fresh) });
     }
-    if (changes.conversations) adoptEdits(changes.conversations);
+    if (talks) adoptEdits(talks);
     if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {
       state.settings = fresh;
       paintFocus();
@@ -5545,7 +5568,7 @@ chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
   await setMode(state.mode);
   // Pleine page ouverte depuis le panneau : la conversation qu'il affichait.
   const convId = state.fullPage && new URLSearchParams(location.search).get('conv');
-  const opened = convId && (await getConversations()).find((c) => c.id === convId);
+  const opened = convId && await recallConversation(convId).catch((e) => { showBanner(e.message); return null; });
   if (opened) await showConversation(opened);
   const asked = askedContext(location.search);
   state.started = true;

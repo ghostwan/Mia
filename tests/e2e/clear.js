@@ -42,7 +42,7 @@ const sent = () => JSON.stringify(calls.at(-1).messages.filter((m) => m.role !==
     await p.waitForSelector('.msg.assistant'); await p.waitForSelector('#model option', { state: 'attached' });
     return p;
   };
-  const stored = (id) => sw.evaluate(async (i) => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === i), id);
+  const stored = (id) => sw.evaluate(async (i) => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.id === i), id);
   const clear = async (p, text = '/clear ') => { await p.fill('#input', text); await p.press('#input', 'Enter'); await p.waitForSelector('.clear-sep'); };
   const ask = async (p, text) => { await p.fill('#input', text); await p.press('#input', 'Enter'); await p.waitForSelector('.msg.assistant:not(.live) .actions'); };
   const saved = async (id, n) => { for (let i = 0; i < 100 && (await stored(id)).messages.length !== n; i++) await new Promise((r) => setTimeout(r, 50)); return stored(id); };

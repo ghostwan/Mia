@@ -89,7 +89,7 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
     recMeetings = recMeetings.filter((m) => m.convId !== id); recMeetings.unshift({ id: 'mfin', convId: id, title: 'Bascule mobile', startedAt: now + 12 * 60000, durationSec: 60, status: 'done', segments: s, updatedAt: Date.now() });
     await chrome.storage.local.set({ recMeetings }); }, [convId, seg('MARQUEUR_FIN on bascule le 12.'), now]);
   await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 3);
-  const all = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations);
+  const all = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations);
   check('après : transcription lue, même conversation :', last().includes('MARQUEUR_FIN') && all.filter((c) => c.contexts?.length).length === 1 && all.find((c) => c.id === convId).contexts.map((c) => c.kind).join() === 'event,meeting');
   check('après : bloc retiré, suites proposées, une seule ligne :', await p.isHidden('#dock') && (await p.$$('.ctx-next button')).length >= 1 && (await p.$$('#context .pin-row')).length === 1);
   await p.screenshot({ path: shot('conv-meetings-apres.png') });
@@ -98,7 +98,7 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
 
   // Réunion qui approche : la conversation s'ouvre à la place de la fiche ; hors agenda : conversation prête à enregistrer.
   const n = calls.length;
-  await sw.evaluate(async () => { const { dashboardAgenda: a, conversations } = await chrome.storage.local.get(['dashboardAgenda', 'conversations']); a.events.push({ ...a.events[0], id: 'e3', subject: 'Point budget', start: Date.now() + 5 * 60000, end: Date.now() + 35 * 60000 }); await chrome.storage.local.set({ dashboardAgenda: a }); });
+  await sw.evaluate(async () => { const { dashboardAgenda: a, conversations } = await chrome.storage.local.get(null).then((s) => ({ dashboardAgenda: s.dashboardAgenda, conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })); a.events.push({ ...a.events[0], id: 'e3', subject: 'Point budget', start: Date.now() + 5 * 60000, end: Date.now() + 35 * 60000 }); await chrome.storage.local.set({ dashboardAgenda: a }); });
   const [auto, due] = await Promise.all([ctx.waitForEvent('page'), line.evaluate(async () => (await (await import('/lib/dashboard.js')).openDueMeetings()).map((d) => d.event.id + d.opened))]);
   await auto.waitForSelector('.msg.assistant:not(.live) .actions', { state: 'attached' });
   check('approche : conversation, pas de fiche ; déjà ouverte : seulement rappelée :', auto.url().includes('sidepanel.html') && due.join() === 'e1true,e3true' && calls.length === n + 1);

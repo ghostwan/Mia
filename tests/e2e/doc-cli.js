@@ -27,7 +27,7 @@ const path = require('path');
     return p;
   };
   const p = await open(); const other = await open();
-  const saved = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations[0].messages);
+  const saved = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations[0].messages);
   const until = async (fn) => { for (let i = 0; i < 200; i++) { if (await fn()) return true; await p.waitForTimeout(40); } return false; };
   const ask = async (t, n) => {
     await p.fill('#input', t); await p.press('#input', 'Enter');

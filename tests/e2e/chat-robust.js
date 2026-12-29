@@ -20,7 +20,7 @@ async function boot(env = '') {
   const idle = (q = p) => q.waitForFunction(() => !document.querySelector('#btn-send.stop'), null, { timeout: 20000 });
   const text = (q = p) => q.evaluate(() => document.querySelector('#messages').innerText.replace(/\s+/g, ' '));
   const has = (re, q = p) => q.waitForFunction((r) => new RegExp(r).test(document.querySelector('#messages').innerText), re.source, { timeout: 20000 });
-  const conv = (start) => sw.evaluate(async (s) => ((await chrome.storage.local.get('conversations')).conversations || []).find((c) => c.messages[0]?.text.startsWith(s))?.messages.map((m) => `${m.role[0]}:${m.text}`) || null, start);
+  const conv = (start) => sw.evaluate(async (s) => ((await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations || []).find((c) => c.messages[0]?.text.startsWith(s))?.messages.map((m) => `${m.role[0]}:${m.text}`) || null, start);
   return { ctx, sw, p, open, send, idle, text, has, conv };
 }
 
@@ -69,7 +69,7 @@ const T = {
   },
   async ferme() {
     const x = await boot();
-    await x.send('question importante'); await waitFor(x.sw, async () => (await chrome.storage.local.get('conversations')).conversations?.length === 1);
+    await x.send('question importante'); await waitFor(x.sw, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.length === 1);
     await x.p.close();
     const q = await x.open(); await q.click('#btn-history'); await q.click('#history-list .conv');
     await q.waitForSelector('.unanswered button');
@@ -83,7 +83,7 @@ const T = {
     const x = await boot();
     await x.send('CRASH'); await x.has(/interrompue/); await x.idle();
     verify('agent qui plante : le début de la réponse reste, avec la raison', /Voici un long début.*arrêté/.test(await x.text()), '| enregistré', /Voici un long début/.test((await x.conv('CRASH')).join()));
-    const api = await x.sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations[0].messages[1].api);
+    const api = await x.sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations[0].messages[1].api);
     verify('   le modèle saura que la réponse est incomplète', /incomplète/.test(api));
     return x;
   },
@@ -107,7 +107,7 @@ const T = {
     await x.p.evaluate(() => { const i = document.querySelector('#input'); for (let k = 0; k < 2; k++) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     await x.send('précision précieuse');
     await x.p.click('#btn-new');
-    await waitFor(x.sw, async () => (await chrome.storage.local.get('conversations')).conversations?.find((c) => c.messages[0].text === 'question une')?.messages.length === 4);
+    await waitFor(x.sw, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.find((c) => c.messages[0].text === 'question une')?.messages.length === 4);
     const m = await x.conv('question une');
     same('double Entrée : une seule question ; précision envoyée même si une autre conversation est affichée', m.filter((t) => t[0] === 'u'), ['u:question une', 'u:précision précieuse']);
     return x;

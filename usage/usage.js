@@ -1,6 +1,7 @@
 // Consommation en tokens : historique par jour, mois ou trimestre, ce qui consomme et comment réduire (lib/tokenlog.js).
 // Une colonne du graphique se choisit d'un clic : tout ce qui est dessous porte alors sur cette période.
-import { getSettings, getConversations } from '../lib/storage.js';
+import { getSettings } from '../lib/storage.js';
+import { allConversations } from '../lib/oldchats.js';
 import { icon } from '../sidepanel/icons.js';
 import { readUsage, periods, flatten, total, tokensOf, groupBy, savings, firstDay, isAgent, UNITS, FAMILIES, PARTS, useLabel, engineLabel } from '../lib/tokenlog.js';
 
@@ -191,7 +192,7 @@ function render() {
 }
 
 async function load() {
-  const [usage, s, convs] = await Promise.all([readUsage(), getSettings(), getConversations()]);
+  const [usage, s, convs] = await Promise.all([readUsage(), getSettings(), allConversations()]);
   data = usage; settings = s;
   titles = new Map(convs.map((c) => [c.id, c.title || 'Sans titre']));
   render();

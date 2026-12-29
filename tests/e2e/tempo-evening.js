@@ -94,7 +94,7 @@ const server = http.createServer((req, res) => {
     await card.locator('.w-main').click(); verify('ticket manquant : dit', /Choisissez le ticket/.test(await card.locator('.w-hint').innerText()) && !logs.length);
     await cell(2, '.w-time-issue').fill('proj-40'); await cell(2, '.w-time-issue').press('Enter');
     await cell(2, '.w-time-note').fill('Entretiens'); await cell(2, '.w-time-note').press('Enter');
-    await waitFor(p, async () => (await chrome.storage.local.get('conversations')).conversations.some((c) => /Entretiens/.test(c.messages.at(-1).text)));
+    await waitFor(p, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.some((c) => /Entretiens/.test(c.messages.at(-1).text)));
     await p.reload(); await card.waitFor();
     same('corrections gardées', await values(), [['3 h', 'PROJ-12', 'Correctif de la connexion lente'], ['1 h', 'GEN-1', 'Réunion'], ['3 h', 'PROJ-40', 'Entretiens']]);
 
@@ -110,7 +110,7 @@ const server = http.createServer((req, res) => {
     await card.locator('.w-main').dblclick(); await p.waitForFunction(() => document.querySelectorAll('.widget-time li.done').length === 3);
     same('dernière ligne saisie une seule fois', logs.map((l) => l.originTaskId), [12, 1, 40]);
     verify('plus de bouton', await card.locator('.w-bar').isHidden()); await p.screenshot({ path: shot('tempo-evening-saisi.png') });
-    await waitFor(p, async () => (await chrome.storage.local.get('conversations')).conversations.some((c) => (c.messages.at(-1).text.match(/"saisi": true/g) || []).length === 3));
+    await waitFor(p, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.some((c) => (c.messages.at(-1).text.match(/"saisi": true/g) || []).length === 3));
     await p.reload(); await card.waitFor(); same('gardé saisi', await card.locator('li.done').count(), 3);
     same('aucune erreur dans la page', errors, []);
   } finally { await ctx.close(); server.close(); }

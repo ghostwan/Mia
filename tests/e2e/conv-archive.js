@@ -30,7 +30,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
   await p.waitForSelector('#model option', { state: 'attached' });
   const titles = () => p.$$eval('#history-list .conv .t', (t) => t.map((x) => x.textContent));
-  const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations);
+  const stored = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations);
 
   // Historique : filtrer en tapant des mots (titre ou contenu, sans accents).
   await p.click('#btn-history');
@@ -97,7 +97,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.click('#history-list .conv:has-text("Plan de vacances") button[title="Supprimer"]');
   await p.click('#history-list .conv.confirming button.danger');
   await p.waitForFunction(() => ![...document.querySelectorAll('#history-list .conv .t')].some((t) => t.textContent === 'Plan de vacances'));
-  await waitFor(p, async () => !(await chrome.storage.local.get('conversations')).conversations.some((c) => c.id === 'c'));
+  await waitFor(p, async () => !(await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.some((c) => c.id === 'c'));
   check('   confirmée : supprimée', !(await stored()).some((c) => c.id === 'c'));
 
   // En-tête : menu « ⋯ » de la conversation ouverte.
@@ -111,7 +111,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.keyboard.type('Budget 2027');
   await p.keyboard.press('Enter');
   await p.waitForSelector('#conv-menu', { state: 'detached' });
-  await waitFor(p, async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'a').title === 'Budget 2027');
+  await waitFor(p, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.id === 'a').title === 'Budget 2027');
   await p.waitForFunction(() => document.title === 'Budget 2027 — Mia');
   check('menu ⋯ : renommée, onglet à jour', (await stored()).find((c) => c.id === 'a').title === 'Budget 2027' && (await p.title()) === 'Budget 2027 — Mia');
   await p.fill('#input', 'Suite');

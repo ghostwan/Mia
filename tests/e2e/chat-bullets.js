@@ -43,7 +43,7 @@ const server = http.createServer((req, res) => {
     await sw.evaluate(([w, k]) => chrome.storage.session.set({ pending: { id: `p${k}`, mode: 'global', autoSend: true, fresh: true, crMeeting: `m${k}`, windowId: w,
       newConv: { id: `c${k}`, title: 'Réunion' }, text: 'Rédige puis publie sous la page parente 123, avec le titre « CR Rétro ».' } }), [wid, n]);
   };
-  const text = (id) => sw.evaluate(async (i) => (await chrome.storage.local.get('conversations')).conversations?.find((c) => c.id === i)?.messages[1]?.text, id);
+  const text = (id) => sw.evaluate(async (i) => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.find((c) => c.id === i)?.messages[1]?.text, id);
   const until = async (fn) => { for (let i = 0; i < 100; i++) { if (await fn()) return true; await p.waitForTimeout(30); } return false; };
   const saved = (id, want) => until(async () => (await text(id)) === want);
   const without = (...cut) => DRAFT.split('\n').filter((l) => !cut.some((c) => l.includes(c))).join('\n');

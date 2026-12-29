@@ -56,7 +56,7 @@ const server = http.createServer((req, res) => {
   check('une seule réponse, pas de message suivant :', requests.length === 2);
   const bubbles = await p.$$eval('.msg', (ns) => ns.map((n) => `${n.className}:${n.textContent.slice(0, 30)}`));
   check(`fil : question, précision, réponse (${bubbles.length}) :`, bubbles.length === 3 && /precision/.test(bubbles[1]) && /assistant/.test(bubbles[2]));
-  const stored = (await sw.evaluate(() => chrome.storage.local.get('conversations'))).conversations[0];
+  const stored = (await sw.evaluate(() => chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) })))).conversations[0];
   check('précision enregistrée dans la conversation :', stored.messages.some((m) => m.precision && m.text === 'seulement ceux de GitHub'));
 
   // 2. Réponse sans outil : la précision part comme message suivant, automatiquement.

@@ -8,6 +8,7 @@ import { getSettings, saveSettings, feature } from './lib/storage.js';
 import { highlightsFor, baseVersion } from './whatsnew/highlights.js';
 import { ensureCombos } from './lib/asrcombos.js';
 import { buildSystemPrompt, splitMemories } from './lib/prompt.js';
+import { convEdited, migrateConversations } from './lib/convstore.js';
 import { syncNow, anySyncConfigured, SYNCED_SECTIONS } from './lib/sync.js';
 import { LOGIN_NOTE, loginDone, showLogin, SWEEP, sweepMiaTabs } from './lib/worktabs.js';
 import { servePulse } from './lib/pulse.js';
@@ -735,6 +736,8 @@ async function leftAppTab(tabId, url) {
   await chrome.storage.session.set({ appTabs: is ? [...appTabs, tabId] : appTabs.filter((t) => t !== tabId) });
   if (was) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.1 });
 }
+// Conversations à l'ancien format (une seule liste, jusqu'à la 2.4) : converties. Rien n'est écrit s'il n'y en a pas.
+exclusive(migrateConversations).catch((e) => console.warn('Conversations', e.message));
 watchTabMarks(); // icônes et noms d'onglets choisis par l'utilisateur
 chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url) leftAppTab(tabId, info.url); });
 chrome.tabs.onRemoved.addListener((tabId) => { leftAppTab(tabId, null); });
@@ -751,7 +754,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
       await chrome.storage.local.set({ syncStamps });
     });
   }
-  if (edited.length || changes.conversations || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.tabMarks || changes.focus || changes.meetingKits || changes.voices
+  if (edited.length || convEdited(changes) || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.tabMarks || changes.focus || changes.meetingKits || changes.voices
     // Agenda et fiches du tableau de bord : seulement si l'option de synchronisation est cochée.
     || ((changes.dashboardAgenda || changes.dashboardAgendaDays || changes.dashboardPreps) && (await getSettings()).sync?.github?.agenda)) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.5 });
 });

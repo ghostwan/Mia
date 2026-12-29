@@ -48,12 +48,12 @@ const server = http.createServer((req, res) => {
 
     // Saisie et suppression sur le tableau trié : la bonne ligne de la réponse.
     await first.locator('tbody tr').nth(1).locator('td').nth(2).click(); await p.keyboard.type('Zoé'); await p.keyboard.press('Enter');
-    const text = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations?.[0].messages[1].text);
-    await waitFor(p, async () => (await chrome.storage.local.get('conversations')).conversations?.[0].messages[1].text.includes('Zoé'));
+    const text = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.[0].messages[1].text);
+    await waitFor(p, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.[0].messages[1].text.includes('Zoé'));
     verify('saisie dans la bonne ligne :', /\| PROJ-2 \| Libellés \|\s*(— ?)?Zoé/.test(await text()), await text());
     same('« Reporter… » une seule fois', await first.locator('.table-report').count(), 1);
     await first.locator('tbody tr').nth(0).locator('td').nth(0).hover(); await first.locator('.row-del').click();
-    await waitFor(p, async () => !(await chrome.storage.local.get('conversations')).conversations?.[0].messages[1].text.includes('PROJ-101'));
+    await waitFor(p, async () => !(await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations?.[0].messages[1].text.includes('PROJ-101'));
     same('suppression de la bonne ligne', (await text()).match(/PROJ-\d+/g), ['PROJ-10', 'PROJ-9', 'PROJ-2']);
     same('trois lignes restantes : plus d\'outils', await first.locator('.table-bar').count(), 0);
     await p.locator('#fix-note button').first().click(); await first.locator('.table-bar').waitFor();

@@ -120,7 +120,7 @@ const server = http.createServer((req, res) => {
   await panel.fill('#input', '');
 
   // Gardé dans la conversation enregistrée ; rien ne déborde à 380 et 470 px.
-  const saved = await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations || []);
+  const saved = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations || []);
   const conv = saved.find((c) => c.messages.some((m) => m.terminal));
   verify('enregistré dans la conversation', !!conv && conv.messages.filter((m) => m.terminal).length === 6 && !conv.messages.some((m) => m.live));
   for (const w of [380, 470]) {

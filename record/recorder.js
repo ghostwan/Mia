@@ -7,7 +7,9 @@ import { transcriptText, fullText as fullTextOf, dateFr } from './text.js';
 import { toolsInstaller, versionLabel, devInstallCommand } from '../lib/config.js';
 import { mountPeople, firstNames, splitPeople, unique, parseNicknames, withNicknames, parseDirectory, voiceKey, voiceCandidates, displayOfKey, findPerson, sameName } from '../lib/people.js';
 import { knownFullNames, autoLink, rememberPerson } from '../lib/directory.js';
-import { getSettings, getConversations, saveSettings as saveMiaSettings } from '../lib/storage.js';
+import { getSettings, saveSettings as saveMiaSettings } from '../lib/storage.js';
+import { allConversations } from '../lib/oldchats.js';
+import { convChanges } from '../lib/convstore.js';
 import { askPanel, openSidePanel } from '../lib/panel.js';
 import { exclusive, withTombstones, stampOf } from '../lib/lock.js';
 import { icon } from '../sidepanel/icons.js';
@@ -593,7 +595,7 @@ function renderMeetings() {
 
 /** Repères de compte rendu sur la liste (publié, en cours, à décider). */
 async function renderBatch() {
-  const [mia, convs] = await Promise.all([getSettings().catch(() => null), getConversations().catch(() => [])]);
+  const [mia, convs] = await Promise.all([getSettings().catch(() => null), allConversations().catch(() => [])]);
   paintCrStates(mia, convs);
 }
 
@@ -759,7 +761,7 @@ async function renderPublish(meeting) {
   const ready = meeting.status === 'done' && meeting.segments.length;
   // Conversation née d'une publication : on peut y revenir pour poser des questions sur la réunion.
   // Conversation de publication : celle du bouton « Publier », sinon celle d'un lot « Comptes rendus du jour ».
-  const convs = await getConversations().catch(() => []);
+  const convs = await allConversations().catch(() => []);
   const conv = meetingConv(meeting, convs);
   if (state.shownId !== meeting.id) return;
   const editing = box.querySelector('.cr-url');
@@ -771,10 +773,10 @@ async function renderPublish(meeting) {
   ask.addEventListener('click', () => openChat({ id: crypto.randomUUID(), convId: conv.id }));
   // Discussion sur cette réunion seule : rouvre la précédente s'il y en a une, sinon une nouvelle avec la
   // transcription jointe et la saisie prête (rien n'est envoyé).
-  const again = convs.some((c) => c.id === discussConvId(meeting) && c.messages?.length);
+  const again = convs.some((c) => c.id === discussConvId(meeting) && (c.messages?.length || c.old));
   const discuss = el('button', { className: 'with-icon discuss', title: again ? 'Rouvre la conversation de Mia déjà menée sur cette réunion' : 'Ouvre une nouvelle conversation de Mia avec la transcription de cette réunion jointe' });
   discuss.append(icon('sparkles'), again ? 'Reprendre la discussion' : 'Discuter de cette réunion');
-  discuss.addEventListener('click', async () => (convFirst(mia, 'meetings') ? openContext(talkContext(meeting)) : openChat({ id: crypto.randomUUID(), ...discussPending(meeting, mia || {}, state.settings || {}, await getConversations().catch(() => convs)) })));
+  discuss.addEventListener('click', async () => (convFirst(mia, 'meetings') ? openContext(talkContext(meeting)) : openChat({ id: crypto.randomUUID(), ...discussPending(meeting, mia || {}, state.settings || {}, await allConversations().catch(() => convs)) })));
   // Compte rendu déjà publié : plus de bouton de publication (une correction se fait dans sa conversation).
   box.replaceChildren(...askCard(meeting, mia), ...crLink(meeting), ...(ready ? [discuss] : []), ...(conv ? [ask] : []), ...(mia && ready && !meeting.crUrl ? publishTargets(mia).map((t) => {
     const skill = mia.publish?.[t.id]?.skill;
@@ -1249,7 +1251,7 @@ async function toChat(session, text, shown, voiceReply = null) {
   if (DOCK) { parent.postMessage({ type: 'mia:dock-ask', text, shown, voiceReply }, location.origin); return; }
   if (!meeting.askConvId) { meeting.askConvId = crypto.randomUUID(); persist(); } // champ facultatif
   // Première question de la réunion : nouvelle conversation (même après un rechargement de cette page).
-  const first = !(await getConversations().catch(() => [])).some((c) => c.id === meeting.askConvId);
+  const first = !(await allConversations().catch(() => [])).some((c) => c.id === meeting.askConvId);
   await chrome.storage.session.set({ pending: {
     id: crypto.randomUUID(), mode: 'global', autoSend: true,
     ...(first ? { fresh: true, newConv: { id: meeting.askConvId, title: `Questions — ${label(meeting)}` } } : { convId: meeting.askConvId }),
@@ -1875,9 +1877,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.githubSyncStatus && state.meetings) loadSynced().then(() => { renderMeetings(); if (state.shownId) showMeeting(state.shownId); });
   if (area === 'local' && changes.recMeetings && state.meetings) followMeetings(changes.recMeetings.newValue || []);
   // Compte rendu publié par le chat : le lien est relevé sans attendre un clic.
-  if (area === 'local' && changes.conversations && state.mia && state.meetings.some((m) => m.chatId && !m.crUrl)) renderBatch();
+  if (area === 'local' && convChanges(changes) && state.mia && state.meetings.some((m) => m.chatId && !m.crUrl)) renderBatch();
   // Publication en cours dans le chat : le lien de la page apparaît dès que Mia la donne.
-  const shown = area === 'local' && changes.conversations && state.meetings?.find((m) => m.id === state.shownId);
+  const shown = area === 'local' && convChanges(changes) && state.meetings?.find((m) => m.id === state.shownId);
   if (shown?.chatId && !shown.crUrl && !document.querySelector('#view-publish .cr-url')) renderPublish(shown);
 });
 for (const [id, key] of CHECKS) $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.checked }));

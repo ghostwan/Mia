@@ -59,7 +59,7 @@ const check = (label, ok) => console.log(label, ok);
     await ask('Suite APRES', 4);
     const sent = JSON.stringify(requests[requests.length - 1].messages.slice(1));
     check('ensuite : résumé + suite envoyés, pas les anciens échanges :', /RESUME_X/.test(sent) && /APRES/.test(sent) && !/AVANT_1/.test(sent));
-    const stored = (await sw.evaluate(async () => (await chrome.storage.local.get(null)))).conversations || null;
+    const stored = (await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))))).conversations || null;
     if (stored) check('résumé enregistré dans la conversation :', JSON.stringify(stored).includes('"compact":true'));
 
     // Bouton de la fenêtre de la jauge : compacte directement, sans passer par la saisie.

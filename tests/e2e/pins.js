@@ -42,7 +42,7 @@ const check = (label, ok) => { console.log(label, !!ok); if (!ok) { console.erro
   };
   const openConv = async (page, title) => { await page.click('#btn-history'); await page.click(`#history-list .conv:not(.conv-pin):has-text("${title}")`); await page.waitForSelector('.msg.assistant .actions'); };
   const p = await openPage();
-  const conv = (cid) => sw.evaluate(async (c) => (await chrome.storage.local.get('conversations')).conversations.find((x) => x.id === c), cid);
+  const conv = (cid) => sw.evaluate(async (c) => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((x) => x.id === c), cid);
   const until = async (fn) => { for (let i = 0; i < 100; i++) { if (await fn()) return true; await p.waitForTimeout(30); } return false; };
   const top = () => p.$eval('#messages', (m) => m.scrollTop);
   const atEnd = () => p.$eval('#messages', (m) => m.scrollHeight - m.scrollTop - m.clientHeight < 5);
@@ -61,7 +61,7 @@ const check = (label, ok) => { console.log(label, !!ok); if (!ok) { console.erro
   check('épingler ne déplace pas la lecture', Math.abs(await y() - y0) <= 1);
   check('ligne : intertitre et avancement', (await p.textContent('#pins .t')) === "Tests de l'application, à faire avant la fin de la semaine" && (await p.textContent('.pin-state')) === '1 sur 3');
   check('gardée avec la conversation', await until(async () => (await conv('a')).messages[1].pinned > 0));
-  check('   place dans l’historique inchangée', (await sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.map((c) => c.id).join())) === 'a,b');
+  check('   place dans l’historique inchangée', (await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.map((c) => c.id).join())) === 'a,b');
   check('bouton enfoncé', (await pinOf(0).getAttribute('aria-pressed')) === 'true');
 
   // Aller et revenir : au milieu du fil, puis à la fin.
@@ -109,7 +109,7 @@ const check = (label, ok) => { console.log(label, !!ok); if (!ok) { console.erro
   await p.locator('.pin-list .pin-go').first().click();
   check('   choix : la liste se replie', !(await p.locator('.pin-list').count()));
   await q.bringToFront(); await pinOf(2, q).click();
-  await waitFor(q, async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'a').messages.filter((m) => m.pinned).length === 1);
+  await waitFor(q, async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.id === 'a').messages.filter((m) => m.pinned).length === 1);
   await q.close(); await p.bringToFront();
   await p.waitForFunction(() => document.querySelectorAll('#pins .pin-state').length === 1);
   await p.fill('#input', 'Encore'); await p.press('#input', 'Enter');

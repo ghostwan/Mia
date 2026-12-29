@@ -41,7 +41,7 @@ const check = (label, ok) => { console.log(label, !!ok); if (!ok) { console.erro
   };
   const p = await openPage();
   const until = async (fn) => { for (let i = 0; i < 100; i++) { if (await fn()) return true; await p.waitForTimeout(30); } return false; };
-  const conv = () => sw.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations.find((c) => c.id === 'a'));
+  const conv = () => sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations.find((c) => c.id === 'a'));
   const row = async (n) => (await conv()).messages[1].text.split('\n')[3 + n];
   const cell = (n, c, page = p) => page.locator('.msg.assistant').first().locator('tbody tr').nth(n - 1).locator('td').nth(c);
   const status = (n) => cell(n, 3).locator('.cell-status');
