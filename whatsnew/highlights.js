@@ -27,6 +27,11 @@ export const HIGHLIGHTS = [
         settings: 'services/guard-sec',
       },
       {
+        icon: 'history', tint: '#6d3be0', size: 'half',
+        title: 'Vos conversations, sans limite de temps',
+        text: 'Avec votre dépôt GitHub, les plus anciennes y restent et se relisent d’un clic. « Regarde ce qu’on a fait l’an dernier » : Mia parcourt la période entière.',
+      },
+      {
         icon: 'text-color', art: 'annotate', tint: '#c92a2a', size: 'half',
         title: 'Annotez ses réponses',
         text: 'Sélectionnez un passage : gras, italique, souligné ou couleur. Votre brouillon garde vos repères, et Mia les comprend : « ne reporte pas dans le doc les parties en rouge ».',

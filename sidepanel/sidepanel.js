@@ -5045,7 +5045,7 @@ async function openHistory(archivedView = false) {
   const none = el('p', { className: 'note', textContent: 'Aucune conversation ne correspond.', hidden: true });
   // Le texte des anciennes n'est pas ici : le filtre ne voit que leur titre, et le dit.
   const oldCount = list.filter((c) => c.old).length;
-  const oldNote = oldCount ? el('p', { className: 'note', id: 'history-old', hidden: true, textContent: `${oldCount} ancienne${oldCount > 1 ? 's' : ''} conversation${oldCount > 1 ? 's' : ''} cherchée${oldCount > 1 ? 's' : ''} par titre seulement. Pour fouiller leur contenu, demandez à Mia avec une période : « qu’a-t-on dit sur… l’an dernier ? »` }) : null;
+  const oldNote = oldCount ? el('p', { className: 'note', id: 'history-old', hidden: true, textContent: `${oldCount} ancienne${oldCount > 1 ? 's' : ''} conversation${oldCount > 1 ? 's' : ''} cherchée${oldCount > 1 ? 's' : ''} par titre seulement. Pour fouiller leur contenu, demandez à Mia avec une période : « qu’a-t-on dit sur… l’an dernier ? »` }) : null;
   $('history-list').replaceChildren(...resume, ...rows, none, ...(oldNote ? [oldNote] : []), ...more);
   $('history').hidden = false;
   const filter = $('history-filter');
@@ -5484,7 +5484,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
     const talks = convChanges(changes);
     if (talks && shown.routineId && !shown.live) {
       const fresh = talks.newValue.find((c) => c.id === shown.id);
-      if (fresh && (fresh.messages.length !== shown.messages.length || fresh.messages.at(-1)?.text !== shown.messages.at(-1)?.text)) setMode('global', { conv: openConv(fresh) });
+      // Une réponse retouchée (`editedAt` : carte Tempo, case, correction) n'est pas un nouveau résultat : adoptEdits s'en charge.
+      // Rechargée ici, une annonce en retard ramènerait la carte avant sa dernière saisie.
+      const last = fresh?.messages.at(-1);
+      if (fresh && (fresh.messages.length !== shown.messages.length || (last?.text !== shown.messages.at(-1)?.text && !last?.editedAt))) setMode('global', { conv: openConv(fresh) });
     }
     if (talks) adoptEdits(talks);
     if (changes.settings || changes.cliMcp) getSettings().then((fresh) => {

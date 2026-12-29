@@ -23,7 +23,7 @@ propose de le confier à Mia.
 <img src="docs/chat-global.png" alt="Chat global : Mia retrouve les articles lus dans la semaine" width="340" align="right">
 
 Le chat « Global » cherche lui-même dans vos onglets ouverts, votre historique de navigation, vos
-conversations passées avec Mia et, si vous les activez, vos services (Jira, Confluence, Outlook,
+conversations passées avec Mia (« ce qu'on a fait l'an dernier ») et, si vous les activez, vos services (Jira, Confluence, Outlook,
 Teams…). Il enchaîne les recherches, lit les résultats utiles et cite ses sources.
 
 Pendant qu'il travaille, une ligne d'état dit ce qu'il fait, et ses étapes se déplient d'un clic. Un petit

@@ -99,6 +99,8 @@ const server = http.createServer((req, res) => {
     same('corrections gardées', await values(), [['3 h', 'PROJ-12', 'Correctif de la connexion lente'], ['1 h', 'GEN-1', 'Réunion'], ['3 h', 'PROJ-40', 'Entretiens']]);
 
     // Échec sur la dernière ligne : les deux premières sont faites et ne repartent pas.
+    // Stockage lent : l'annonce de la première saisie arrive après la deuxième ; elle ne doit pas ramener la carte en arrière.
+    await p.evaluate(() => { const get = chrome.storage.local.get.bind(chrome.storage.local); chrome.storage.local.get = async (...a) => { await new Promise((r) => setTimeout(r, 60)); return get(...a); }; });
     refuse = '40'; await card.locator('.w-main').click(); await card.locator('.w-problem').waitFor();
     same('deux saisies faites', logs.map((l) => [l.timeSpentSeconds, l.originTaskId, l.comment]), [[10800, 12, 'Correctif de la connexion lente'], [3600, 1, 'Réunion']]);
     verify('échec dit', /Période close/.test(await card.locator('.w-hint').innerText()), await card.locator('.w-hint').innerText());

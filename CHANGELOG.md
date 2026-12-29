@@ -1,6 +1,10 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Plus aucune conversation perdue : avec un dépôt de synchronisation, l'ordinateur garde les 300 plus récentes et les autres restent dans le dépôt. Elles sont toujours dans l'historique, à leur date, avec un petit nuage : un clic les relit et vous pouvez les continuer. Jusqu'ici, les plus anciennes étaient supprimées. Sans dépôt, tout reste sur l'ordinateur.
+- Retrouver ce que vous avez fait sur une période : « regarde ce qu'on a fait l'an dernier », « qu'a-t-on dit du budget en mars ? ». Mia parcourt les conversations de la période, même les plus anciennes.
+- Enregistrement plus léger : un message n'enregistre plus que sa conversation, au lieu de toutes les réécrire. Vos conversations sont converties au premier démarrage.
+- Proposition Tempo du soir : pendant la saisie, la carte ne peut plus revenir à un état précédent quand l'ordinateur est lent.
 - Code en couleurs : dans les réponses de Mia, mots-clés, chaînes, nombres et commentaires des blocs de code se distinguent d'un coup d'œil, en thème clair comme sombre. JavaScript, Kotlin, Java, Python, SQL, shell, JSON, YAML, HTML, CSS et une dizaine d'autres langages ; le texte copié reste sans couleur.
 - Expérimental, « Transformer une réponse en document à écrire avec Mia » (Réglages → Personnalisation) : sous une réponse, « En faire un document » l'affiche à la place du fil. Corrigez-le, ajoutez-y du texte où vous voulez, ou demandez un changement : Mia modifie ce document au lieu d'ajouter une réponse, surligne ce qui a changé et vous le dit en une ligne, avec « Annuler ». Une autre réponse de la conversation s'y ajoute d'un clic, et les versions précédentes se reprennent depuis la barre du document.
 - Créer un ticket Jira sous une epic : citez l'epic dans votre demande, ou indiquez sa clé dans le champ « Parent » de la carte de validation. Utile pour les projets qui l'exigent.
