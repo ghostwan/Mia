@@ -788,13 +788,6 @@ export const HIGHLIGHTS = [
         text: 'Mia retient ce que vous lui demandez de retenir, et vous pouvez le relire ou le corriger.',
         settings: 'memory',
       },
-      {
-        icon: 'outline', art: 'tabbar', tint: '#0b8a9e',
-        title: 'Barre d’onglets verticale',
-        text: 'Vos onglets apparaissent en approchant la souris du bord de la page.',
-        setting: { path: 'tabBar.enabled' },
-        settings: 'perso/tabbar',
-      },
     ],
   },
 ];

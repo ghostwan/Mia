@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 const { shortcutAudit } = await import('../../lib/shortcuts.js');
 const cmd = (name, shortcut = '', description = name) => ({ name, shortcut, description });
-const now = [cmd('_execute_action', '⌘E'), cmd('open-todo', '', 'Afficher ma liste de tâches'), cmd('toggle-tabbar')];
+const now = [cmd('_execute_action', '⌘E'), cmd('open-todo', '', 'Afficher ma liste de tâches'), cmd('copy-url')];
 let r = shortcutAudit(now, { _execute_action: '⌘E', 'open-todo': '⌘Y' });
 assert.deepStrictEqual(r.lost.map((l) => `${l.name}:${l.was}`), ['open-todo:⌘Y'], 'raccourci perdu');
 assert.deepStrictEqual(r.seen, { _execute_action: '⌘E', 'open-todo': '⌘Y' }, 'gardé tant qu’il reste perdu');

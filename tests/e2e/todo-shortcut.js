@@ -11,7 +11,7 @@ const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = requ
   verify('sans le module to-do: raccourci sans effet', !(await ctx.pages()).some((p) => p.url().includes('todo/todo.html')));
   await sw.evaluate(() => chrome.storage.local.set({ settings: { features: { todo: true } } }));
   const cmds = await sw.evaluate(() => chrome.commands.getAll());
-  same('commandes', cmds.map((c) => `${c.name}=${c.shortcut || '∅'}`), ['_execute_action=Alt+M', 'copy-url=∅', 'open-full=Alt+Shift+M', 'open-todo=Alt+Shift+Y', 'toggle-tabbar=∅']);
+  same('commandes', cmds.map((c) => `${c.name}=${c.shortcut || '∅'}`), ['_execute_action=Alt+M', 'copy-url=∅', 'open-full=Alt+Shift+M', 'open-todo=Alt+Shift+Y']);
   const before = (await ctx.pages()).length;
   await sw.evaluate(async () => { const [t] = await chrome.tabs.query({}); chrome.commands.onCommand.dispatch('open-todo', t); });
   const todo = await ctx.waitForEvent('page'); await todo.waitForLoadState();

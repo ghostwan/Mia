@@ -18,7 +18,6 @@ limites. Pour découvrir Mia, commencez par le [README](../README.md) ; le code 
 - [Pages sur mesure : « Mes pages »](#pages-sur-mesure---mes-pages-)
 - [Fonctions de Mia (modules)](#fonctions-de-mia-modules)
 - [Fonctions expérimentales](#fonctions-expérimentales)
-- [Barre d'onglets rétractable](#barre-donglets-rétractable)
 - [Synchronisation entre ordinateurs (dépôt GitHub privé)](#synchronisation-entre-ordinateurs-dépôt-github-privé)
 - [Fournisseurs de modèles](#fournisseurs-de-modèles)
 - [Confidentialité](#confidentialité)
@@ -1283,7 +1282,7 @@ de données privées pourrait les leur transmettre. À réserver aux pages sans 
 - le **chat lié à l'onglet** et le **chat global en pleine page**, les **skills** et la **mémoire** ;
 - un **enregistreur** (bouton 🎙) : la transcription se colle dans le chat, se publie, ou sert à un skill de compte rendu ;
 - l'**action sur le navigateur**, à la demande : charger une page dans l'onglet ou d'un côté de la vue scindée (« ouvre-la à gauche »),
-  ouvrir, changer ou fermer un onglet, afficher ou masquer la barre d'onglets. « Recharge-toi » recharge Mia, après validation.
+  ouvrir, changer ou fermer un onglet. « Recharge-toi » recharge Mia, après validation.
 
 Le modèle ne sait alors que ce que vous lui dites et ce que montrent vos onglets : aucune notion de travail ni d'outil d'entreprise.
 
@@ -1327,7 +1326,7 @@ adresse (Jira, Confluence…) : Mia dit ce qu'il reste à renseigner.
 Se changent ainsi :
 
 - les **interrupteurs** : fonctions et services, options d'affichage, fonctions expérimentales ;
-- des **réglages à valeur** : un choix dans une liste (largeur du chat en pleine page, côté de la barre d'onglets,
+- des **réglages à valeur** : un choix dans une liste (largeur du chat en pleine page,
   vitesse de lecture à voix haute, agenda et semaine du tableau de bord, moteur de recherche des favoris, langue du
   correcteur, réponse de Mia en réunion), un nombre borné (minutes avant une réunion, heures par jour de Tempo…) ou un
   texte court (langue des réponses, langue de traduction, votre nom dans les transcriptions, mots d'appel, métier).
@@ -1873,21 +1872,6 @@ qu'une réponse permet : cases, tableaux, blocs interactifs, corrections sur pla
 Il y a un document par conversation. On le retrouve dans l'historique (« Document · titre ») ; il se synchronise avec sa
 conversation, qui reste toujours sur l'ordinateur. Modifié sur deux ordinateurs entre deux synchronisations, c'est le changement le
 plus récent qui reste. `/clear` et la suppression de son échange l'emportent aussi (« Annuler » le remet).
-
-## Barre d'onglets rétractable
-
-À activer dans les réglages (Personnalisation). La barre reste cachée ; elle glisse par-dessus la page
-quand la souris touche le bord gauche (ou droit) de la fenêtre, et se referme quand elle s'en éloigne.
-
-- Recherche dans les onglets de la fenêtre (↑ ↓ puis Entrée ; sans résultat, Entrée lance une recherche web).
-- Les onglets épinglés s'affichent en grille d'icônes, comme des favoris ; 📌 épingle, clic droit désépingle.
-- ✕ ou clic du milieu ferme un onglet, ＋ en ouvre un, « ✦ Mia » ouvre le chat.
-- Au clavier : donnez un raccourci à « Afficher / masquer la barre d'onglets de Mia » dans
-  `chrome://extensions/shortcuts` (`⌘T` est réservé par Chrome).
-
-Limites : une extension ne peut pas masquer la barre d'onglets de Chrome (sur macOS, le plein écran sans
-« Toujours afficher la barre d'outils en plein écran » la cache), et la barre de Mia ne s'affiche pas sur
-les pages internes du navigateur (nouvel onglet, réglages, Chrome Web Store) ni sur les fichiers PDF.
 
 ## Synchronisation entre ordinateurs (dépôt GitHub privé)
 

@@ -7,10 +7,10 @@ const { EXT, ID, tmp, verify } = require('../lib');
   const page = await ctx.newPage(); await page.goto(`chrome-extension://${ID}/options/options.html`);
   await page.waitForFunction(() => document.getElementById('shortcut').textContent !== '…');
   verify('raccourcis intacts: pas d\'alerte', await page.$eval('#shortcuts-lost', (n) => n.hidden));
-  // Un raccourci vu auparavant et absent maintenant (« Basculer la barre d'onglets » n'en a pas par défaut).
-  await sw.evaluate(() => chrome.storage.local.set({ shortcutsSeen: { 'toggle-tabbar': 'Alt+Shift+J' } }));
+  // Un raccourci vu auparavant et absent maintenant (« Copier l'adresse » n'en a pas ici : Chrome le refuse, déjà pris).
+  await sw.evaluate(() => chrome.storage.local.set({ shortcutsSeen: { 'copy-url': 'Alt+Shift+J', 'toggle-tabbar': 'Alt+Shift+K' } }));
   await page.reload(); await page.waitForSelector('#shortcuts-lost:not([hidden])', { state: 'attached' });
-  verify('raccourci perdu: alerte', /barre d'onglets.*Alt\+Shift\+J/.test(await page.textContent('#shortcuts-lost-text')), '| lien', !!(await page.$('#shortcuts-lost [data-open="chrome-shortcuts"]')));
+  verify('raccourci perdu: alerte', /adresse.*Alt\+Shift\+J/.test(await page.textContent('#shortcuts-lost-text')), '| commande retirée de Mia : non signalée', !/Shift\+K/.test(await page.textContent('#shortcuts-lost-text')), '| lien', !!(await page.$('#shortcuts-lost [data-open="chrome-shortcuts"]')));
   await sw.evaluate(() => globalThis.refreshShortcutBadge());
   const badge = await sw.evaluate(() => chrome.action.getBadgeText({}));
   verify('badge:', badge === '!' || badge === 'MAJ', JSON.stringify(badge));

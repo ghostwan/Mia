@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
   const dia = lastTools || [];
   verify('2. outils sans module: socle présent', ['read_tab', 'search_history', 'create_web_page', 'recorded_meetings_search', 'copy_to_clipboard'].every((n) => dia.includes(n)), '| aucun outil de service', !dia.some((n) => /^(jira|confluence|gitlab|datadog|bigquery|tempo|outlook|teams)_/.test(n)));
   verify('   onglets gardés:', dia.includes('list_tabs'), '| Jira masqué:', !dia.includes('jira_search'), '| to-do masquée:', !dia.includes('todo_add'), '| plus de module Sprint:', !dia.some((n) => n.startsWith('sprint')));
-  verify('   actions navigateur:', ['open_tab', 'switch_tab', 'close_tab', 'set_tab_bar', 'reload_extension'].every((n) => dia.includes(n)));
+  verify('   actions navigateur:', ['open_tab', 'switch_tab', 'close_tab', 'reload_extension'].every((n) => dia.includes(n)));
   verify('   prompt générique — aucune idée préconçue:', /aucune idée préconçue/i.test(lastSystem), '| peut apprendre (tout domaine):', /apprends et appliques/i.test(lastSystem), '| pas d\'intégration pré-codée (Jira):', !/jira/i.test(lastSystem), '| aucun mot métier (sprint/équipe/jours-homme):', !/sprint|jours-homme|capacité|\béquipe\b/i.test(lastSystem), '| parle du navigateur:', /navigateur/i.test(lastSystem));
 
   // Page d'enregistrement

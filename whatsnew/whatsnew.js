@@ -155,7 +155,6 @@ Object.assign(ART, {
   mcp0: cloudArt(['Work IQ', 'Atlassian', 'Notion', 'Google Workspace']),
   todo0: rowsArt('To-do', [['Appeler le dentiste', 'todo', ''], ['Envoyer le devis', 'ok', 'fait']]),
   memory: chatArt('Retiens que je préfère des réponses courtes', 'C’est noté.'),
-  tabbar: chipsArt([['#257de0', 'note', 'Spec paiement'], ['#e8710a', 'calendar', 'Agenda'], ['#6d3df5', 'mia', 'Mia']]),
 });
 
 // ---- Vignettes de la 2.4.

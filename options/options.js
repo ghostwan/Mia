@@ -391,8 +391,6 @@ function paintChatColor() {
   }));
 }
 darkScheme.addEventListener('change', () => { if (settings) paintChatColor(); });
-$('tabbar').addEventListener('change', async (e) => { settings = await saveSettings({ tabBar: { enabled: e.target.checked } }); });
-$('tabbar-side').addEventListener('change', async (e) => { settings = await saveSettings({ tabBar: { side: e.target.value } }); });
 
 $('sync-restore').addEventListener('click', async () => { await restoreSettings(); await reloadFromStorage(); refreshSync(); });
 // ---------- Synchronisation avec un dépôt GitHub privé ----------
@@ -1693,7 +1691,6 @@ async function reloadFromStorage() {
   paintTodoSources();
   for (const f of MODULES) $(`feat-${f}`).checked = feature(settings, f);
   paintServices();
-  $('tabbar').checked = settings.tabBar.enabled; $('tabbar-side').value = settings.tabBar.side;
   paintChatColor();
   $('asr-voices').checked = settings.transcription.voices;
   $('publish-after').value = afterTranscript(settings);
@@ -1909,7 +1906,6 @@ async function reloadFromStorage() {
     $('asr-install-intro').textContent = "À installer une fois avec les outils de Mia : lancez l'installateur et acceptez la transcription locale (environ 1 Go). Déjà installés : relancez-le.";
     $('asr-install-row').replaceChildren(link('Télécharger les outils de Mia ↗'));
   }
-  $('tabbar').checked = settings.tabBar.enabled; $('tabbar-side').value = settings.tabBar.side;
   paintChatColor();
   $('asr-voices').checked = settings.transcription.voices;
   $('asr-voices').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { voices: e.target.checked } }); });

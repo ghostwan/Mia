@@ -142,8 +142,6 @@ assert.strictEqual(await T.settings_set.confirm({ setting: 'fullPageWidth', valu
 assert.match(await set('fullPageWidth', 'wide'), /déjà sur Large/);
 assert.match(await refused({ setting: 'fullPageWidth', value: 'énorme' }), /aucun choix ne correspond.*narrow = Étroite/);
 assert.match(await refused({ setting: 'fullPageWidth', enabled: true }), /attend une valeur/);
-await set('tabBar.side', 'droite');
-assert.deepStrictEqual((await getSettings()).tabBar, { enabled: false, side: 'right' });
 await set('speech.speed', 'Rapide');
 assert.strictEqual((await getSettings()).speech.speed, 1.1, 'vitesse enregistrée en nombre');
 

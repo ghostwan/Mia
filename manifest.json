@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mia — assistant IA du navigateur (GitHub Copilot)",
   "short_name": "Mia",
-  "version": "2.4.0.55",
+  "version": "2.4.0.56",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp5Sn7bLUl6LxXOQr/s7TjJY9ezBdBZnPONRxwKiAwUFaUIgCMM41oEAy7Cp4rEaz9ERIk24YtrnWKLhAj5haK5K5eKWn0ldGqy9xEm+rH+anzYV6ny3US779IiNkci8GkPS8BFuB8GAhQN8v2UixU6WMlRTNMtlJK+ypmgKbaTU+fADu+0Np88+3iVIT26kC5a9+2wu9cFB/OvJKnF4tJl3LurgWJ05slF7yuqdA7WDWlAT+qtE9Tp6zpHXpvg4wJZ5IGcfQgZ2g5JSij2I2l8zDDju4SeA69HFLRI45NQHJTqPS9bESzeK8d5iCLLuLet57uvBpq58Ex3StQNDasQIDAQAB",
   "description": "Discutez avec vos onglets, vos sélections et votre historique. Skills, mémoire et aide à l'écriture, propulsés par votre abonnement GitHub Copilot.",
   "minimum_chrome_version": "120",
@@ -68,9 +68,6 @@
       },
       "description": "Ouvrir Mia en pleine page dans un nouvel onglet"
     },
-    "toggle-tabbar": {
-      "description": "Afficher / masquer la barre d'onglets de Mia"
-    },
     "copy-url": {
       "suggested_key": {
         "default": "Ctrl+Shift+C",
@@ -93,7 +90,6 @@
       ],
       "js": [
         "content/selection.js",
-        "content/tabbar.js",
         "content/switcher.js"
       ],
       "run_at": "document_idle"
@@ -111,7 +107,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["tabbar/tabbar.html", "switcher/switcher.html", "icons/onglets/*"],
+      "resources": ["switcher/switcher.html", "icons/onglets/*"],
       "matches": ["<all_urls>"]
     }
   ],

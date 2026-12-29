@@ -171,9 +171,8 @@ async function showPanel(windowId, { open = true, toggle = false, tabId } = {}) 
   return openCompanion(windowId);
 }
 
-// Barre d'onglets rétractable : le raccourci l'affiche dans l'onglet actif, curseur dans la recherche.
+// Raccourcis clavier du manifeste.
 chrome.commands.onCommand.addListener(async (command, tab) => {
-  if (command === 'toggle-tabbar' && tab?.id != null) { chrome.tabs.sendMessage(tab.id, { type: 'mia:tabbar-toggle' }, { frameId: 0 }).catch(() => {}); return; }
   if (command === 'copy-url') { copyTabUrl(tab); return; }
   if (command === 'open-full') { chrome.tabs.create({ url: PANEL_URL, ...(tab?.index != null ? { index: tab.index + 1 } : {}) }); return; }
   if (command === 'open-todo' && feature(await getSettings(), 'todo')) {
@@ -364,10 +363,10 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   // Passage à une nouvelle version (pas un simple build) : « Quoi de neuf » une fois, s'il y a des points forts
   // à présenter et que l'utilisateur ne l'a pas désactivé. Lecture seule des réglages (rien n'est écrit ici).
   if (reason === 'update' && previousVersion) openWhatsNew(previousVersion).catch((e) => console.warn('Quoi de neuf', e));
-  // Les onglets déjà ouverts reçoivent la barre d'onglets et le sélecteur d'onglets sans avoir à être rechargés
+  // Les onglets déjà ouverts reçoivent le sélecteur d'onglets sans avoir à être rechargés
   // (Chrome n'injecte les scripts du manifeste que dans les pages chargées ensuite).
   chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] }).then((tabs) => {
-    for (const tab of tabs) chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content/tabbar.js', 'content/switcher.js'] }).catch(() => {});
+    for (const tab of tabs) chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content/switcher.js'] }).catch(() => {});
   });
 });
 
