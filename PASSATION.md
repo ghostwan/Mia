@@ -252,7 +252,7 @@ le bon écran, de lancer la page et de coller le rapport. Un point confirmé par
     seule la consigne empêche une écriture par un connecteur ; brief du jour sur un vrai agenda.
 22. Rechargement de Mia (« Recharger Mia » sur l'icône, outil `reload_extension`) : vérifié dans Chromium avec le mode
     développeur (`e2e/reload-tabs.js`). À voir dans Chrome sur Mac : groupes d'onglets, onglets épinglés, badge effacé.
-23. Auto-amélioration (`lib/selfimprove.js`) : `--add-dir` de la vraie CLI Copilot, `additionalDirectories` bien
+23. Auto-amélioration (`lib/selfimprove.js`) : marche en usage réel (confirmé par l'utilisateur le 29/12/2026). Détails à regarder seulement en cas de problème : `--add-dir` de la vraie CLI Copilot, `additionalDirectories` bien
     transmis par l'adaptateur ACP de Claude Code (`_meta.claudeCode.options`), consigne suivie (CLAUDE.md lu, tests,
     commit) ; hôte installé par les outils de Mia (copie sans le code) : détection impossible, dossier à saisir.
 24. Questions à Mia en réunion : délai, écho sans casque ; voix Piper/Kokoro : installation automatique des paquets sur Mac et Windows, lecture sans saccade.
