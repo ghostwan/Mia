@@ -122,7 +122,7 @@ export function agentEnv(base, { names = [], shell = {}, mia = {} } = {}) {
 }
 
 
-// ---------- Terminal (expérimental) ----------
+// ---------- Terminal ----------
 const POSIX_SHELLS = /^(sh|bash|zsh|dash|ksh)$/;
 
 /**

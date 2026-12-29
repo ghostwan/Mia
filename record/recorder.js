@@ -362,7 +362,7 @@ async function drain(meeting, transcriber, onProgress) {
         // Vous venez d'indiquer qui parle : échantillon sûr de sa voix, s'il dure au moins deux secondes.
         if (chunk.wav.length >= 44 + 4 * RATE) { await learnVoice(voiceKey(speaker, directory()), emb); }
       } else if (chunk.teams && speaker) {
-        // Teams a dit qui parlait pendant tout le passage (expérimental) : le nom est gardé, la voix apprise
+        // Teams a dit qui parlait pendant tout le passage : le nom est gardé, la voix apprise
         // sur un passage d'au moins 4 s (sur cet ordinateur, comme une voix apprise au clic).
         if (chunk.wav.length >= 44 + 8 * RATE) await learnVoice(voiceKey(speaker, directory()), emb);
       } else {
@@ -1343,7 +1343,7 @@ function changeSpeaker(next, src = 'click') {
   rec.pendingClick = src === 'click' ? next : '';
 }
 
-/** Teams désigne la personne qui parle (expérimental) : participant ajouté au besoin, puis comme un clic. */
+/** Teams désigne la personne qui parle : participant ajouté au besoin, puis comme un clic. */
 async function teamsSpeaker(session, raw) {
   if (rec !== session || session.paused || !session.teams) return;
   // Un clic récent sur un bouton « qui parle » prime sur Teams pendant 5 s.
@@ -1358,7 +1358,7 @@ async function teamsSpeaker(session, raw) {
 }
 
 /**
- * Ligne « Qui parle via Teams » de l'enregistreur : affichée tant que la fonction expérimentale est cochée (ou que
+ * Ligne « Qui parle via Teams » de l'enregistreur : affichée tant que la fonction est cochée (ou que
  * la lecture tourne). Son interrupteur démarre ou arrête la lecture de Teams en pleine réunion ; les passages déjà
  * rangés gardent leur attribution.
  */

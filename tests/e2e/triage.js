@@ -29,7 +29,7 @@ const server = http.createServer((req, res) => {
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
     const id = sw.url().split('/')[2];
     const put = (more) => sw.evaluate((s) => chrome.storage.local.set({ settings: s, panelMode: 'global' }), { provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${server.address().port}/v1` }, model: { custom: 'mock' }, features: { todo: false }, ...more });
-    await put({});
+    await put({ experimental: { signal: true } }); // un outil de travail : sans lui, pas de consigne
     const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.setViewportSize({ width: 380, height: 900 });
     const open = async () => { await p.goto(`chrome-extension://${id}/sidepanel/sidepanel.html`); await p.waitForSelector('#model option', { state: 'attached' }); };
@@ -38,14 +38,6 @@ const server = http.createServer((req, res) => {
     const ask = async (text, ...then) => { const n = await replies(); turns = then; await p.fill('#input', text); await p.press('#input', 'Enter'); await settle(n + 1); };
     const inside = () => p.evaluate(() => [...document.querySelectorAll('.widget, .widget *')].every((x) => x.getBoundingClientRect().right <= document.documentElement.clientWidth + 1) && document.documentElement.scrollWidth <= document.documentElement.clientWidth);
     const reply = `Voici.\n\n\`\`\`tri\n${JSON.stringify(TRI)}\n\`\`\``;
-
-    // ---- Réglage : décoché par défaut, la case s'enregistre.
-    const opt = await ctx.newPage(); await opt.goto(`chrome-extension://${id}/options/options.html#functions/exp-trial`);
-    const box = opt.locator('#exp-trial'); await box.waitFor();
-    verify('décoché par défaut, badge Expérimental :', !(await box.isChecked()) && await box.evaluate((x) => x.closest('label').querySelector('.badge')?.textContent === 'Expérimental'));
-    await box.check();
-    await waitFor(opt, async () => (await chrome.storage.local.get('settings')).settings.experimental?.triage === true);
-    await opt.close();
 
     // ---- Sans module to-do : ni tâche ni rappel.
     await open();
@@ -56,7 +48,7 @@ const server = http.createServer((req, res) => {
     same('rappel proposé : à décider', await w.locator('li').nth(2).locator('[aria-pressed="true"]').count(), 0);
 
     // ---- Avec le module : cinq décisions, celles de Mia déjà posées.
-    await put({ features: { todo: true }, experimental: { triage: true } });
+    await put({ features: { todo: true }, experimental: { signal: true } });
     await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).features.todo; });
     await ask('Encore', reply);
     const row = (i) => w.locator('li').nth(i);

@@ -38,10 +38,10 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     verify('   titre', r.title === 'Mia 2.2', '| une section', r.sections === 1, '| cartes', r.cards >= 3, '| chiffres clés', r.stats >= 2 && /^nouveautés?$/.test(r.what), '| lien vers la vitrine complète', r.showcase, '| carte en tête', r.hero, '| rien ne déborde', !r.overflow);
     // Interrupteur d'une carte (vitrine complète) → réglage enregistré, partout où il figure.
     const every = await ctx.newPage(); every.on('pageerror', (e) => errors.push(e.message)); await every.goto(`chrome-extension://${ID}/whatsnew/whatsnew.html`);
-    const trial = '.toggle:has([data-path="experimental.trial"])'; await every.waitForSelector(trial, { state: 'attached' }); await every.$eval(`${trial} input`, (x) => x.click());
-    await waitFor(every, async () => (await chrome.storage.local.get('settings')).settings?.experimental?.trial === true, null, { timeout: 5000 }).catch(() => {});
-    verify('   « Activer » enregistre le réglage', await every.evaluate(async () => (await chrome.storage.local.get('settings')).settings?.experimental?.pageTranslate === true),
-      '| libellé', (await every.locator(trial).first().textContent()).trim() === 'Activé', '| toutes ses cartes suivent', await every.$$eval('[data-path="experimental.trial"]', (l) => l.length > 1 && l.every((x) => x.checked)));
+    const trial = '.toggle:has([data-path="experimental.topics"])'; await every.waitForSelector(trial, { state: 'attached' }); await every.$eval(`${trial} input`, (x) => x.click());
+    await waitFor(every, async () => (await chrome.storage.local.get('settings')).settings?.experimental?.topics === true, null, { timeout: 5000 }).catch(() => {});
+    verify('   « Activer » enregistre le réglage', await every.evaluate(async () => (await chrome.storage.local.get('settings')).settings?.experimental?.topics === true),
+      '| libellé', (await every.locator(trial).first().textContent()).trim() === 'Activé', '| ses cartes suivent', await every.$$eval('[data-path="experimental.topics"]', (l) => l.every((x) => x.checked)));
     await every.close();
     await page.setViewportSize({ width: 470, height: 900 });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

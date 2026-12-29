@@ -1,4 +1,4 @@
-// Correcteur d'orthographe et de grammaire pendant la saisie (expérimental, Réglages → Fonctions).
+// Correcteur d'orthographe et de grammaire pendant la saisie (Réglages → Fonctions).
 // Les fautes du champ en cours (zone de texte ou zone éditable) sont soulignées dans un calque posé par-dessus
 // la page, sans toucher au contenu du champ ; un clic sur une faute ouvre ses corrections. La vérification passe
 // par le service worker (lib/grammar.js, serveur LanguageTool).

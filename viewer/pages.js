@@ -118,7 +118,7 @@ async function refreshShared({ sync = false } = {}) {
   renderApps();
 }
 
-// Applications locales (expérimental) : « Ouvrir » lance le serveur au besoin (hôte natif), puis ouvre le site.
+// Applications locales : « Ouvrir » lance le serveur au besoin (hôte natif), puis ouvre le site.
 const appsSettingsUrl = chrome.runtime.getURL('options/options.html#services/apps');
 async function renderApps() {
   const settings = await getSettings();

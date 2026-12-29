@@ -18,7 +18,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     const search = async (q) => { await opt.fill('#settings-search', q); await opt.waitForTimeout(250); };
 
     // Réglage d'un autre onglet, sans accent ni majuscule.
-    await search('traduire la page');
+    await search('fonctions a l’essai');
     check('réglage d’un autre onglet trouvé (Fonctions) :', await visible('#exp-trial') && (await shownPanes()).includes('functions') && !(await shownPanes()).includes('sync'));
     check('réglages qui ne correspondent pas masqués :', !(await visible('#exp-watch')) && !(await visible('#gh-repo')));
     check('titre de section gardé :', await opt.evaluate(() => { const h = [...document.querySelectorAll('.tabpane[data-tab="functions"] h2, .tabpane[data-tab="functions"] h3')].filter((x) => x.getClientRects().length); return h.length > 0; }));

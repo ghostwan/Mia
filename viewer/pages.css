@@ -30,7 +30,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .tools button.danger { color: var(--danger); }
 .ext { margin-left: 8px; border-radius: 6px; padding: 0 7px; font-size: 11.5px; font-weight: 600; background: #ffe9d1; color: #a05200; }
 @media (prefers-color-scheme: dark) { .ext { background: #3d2a14; color: #ffb86b; } }
-/* Applications locales (expérimental) : sites avec serveur, lancés par l'hôte natif. */
+/* Applications locales : sites avec serveur, lancés par l'hôte natif. */
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 10px; font-weight: 600; }
 #apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 12px; margin-bottom: 26px; }
 .app { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }

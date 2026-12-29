@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mia à distance (expérimental) : Mia tourne dans un Chromium sans écran sur cette machine (Codespace,
+// Mia à distance : Mia tourne dans un Chromium sans écran sur cette machine (Codespace,
 // mini-serveur…), et son panneau s'ouvre dans le navigateur d'un téléphone.
 //
 //   téléphone  <— HTTPS (pages de Mia, flux d'événements) —>  ce serveur  <— protocole de débogage —>  Chromium + Mia

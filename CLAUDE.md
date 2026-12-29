@@ -35,8 +35,8 @@ Par défaut, une fonction n'a **pas de case**. Suivre cet ordre et s'arrêter au
 
 1. **Toujours active, sans interrupteur** (`ALWAYS` de `lib/storage.js`) : elle n'agit que si on s'en sert, n'envoie rien de
    nouveau dehors et coûte peu de texte à chaque requête du modèle.
-2. **À l'essai** (`TRIAL`) : même genre, mais jamais vérifiée en réel. Elle rejoint l'interrupteur unique « Fonctions à l'essai »
-   (désactivé, badge Expérimental), sans case à elle ; une fois vérifiée, elle passe en 1.
+2. **À l'essai** (`TRIAL`) : même genre, mais pas encore testée par l'utilisateur. Elle rejoint l'interrupteur unique « Fonctions à l'essai »
+   (désactivé, badge Expérimental), sans case à elle ; quand il l'a testée et dit qu'elle marche, elle passe en 1.
 3. **Active, réglable par le chat et la recherche** (onglet sans bouton `more` de `options.html`) : elle peut gêner quelqu'un ou
    envoie peu de données. Inactive par défaut si elle change un geste établi (Entrée, clic sur un lien). Ce qui s'affiche de
    soi-même se coupe aussi sur place (« Ne plus proposer »).
@@ -45,6 +45,8 @@ Par défaut, une fonction n'a **pas de case**. Suivre cet ordre et s'arrêter au
 
 - Une option de plus sur un sujet déjà réglé **se fond dans le réglage existant** (liste de choix, pastilles `.pills`), jamais
   une case à côté. Pas de sous-case pour un détail que presque personne ne changera : choisir le bon comportement.
+- **Badge Expérimental** = l'utilisateur ne l'a pas testée, ou elle marche mal. Lui seul le fait retirer ; le retirer ne change pas
+  l'état par défaut de la fonction.
 - Onglets : **Fonctions** = ce que Mia sait faire ; **Services** = comptes et outils extérieurs ; **Personnalisation** =
   apparence et façon de parler.
 - Tout réglage passe par `SWITCHES` ou `VALUES` de `lib/settingstool.js` (chat, « Modifiés par moi », « Rétablir »), ou par

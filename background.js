@@ -28,7 +28,7 @@ import { answerCrAsk, parseCrAskId } from './lib/publish.js';
 import { translateTab, DEFAULT_LANG } from './lib/pagetranslate.js';
 import { convFirst, openContext, linkContext, meetingContext, eventContext } from './lib/convcontext.js';
 
-initSwitcher(); // sélecteur d'onglets (expérimental) : ordre récent et miniatures
+initSwitcher(); // sélecteur d'onglets : ordre récent et miniatures
 
 // ---------- Ouverture du panneau ----------
 // Certains navigateurs Chromium (Arc…) acceptent l'API du panneau latéral sans rien afficher.
@@ -392,7 +392,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === TRANSLATE_MENU && tab?.id != null) translatePage(tab.id).catch(() => {});
 });
 
-// ---------- Tout en conversation (expérimental, lib/convcontext.js) ----------
+// ---------- Tout en conversation (lib/convcontext.js) ----------
 // Clic droit sur un lien ou une page : sa conversation s'ouvre dans l'onglet suivant.
 const TALK_LINK = 'mia-talk-link';
 const TALK_PAGE = 'mia-talk-page';
@@ -422,7 +422,7 @@ chrome.notifications.onClicked.addListener(async (id) => {
   if (m) openContext(meetingContext(m)).catch(() => {});
 });
 
-// ---------- Traduction de la page en place (expérimental, lib/pagetranslate.js) ----------
+// ---------- Traduction de la page en place (lib/pagetranslate.js) ----------
 // Lancée par le bouton du panneau (message mia:translate-page) ou le clic droit ; elle se poursuit ici, panneau
 // fermé ou non. La page montre son avancement dans un bandeau.
 const TRANSLATE_MENU = 'mia-translate';
@@ -473,7 +473,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   }
 });
 
-// ---------- Correcteur pendant la saisie (expérimental) ----------
+// ---------- Correcteur pendant la saisie ----------
 // content/grammar.js envoie le texte du champ ; la requête part d'ici (pas de CORS ni de CSP de la page).
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === 'mia:grammar') {
@@ -531,7 +531,7 @@ ensureCombos().catch(() => {});
 // Brief du matin et fiches de l'agenda du module Sprint (retiré en 1.93) : leurs anciennes alarmes ne servent plus.
 chrome.alarms.clear('mia-brief'); chrome.alarms.clear('mia-agenda');
 
-// ---------- Tableau de bord (expérimental) : onglet sur mesure avant chaque réunion importante ----------
+// ---------- Tableau de bord : onglet sur mesure avant chaque réunion importante ----------
 
 const DASHBOARD = 'mia-dashboard';
 async function scheduleDashboard() {

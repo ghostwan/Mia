@@ -42,11 +42,11 @@ aussi par GitHub Copilot). Tapez `@` pour citer un autre onglet, une ancienne co
 
 Un tableau de suivi se remplit dans la conversation (statuts, notes), puis Mia le reporte au propre dans votre page ou votre ticket. Épinglez une réponse (liste à cocher, plan…) pour y revenir d'un clic pendant que la conversation continue.
 
-Des questions à poser à un collègue ? Suivez votre discussion Teams en haut du chat (expérimental, lecture seule) : Mia tient compte de ses réponses et vous dit ce qu'il reste à demander.
+Des questions à poser à un collègue ? Suivez votre discussion Teams en haut du chat (lecture seule) : Mia tient compte de ses réponses et vous dit ce qu'il reste à demander.
 
 Sur Signal ? Mia lit vos conversations et prépare vos réponses, envoyées après votre validation (expérimental, avec signal-cli ; votre téléphone reste l'appareil principal).
 
-Des réunions récurrentes sans salle ? Mia les repère dans Outlook, trouve les salles libres à chaque date et prépare les réservations (expérimental) ; vous cliquez sur « Envoyer ».
+Des réunions récurrentes sans salle ? Mia les repère dans Outlook, trouve les salles libres à chaque date et prépare les réservations ; vous cliquez sur « Envoyer ».
 
 Une question passagère ? La conversation temporaire ne laisse rien derrière elle : ni historique, ni synchronisation, ni mémoire.
 
@@ -54,7 +54,7 @@ Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je trav
 
 <br clear="right">
 
-### Agir dans les pages (expérimental)
+### Agir dans les pages
 ![Mia propose de cliquer sur « Créer un identifiant » et attend la validation](docs/page-actions.png)
 
 Mia peut vous assister pas à pas dans un site : remplir des champs, choisir dans des listes, faire défiler,
@@ -66,7 +66,7 @@ S'il lui manque un site ou un outil pour finir votre demande, elle peut aussi vo
 autorisez ou refusez, pour la conversation en cours (option expérimentale, au même endroit).
 
 Une commande à lancer vite ? Tapez `!git status` dans la saisie : elle s'exécute sur votre ordinateur sans passer par le
-modèle, et sa sortie s'affiche dans la conversation (option expérimentale, au même endroit).
+modèle, et sa sortie s'affiche dans la conversation (option, au même endroit).
 
 ### Créer des pages
 ![Galerie « Mes pages » : pages créées par Mia](docs/pages.png)
@@ -143,7 +143,7 @@ Réglages → Fonctions.
 - **Lieux sur une carte** : adresses, commerces, étapes d'un trajet placés sur une carte dans la réponse (OpenStreetMap,
   ou Google Maps avec votre clé).
 - **Réponses sur lesquelles on agit** : choix à cliquer quand il manque une précision, brouillon de mail ou de message à
-  corriger sur place ; en expérimental, liste d'actions (to-do, ticket), créneaux de réunion, tri des messages
+  corriger sur place, liste d'actions (to-do, ticket), créneaux de réunion, tri des messages
   reçus, carte de ticket Jira et minuteur dont le temps se saisit dans Tempo.
 - **Temps du jour** (à activer) : chaque soir, Mia reconstitue votre journée et prépare la saisie Tempo, à corriger et à valider.
 - **Repères dans l'en-tête** (à activer) : heure, date, numéro de semaine, sprint en cours et son thème lus dans Jira.
@@ -152,7 +152,7 @@ Réglages → Fonctions.
   modifie sur place quand vous le demandez, avec ses versions.
 - **Travailler dans la réponse** : cocher les étapes que Mia vous donne, remplir son tableau de suivi (un clic passe un
   statut à OK ou KO) puis lui demander de le reporter dans Confluence ou Jira, corriger son texte comme dans un document.
-- **Tout en conversation** (expérimental) : un clic sur un lien, une tâche ou une réunion ouvre une conversation à son
+- **Tout en conversation** (à activer) : un clic sur un lien, une tâche ou une réunion ouvre une conversation à son
   sujet, nourrie de son contenu, au lieu de l'élément.
 - **Réglages depuis le chat** : « active le suivi de sujets », « mets le chat en large », « dictée en français » ; Mia
   montre le changement et attend votre validation. Synchronisation, jetons et autorisations de l'agent restent dans les réglages.
@@ -160,11 +160,11 @@ Réglages → Fonctions.
 - **Favoris et suggestions** façon Dia : quelques lettres dans le champ de Mia ouvrent le bon favori ou le bon
   site, sans appel au modèle.
 - **Lecture à voix haute** des réponses, avec une voix locale.
-- **Expérimental** (à activer dans les réglages) : traduction de la page en place, contextuelle plutôt que mot à
-  mot, routines planifiées, surveillance d'une page, applications
-  locales plus riches que les pages.
+- **Traduire la page** en place, selon le contexte plutôt que mot à mot.
+- **Applications locales** (à activer), plus riches que les pages.
+- **Expérimental** (à activer) : routines planifiées, surveillance d'une page.
 
-### Mia sur le téléphone (expérimental)
+### Mia sur le téléphone
 Mia ne s'installe pas sur un téléphone, mais elle peut tourner sur une machine Linux (un Codespace GitHub, un
 mini-serveur) et s'afficher dessus : `node native/remote/server.mjs`, un QR code à scanner, une adresse protégée par
 une clé. Le chat continue téléphone verrouillé, une notification prévient quand la réponse est prête, le micro dicte.

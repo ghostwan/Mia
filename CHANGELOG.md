@@ -2,12 +2,14 @@
 
 ## Prochaine version
 - Réglages allégés : l'essentiel visible, le reste par la recherche ou le chat, et la liste « Modifiés par moi ».
-- Fonctions à l'essai : un seul interrupteur pour toutes.
+- Badge « Expérimental » réservé à ce qui n'est pas encore éprouvé.
+- Traduire la page, actions à cocher et créneaux : actifs d'office.
+- Capture : partie visible ou page entière au choix.
 - Conversation temporaire : rien n'en est gardé. Avec un agent local, mettez à jour les outils de Mia.
 - Expérimental : transformer une réponse en document à écrire avec Mia.
-- Expérimental : trier les messages reçus, une décision par ligne.
-- Expérimental : tickets et merge requests affichés en carte.
-- Expérimental : mode auto pour « Agir dans les pages ».
+- Trier les messages reçus, une décision par ligne.
+- Tickets et merge requests affichés en carte.
+- Mode auto pour « Agir dans les pages ».
 - Suivre une discussion Teams : aussi le fil d'un canal.
 - Animer une réunion : l'appel et votre page de travail ouverts en un clic.
 - Minuteur pour mesurer le temps passé sur un ticket.

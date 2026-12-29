@@ -955,7 +955,7 @@ function startSpeaker() {
   return true;
 }
 
-// ---------- Applications locales (expérimental) ----------
+// ---------- Applications locales ----------
 // Sites avec serveur rangés par l'utilisateur dans un dossier : <dossier>/<id>/app.json
 //   { "name": "…", "start": ["node", "server.mjs"], "url": "http://localhost:4848" }
 // L'extension n'envoie jamais de commande : seulement l'id de l'app et l'empreinte (SHA-256) de son app.json
@@ -1433,7 +1433,7 @@ function diagOp() {
   };
 }
 
-// ---------- Terminal (expérimental) ----------
+// ---------- Terminal ----------
 // Commande tapée par l'utilisateur dans le chat de Mia (jamais par le modèle) : lancée par son shell, avec
 // l'environnement de son terminal, sans entrée clavier. La sortie part au fil de l'eau ; l'arrêt tue tout le groupe.
 const terms = new Map(); // id -> processus

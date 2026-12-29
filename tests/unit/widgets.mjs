@@ -96,14 +96,17 @@ const plain = plainVisuals(text);
 assert.ok(plain.includes('- Cette semaine') && plain.includes('Bonjour') && plain.includes('```js') && !plain.includes('```choix') && !plain.includes('type: mail'));
 assert.equal(plainWidgets(fence('choix', '{oups')), fence('choix', '{oups')); // illisible : laissé tel quel
 
-// Réglages : choix et brouillons par défaut (aussi pour d'anciens réglages), actions et créneaux à cocher.
+// Choix, brouillons, carte et actions toujours proposés ; tickets, créneaux et tri seulement avec un outil de travail.
 assert.deepEqual(widgetsOn({}), { choices: true, draft: true, actions: false, slots: false, ticket: false, map: true, triage: false, time: false });
-assert.deepEqual(widgetsOn(DEFAULT_SETTINGS), { choices: true, draft: true, actions: false, slots: false, ticket: false, map: true, triage: false, time: false });
-const said = widgetLines(DEFAULT_SETTINGS).join('\n');
-assert.ok(said.includes('```choix') && said.includes('```brouillon') && !said.includes('```actions') && !said.includes('```creneaux'));
-const all = widgetLines({ experimental: { actionList: true, slots: true } }).join('\n');
+assert.deepEqual(widgetsOn(DEFAULT_SETTINGS), { choices: true, draft: true, actions: true, slots: true, ticket: true, map: true, triage: true, time: false });
+const bare = { ...DEFAULT_SETTINGS, provider: 'custom' };
+assert.deepEqual(widgetsOn(bare), { choices: true, draft: true, actions: true, slots: false, ticket: false, map: true, triage: false, time: false });
+assert.ok(widgetsOn({ ...bare, services: { ...bare.services, jira: { enabled: true } } }).ticket && widgetsOn({ ...bare, experimental: { ...bare.experimental, signal: true } }).triage);
+const said = widgetLines(bare).join('\n');
+assert.ok(said.includes('```choix') && said.includes('```brouillon') && said.includes('```actions') && !said.includes('```creneaux'));
+const all = widgetLines(DEFAULT_SETTINGS).join('\n');
 assert.ok(all.includes('```actions') && all.includes('```creneaux'));
-const card = (services) => widgetLines({ choices: false, drafts: false, maps: { enabled: false }, experimental: { ticketCard: true }, services }).join('\n');
+const card = (services) => widgetLines({ provider: 'copilot-cli', choices: false, drafts: false, maps: { enabled: false }, experimental: { ticketCard: true }, services }).join('\n');
 assert.ok(card().includes('```ticket') && !card().includes('en direct') && card({ jira: { enabled: true } }).includes('un ticket Jira : {"cle":"PROJ-12"}'));
 assert.deepEqual(widgetLines({ choices: false, drafts: false, maps: { enabled: false } }), []);
 assert.ok(said.includes('```carte') && widgetLines({ choices: false, drafts: false }).join('\n').includes('```carte')); // carte : par défaut, aussi pour d'anciens réglages
@@ -124,7 +127,7 @@ assert.deepEqual([triageTodo(tri.items[0]).source, triageTodo(tri.items[1]).titl
 const le15 = new Date(2026, 0, 15, 0, 30);
 assert.deepEqual(['2026-01-15', '2026-01-14', '2026-01-11', '2025-12-01'].map((d) => ageLabel(d, le15)), ['aujourd’hui', 'hier', 'il y a 4 j', '1 déc. 2025']);
 assert.match(plainWidget('triage', JSON.stringify(TRI)), /- Léa : Relire le plan \(Teams\) → To-do, validé/);
-const triLine = (features) => widgetLines({ experimental: { triage: true }, features }).join('\n');
+const triLine = (features) => widgetLines({ provider: 'copilot-cli', experimental: { triage: true }, features }).join('\n');
 assert.ok(triLine({ todo: true }).includes('```tri') && triLine({ todo: true }).includes('todo, rappel, deleguer') && !triLine({}).includes('rappel, deleguer'));
 
 console.log('widgets : OK');

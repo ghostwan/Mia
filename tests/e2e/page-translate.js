@@ -43,10 +43,8 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     const wid = await sw.evaluate(async () => (await chrome.windows.getLastFocused()).id);
     const panel = await ctx.newPage(); await panel.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html?for=${wid}`);
     await panel.waitForSelector('#model option', { state: 'attached' });
-    check('bouton masqué par défaut :', await panel.isHidden('#btn-translate'));
-    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { pageTranslate: true } } }); });
     await panel.waitForSelector('#btn-translate:not([hidden])');
-    check('bouton affiché une fois activé, langue dans l’infobulle :', /en anglais/.test(await panel.getAttribute('#btn-translate', 'title')));
+    check('bouton là d’office, langue dans l’infobulle :', /en anglais/.test(await panel.getAttribute('#btn-translate', 'title')));
     for (const w of [380, 470]) {
       await panel.setViewportSize({ width: w, height: 700 });
       await panel.waitForFunction((w) => innerWidth === w, w);

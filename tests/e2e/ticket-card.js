@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
     const id = sw.url().split('/')[2];
     const put = (more) => sw.evaluate(async (m) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, ...m }, panelMode: 'global' }); }, more);
-    await put({ provider: 'custom', custom: { baseUrl: `${base}/v1` }, model: { custom: 'mock' } });
+    await put({ features: { todo: false, services: false }, provider: 'custom', custom: { baseUrl: `${base}/v1` }, model: { custom: 'mock' } });
     const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.setViewportSize({ width: 380, height: 900 });
     const open = async () => { await p.goto(`chrome-extension://${id}/sidepanel/sidepanel.html`); await p.waitForSelector('#model option', { state: 'attached' }); };
@@ -57,9 +57,9 @@ const server = http.createServer((req, res) => {
     const flat = async (sel) => (await card.locator(sel).innerText()).replace(/\s+/g, ' ').trim();
     const inside = () => p.evaluate(() => [...document.querySelectorAll('.widget, .widget *')].every((x) => x.getBoundingClientRect().right <= document.documentElement.clientWidth + 1) && document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
-    await ask('Bonjour'); verify('décoché par défaut :', !system.includes('```ticket'));
-    await put({ experimental: { ticketCard: true } });
-    await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).experimental.ticketCard; });
+    await ask('Bonjour'); verify('aucun outil de travail : pas de consigne :', !system.includes('```ticket'));
+    await put({ experimental: { signal: true } }); // un outil de travail, sans Jira ni GitLab
+    await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).experimental.signal; });
 
     // Sans service : ce que Mia a lu, et ses boutons lui envoient la demande.
     await ask('Où en est PROJ-12 ?', fence(SAID));

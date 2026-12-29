@@ -2,7 +2,7 @@
 // en-tête fixe présent une seule fois, écrans assemblés dans l'ordre, position de la page restaurée.
 const http = require('node:http');
 const { chromium } = require('playwright');
-const { EXT, tmp } = require('../lib');
+const { EXT, tmp, shot } = require('../lib');
 
 const COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#46f0f0', '#f032e6', '#bcf60c', '#008080', '#9a6324'];
 const bands = (h) => COLORS.map((c) => `<div style="height:${h}px;background:${c}"></div>`).join('');
@@ -80,6 +80,23 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     await app.evaluate(() => { document.getElementById('main').innerHTML = '<p>court</p>'; });
     const c = await capture(app);
     check(`page sans défilement : une capture de l'écran (${c.out.map((o) => `${o.w}×${o.h}`)})`, c.out.length === 1 && c.out[0].w === 800 && c.out[0].h === 600);
+
+    // Bouton Capture du panneau : un menu, partie visible ou page entière.
+    const wid = await sw.evaluate(async () => (await chrome.windows.getLastFocused()).id);
+    const panel = await ctx.newPage(); await panel.setViewportSize({ width: 470, height: 700 });
+    await panel.goto(`chrome-extension://${id}/sidepanel/sidepanel.html?for=${wid}`); await panel.waitForSelector('#model option', { state: 'attached' });
+    await panel.locator('#btn-shot').click();
+    check('menu de capture', JSON.stringify(await panel.locator('#shot-menu .item').allInnerTexts()) === JSON.stringify(['Capturer la partie visible', 'Capturer la page entière']));
+    check('menu dans la fenêtre, au-dessus du bouton', await panel.evaluate(() => { const r = document.getElementById('shot-menu').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= document.getElementById('btn-shot').getBoundingClientRect().top; }));
+    await panel.screenshot({ path: shot('capture-menu-470.png') });
+    await panel.keyboard.press('Escape'); check('Échap ferme le menu', !(await panel.locator('#shot-menu').count()));
+    await panel.setViewportSize({ width: 380, height: 700 }); await panel.waitForFunction(() => innerWidth === 380);
+    if (await panel.locator('#btn-shot').isVisible()) { await panel.locator('#btn-shot').click(); check('380 px : menu dans la fenêtre', await panel.evaluate(() => { const r = document.getElementById('shot-menu').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })); await panel.keyboard.press('Escape'); }
+    await long.bringToFront();
+    const pick = (n) => panel.evaluate((k) => { document.getElementById('btn-shot').click(); document.querySelectorAll('#shot-menu .item')[k].click(); }, n);
+    await pick(0); await panel.locator('#chips', { hasText: 'Capture de l’onglet' }).waitFor({ state: 'attached', timeout: 10000 });
+    await pick(1); await panel.locator('#chips', { hasText: 'Capture de la page (2/2)' }).waitFor({ state: 'attached', timeout: 20000 });
+    check('les deux captures sont jointes', true);
   } finally {
     await ctx.close(); server.close();
   }

@@ -2,7 +2,7 @@
 // libellé, la valeur proposée ou le texte d'aide contient les mots tapés (sans accents ni casse), avec leur titre de
 // section. Un titre trouvé montre toute sa section. Les aides repliées qui contiennent les mots s'ouvrent, les mots
 // sont surlignés (CSS Custom Highlight, sans toucher au DOM). Échap ou un clic sur un onglet efface la recherche.
-const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase();
 
 // Conteneurs sans rôle propre (blocs d'un service, d'un fournisseur…) : on cherche dans leurs enfants.
 const WRAPPER = 'div:not(.row):not(.svc):not(.tabs):not(.sub-opts):not(.voices-head):not(.person-new)';

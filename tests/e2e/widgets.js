@@ -37,7 +37,7 @@ const server = http.createServer((req, res) => {
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
     const id = sw.url().split('/')[2];
     // Réglages d'avant les widgets : aucun de leurs champs.
-    const settings = { provider: 'custom', custom: { baseUrl: `${base}/v1` }, model: { custom: 'mock' } };
+    const settings = { features: { todo: false, services: false }, provider: 'custom', custom: { baseUrl: `${base}/v1` }, model: { custom: 'mock' } };
     await sw.evaluate((s) => chrome.storage.local.set({ settings: s, panelMode: 'global' }), settings);
     const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
     await p.setViewportSize({ width: 380, height: 900 });
@@ -52,7 +52,7 @@ const server = http.createServer((req, res) => {
 
     // ---- Choix : un clic envoie la réponse ; le bloc garde ce qui a été choisi et ne se rejoue pas.
     await ask('Cherche les mails du fournisseur', `Il me faut une précision.\n\n${fence('choix', CHOIX)}`);
-    verify('consignes par défaut : choix et brouillon, pas les expérimentaux :', system.includes('```choix') && system.includes('```brouillon') && !system.includes('```actions') && !system.includes('```creneaux'));
+    verify('consignes par défaut : choix, brouillon et actions ; créneaux seulement avec un outil de travail :', system.includes('```choix') && system.includes('```brouillon') && system.includes('```actions') && !system.includes('```creneaux'));
     same('trois choix cliquables', await p.locator(`${last} .w-option:enabled`).count(), 3);
     verify('380 px : rien ne déborde :', await inside());
     await p.$eval(last, (m) => m.scrollIntoView()); await p.screenshot({ path: shot('widgets-choix-380.png') });
@@ -127,7 +127,7 @@ const server = http.createServer((req, res) => {
     const box = async (sel) => { const b = opt.locator(sel); await b.evaluate((x) => { for (let e = x; e; e = e.parentElement) if (e.hidden) e.hidden = false; x.closest('.tab-panel, section')?.removeAttribute('hidden'); }); return b; };
     verify('réglages : fonctions à l’essai décochées :', !(await (await box('#exp-trial')).isChecked()));
     same('badge Expérimental', await opt.$$eval('#exp-trial', (all) => all.map((x) => x.closest('label').querySelector('.badge')?.textContent)), ['Expérimental']);
-    await opt.evaluate(async () => { const { saveSettings } = await import('/lib/storage.js'); await saveSettings({ experimental: { trial: true }, features: { todo: true }, dashboard: { source: 'google' } }); });
+    await opt.evaluate(async () => { const { saveSettings } = await import('/lib/storage.js'); await saveSettings({ experimental: { trial: true, signal: true }, features: { todo: true }, dashboard: { source: 'google' } }); });
     await opt.reload();
     verify('case cochée après enregistrement :', await (await box('#exp-trial')).isChecked());
     await opt.close();

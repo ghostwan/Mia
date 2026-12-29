@@ -383,6 +383,7 @@ textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; c
 .toolbar > .spacer { min-width: 0; }
 .toolbar > .icon.overflowed { display: none; }
 .toolbar.tight > select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
+#shot-menu { top: auto; right: auto; }
 #tools-menu { top: auto; bottom: calc(100% + 6px); right: auto; left: 0; }
 select { max-width: 150px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; border-radius: 6px; padding: 4px; }
 select:hover { background: var(--accent-soft); }
@@ -535,7 +536,7 @@ body.no-todo #btn-todo { display: none; }
 #history-list button.link:hover { background: var(--accent-soft); border-radius: 8px; }
 #history-list .note.error { color: var(--danger); }
 
-/* Favoris rapides (expérimental) : étoile pleine quand la page est en favori ; suggestions dans la saisie. */
+/* Favoris rapides : étoile pleine quand la page est en favori ; suggestions dans la saisie. */
 #btn-fav.on { color: #e7a614; }
 #btn-fav.on svg.i { fill: currentColor; }
 .popup .head { padding: 4px 8px 2px; font-size: 11px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; color: var(--muted); }
@@ -739,7 +740,7 @@ footer { position: relative; }
 .trust-all:hover { text-decoration: underline; }
 
 
-/* Ce qui a été envoyé au modèle (expérimental) : bouton des tokens et vue de la requête. */
+/* Ce qui a été envoyé au modèle : bouton des tokens et vue de la requête. */
 .actions button.sent-view { border: 0; background: none; padding: 2px 4px; border-radius: 6px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .actions button.sent-view:hover { color: var(--accent); background: var(--accent-soft); }
 #sent-view { z-index: 20; }
@@ -786,7 +787,7 @@ footer { position: relative; }
 .conv-pin .conv-ico { color: var(--accent); }
 .conv-sep { padding: 10px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 
-/* Minuteur de focus (expérimental, sidepanel/focus.js). */
+/* Minuteur de focus (sidepanel/focus.js). */
 .focus-row { height: 30px; padding-left: 8px; font-size: 13px; }
 .focus-row > svg.i { flex: none; width: 15px; height: 15px; margin-right: 3px; color: var(--accent); }
 .focus-row.paused > svg.i { color: var(--muted); }
@@ -805,7 +806,7 @@ footer { position: relative; }
 .focus-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .focus-actions .pin-text { height: 30px; }
 
-/* Discussion Teams suivie (expérimental) : carte sur le modèle des épingles, ses derniers messages dessous. */
+/* Discussion Teams suivie : carte sur le modèle des épingles, ses derniers messages dessous. */
 #discuss .pin-go .t { flex: 0 1 auto; }
 #discuss .pin-go svg.chev { flex: none; }
 .discuss-ask > svg.i { flex: none; width: 15px; height: 15px; margin-left: 8px; color: var(--accent); }
@@ -864,7 +865,7 @@ th.sortable[aria-sort="ascending"] .tb-arrow path:last-child, th.sortable[aria-s
 .table-bar input[hidden], .tb-none[hidden] { display: none; }
 .tb-none { padding: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
 
-/* Tout en conversation (expérimental) : ce dont on parle (ligne en haut, sur le modèle des épingles), suites proposées. */
+/* Tout en conversation : ce dont on parle (ligne en haut, sur le modèle des épingles), suites proposées. */
 #context .pin-go .t { flex: 0 1 auto; }
 #context .pin-go svg.chev { width: 13px; height: 13px; flex: none; opacity: 0; }
 #context .pin-go:hover svg.chev, #context .pin-go:focus-visible svg.chev, #context svg.chev.turn { opacity: 1; }

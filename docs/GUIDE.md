@@ -17,7 +17,7 @@ limites. Pour découvrir Mia, commencez par le [README](../README.md) ; le code 
 - [Liste de tâches](#liste-de-tâches)
 - [Pages sur mesure : « Mes pages »](#pages-sur-mesure---mes-pages-)
 - [Fonctions de Mia (modules)](#fonctions-de-mia-modules)
-- [Fonctions expérimentales](#fonctions-expérimentales)
+- [Autres fonctions](#autres-fonctions)
 - [Synchronisation entre ordinateurs (dépôt GitHub privé)](#synchronisation-entre-ordinateurs-dépôt-github-privé)
 - [Fournisseurs de modèles](#fournisseurs-de-modèles)
 - [Confidentialité](#confidentialité)
@@ -48,7 +48,7 @@ garde ses propres données.
 
 ### Mia s'améliore elle-même
 
-*Expérimental*, copie du dépôt seulement, avec Copilot CLI ou Claude Code. Réglages → Modèle, cochez « Mia s'améliore elle-même » ; le
+Copie du dépôt seulement, avec Copilot CLI ou Claude Code. Réglages → Modèle, cochez « Mia s'améliore elle-même » ; le
 dossier du dépôt est retrouvé sur chaque ordinateur, sinon indiquez-le (il n'est pas synchronisé). Demandez ensuite, dans n'importe
 quelle conversation, « corrige ça sur Mia », « ajoute à Mia… » : l'agent reçoit l'accès au dépôt, le terminal et l'écriture de
 fichiers, modifie le code selon les règles du projet, puis propose de recharger Mia. Chaque commande et chaque écriture vous sont
@@ -79,7 +79,7 @@ en charge** : utilisez Mia dans Chrome à côté.
 - **`@`** cite un autre onglet, l'historique de navigation (`@Historique` : titres et adresses des 7 derniers jours, pas le contenu),
   une réunion transcrite ou une conversation passée. `/comparer` prend tous les onglets de la fenêtre.
 - **`/`** lance un skill : résumer, expliquer, traduire, récapituler… (voir *Skills*).
-- **Fichiers et images** : trombone, coller, glisser-déposer, ou capture de l'onglet (page entière en expérimental). Texte, `.docx` et
+- **Fichiers et images** : trombone, coller, glisser-déposer, ou capture de l'onglet (partie visible ou page entière). Texte, `.docx` et
   PDF sont lus dans Mia, sauf les PDF scannés ou chiffrés. Les images demandent un modèle qui sait les lire.
 - **Texte sélectionné dans une page** : la bulle ✦ l'explique, le reformule, le corrige, le raccourcit ou le traduit, avec **Remplacer**
   dans un champ ; clic droit → « Demander à Mia » le joint au chat.
@@ -283,7 +283,7 @@ vide, les favoris correspondants s'affichent, suivis d'une recherche dans votre 
 - **Supprimer une suggestion** : croix au survol ou Maj+Suppr, avec confirmation. Retire le favori de
   Mia ou de Chrome, la page de l'historique de Chrome, ou l'accueil deviné.
 
-**Deviner où je veux aller** (*Expérimental*, décoché) réunit deux aides. **Entrée devine l'intention** : quand la saisie ressemble à un site ou à un favori
+**Deviner où je veux aller** (décoché) réunit deux aides. **Entrée devine l'intention** : quand la saisie ressemble à un site ou à un favori
 (un ou deux mots sans point d'interrogation : « qonto », « daily »), la suggestion probable est déjà choisie dans la
 liste et <kbd>Entrée</kbd> l'ouvre ; un mot inconnu ouvre « Aller sur le site » (avec la recherche web). Une question, une
 phrase ou un mot de conversation (« bonjour », « résume ») part au chat ; <kbd>↑</kbd> sur la première ligne rend Entrée au chat.
@@ -406,19 +406,19 @@ donne du texte simple.
   d'**OpenStreetMap** : la zone affichée part à ses serveurs, les adresses à situer à son service de recherche. Avec une
   **clé Google Maps** (Google Cloud, API « Maps Embed », gratuite ; à saisir dans les réglages, cherchez « carte » ; jamais synchronisée), la carte est
   celle de Google, avec la fiche du lieu : elle montre un lieu à la fois, celui choisi dans la liste.
-- **Liste d'actions** (à l'essai) : les actions d'une réunion ou d'un compte rendu en lignes à cocher. Cliquez
+- **Liste d'actions** : les actions d'une réunion ou d'un compte rendu en lignes à cocher. Cliquez
   sur le porteur ou l'échéance pour les corriger. L'icône de to-do ajoute l'action à votre to-do (module To-do), le « + » de
   l'en-tête les ajoute toutes ; le drapeau prépare dans la saisie la demande de ticket (service Jira), que vous complétez.
-- **Créneaux** (à l'essai) : « trouve-moi 30 minutes avec… » affiche les créneaux que Mia a pu vérifier avec
+- **Créneaux** : « trouve-moi 30 minutes avec… » affiche les créneaux que Mia a pu vérifier avec
   vos services ou connecteurs. Un clic en choisit un : **Créer la réunion** le demande à Mia (qui vous fait valider), le
   lien **Outlook** ou **Google Agenda** ouvre l'événement déjà rempli, que vous enregistrez vous-même. Le lien proposé suit
   l'agenda du tableau de bord ; sans réglage, les deux.
-- **Ticket ou merge request** (à l'essai) : « où en est PROJ-12 ? » affiche statut, porteur, échéance et dernier
+- **Ticket ou merge request** : « où en est PROJ-12 ? » affiche statut, porteur, échéance et dernier
   commentaire. Avec le service **Jira**, la carte est lue en direct (la flèche ronde relit) et propose les changements de statut
   possibles pour vous et **Me l'assigner** ; un second clic confirme avant toute écriture. Un changement qui demande de remplir un
   champ s'ouvre dans Jira. Les merge requests **GitLab** montrent relecteurs, pipeline et conflits, en lecture seule. Sans ces
   services, avec un connecteur, la carte montre ce que Mia a lu ; ses boutons lui envoient la demande.
-- **Tri** (à l'essai) : « qu'est-ce qui m'attend ? », « trie mes mails ». Mia liste jusqu'à quinze demandes reçues,
+- **Tri** : « qu'est-ce qui m'attend ? », « trie mes mails ». Mia liste jusqu'à quinze demandes reçues,
   lues dans vos services et connecteurs, avec une décision proposée pour chacune : **Répondre**, **Déléguer**, **Ignorer**, et
   avec le module To-do, **To-do** ou **Rappel**. Un clic sur une autre icône change la décision, un second l'enlève ; la flèche
   ouvre le message. **Valider** traite toutes les lignes décidées : les tâches s'ajoutent à la to-do aussitôt, sans passer par
@@ -901,7 +901,7 @@ corrigez un prénom dans la transcription juste après la réunion. Ensuite, ell
 prises de parole, y compris quand un prénom cliqué plus tôt est resté affiché. Une voix qu'elle ne
 reconnaît pas nettement n'est pas attribuée.
 
-**Qui parle d'après Teams** (expérimental, Réglages → Services → Outlook et Teams, décoché par défaut) : si la réunion se tient
+**Qui parle d'après Teams** (Réglages → Services → Outlook et Teams, décoché par défaut) : si la réunion se tient
 dans **Teams web** (un onglet de Chrome), Mia lit pendant l'enregistrement le nom de la personne qui parle : les
 sous-titres en direct s'ils sont activés (le plus fiable), sinon l'indicateur de prise de parole autour de sa
 vignette. Ce nom vaut un clic sur son bouton. Sous les boutons, la ligne **« Qui parle via Teams »** dit ce que Mia
@@ -1335,8 +1335,7 @@ carte des lieux, écran partagé…) n'ont pas d'onglet : demandez à Mia (« d�
 **« Modifiés par moi »**, sous la recherche, liste tout ce que vous avez changé par rapport au départ, avec « Rétablir ».
 
 **Fonctions à l'essai** (*Réglages → Fonctions → Avancé*, *Expérimental*, désactivé au départ) : un seul interrupteur pour les
-fonctions pas encore éprouvées en usage réel. Aujourd'hui : liste d'actions, créneaux, carte de ticket, tri des messages,
-document écrit avec Mia, traduire la page, capturer la page entière.
+fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia.
 
 ### Changer un réglage depuis le chat
 
@@ -1407,10 +1406,10 @@ Dans l'onglet Mia en pleine page, la date de la dernière synchronisation (dép�
 s'affiche à côté de la version quand il y a la place : « synchro 18:42 », « synchro hier », « synchro 02/12 », ou
 « synchro en échec » en rouge (le détail au survol ; un clic relance la synchronisation).
 
-## Fonctions expérimentales
+## Autres fonctions
 
-Désactivées par défaut et marquées d'un badge **Expérimental** dans l'onglet de réglages qui les concerne. Elles peuvent encore changer.
-D'autres options expérimentales sont décrites avec la fonction qu'elles complètent (blocs interactifs, favoris, réunions, Tempo).
+Le badge **Expérimental** des réglages signale ce qui n'est pas encore éprouvé ou marche encore mal : suivi de sujets, routines,
+surveillance de pages, proposition d'un site ou d'un outil, Signal, document écrit avec Mia. Ces fonctions sont désactivées par défaut.
 
 ### Suivi de sujets
 
@@ -1432,8 +1431,8 @@ comptes rendus du dépôt, Confluence, Teams, vos mails et Jira, selon les outil
 
 ### Traduire la page
 
-*Expérimental*, avec les « Fonctions à l'essai » (Réglages → Fonctions), où se choisit la **langue de traduction** (français
-par défaut ; une langue de la liste ou n'importe laquelle, en toutes lettres). Le bouton **Traduire** de la barre de
+Vers le français, ou la **langue** de votre choix (« traduis les pages en anglais », ou cherchez « traduire » dans les
+réglages). Le bouton **Traduire** de la barre de
 saisie du panneau (à côté de la capture), ou le clic droit **« Traduire cette page avec Mia »**, remplace le texte de
 l'onglet par une traduction du modèle choisi dans Mia, paragraphe par paragraphe, en commençant par ce qui est à
 l'écran. Ce n'est pas du mot à mot : Mia reçoit aussi le titre et le plan de la page, et traduit le sens, le ton et
@@ -1574,7 +1573,7 @@ la notification ouvre la page.
 
 Pour les sites plus riches qu'une page générée : plusieurs fichiers, des données, un serveur au besoin (suivi
 d'équipe, arbre git en direct, petit outil local…). Activez **Applications locales** (Réglages → Fonctions &
-services, expérimental) et indiquez le dossier des apps
+services) et indiquez le dossier des apps
 (laissé vide : `~/.mia/applications/<propriétaire>-<dépôt>`, propre au dépôt GitHub de synchronisation et
 synchronisé avec son dossier `apps/` ; deux profils Chrome sur des dépôts différents ne mélangent donc pas leurs
 apps. Ne pas y mettre une copie git de ce dépôt). Chaque
@@ -1615,7 +1614,7 @@ app y a son sous-dossier avec un `app.json` :
 
 ### Tout en conversation
 
-Activez **Tout en conversation** (*Expérimental*, décochée ; Réglages → Fonctions → Avancé). Ce n'est
+Activez **Tout en conversation** (décochée ; Réglages → Fonctions → Avancé). Ce n'est
 pas une fonction de plus : **Mia change de fonctionnement**, partout où elle affiche un lien, une tâche ou une réunion. Cliquer sur
 un élément ouvre une conversation nourrie de son contenu, au lieu de l'élément. Mia s'en imprègne selon ce
 qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrases ce qu'elle a compris, puis vous menez la conversation. Toute écriture (page, ticket, message) reste soumise à votre validation.
@@ -1696,7 +1695,7 @@ dans la conversation au fil de l'eau ; le bouton d'arrêt l'interrompt.
 
 ### Écran partagé
 
-Dites « active l'écran partagé » (*Expérimental*, inactif au départ) : Mia ouverte dans un onglet en pleine
+Dites « active l'écran partagé » (inactif au départ) : Mia ouverte dans un onglet en pleine
 page, le site qu'elle ouvre pour vous le montrer (lien, page générée, to-do) s'affiche à sa gauche, en vue scindée de Chrome,
 au lieu d'un nouvel onglet. Si l'écran est déjà partagé avec une page ouverte par Mia, elle la remplace ; une page que vous avez
 mise à côté n'est jamais touchée. Il faut Chrome 155 ou plus (sinon, nouvel onglet) ; le panneau latéral n'est pas concerné.
@@ -1768,7 +1767,7 @@ outil de Mia : un message reçu ne peut rien lui faire exécuter.
 
 ### Trouver des salles de réunion dans Outlook
 
-Réglages → Services → Outlook et Teams → **Trouver des salles de réunion dans Outlook** (*Expérimental*, décochée). Indiquez-y vos salles
+Réglages → Services → Outlook et Teams → **Trouver des salles de réunion dans Outlook** (décochée). Indiquez-y vos salles
 habituelles par site (« Paris : PAR-Room-3. ; Lille : LIL-Room- ») : le début de leur nom suffit.
 
 - **Chercher** : « trouve des salles pour mes daily et mes rétros jusqu'à fin janvier », ou `/salles` (toutes vos réunions
@@ -1785,7 +1784,7 @@ Titres, horaires et lieux des réunions trouvées sont envoyés au modèle.
 
 ### Mia sur le téléphone (Mia à distance)
 
-*Expérimental, à l'essai.* Mia ne s'installe pas sur un téléphone, mais elle peut tourner ailleurs et s'afficher dessus : un petit
+Mia ne s'installe pas sur un téléphone, mais elle peut tourner ailleurs et s'afficher dessus : un petit
 serveur lance un Chromium sans écran avec Mia sur une machine Linux (un Codespace GitHub, un mini-serveur), et le navigateur du
 téléphone ouvre le chat, la to-do et les réglages. Copilot CLI, les connecteurs MCP et les skills tournent sur cette machine.
 
@@ -2115,19 +2114,19 @@ si le modèle choisi décline une demande, l'API la rejoue sur un autre modèle 
 - Jetons, mémoire, skills et conversations sont dans `chrome.storage.local`, sur cette machine.
   Ils ne quittent l'ordinateur que si vous activez la synchronisation (dépôt
   GitHub privé ; jetons exclus, sauf option du dépôt GitHub).
-- Correcteur pendant la saisie (option expérimentale) : le texte des champs vérifiés part au serveur
+- Correcteur pendant la saisie (option) : le texte des champs vérifiés part au serveur
   LanguageTool choisi — le service public par défaut, ou un serveur installé sur l'ordinateur.
 - Routines planifiées (option expérimentale) : la demande de la routine et ce que ses outils trouvent sont envoyés
   au fournisseur de modèles, comme pour une question posée dans le chat.
 - Générer des images (option) : la description que vous validez part au service choisi (Google Gemini ou OpenAI), avec
   votre clé. Les captures de pages restent dans la conversation et ne sont pas envoyées au modèle.
-- Traduire la page (option expérimentale) : le texte de la page, son titre et son plan sont envoyés au
+- Traduire la page : le texte de la page, son titre et son plan sont envoyés au
   fournisseur de modèles.
 - Surveiller une page (option expérimentale) : les lignes qui ont changé sur une page surveillée sont envoyées
   au fournisseur de modèles pour en faire le résumé.
 - L'extension demande l'accès à tous les sites : c'est ce qui permet de lire un onglet cité avec `@`.
 - Le contenu des pages est présenté au modèle comme une donnée, pas comme une consigne, pour
-  limiter les injections de prompt. Agir dans une page (option expérimentale) passe par une validation à
+  limiter les injections de prompt. Agir dans une page (option) passe par une validation à
   chaque clic, sauf dans un onglet que vous confiez à Mia (mode auto) pour la conversation en cours.
 
 ### Protection contre les consignes cachées

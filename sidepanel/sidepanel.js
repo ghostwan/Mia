@@ -163,7 +163,7 @@ function renderEmpty() {
       el('p', { className: 'temp-more', textContent: 'Vos questions partent quand même à votre modèle. Ce que vous demandez à Mia de créer (tâche, page, ticket) reste.' })));
     return;
   }
-  // Tout en conversation (expérimental), nouvel onglet : on part d'un lien ou d'un élément, pas d'une suggestion générale.
+  // Tout en conversation, nouvel onglet : on part d'un lien ou d'un élément, pas d'une suggestion générale.
   if (state.fullPage && convFirst(state.settings)) {
     messagesEl.replaceChildren(el('div', { className: 'empty' }, ...newTabShortcuts(),
       el('h2', { textContent: 'De quoi parle-t-on ?' }),
@@ -431,7 +431,7 @@ function enableTasks(body, conv, msg) {
 // ---------- Widgets des réponses (sidepanel/widgets.js) ----------
 // Même principe que les cases : ce qui est changé dans un widget récrit son bloc dans le texte de la réponse, et Mia
 // l'apprend au message suivant (widgetsNote), sauf si le clic envoie lui-même le message (choix, envoi d'un brouillon).
-// ---------- Minuteur de focus (expérimental, sidepanel/focus.js) ----------
+// ---------- Minuteur de focus (sidepanel/focus.js) ----------
 const paintFocus = mountFocus($('focus'), {
   settings: () => state.settings, tempo: () => tempoOn(state.settings),
   log: ({ date, minutes, issue, comment }) => logTempo(state.settings, [{ date, hours: minutes / 60, issue, comment }]),
@@ -1217,7 +1217,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   if (tasks) docs.mark(body, state.conv, msg);
   if (!msg.error) showVisuals(body, { find: (id) => visualOf(state.conv, msg, id), writing: streaming, widget: (n) => widgetCtx(state.conv, msg, n, tasks) });
   if (tasks) { enableTasks(body, state.conv, msg); enableTables(body, state.conv, msg); enableTexts(body, state.conv, msg); enableDeletes(body, state.conv, msg); }
-  // Terminal (expérimental) : bouton « Lancer » sur les commandes d'une réponse terminée (jamais pendant l'écriture,
+  // Terminal : bouton « Lancer » sur les commandes d'une réponse terminée (jamais pendant l'écriture,
   // ni sur la sortie d'une commande).
   if (tasks && !msg.error && !msg.terminal && terminalOn(state.settings)) {
     for (const code of body.querySelectorAll('.code.shell')) {
@@ -1289,7 +1289,7 @@ function assistantNode(msg, { streaming = false } = {}) {
     if (state.settings?.replyTime && msg.took) {
       actions.append(el('span', { className: 'took', title: 'Temps de génération de la réponse', textContent: formatTook(msg.took) }));
     }
-    // Requête gardée (expérimental) : les tokens deviennent un bouton qui montre ce qui a été envoyé au modèle.
+    // Requête gardée : les tokens deviennent un bouton qui montre ce qui a été envoyé au modèle.
     const sentView = state.settings?.experimental?.requestView && msg.reqId;
     if ((state.settings?.replyTokens || sentView) && (msg.tokens || sentView)) {
       const nb = new Intl.NumberFormat('fr-FR');
@@ -1308,7 +1308,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   return node;
 }
 
-// ---------- Ce qui a été envoyé au modèle (expérimental, requestView) ----------
+// ---------- Ce qui a été envoyé au modèle (requestView) ----------
 const ROLE_LABEL = { system: 'Consignes (système)', user: 'Message', assistant: 'Réponse précédente', tool: "Résultat d'outil" };
 async function showSentRequest(id, tokens) {
   const log = await getRequestLog(id);
@@ -1483,7 +1483,7 @@ onBeforeReload(async () => {
   }
 });
 
-// ---------- Tout en conversation (expérimental, lib/convcontext.js) ----------
+// ---------- Tout en conversation (lib/convcontext.js) ----------
 // Un élément (lien, tâche, réunion) ouvre sa conversation : Mia s'en imprègne, puis laisse la main. `conv.contexts` garde ce dont
 // la conversation parle ; une ligne en haut du fil le rappelle et permet d'y retourner.
 
@@ -2508,7 +2508,7 @@ async function refreshActiveTab() {
   paintMcpSuggest();
 }
 
-// ---------- Connecteur MCP du site visité (expérimental) ----------
+// ---------- Connecteur MCP du site visité ----------
 // Puce discrète au-dessus de la saisie : ouvre la page du connecteur, ou l'écarte pour de bon.
 function paintMcpSuggest() {
   const box = $('mcp-suggest');
@@ -2565,7 +2565,7 @@ async function openFavPopup(query) {
   const day = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' });
   const kinds = [found.some((f) => f.auto) && 'automatiques', found.some((f) => !f.history && !f.auto) && 'favoris', found.some((f) => f.history) && 'historique', chats.length && 'conversations'].filter(Boolean);
   const head = kinds.length ? kinds.join(', ').replace(/, ([^,]+)$/, ' et $1') : '';
-  // Entrée devine l'intention (réglage favorites.smartEnter, expérimental, absent = non) : site ou favori probable présélectionné,
+  // Entrée devine l'intention (réglage favorites.smartEnter, absent = non) : site ou favori probable présélectionné,
   // visible dans la liste ; une question reste pour le chat (aucune ligne choisie).
   const intent = state.settings.favorites?.smartEnter ? guessIntent(query, found) : null;
   const siteRow = found.length + chats.length + (grant ? 1 : 0);
@@ -2777,7 +2777,7 @@ function giveBack(conv, text) {
   autosize(); renderChips(); renderConversation();
 }
 
-// ---------- Terminal (expérimental) ----------
+// ---------- Terminal ----------
 const termDirs = new Map(); // id de conversation → dossier courant du terminal (« cd » suivi d'une commande à l'autre), jamais enregistré
 
 /**
@@ -2849,17 +2849,17 @@ async function send(raw, { onQueued, meta } = {}) {
   docs.sending();
   const started = Date.now();
   closePopup();
-  // Tout en conversation (expérimental) : une adresse seule nourrit une conversation au lieu de s'ouvrir.
+  // Tout en conversation : une adresse seule nourrit une conversation au lieu de s'ouvrir.
   const talk = typed && convFirst(state.settings, 'links') && !state.attachments.length && !quotes && !report;
   const about = talk && typedUrl(text);
   if (about && await talkAbout(about, conv)) return;
-  // Expérimental : une adresse seule s'ouvre, sans passer par le modèle.
+  // une adresse seule s'ouvre, sans passer par le modèle.
   const url = state.settings?.experimental?.openUrl && !state.attachments.length && typedUrl(text);
   if (url) return openUrl(url);
   const { skill, rest } = parseSkill(text);
   const tab = state.activeTab;
 
-  // Terminal (expérimental) : « !commande » ou « /terminal commande », tapée ici par l'utilisateur, lancée sur
+  // Terminal : « !commande » ou « /terminal commande », tapée ici par l'utilisateur, lancée sur
   // l'ordinateur sans passer par le modèle. Jamais pour un texte venu d'ailleurs (bouton, autre page, lien).
   if (typed && !state.attachments.length && !quotes && !report) {
     // Entrée pressée avant la fin du chargement : les réglages sont lus ici, pour ne pas envoyer la commande au modèle.
@@ -3175,7 +3175,7 @@ async function renderLogins() {
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'session' && changes[LOGINS]) renderLogins(); });
 renderLogins();
 
-// ---------- Discussion Teams suivie (expérimental, lib/teamschat.js) ----------
+// ---------- Discussion Teams suivie (lib/teamschat.js) ----------
 // Carte en haut du fil : les messages lus dans l'onglet Teams, au fur et à mesure. Une réponse suivie d'un silence fait
 // répondre Mia, sans outils (un message reçu ne doit rien pouvoir déclencher). Le suivi vit avec ce panneau ; la conversation
 // garde `discussion`. Clé de session « miaDiscuss » { id de conversation : { tabId, own } } : de quoi reprendre après un
@@ -3579,7 +3579,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     renderLive(conv);
   };
   let memories = [];
-  let sentLog = null; // ce qui a été envoyé au modèle (expérimental requestView)
+  let sentLog = null; // ce qui a été envoyé au modèle (requestView)
   try {
     // Fil privé (1 to 1) ou conversation temporaire : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private || conv.temp ? { ...state.settings, memoryEnabled: false } : state.settings;
@@ -3609,7 +3609,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     if (docMsg && messages.at(-1).role === 'user') messages.at(-1).content = withDoc(messages.at(-1).content, docBlock(docs.title(conv), docMsg.text));
     const viaCli = !!resume || settings.provider === 'copilot-cli';
     const meter = { use: usageOf(conv), conv: conv.temp ? '' : conv.id, ctx: contextTokens(modelMessages(conv)) };
-    // Copie de la requête (réglage expérimental) : les tableaux sont lus à la fin, outils et résultats compris.
+    // Copie de la requête : les tableaux sont lus à la fin, outils et résultats compris.
     if (settings.experimental?.requestView && !viaCli) sentLog = () => ({ kind: 'api', provider: settings.provider, model: model || '', messages: apiMessages(messages), tools: toolList(tools) });
     if (viaCli) {
       // CLI Copilot : c'est elle qui enchaîne les appels d'outils, Mia les exécute à sa demande.
@@ -3752,7 +3752,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
   if (replaced && conv.messages.at(-1) === replaced.msg) { if (state.conv === conv) renderConversation(); return followUpPrecisions(conv, { stopped: true }); }
   // Réponse coupée : le modèle doit le savoir, et surtout ne pas refaire ce qui est déjà fait.
   msg.api = [msg.text, cut && `[Réponse ${cut}, incomplète.${done.length ? ` Actions déjà faites avant la coupure, à ne pas refaire : ${done.join(' ; ')}.` : ''}]`].filter(Boolean).join('\n\n');
-  // Requête envoyée (expérimental) : gardée sur cet ordinateur, la réponse en porte l'identifiant.
+  // Requête envoyée : gardée sur cet ordinateur, la réponse en porte l'identifiant.
   const sent = msg.cliSent || sentLog?.();
   delete msg.cliSent;
   if (sent && state.settings.experimental?.requestView && !conv.temp) {
@@ -4879,29 +4879,49 @@ $('btn-translate').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, windowId: state.windowId });
   if (tab?.id != null) chrome.runtime.sendMessage({ type: 'mia:translate-page', tabId: tab.id }).catch(() => {});
 });
-$('btn-shot').addEventListener('click', async () => {
+// Capture : la partie visible, ou la page entière (défilement écran par écran, puis une image par tranche d'écrans).
+async function takeShot(full) {
   const btn = $('btn-shot');
   if (btn.disabled) return;
+  btn.disabled = true;
   try {
-    if (!state.settings?.experimental?.fullShot) {
+    if (full) {
+      const [tab] = await chrome.tabs.query({ active: true, windowId: state.windowId });
+      if (!tab) throw new Error('aucun onglet actif');
+      const shots = await captureFullPage(tab, { onProgress: (i, n) => showBanner(`Capture de la page entière… écran ${i} sur ${n}`) });
+      showBanner('');
+      shots.forEach((dataUrl, i) => state.attachments.push({ kind: 'image', name: shots.length > 1 ? `Capture de la page (${i + 1}/${shots.length})` : 'Capture de la page', dataUrl }));
+    } else {
       const dataUrl = await chrome.tabs.captureVisibleTab(state.windowId, { format: 'jpeg', quality: 75 });
       state.attachments.push({ kind: 'image', name: 'Capture de l’onglet', dataUrl });
-      return renderChips();
     }
-    // Page entière (expérimental) : défilement écran par écran, puis une image par tranche d'écrans.
-    const [tab] = await chrome.tabs.query({ active: true, windowId: state.windowId });
-    if (!tab) throw new Error('aucun onglet actif');
-    btn.disabled = true;
-    const shots = await captureFullPage(tab, { onProgress: (i, n) => showBanner(`Capture de la page entière… écran ${i} sur ${n}`) });
-    showBanner('');
-    shots.forEach((dataUrl, i) => state.attachments.push({ kind: 'image', name: shots.length > 1 ? `Capture de la page (${i + 1}/${shots.length})` : 'Capture de la page', dataUrl }));
     renderChips();
   } catch (e) {
     showBanner(`Capture impossible sur cette page (${e.message}).`);
   } finally {
     btn.disabled = false;
   }
+}
+/** Les deux captures, en lignes de menu (sous le bouton Capture, ou dans « ⋯ » quand la barre est étroite). */
+const shotItems = (close) => [['Capturer la partie visible', false], ['Capturer la page entière', true]].map(([label, full]) => {
+  const item = el('button', { className: 'item', role: 'menuitem' }, $('btn-shot').querySelector('svg').cloneNode(true), el('span', { textContent: label }));
+  item.addEventListener('click', (e) => { e.stopPropagation(); close(); takeShot(full); });
+  return item;
 });
+function closeShotMenu() { document.getElementById('shot-menu')?.remove(); $('btn-shot').setAttribute('aria-expanded', 'false'); }
+$('btn-shot').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (document.getElementById('shot-menu')) return closeShotMenu();
+  const btn = $('btn-shot');
+  const menu = el('div', { id: 'shot-menu', className: 'conv-menu', role: 'menu' }, ...shotItems(closeShotMenu));
+  btn.after(menu); btn.setAttribute('aria-expanded', 'true');
+  const box = menu.offsetParent;
+  menu.style.left = `${Math.max(0, Math.min(btn.offsetLeft, box.clientWidth - menu.offsetWidth - 4))}px`;
+  menu.style.bottom = `${box.clientHeight - btn.offsetTop + 6}px`;
+  menu.querySelector('button').focus();
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('#shot-menu')) closeShotMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeShotMenu(); });
 
 // ---------- Historique des conversations ----------
 
@@ -5315,7 +5335,8 @@ function fitToolbar() {
   toolbar.classList.add('tight');
 }
 function openToolsMenu() {
-  const items = [...toolbar.querySelectorAll('.icon.overflowed')].map((b) => {
+  const items = [...toolbar.querySelectorAll('.icon.overflowed')].flatMap((b) => {
+    if (b.id === 'btn-shot') return shotItems(closeToolsMenu);
     const item = el('button', { className: 'item', role: 'menuitem' }, b.querySelector('svg').cloneNode(true), el('span', { textContent: b.getAttribute('aria-label') }));
     item.addEventListener('click', (e) => { e.stopPropagation(); closeToolsMenu(); b.click(); });
     return item;
@@ -5741,9 +5762,9 @@ function applyDiaMode() {
   $('btn-dash').replaceChildren(icon('timeline'));
   $('btn-record').title = line ? 'Enregistrer une réunion dans une nouvelle conversation' : 'Enregistrer une réunion (transcription à coller dans le chat)';
   $('btn-topics').hidden = !state.settings?.experimental?.topics;
-  // Traduction de la page (expérimental) : un clic traduit l'onglet affiché, un autre revient à l'original.
+  // Traduction de la page : un clic traduit l'onglet affiché, un autre revient à l'original.
   $('btn-translate').hidden = !state.settings?.experimental?.pageTranslate;
-  $('btn-translate').title = `Traduire la page en ${(state.settings?.translate?.lang || '').trim() || 'français'} ; cliquer à nouveau pour revenir à l'original (expérimental)`;
+  $('btn-translate').title = `Traduire la page en ${(state.settings?.translate?.lang || '').trim() || 'français'} ; cliquer à nouveau pour revenir à l'original`;
   document.body.classList.toggle('no-todo', !on('todo'));
   document.body.dataset.width = state.settings?.fullPageWidth || 'normal';
   document.body.style.setProperty('--chat-bottom', `${state.settings?.fullPageBottom ?? 10}px`);

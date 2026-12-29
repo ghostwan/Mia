@@ -1,4 +1,4 @@
-// Sélecteur d'onglets avec miniatures (expérimental, settings.experimental.tabSwitcher), façon Dia :
+// Sélecteur d'onglets avec miniatures (settings.experimental.tabSwitcher), façon Dia :
 // ⌥ Tab ou ⌥ Q sur Mac, Alt+Q ailleurs (Ctrl+Tab est réservé par Chrome, Alt+Tab par Windows). La touche ⌥/Alt maintenue, chaque appui
 // avance (Maj : recule) ; la relâcher bascule sur l'onglet choisi, Échap annule.
 // L'affichage est une page de l'extension (switcher/switcher.html) dans un cadre : la page visitée ne voit ni
