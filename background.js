@@ -696,10 +696,11 @@ async function runTopics() {
   try {
     const { done, moved, errors, retry } = await refreshDue();
     if (!done && (!errors.length || retry)) return; // tout a échoué : nouvel essai dans une heure, dit s'il échoue encore
+    if (!moved.length && !errors.length) return; // rien de nouveau : on ne dérange pas
     chrome.notifications.create(`topics:${Date.now()}`, {
       type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'),
-      title: moved.length ? `Sujets suivis : ${moved.length} ont bougé` : !done ? 'Sujets suivis : mise à jour impossible' : errors.length ? `Sujets suivis : ${errors.length} non mis à jour` : 'Sujets suivis à jour',
-      message: (moved.length ? moved.slice(0, 4).join(' · ') : errors[0] || 'Rien de nouveau.').slice(0, 300),
+      title: moved.length ? `Sujets suivis : ${moved.length} ont bougé` : !done ? 'Sujets suivis : mise à jour impossible' : `Sujets suivis : ${errors.length} non mis à jour`,
+      message: (moved.length ? moved.slice(0, 4).join(' · ') : errors[0]).slice(0, 300),
     });
   } catch (e) {
     console.warn('Sujets suivis', e.message);

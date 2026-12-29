@@ -1,14 +1,12 @@
-// Suivi de sujets : ajout d'un sujet → fiche construite à partir des réunions (faux modèle), vue d'ensemble « on m'attend /
-// j'attends », mise à jour incrémentale (fiche précédente fournie), page désactivée tant que le réglage est décoché.
+// Mes sujets : un nom suffit à suivre un sujet ; une ligne par sujet (étape, une alerte au plus) ; un clic ouvre toujours la même
+// conversation ; anciennes fiches détaillées lues et mises de côté ; mise à jour incrémentale ; page inactive tant que le réglage est décoché.
 const { chromium } = require('playwright');
-const { EXT, ID, tmp, shot, verify } = require('../lib');
+const { EXT, ID, tmp, shot, verify, same, waitFor } = require('../lib');
 const http = require('http');
 const requests = [];
-const fiche = (n) => JSON.stringify({ etat: 'implémentation', resume: `Le paiement avance (mise à jour ${n}).`,
-  attendu: [{ qui: 'Sarah', quoi: 'valider le design du bouton', depuis: '2026-11-20', source: 'réunion « Rétro » 2026-11-20 56:40', url: 'mia-meeting:m1', deduit: true }],
-  j_attends: [{ qui: 'Bob', quoi: 'la spec de l\'API', depuis: '2026-12-01', source: 'Teams 2026-12-01', url: 'https://teams.example/m/42' }],
-  avancement: [{ volet: 'API', niveau: 'implémentation', responsable: 'Bob', source: 'Rétro' }, { volet: 'Écran', niveau: 'conception', responsable: 'Sarah' }],
-  decisions: [{ texte: 'Pas de mode hors ligne', date: '2026-11-20', source: 'Rétro', url: 'javascript:alert(1)' }], bloquants: [], consulte: '1 réunion enregistrée, Confluence non configurée' });
+let answer = { etapes: ['Faisabilité', 'Conception', 'Implémentation', 'Recette', 'Livré'], etat: 'implémentation', resume: 'Le paiement avance.', bloquants: [],
+  attendu: [{ qui: 'Sarah Petit', quoi: 'valider le design du bouton', depuis: '2026-11-20', source: 'réunion « Rétro »', url: 'mia-meeting:m1', deduit: true }] };
+const textOf = (r) => r.messages.map((m) => (typeof m.content === 'string' ? m.content : (m.content || []).map((p) => p.text || '').join(''))).join('\n');
 const server = http.createServer((req, res) => {
   let body = '';
   req.on('data', (c) => body += c);
@@ -16,8 +14,9 @@ const server = http.createServer((req, res) => {
     if (req.url === '/v1/models') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ data: [{ id: 'mock-1' }] })); }
     if (req.url === '/v1/chat/completions') {
       requests.push(JSON.parse(body));
+      const topic = /tu suis un sujet pour l'utilisateur/.test(textOf(requests.at(-1)));
       res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: '```json\n' + fiche(requests.length) + '\n```' } }] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: topic ? '```json\n' + JSON.stringify(answer) + '\n```' : 'Le paiement est en implémentation. Sarah attend votre avis.' } }] })}\n\n`);
       return res.end('data: [DONE]\n\n');
     }
     res.statusCode = 404; res.end('nope');
@@ -38,76 +37,97 @@ const server = http.createServer((req, res) => {
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${ID}/topics/topics.html`);
   await page.waitForSelector('#off:not([hidden])');
-  verify('réglage décoché : page invitant à activer la fonction', /expérimentale/.test(await page.textContent('#off')), '| boutons masqués', await page.isHidden('#add'));
+  verify('réglage décoché : page invitant à activer la fonction', /désactivé/.test(await page.textContent('#off')), '| boutons masqués', await page.isHidden('#add'));
 
   await set(true);
   await page.reload();
   await page.waitForSelector('#empty:not([hidden])');
-  await page.click('#add');
-  await page.fill('#f-name', 'Paiement en un clic');
-  await page.fill('#f-keywords', 'bouton paiement, un clic');
-  await page.click('#form button.primary');
-  await page.waitForSelector('.topic .state', { timeout: 20000 });
-  const first = requests[0].messages.map((m) => (typeof m.content === 'string' ? m.content : (m.content || []).map((p) => p.text || '').join(''))).join('\n');
-  verify('1re fiche : passages de la réunion transmis au modèle', /Sarah : Erwan, il faudra valider le design du bouton/.test(first), '| première fiche sur 4 mois', /première fiche/.test(first));
-  verify('   état affiché', await page.textContent('.topic .state'), '| résumé', /Le paiement avance/.test(await page.textContent('.topic')));
-  const ov = await page.textContent('#overview');
-  verify('vue d\'ensemble : on m\'attend (à confirmer) et j\'attends', /Sarah/.test(ov) && /valider le design/.test(ov) && /à confirmer/.test(ov) && /Bob/.test(ov) && /\d+ j/.test(ov));
-  verify('   avancement par volet', /API : implémentation/.test(await page.textContent('.topic')) && /Écran : conception/.test(await page.textContent('.topic')));
-  const hrefs = await page.$$eval('#overview a.src', (as) => as.map((a) => a.href));
-  verify('liens vers les sources : réunion Mia → enregistreur, Teams → URL', hrefs.some((h) => /record\/recorder\.html\?meeting=m1$/.test(h)) && hrefs.includes('https://teams.example/m/42'));
-  verify('source masquée derrière une icône (texte au survol)', !/réunion « Rétro »/.test(ov) && await page.$eval('#overview a.src', (a) => /Rétro/.test(a.title)));
-  await page.locator('#ov-attendu .reply').first().click();
-  const pend = await sw.evaluate(async () => { for (let i = 0; i < 20; i++) { const { pending } = await chrome.storage.session.get('pending'); if (pending) return pending; await new Promise((r) => setTimeout(r, 100)); } return null; });
-  verify('« répondre » : chat ouvert avec la ligne et sa source, rien envoyé', !!pend && pend.autoSend === false && /Sarah m’attend : valider le design/.test(pend.text) && /Source : réunion « Rétro »/.test(pend.text) && /record\/recorder\.html\?meeting=m1/.test(pend.text) && /Aide-moi à répondre : $/.test(pend.text));
-  verify('pas de doublon : « On m\'attend » seulement dans la vue d\'ensemble', (await page.textContent('.topic')).includes('valider le design') === false);
-  verify('lien non http(s) écarté', await page.$$eval('.topic a.src', (as) => as.length) === 0);
-  await page.screenshot({ path: shot('topics.png') });
+  await page.fill('#f-name', 'Paiement en un clic'); // aucun sujet : le champ est déjà là
+  await page.press('#f-name', 'Enter');
+  const row = (name) => page.locator('.topic', { hasText: name });
+  const pay = row('Paiement en un clic');
+  await pay.locator('.topic-alert').waitFor({ timeout: 20000 });
+  const first = textOf(requests[0]);
+  verify('un nom suffit : passages de la réunion transmis', /Rétro/.test(first) || /rien dans les réunions/.test(first), '| 4 mois au premier passage', /premier passage/.test(first), '| lecture seule', /Lecture seule/.test(first));
+  same('une ligne : étape et alerte', [await pay.locator('.topic-step').innerText(), await pay.locator('.topic-bar i.on').count(), (await pay.locator('.topic-alert').innerText()).replace(/\d+ j/, 'N j')], ['Implémentation', 3, 'Sarah vous attend · N j']);
+  verify('déduit : à confirmer au survol, avec ce qui est attendu et la source', /valider le design du bouton[^]*Rétro[^]*À confirmer/.test(await pay.locator('.topic-alert').getAttribute('title')) && await pay.locator('.topic-alert.maybe').count() === 1);
+  verify('rien de plus à l’écran : ni résumé, ni liste', !/avance|valider le design/.test(await page.locator('#topics').innerText()));
 
-  const stored = await sw.evaluate(() => chrome.storage.local.get('topics'));
-  verify('sujet enregistré (à synchroniser)', stored.topics.length === 1 && stored.topics[0].fiche.data.etat === 'implémentation');
+  // Un clic : la conversation du sujet, toujours la même.
+  const [conv] = await Promise.all([ctx.waitForEvent('page'), pay.locator('.topic-go').click()]); conv.on('pageerror', (e) => errors.push(e.message));
+  await conv.waitForSelector('.msg.assistant:not(.live) .actions', { timeout: 20000 });
+  const asked = textOf(requests.at(-1));
+  verify('conversation ouverte avec l’état du sujet', /Je suis ce sujet/.test(asked) && /valider le design du bouton/.test(asked) && /Mots-clés|Identifiant/.test(asked), '| outils de correction', requests.at(-1).tools?.some((t) => t.function.name === 'topic_fix'));
+  verify('   rappelée en haut du fil, avec « Quoi de neuf ? »', /Paiement en un clic/.test(await conv.textContent('#context')) && await conv.locator('#context', { hasText: 'Quoi de neuf' }).count() === 1);
+  await conv.screenshot({ path: shot('topics-conversation.png') });
+  await conv.locator('#context .pin-text', { hasText: 'Quoi de neuf' }).click();
+  await conv.waitForFunction(() => document.querySelectorAll('.msg.assistant:not(.live) .actions').length === 2);
+  verify('« Quoi de neuf ? » : cherche ce qui a changé', /ce qui est nouveau depuis notre dernier échange/.test(textOf(requests.at(-1))));
+  const tabs = ctx.pages().length, sentSoFar = requests.length;
+  await page.bringToFront(); await pay.locator('.topic-go').click();
+  await conv.waitForFunction(() => document.visibilityState === 'visible');
+  verify('second clic : la même conversation, sans rien redemander', ctx.pages().length === tabs && requests.length === sentSoFar);
+  await conv.close(); await page.bringToFront();
 
-  // Marquer fait : la ligne disparaît, « Annuler » la remet ; la marque est gardée (synchronisée avec le sujet).
-  await page.locator('#ov-attends .done-btn').first().click();
-  await page.waitForFunction(() => !/la spec de l'API/.test(document.querySelector('#ov-attends')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
-  const marked = await sw.evaluate(async () => (await chrome.storage.local.get('topics')).topics[0].done || []);
-  verify('marquer fait : ligne retirée, marque enregistrée', !/la spec de l'API/.test(await page.textContent('#ov-attends')) && marked.length === 1 && marked[0].kind === 'j_attends', '| message « Annuler »', await page.isVisible('.toast'));
-  await page.screenshot({ path: shot('topics-done.png') });
-  await page.click('.toast button');
-  await page.waitForFunction(() => /la spec de l'API/.test(document.querySelector('#ov-attends')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
-  verify('« Annuler » : ligne revenue', /la spec de l'API/.test(await page.textContent('#ov-attends')));
-  await page.locator('#ov-attends .done-btn').first().click();
-  await page.waitForFunction(() => !/la spec de l'API/.test(document.querySelector('#ov-attends')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  // « C'est fait » : l'alerte disparaît, « Annuler » la remet ; la marque est transmise à la mise à jour suivante.
+  const menu = async (r, label) => { await r.hover(); await r.locator('.topic-more').click(); await page.locator('.topic-menu button', { hasText: label }).click(); };
+  await menu(pay, 'C’est fait'); await pay.locator('.topic-alert').waitFor({ state: 'detached' });
+  await page.click('.toast button'); await pay.locator('.topic-alert').waitFor();
+  await menu(pay, 'C’est fait'); await pay.locator('.topic-alert').waitFor({ state: 'detached' });
+  verify('« C’est fait » et « Annuler »', true);
+  const updated = async () => { const n = requests.length; await menu(pay, 'Mettre à jour'); await waitFor(page, async (k) => !document.querySelector('.topic-step')?.textContent.endsWith('…') && (await chrome.storage.local.get('topics')).topics.some((t) => t.fiche?.at > k), Date.now() - 5000); return textOf(requests[n]); };
+  const second = await updated();
+  verify('mise à jour incrémentale : état précédent fourni', /<fiche_precedente à_jour_au=/.test(second) && /Le paiement avance/.test(second), '| point réglé transmis', /<deja_fait>[^]*Sarah Petit — valider le design/.test(second));
+  verify('   toujours réglé à l’écran', await pay.locator('.topic-alert').count() === 0);
 
-  // Mise à jour : la fiche précédente est donnée, la recherche se limite à la période récente.
-  await page.click('.topic-actions button:has-text("Actualiser")');
-  await page.waitForFunction(() => /mise à jour 2/.test(document.querySelector('.topic')?.textContent || ''), null, { timeout: 20000 });
-  const second = requests[1].messages.map((m) => (typeof m.content === 'string' ? m.content : (m.content || []).map((p) => p.text || '').join(''))).join('\n');
-  verify('mise à jour incrémentale : fiche précédente fournie', /<fiche_precedente à_jour_au=/.test(second) && /Le paiement avance \(mise à jour 1\)/.test(second));
-  verify('marque gardée à l\'actualisation : transmise au modèle, ligne toujours masquée', /<deja_fait>[^]*Bob — la spec de l'API/.test(second) && !/la spec de l'API[^]*<\/fiche_precedente>/.test(second.split('<deja_fait>')[0].split('<fiche_precedente')[1] || '') && !/la spec de l'API/.test(await page.textContent('#ov-attends')));
-  verify('   consigne : sources, « à confirmer », lecture seule', /deduit=true/.test(second) && /Lecture seule/.test(second));
-
-  // Correction depuis le chat : topics_list numérote la fiche visible, topic_fix corrige et retient la correction.
+  // Correction depuis le chat.
   const tk = (name, args) => page.evaluate(async ([n, a]) => { const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js');
     const k = await getToolkit(await getSettings()); return { names: k.names.filter((x) => /^topic/.test(x)), out: n ? await k.run(n, a) : '' }; }, [name, args]);
+  const topicsNow = () => sw.evaluate(async () => (await chrome.storage.local.get('topics')).topics);
   verify('outils des sujets proposés', (await tk()).names.sort().join() === 'topic_fix,topics_list');
-  const fiches = (await tk('topics_list', {})).out;
-  const tid = (await sw.evaluate(async () => (await chrome.storage.local.get('topics')).topics[0].id));
-  verify('topics_list : fiche numérotée, sans la ligne marquée faite', /On l'attend \(attendu\) :\n  1\. Sarah — valider le design du bouton/.test(fiches) && !/la spec de l'API/.test(fiches) && /Avancement \(avancement\) :\n  1\. API : implémentation/.test(fiches));
-  const fixed = (await tk('topic_fix', { id: tid, etat: 'recette', changes: [{ section: 'attendu', action: 'remove', index: 1 }, { section: 'avancement', action: 'edit', index: 2, item: { niveau: 'implémentation' } }, { section: 'decisions', action: 'add', item: { texte: 'Lancement en janvier', date: '2026-12-16' } }], note: 'Sarah a déjà validé le design' })).out;
-  const after = (await sw.evaluate(async () => (await chrome.storage.local.get('topics')).topics[0]));
-  verify('topic_fix : état, retrait, correction, ajout', /corrigée/.test(fixed) && after.fiche.data.etat === 'recette' && !after.fiche.data.attendu.length
-    && after.fiche.data.avancement[1].niveau === 'implémentation' && after.fiche.data.decisions.some((d) => d.texte === 'Lancement en janvier') && after.fiche.data.j_attends.length === 1,
-    '| correction retenue', after.corrections?.[0]?.text === 'Sarah a déjà validé le design');
-  await page.click('.topic-actions button:has-text("Actualiser")');
-  await page.waitForFunction(() => /mise à jour 3/.test(document.querySelector('.topic')?.textContent || ''), null, { timeout: 20000 });
-  const third = requests[2].messages.map((m) => (typeof m.content === 'string' ? m.content : '')).join('\n');
-  verify('actualisation : correction redonnée au modèle', /<corrections_utilisateur>[^]*Sarah a déjà validé le design/.test(third) && /"etat":"recette"/.test(third));
+  const tid = (await topicsNow())[0].id;
+  await tk('topic_fix', { id: tid, etat: 'recette', mots_cles: 'bouton paiement, un clic', changes: [{ section: 'bloquants', action: 'add', item: { texte: 'Environnement de test en panne', depuis: '2026-12-01' } }], note: 'La recette a commencé' });
+  await pay.locator('.topic-alert', { hasText: 'Bloqué' }).waitFor();
+  same('topic_fix : étape, mots-clés et blocage', [await pay.locator('.topic-step').innerText(), (await topicsNow())[0].keywords, await pay.getAttribute('class')], ['Recette', 'bouton paiement, un clic', 'topic stop']);
+  const third = await updated();
+  verify('correction redonnée au modèle', /<corrections_utilisateur>[^]*La recette a commencé/.test(third) && /"etat":"Recette"/.test(third));
 
-  // Archivage : exclu de la vue d'ensemble.
-  await page.click('.topic-actions button[title^="Archiver"]');
-  await page.waitForSelector('#overview[hidden]', { state: 'attached' });
-  verify('sujet archivé : retiré de la vue d\'ensemble', await page.isHidden('#overview'));
+  // Fiche détaillée d'une version d'avant : lue telle quelle, puis mise de côté à la première mise à jour, et donnée à la conversation.
+  const item = { source: 'Rétro', url: '', deduit: false };
+  const many = Array.from({ length: 12 }, (_, i) => ({ id: `n${i}`, name: `Sujet calme ${i + 1}`, createdAt: i, updatedAt: i, fiche: { at: Date.now(), data: { etat: 'conception', resume: '', attendu: [], j_attends: [], avancement: [], decisions: [], bloquants: [], consulte: '' } } }));
+  await sw.evaluate(async ([more, x]) => { const { topics } = await chrome.storage.local.get('topics'); await chrome.storage.local.set({ topics: [...topics, ...more,
+    { id: 'vieux', name: 'Ancien sujet', keywords: 'k', people: 'Bob', createdAt: 1, updatedAt: 1, fiche: { at: 1, data: { etat: 'bloqué', resume: 'r', attendu: [{ qui: 'Zoé', quoi: 'relire la spec', depuis: '2026-10-01', ...x }], j_attends: [{ qui: 'Bob', quoi: 'la réponse', depuis: '', ...x }], avancement: [{ volet: 'API', niveau: 'conception', responsable: 'Bob', ...x }], decisions: [{ texte: 'Pas de mode hors ligne', date: '2026-11-20', source: '', url: '' }], bloquants: [], consulte: 'x' } } },
+    { id: 'fini', name: 'Sujet livré', createdAt: 1, updatedAt: 1, fiche: { at: 1, data: { etat: 'livré', resume: '', attendu: [], j_attends: [], avancement: [], decisions: [], bloquants: [], consulte: '' } } }] }); }, [many, item]);
+  const old = row('Ancien sujet'); await old.waitFor();
+  same('ancienne fiche : étape et attente', [await old.locator('.topic-step').innerText(), (await old.locator('.topic-alert').innerText()).split(' ·')[0]], ['Conception', 'Zoé vous attend']);
+  verify('beaucoup de sujets : alertes en tête, huit calmes, le reste replié', /Ancien sujet/.test(await page.locator('.topic').first().innerText()) && await page.locator('.topic').count() === 9 && await page.locator('.topics-fold', { hasText: 'Voir les' }).count() === 2 && await row('Sujet livré').count() === 0);
+  for (const w of [1100, 470, 380]) { await page.setViewportSize({ width: w, height: 900 }); verify(`${w} px : rien ne déborde`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await page.screenshot({ path: shot(`topics-${w}.png`) }); }
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.locator('.topics-fold', { hasText: 'autres' }).click(); await page.locator('.topics-fold', { hasText: 'terminés' }).click();
+  verify('dépliés : tous les sujets', await row('Sujet calme').count() === 12 && await row('Sujet livré').count() === 1);
+  await menu(old, 'Mettre à jour'); await waitFor(page, async () => (await chrome.storage.local.get('topics')).topics.find((t) => t.id === 'vieux').ancienne);
+  const kept = (await topicsNow()).find((t) => t.id === 'vieux');
+  verify('ancienne fiche détaillée mise de côté, rien de perdu', kept.ancienne.data.decisions[0].texte === 'Pas de mode hors ligne' && kept.fiche.data.decisions.length === 0 && kept.keywords === 'k');
+  const block = await page.evaluate(async () => { const { loadContext } = await import('/lib/convcontext.js'); return (await loadContext({ kind: 'topic', ref: 'vieux', title: 'x' })).blocks; });
+  verify('   donnée à la conversation comme ancienne', /Ancienne fiche détaillée/.test(block) && /Pas de mode hors ligne/.test(block));
+
+  // Renommer, archiver.
+  await menu(old, 'Renommer'); await page.waitForSelector('.topic-rename:focus'); await page.keyboard.type('Sujet renommé'); await page.keyboard.press('Enter'); await row('Sujet renommé').waitFor();
+  await menu(row('Sujet renommé'), 'Archiver'); await waitFor(page, async () => (await chrome.storage.local.get('topics')).topics.find((t) => t.id === 'vieux').archived === true);
+  // Perso : son onglet, ses étapes choisies au premier passage puis stables, aucun outil du travail.
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, services: { ...settings.services, jira: { enabled: true, baseUrl: 'https://jira.test' } } } }); });
+  await page.locator('#cadres button', { hasText: 'Perso' }).click(); await page.waitForSelector('#empty:not([hidden])');
+  answer = { etapes: ['Idée', 'Réservations', 'Préparatifs', 'En voyage', 'Terminé'], etat: 'Réservations', resume: '', attendu: [], bloquants: [] };
+  let n = requests.length; await page.fill('#f-name', 'Voyage au Portugal'); await page.press('#f-name', 'Enter');
+  const trip = row('Voyage au Portugal'); await trip.locator('.topic-step', { hasText: 'Réservations' }).waitFor({ timeout: 20000 });
+  same('étapes propres au sujet', [await trip.locator('.topic-bar i').count(), await trip.locator('.topic-bar i.on').count()], [5, 2]);
+  verify('sujet perso : dit au modèle, sans outil du travail', /sujet PERSONNEL/.test(textOf(requests[n])) && !requests[n].tools?.some((t) => /^(jira|confluence|tab_teams|web_)/.test(t.function.name)), '| seul dans son onglet', await page.locator('.topic').count() === 1);
+  await page.screenshot({ path: shot('topics-perso.png') });
+  answer = { ...answer, etapes: ['A', 'B', 'C'], etat: 'préparatifs' }; n = requests.length; await menu(trip, 'Mettre à jour'); await trip.locator('.topic-step', { hasText: 'Préparatifs' }).waitFor({ timeout: 20000 });
+  verify('étapes stables ensuite', !/"etapes"/.test(textOf(requests[n])) && await trip.locator('.topic-bar i').count() === 5);
+  await menu(trip, 'Ranger dans Pro'); await page.waitForSelector('#empty:not([hidden])');
+  await page.locator('#cadres button', { hasText: 'Pro' }).click(); await trip.waitFor(); verify('rangé dans Pro', true);
+  verify('renommé, puis archivé parmi les terminés', /\(2\)/.test(await page.locator('.topics-fold', { hasText: 'terminés' }).innerText()));
   const requestsBefore = requests.length;
   // Accès depuis le chat : bouton « Mes sujets » dans la barre, seulement quand la fonction est activée ; rien ne déborde.
   const panel = await ctx.newPage();

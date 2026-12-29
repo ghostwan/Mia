@@ -138,32 +138,18 @@ function model(req, res, body) {
       '- Léa (Teams, hier) : souhaite trancher aujourd’hui pour lancer le sprint 43.', '',
       '**À aborder**', '- Valider la file d’envoi pour la V1 et la règle de conflit.', '- Qui reprend les cas de conflit de MOB-318 ?', '- Date de la démo au produit.',
     ].join('\n') } },
-    // Mes sujets : fiches fraîches (pas d'actualisation au chargement), états variés, attentes dans les deux sens.
+    // Mes sujets : à jour (pas de recherche au chargement), étapes et alertes variées.
     topicsLastRun: now,
     topics: (() => {
-      const S = (source, depuis, extra = {}) => ({ source, depuis, ...extra });
-      const topic = (id, name, keywords, people, data) => ({ id, name, keywords, people, createdAt: now - 20 * 86400000, updatedAt: now, fiche: { at: now - 3600000, data } });
+      const day = (n) => new Date(now - n * 86400000).toISOString().slice(0, 10);
+      const topic = (id, name, etat, more = {}, extra = {}) => ({ id, name, createdAt: now, updatedAt: now, fiche: { at: now, stepAt: now - 86400000, data: { etat, resume: '', attendu: [], j_attends: [], avancement: [], decisions: [], bloquants: [], consulte: '', ...more } }, ...extra });
       return [
-        topic('s1', 'Synchronisation hors ligne', ['hors ligne', 'offline', 'MOB-318'], ['Léa Bernard', 'Paul Durand'], {
-          etat: 'conception', resume: 'File d’envoi locale retenue pour la V1 ; trois cas de conflit restent à trancher avant le sprint 43.',
-          attendu: [{ qui: 'Léa Bernard', quoi: 'Valider la règle de conflit « dernier gagne »', ...S('Teams', '15/12') }],
-          j_attends: [{ qui: 'Paul Durand', quoi: 'Prototype de la file d’envoi (MOB-318)', ...S('Jira MOB-318', '14/12') }],
-          avancement: [{ volet: 'Stockage local (Room)', niveau: 'fait', responsable: 'Paul Durand', source: 'Jira MOB-312' }, { volet: 'File d’envoi (WorkManager)', niveau: 'en cours', responsable: 'Paul Durand', source: 'Jira MOB-318' }, { volet: 'Résolution des conflits', niveau: 'à faire', responsable: 'Léa Bernard', source: 'Revue du 16/12', deduit: true }],
-          decisions: [{ texte: 'Différentiel côté serveur reporté après la V1', date: '09/12', source: 'Confluence ADR 012' }],
-          bloquants: [{ texte: 'Horodatages par champ absents de l’API', source: 'Confluence ADR 012' }],
-          consulte: 'Jira, Confluence, Teams, réunions enregistrées',
-        }),
-        topic('s2', 'Refonte de l’écran d’accueil', ['accueil', 'home', 'MOB-290'], ['Sarah Petit', 'Hugo Leroy'], {
-          etat: 'recette', resume: 'Nouvelle maquette en recette ; deux anomalies d’accessibilité à corriger avant livraison.',
-          attendu: [], j_attends: [{ qui: 'Hugo Leroy', quoi: 'Correctifs d’accessibilité (contraste, TalkBack)', ...S('Jira MOB-301', '15/12') }],
-          avancement: [{ volet: 'Maquettes', niveau: 'fait', responsable: 'Sarah Petit', source: 'Figma' }, { volet: 'Recette', niveau: 'en cours', responsable: 'Hugo Leroy', source: 'Jira MOB-301' }],
-          decisions: [{ texte: 'Livraison prévue avec la version 4.12', date: '11/12', source: 'CR du point produit' }], bloquants: [], consulte: 'Jira, Confluence, réunions',
-        }),
-        topic('s3', 'Migration vers Kotlin 2.1', ['Kotlin 2.1', 'K2'], ['Paul Durand'], {
-          etat: 'livré', resume: 'Migration terminée et livrée en 4.11 ; temps de compilation réduit de 18 %.',
-          attendu: [], j_attends: [], avancement: [{ volet: 'Migration des modules', niveau: 'fait', responsable: 'Paul Durand', source: 'GitLab !842' }],
-          decisions: [{ texte: 'Compilateur K2 activé sur tous les modules', date: '28/11', source: 'Daily' }], bloquants: [], consulte: 'GitLab, Jira',
-        }),
+        topic('s1', 'Synchronisation hors ligne', 'conception', { attendu: [{ qui: 'Léa Bernard', quoi: 'Valider la règle de conflit', depuis: day(3), source: 'Teams', url: '', deduit: false }] }),
+        topic('s2', 'Paiement en un clic', 'implémentation', { bloquants: [{ texte: 'Environnement de test indisponible', depuis: day(6), source: 'Jira', url: '', deduit: false }] }),
+        topic('s3', 'Refonte de l’écran d’accueil', 'recette'),
+        topic('s4', 'Recrutement d’un développeur Android', 'Entretiens', {}, { steps: ['Besoin', 'Candidatures', 'Entretiens', 'Offre', 'Arrivé'] }),
+        topic('s5', 'Migration vers Kotlin 2.1', 'livré'),
+        topic('p1', 'Voyage au Portugal', 'Réservations', {}, { cadre: 'perso', steps: ['Idée', 'Réservations', 'Préparatifs', 'En voyage', 'Terminé'] }),
       ];
     })(),
     todos: [
@@ -317,12 +303,9 @@ function model(req, res, body) {
 
   // 11. Mes sujets
   const topics = await ctx.newPage();
-  await topics.setViewportSize({ width: 1100, height: 1100 });
+  await topics.setViewportSize({ width: 1000, height: 520 });
   await topics.goto(ext('topics/topics.html'));
   await topics.waitForTimeout(1200);
-  // Détails du premier sujet dépliés : avancement par volet, décisions, blocages.
-  await topics.locator('details summary').first().click().catch(() => {});
-  await topics.waitForTimeout(400);
   await shot(topics, 'topics.png');
 
   for (const f of ['_site.png', '_panel.png']) fs.unlinkSync(path.join(OUT, f));

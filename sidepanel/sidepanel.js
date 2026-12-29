@@ -1517,7 +1517,7 @@ async function readContexts(conv, message, ctxs, msg, paint, { load = loadContex
   stopped.catch(() => {});
   const blocks = [];
   for (const [i, ctx] of ctxs.entries()) {
-    const what = { link: 'Lecture de la page', todo: 'Lecture de la tâche et de sa source', meeting: 'Lecture de la transcription', event: 'Lecture de l’invitation et de la séance précédente' }[ctx.kind];
+    const what = { link: 'Lecture de la page', todo: 'Lecture de la tâche et de sa source', topic: 'Lecture du sujet', meeting: 'Lecture de la transcription', event: 'Lecture de l’invitation et de la séance précédente' }[ctx.kind];
     const step = addStep(msg, `${what}${ctxs.length > 1 ? ` (${i + 1} sur ${ctxs.length})` : ''} : ${ctx.title}`, { state: 'run' });
     msg.status = `${step.text}…`;
     paint();
@@ -1610,14 +1610,19 @@ async function renderContext() {
     const kind = CONTEXT_KINDS[ctx.kind];
     if (!kind) return null; // contexte d'une version plus récente de Mia
     const url = ctx.kind === 'meeting' ? chrome.runtime.getURL(`record/recorder.html?meeting=${encodeURIComponent(ctx.ref)}`) : ctx.url;
-    const open = () => (ctx.kind === 'event' ? openEvent(ctx) : url ? openBeside(url) : openPage(todoPageUrl()));
-    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Voir la transcription', event: eventHint(ctx) }[ctx.kind]}` },
+    const open = () => (ctx.kind === 'event' ? openEvent(ctx) : url ? openBeside(url) : openPage(ctx.kind === 'topic' ? chrome.runtime.getURL('topics/topics.html') : todoPageUrl()));
+    const go = el('button', { className: 'pin-go', title: `${ctx.title}\n${{ link: 'Ouvrir la page', todo: url ? 'Ouvrir la source de la tâche' : 'Ouvrir la to-do', meeting: 'Voir la transcription', event: eventHint(ctx), topic: 'Voir mes sujets' }[ctx.kind]}` },
       icon(kind.icon), el('span', { className: 't', textContent: ctx.title }), ...(ctx.kind === 'event' && !ctx.free ? [el('small', { className: 'pin-state', textContent: eventWhen(ctx) })] : []), icon('external', 'i chev'));
     go.addEventListener('click', open);
     const out = el('div', { className: 'pin-row' }, go);
     if (ctx.kind === 'link') {
       const news = el('button', { className: 'pin-text', textContent: 'Quoi de neuf ?', disabled: !!conv.abort, title: ctx.at ? `Relire la page et dire ce qui a changé depuis le ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(ctx.at)}` : 'Relire la page et dire ce qui a changé' });
       news.addEventListener('click', () => refreshContext(conv, ctx));
+      out.append(news);
+    }
+    if (ctx.kind === 'topic') {
+      const news = el('button', { className: 'pin-text', textContent: 'Quoi de neuf ?', disabled: !!conv.abort, title: 'Chercher ce qui a changé sur ce sujet depuis notre dernier échange' });
+      news.addEventListener('click', () => { if (!conv.abort) contextTurn(conv, { ...ctx }, { ask: 'Quoi de neuf sur ce sujet ?' }); });
       out.append(news);
     }
     const joinUrl = joinUrlOf(ctx);

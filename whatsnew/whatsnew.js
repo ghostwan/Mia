@@ -95,7 +95,7 @@ Object.assign(ART, {
   recdays: rowsArt('Mardi 15', [['09:30', 'ok', 'Daily'], ['11:00', 'ok', 'Point projet'], ['15:00', 'todo', 'Comité, à transcrire']]),
   splitview: () => div('mock browser', div('page', styled(div('line'), 'width:60%'), div('line'), styled(div('line'), 'width:85%'), div('line')), div('side', div('bub me'), div('bub'), styled(div('bub'), 'width:80%'))),
   // 1.6
-  topics: rowsArt('Paiement en ligne · implémentation', [['On m’attend', 'ko', 'valider la spec · 8 j'], ['J’attends', 'todo', 'retour sécurité · 3 j'], ['Décision', 'ok', 'prestataire choisi']]),
+  topics: rowsArt('Mes sujets', [['Paiement en ligne', 'ko', 'Léa vous attend · 3 j'], ['Voyage au Portugal', 'todo', 'réservations'], ['Refonte de l’accueil', 'ok', 'livré']]),
   askmeet: chatArt('Qui devait relancer le fournisseur ?', 'Bruno, d’ici vendredi.', 'Comité du 12/12 · Bruno'),
   lexicon: fieldsArt('Lexique', [['ZHA', 'ZH, the hache'], ['Maelle', 'Mael']]),
   syncmeet: chipsArt([['#0f9d76', 'check', 'Daily · sauvegardée'], ['#0f9d76', 'check', 'Point projet · sauvegardée'], ['#e8710a', 'refresh', 'Comité · en cours']]),

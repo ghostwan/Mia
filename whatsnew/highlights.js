@@ -27,6 +27,13 @@ export const HIGHLIGHTS = [
         settings: 'functions/guard-sec',
       },
       {
+        icon: 'topics', art: 'topics', tint: '#6d3df5', size: 'half',
+        title: 'Vos sujets en une ligne chacun',
+        text: 'Une barre d’étapes propre à chaque sujet, du développement au voyage, et une seule alerte : on vous attend, ou c’est bloqué. Un clic ouvre la conversation du sujet. Pro et perso séparés.',
+        setting: { path: 'experimental.topics', experimental: true },
+        settings: 'functions/exp-topics',
+      },
+      {
         icon: 'settings', art: 'chatset', tint: '#6d3df5', size: 'half',
         title: 'Des réglages allégés',
         text: 'L’essentiel seulement, rangé entre Fonctions, Services et Personnalisation. Le reste se demande à Mia ou se cherche, et « Modifiés par moi » liste ce que vous avez changé, avec « Rétablir ».',
@@ -429,8 +436,8 @@ export const HIGHLIGHTS = [
     items: [
       {
         icon: 'topics', art: 'topics', tint: '#6d3df5', size: 'hero',
-        title: 'Mes sujets : une fiche à jour par sujet suivi',
-        text: 'Pour chaque sujet, Mia tient une fiche à partir de vos réunions, de Confluence, de Teams, des mails et de Jira : état, avancement, ce qu’on attend de vous, ce que vous attendez et depuis quand, décisions, blocages, chacun avec sa source. Dites-lui ce qui est faux, elle corrige et ne refait pas l’erreur.',
+        title: 'Mes sujets : où en est chacun, d’un coup d’œil',
+        text: 'Donnez un nom : Mia suit le sujet d’après vos réunions, pages, messages et tickets, et vous signale quand on vous attend ou que c’est bloqué. Le reste se demande dans sa conversation.',
         setting: { path: 'experimental.topics', experimental: true },
         settings: 'functions/exp-topics',
       },

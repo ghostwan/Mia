@@ -1,63 +1,53 @@
-/* Suivi de sujets : complète dashboard.css (mêmes variables, cartes et boutons). */
-.topic-form { display: flex; flex-direction: column; gap: 10px; }
-.topic-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-.topic-form input { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
-.overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
-.ov, .tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ov li, .tl li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ov .what, .tl .what { overflow-wrap: anywhere; }
-.ov .meta, .tl .meta { color: var(--muted); font-size: 12.5px; }
-.topics { display: flex; flex-direction: column; gap: 14px; }
-.topic { display: flex; flex-direction: column; gap: 12px; }
-.topic-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.topic-head h2 { margin: 0; font-size: 17px; }
-.state { padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 12.5px; font-weight: 600; }
-.state.bloqué { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
-.state.livré { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
-.topic-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-.topic h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
-.flag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; background: color-mix(in srgb, #e0a100 18%, transparent); color: #9a6b00; white-space: nowrap; }
-@media (prefers-color-scheme: dark) { .flag { color: #ffd166; } }
-.steps { color: var(--muted); font-size: 12.5px; }
-.err { color: var(--danger); font-size: 13px; }
-.topic-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
-.topic.archived { opacity: .6; }
-.lvl { font-variant-numeric: tabular-nums; font-weight: 600; }
-button svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.topic-actions button { padding: 4px 8px; }
-.topic-head .steps:empty, .topic > .steps:empty { display: none; }
-.src { display: inline-flex; vertical-align: middle; margin-left: 6px; color: var(--muted); text-decoration: none; }
-a.src { color: var(--accent); }
-.src:hover { color: var(--accent); }
-.src svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.ov .what, .tl .what { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ov .what:hover, .tl .what:hover { -webkit-line-clamp: unset; }
-.ov li, .tl li { font-size: 14px; }
-.more > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
-.more[open] > summary { margin-bottom: 8px; }
-.topic-cols:empty { display: none; }
-.meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-button.reply, button.done-btn { padding: 2px 7px; opacity: .55; flex: none; }
-li:hover button.reply, button.reply:focus-visible, li:hover button.done-btn, button.done-btn:focus-visible { opacity: 1; }
-/* Lignes compactes de la vue d'ensemble */
-.ov { gap: 2px; }
-.ov li.row { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
-.ov li.row:first-child { border-top: 0; }
-.ov .what { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 1.4; }
-.side { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); font-size: 12.5px; }
-.side .src { margin: 0; }
-.age { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
-.topic-tag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 11.5px; white-space: nowrap; }
-.overview h2 { display: flex; align-items: baseline; gap: 8px; }
-.overview h2[data-count]::after { content: attr(data-count); color: var(--muted); font-size: 13px; font-weight: 500; }
-button.more-btn { align-self: flex-start; }
-.ov li:has(.reply) .reply { opacity: .4; }
-.resume { margin: 0; color: var(--text); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.resume:hover { -webkit-line-clamp: unset; }
-.tl .what { display: block; -webkit-line-clamp: unset; }
-.ov li.row .what { flex: 1; min-width: 0; }
+/* Mes sujets : une ligne par sujet (nom, étapes, une alerte au plus). Complète dashboard.css (mêmes variables). */
+main { max-width: 860px; gap: 14px; }
+.square { width: 36px; height: 36px; padding: 0; justify-content: center; }
+.square svg.i, .topic-more svg.i { width: 18px; height: 18px; }
+svg.i { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.topic-form { display: flex; gap: 8px; }
+.topic-form input, .topic-rename { flex: 1; min-width: 0; font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+:is(.topic-form input, .topic-rename):focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.topics, .topics-over { display: flex; flex-direction: column; gap: 8px; }
 
-/* Marquer une attente comme faite, et message « Annuler » */
-.row .done-btn:hover { color: var(--ok, #1a7f37); }
-.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 10px; background: var(--text, #222); color: var(--bg, #fff); font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.18); z-index: 10; white-space: nowrap; }
-.toast .ghost { color: inherit; border-color: color-mix(in srgb, currentColor 40%, transparent); }
+.topic { position: relative; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); transition: border-color .15s, box-shadow .15s; }
+.topic:hover, .topic:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 3px 14px color-mix(in srgb, var(--accent) 12%, transparent); }
+/* Pro / Perso, avec le nombre de sujets à regarder. */
+.cadres { display: flex; gap: 4px; align-self: flex-start; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--muted) 13%, transparent); }
+.cadres button { border: 0; background: none; padding: 5px 16px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.cadres button[aria-selected=true] { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px #0002; }
+.cadres small { min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--soft); color: var(--accent); font-size: 12px; text-align: center; }
+/* Toute la ligne ouvre la conversation du sujet. */
+.topic-go { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 210px minmax(150px, auto); align-items: center; gap: 6px 20px; padding: 13px 4px 13px 16px; border: 0; background: none; text-align: left; }
+.topic-go:hover { filter: none; } .topic-go:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 13px; }
+.topic-name { font-weight: 600; overflow-wrap: anywhere; }
+.topic-bar { display: flex; gap: 4px; }
+.topic-bar i { flex: 1; height: 6px; border-radius: 9px; background: color-mix(in srgb, var(--muted) 22%, transparent); }
+.topic-bar i.on { background: var(--tone, var(--accent)); }
+.topic-step { display: block; margin-top: 5px; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topic-alert { justify-self: end; max-width: 230px; padding: 3px 11px; border-radius: 99px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--tone, var(--accent)); background: color-mix(in srgb, var(--tone, var(--accent)) 13%, transparent); }
+.topic-alert small { font-weight: 400; }
+/* Déduit d'une transcription : contour en pointillé, « à confirmer » au survol. */
+.topic-alert.maybe { background: none; outline: 1px dashed currentColor; outline-offset: -1px; }
+.topic.stop { --tone: var(--danger); } .topic.done { --tone: var(--ok); }
+.topic.off .topic-name { font-weight: 500; color: var(--muted); }
+
+.topic-more { flex: none; width: 34px; height: 34px; margin-right: 8px; padding: 0; justify-content: center; border: 0; background: none; color: var(--muted); opacity: 0; }
+.topic:hover .topic-more, .topic-more:focus-visible, .topic-more[aria-expanded=true] { opacity: 1; }
+@media (hover: none) { .topic-more { opacity: 1; } }
+.topic-menu { position: absolute; right: 8px; top: calc(100% - 6px); z-index: 5; width: 210px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 10px 30px #0003; }
+.topic-menu button { width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; font-size: 14px; text-align: left; }
+.topic-menu button:hover, .topic-menu button:focus-visible { background: var(--soft); outline: none; filter: none; }
+.topic-menu button.danger { color: var(--danger); }
+.topic-menu svg.i { width: 16px; height: 16px; color: var(--muted); }
+.topic-rename { margin: 8px 12px; }
+
+.topics-fold { align-self: flex-start; border: 0; background: none; color: var(--muted); padding: 6px 4px; font-size: 13.5px; }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 8px 10px 8px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px #0003; }
+
+@media (max-width: 640px) {
+  main { padding: 14px 12px; } .top { padding: 0 12px; }
+  #progress { max-width: 45vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topic-go { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 0 12px 14px; gap: 8px 10px; }
+  .topic-track { grid-column: 1 / -1; grid-row: 2; }
+  .topic-alert { max-width: 46vw; }
+}

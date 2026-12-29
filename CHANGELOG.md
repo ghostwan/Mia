@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Mes sujets refait : une ligne par sujet, le détail en conversation, pro et perso séparés.
 - Réglages allégés : l'essentiel visible, le reste par la recherche ou le chat, et la liste « Modifiés par moi ».
 - Badge « Expérimental » réservé à ce qui n'est pas encore éprouvé.
 - Traduire la page, actions à cocher et créneaux : actifs d'office.

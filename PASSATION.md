@@ -267,7 +267,10 @@ le bon écran, de lancer la page et de coller le rapport. Un point confirmé par
 33. `tab_teams_files` : testé sur une fausse page ; repères supposés des cartes de fichier de Teams (nom en `title`/`aria-label`, adresse en lien ou attribut), adresses de téléchargement SharePoint (`download=1`, `download.aspx`) et passage du SSO dans l'onglet caché non vérifiés en réel.
 34. Transcriptions synchronisées : testées avec un faux GitHub. Non vérifié en réel : taille du dépôt après plusieurs mois de transcriptions (pas de rétention pour l'instant).
 35. Réunions et CR : outils `recorded_meetings_search` / `cr_*` en mode Copilot CLI (bien exposés ? coût réel en requêtes), rédaction par le chat. Échecs connus avant ce travail : `e2e/skills-viewer.js` et `e2e/todo-collect.js` (timeouts).
-36. Suivi de sujets (expérimental) : corrections depuis le chat → outils `topics_list` / `topic_fix` (`lib/tools.js`, groupe `TOPICS`), `fixFiche` de `lib/topics.js` (numéros de la fiche visible), champ facultatif `topic.corrections` redonné au modèle (`<corrections_utilisateur>`). attentes marquées faites → champ facultatif `topic.done` (`markDone` de `lib/topics.js`, `isDone` / `visibleFiche` de `lib/topicsdata.js`, rapprochement par qui + mots de « quoi », oubli après 90 j, liste `<deja_fait>` donnée au modèle). `refreshTopic` (modèle + `readOnlyAsk` de `lib/routines.js`, `READ_ONLY` étendu aux outils de réunions) testé avec un faux modèle seulement ; qualité des fiches avec les vrais connecteurs (Work IQ, Atlassian) et fiabilité du « qui attend qui » tiré des transcriptions non vérifiées ; mise à jour quotidienne du service worker (`runTopics`, `topicsLastRun`, réveil à l'ouverture du navigateur) non observée en réel ; le JSON de la fiche est lu avec tolérance (`parseFiche`), une réponse illisible garde la fiche précédente. Les sources portent un `url` (http(s) ou `mia-meeting:<id>` → `record/recorder.html?meeting=<id>`, voir `sourceHref` dans `topics/topics.js`) : le modèle ne fournit pas toujours le lien, à vérifier en réel.
+36. Suivi de sujets, refondu le 29/12/2026 : testé avec un faux modèle seulement. À vérifier en réel : étapes choisies au premier passage
+    (nombre, noms), justesse de l'alerte (fausses alertes surtout, « qui attend qui » tiré des transcriptions), un nom seul suffit-il à trouver ;
+    sujet perso : `topicSettings` (`lib/topics.js`) coupe services et connecteurs du travail, mais un connecteur absent de la liste lue dans la CLI
+    (`mcpSeen`) n'est écarté que par la consigne. Correction : outils `topics_list` / `topic_fix`, `topic.corrections` ; point réglé : `topic.done`.
 37. `/todo` et réunions : `recorded_meeting_actions` testé avec un faux modèle ; à vérifier en réel la qualité des actions relevées (oublis, actions des autres), le repérage de l'utilisateur sans nom réglé, et en Copilot CLI la relecture sans outils (`acpOneShot` sans `tools`).
 38. Lexique de transcription : testé avec l'hôte factice et des textes écrits à la main ; efficacité réelle sur les erreurs de Parakeet avec accent français (acronymes dits à l'anglaise, termes techniques) non mesurée, gain de la barre d'apprentissage (variantes proposées, faux positifs sur des mots courants) non observé.
 40. Traduction de la page : testée avec un faux modèle sur une page statique. À vérifier en réel : qualité et
@@ -488,9 +491,12 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
   ignore un ancien refus enregistré ; un défaut devenu actif garde un refus enregistré (même s'il n'a jamais été choisi : les anciennes
   versions enregistraient tous les réglages). « Écran partagé » et « Ouvrir l'adresse envoyée seule » restent inactifs par défaut.
 - **Badge Expérimental** (29/12/2026, liste de l'utilisateur) : il ne reste que sur ce qu'il n'a pas testé (routines, surveiller des pages,
-  proposer un site ou un outil, Signal, document avec Mia) et sur le suivi de sujets, testé mais qui marche mal. Tout le reste est
+  proposer un site ou un outil, Signal, document avec Mia) et sur le suivi de sujets, refondu depuis et à retester. Tout le reste est
   testé ; les points de détail de « Jamais vérifié en réel » restent à voir un par un. Une fonction testée quitte `TRIAL` pour `ALWAYS`.
 - Tickets, créneaux et tri des messages ne sont proposés au modèle qu'avec un outil de travail (`readsWork` de `lib/widgets.js`).
+- **Mes sujets** (29/12/2026, choix de l'utilisateur) : une ligne par sujet (étape et une alerte), le détail dans sa conversation ; ne pas
+  remettre de rubriques à l'écran ni dans ce que Mia tient à jour. Pro et perso séparés, étapes propres à chaque sujet (`topic.steps`). Le format
+  `fiche.data` d'avant est gardé (rubriques vides) pour les ordinateurs pas à jour ; `topic.ancienne` = dernière fiche détaillée.
 - Pas de barre d'onglets dans Mia (retirée le 29/12/2026) : elle marchait mal, Chrome a la sienne et ce n'est pas le rôle de Mia. Un ancien
   `settings.tabBar` peut rester enregistré : il n'est plus lu.
 - **Conversation temporaire** (29/12/2026, choix de l'utilisateur) : visible par défaut, sans réglage.

@@ -1413,21 +1413,24 @@ surveillance de pages, proposition d'un site ou d'un outil, Signal, document éc
 
 ### Suivi de sujets
 
-*Réglages → Fonctions → Suivi de sujets*, décoché. Page « Mes sujets » : bouton ◎ dans la barre du chat (ou « … »), `/sujets`, ou lien
-dans les réglages. Donnez un nom, des mots-clés et des personnes ; Mia tient une fiche par sujet d'après vos réunions enregistrées, les
-comptes rendus du dépôt, Confluence, Teams, vos mails et Jira, selon les outils disponibles.
+*Expérimental* : *Réglages → Fonctions → Suivi de sujets*, décoché. Page « Mes sujets » : bouton ◎ dans la barre du chat (ou « … »),
+`/sujets`, ou lien dans les réglages. Donnez juste un nom : Mia cherche où en est le sujet.
 
-- **La fiche** : état (faisabilité, conception, implémentation, recette, livré, bloqué), avancement par volet avec responsable, ce qu'on
-  attend de vous, ce que vous attendez (qui, quoi, depuis quand), décisions, blocages. Chaque ligne cite sa source, sa date et un lien ;
-  ce qui est déduit d'une transcription porte « à confirmer ».
-- **Vue d'ensemble** : « On m'attend » et « J'attends » de tous les sujets, du plus ancien au plus récent.
-- **Agir sur une ligne** : ✦ ouvre le chat avec la ligne et sa source (saisie pré-remplie, rien n'est envoyé) ; la coche la marque faite
-  ou reçue, et l'actualisation ne la remet pas, sauf fait nouveau.
-- **Corriger dans le chat** : « Sarah a déjà validé », « c'est en recette ». Mia corrige la fiche et retient la correction ; ✦ sur un sujet
-  ouvre le chat avec sa fiche.
-- **Mise à jour** : « Actualiser », « Tout actualiser », et une fois par jour au premier démarrage ou réveil du navigateur, avec une
-  notification de ce qui a bougé. Seul le nouveau est cherché ; une requête au modèle par sujet, avec le modèle des comptes rendus.
-- **Lecture seule**. Sujets et fiches sont synchronisés (`topics/<id>.json`, et une copie lisible `topics/<id>.md`).
+- **Une ligne par sujet** : son nom, une barre d'étapes, et une alerte s'il y en a une, « Léa vous attend · 3 j » ou « Bloqué · 6 j ». Ce qui
+  demande votre attention est en tête ; au-delà de huit sujets calmes, les autres sont repliés, comme ceux terminés depuis une semaine.
+  Une alerte en pointillé est à confirmer. Au survol : où en est le sujet, ce qui est attendu et la source.
+- **Un clic ouvre la conversation du sujet**, toujours la même : Mia dit en deux phrases où il en est, puis va chercher le détail quand
+  vous le demandez. **Quoi de neuf ?**, en haut, cherche ce qui a changé depuis votre dernier échange.
+- **Pro ou Perso** : deux onglets ; un nouveau sujet prend celui où vous êtes. Un sujet perso n'est cherché ni dans Jira, Confluence, GitLab
+  ou Work IQ, ni sur le web, ni dans Outlook et Teams quand un outil du travail est branché ; son nom n'apparaît pas dans les notifications.
+- **Des étapes propres à chaque sujet** : un développement, un voyage ou un achat n'ont pas les mêmes. Mia les choisit au premier passage et
+  les garde ; « les étapes de ce sujet sont : devis, travaux, réception, terminé » les change.
+- **Corriger dans la conversation** : « c'est déjà réglé », « on est en recette », « cherche aussi avec le mot X ». Mia retient la correction.
+- **⋯** sur une ligne : C'est fait (ou Plus bloqué), Mettre à jour, Renommer, Ranger dans Perso ou Pro, Archiver, Supprimer.
+- **Mise à jour** une fois par jour, au premier démarrage du navigateur, une requête au modèle par sujet ; une notification seulement si une
+  étape ou une alerte a changé. **Lecture seule** : rien n'est écrit dans un service.
+- Sujets synchronisés (`topics/<id>.json`, et une copie lisible `topics/<id>.md`). Une fiche détaillée d'une version d'avant est gardée de
+  côté, et sa conversation peut s'y reporter.
 
 ### Traduire la page
 
