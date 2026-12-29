@@ -1,6 +1,6 @@
 # Nouveautés de Mia
 
-## Prochaine version
+## 2.5.0 — 29/12/2026
 - Mes sujets refait : une ligne par sujet, le détail en conversation, étapes propres à chacun.
 - Réglages allégés : l'essentiel visible, le reste par la recherche ou le chat, et la liste « Modifiés par moi ».
 - Badge « Expérimental » réservé à ce qui n'est pas encore éprouvé.

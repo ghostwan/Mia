@@ -172,6 +172,22 @@ Object.assign(ART, {
   health: rowsArt('État de Mia', [['Outils de Mia', 'ok', 'en ordre'], ['Modèle', 'ok', 'en ordre'], ['Micro', 'ko', 'à autoriser']]),
 });
 
+// ---- Vignettes de la 2.5.
+Object.assign(ART, {
+  temp: chatArt('Une idée de cadeau pour Léa ?', 'Un atelier de poterie.', 'Rien n’est gardé'),
+  archive: fieldsArt('', [['Rechercher', 'l’an dernier'], ['Mars', 'Refonte de l’accueil', true], ['Juin', 'Voyage au Portugal', true]]),
+  places: chipsArt([['#e0662a', 'pin', 'Musée d’art moderne'], ['#257de0', 'pin', 'Café du marché'], ['#0f9d76', 'pin', 'Gare centrale']]),
+  sortable: fieldsArt('', [['Dépense', 'Montant', true], ['Billets', '420 €'], ['Hôtel', '310 €'], ['Repas', '95 €']]),
+  codoc: () => div('mock', el('strong', { textContent: 'Note de cadrage' }), styled(div('line'), 'width:85%'), styled(div('line'), 'width:60%;background:var(--tint);opacity:.45'), styled(div('line'), 'width:72%'), span('pill', 'Version 3')),
+  ticket: fieldsArt('PROJ-12 · Écran de paiement', [['Statut', 'En revue', true], ['Porteur', 'Alice']], 'Prendre le ticket'),
+  focus: fieldsArt('', [['PROJ-12', '01:24:10', true], ['Durée', '1 h 25']], 'Saisir dans Tempo'),
+  dayend: fieldsArt('Votre journée · 7 h 30', [['PROJ-12', '4 h 30'], ['Réunions', '2 h'], ['PROJ-18', '1 h']], 'Saisir tout'),
+  host: launchArt([['play', 'Appel', '#257de0'], ['table', 'Board', '#6d3df5']]),
+  headinfo: cloudArt(['09:41', 'Mar. 29 décembre', 'Semaine 53', 'Sprint 42']),
+  sources: chipsArt([['#6d3df5', 'chat', 'Teams · Léa, 10:12'], ['#257de0', 'note', 'Mail · Devis'], ['#0f9d76', 'link', 'Page · Tarifs']]),
+  wake: rowsArt('Réveil de la machine', [['Codespace', 'ok', 'allumé'], ['Mia', 'ok', 'prête'], ['Chat', 'todo', 'ouverture…']]),
+});
+
 /** Réglage à un chemin (« experimental.requestView ») : lecture, et patch pour saveSettings. */
 const read = (s, path) => path.split('.').reduce((o, k) => o?.[k], s);
 const patchFor = (path, value) => path.split('.').reduceRight((v, k) => ({ [k]: v }), value);

@@ -16,8 +16,8 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
-    version: 'next',
-    tagline: 'Mia se méfie des textes piégés, et vous mène du ticket à la feuille de temps sans quitter la conversation.',
+    version: '2.5.0',
+    tagline: 'Mia se méfie des textes piégés, vous mène du ticket à la feuille de temps, et se réveille toute seule sur le téléphone.',
     items: [
       {
         icon: 'shield', art: 'access', tint: '#0f9d76', size: 'hero',
@@ -40,12 +40,12 @@ export const HIGHLIGHTS = [
         settings: 'functions',
       },
       {
-        icon: 'temp', tint: '#495057', size: 'half',
+        icon: 'temp', art: 'temp', tint: '#495057', size: 'half',
         title: 'Une question, sans laisser de trace',
         text: 'Le fantôme en haut du chat ouvre une conversation temporaire : ni historique, ni synchronisation, ni mémoire. Elle disparaît en la fermant, ou se garde d’un clic si elle devient utile.',
       },
       {
-        icon: 'history', tint: '#6d3be0', size: 'half',
+        icon: 'history', art: 'archive', tint: '#6d3be0', size: 'half',
         title: 'Vos conversations, sans limite de temps',
         text: 'Avec votre dépôt GitHub, les plus anciennes y restent et se relisent d’un clic. « Regarde ce qu’on a fait l’an dernier » : Mia parcourt la période entière.',
       },
@@ -55,14 +55,14 @@ export const HIGHLIGHTS = [
         text: 'Sélectionnez un passage : gras, italique, souligné ou couleur. Votre brouillon garde vos repères, et Mia les comprend : « ne reporte pas dans le doc les parties en rouge ».',
       },
       {
-        icon: 'pin', tint: '#e0662a', size: 'half',
+        icon: 'pin', art: 'places', tint: '#e0662a', size: 'half',
         title: 'Vos lieux sur une carte',
         text: 'Une adresse, des restaurants, les étapes d’un trajet : Mia les place sur une carte dans sa réponse. Déplacez-la, zoomez, ouvrez un lieu dans Google Maps. Fond OpenStreetMap, ou Google Maps avec votre clé.',
         setting: { path: 'maps.enabled' },
         settings: 'more/maps-on',
       },
       {
-        icon: 'table', tint: '#0f9d76', size: 'half',
+        icon: 'table', art: 'sortable', tint: '#0f9d76', size: 'half',
         title: 'Des tableaux que l’on explore',
         text: 'Un clic sur un en-tête trie la colonne, dates et montants compris. La loupe filtre les lignes, la flèche les enregistre en CSV, prêtes pour Excel. Rien n’est redemandé au modèle.',
       },
@@ -72,14 +72,14 @@ export const HIGHLIGHTS = [
         text: '« Qu’est-ce qui m’attend ? » : Mia liste les demandes de vos mails et messages et propose une décision pour chacune. Corrigez, validez : les tâches s’ajoutent, les brouillons se préparent. Rien ne part sans votre accord.',
       },
       {
-        icon: 'note', tint: '#6d3df5', size: 'half',
+        icon: 'note', art: 'codoc', tint: '#6d3df5', size: 'half',
         title: 'Un document écrit à deux',
         text: 'Transformez une réponse en document. Vous y écrivez, Mia le modifie sur place quand vous le demandez et surligne ce qui a changé. Chaque version se reprend d’un clic.',
         setting: { path: 'experimental.trial', experimental: true },
         settings: 'functions/exp-trial',
       },
       {
-        icon: 'flag', tint: '#257de0', size: 'half',
+        icon: 'flag', art: 'ticket', tint: '#257de0', size: 'half',
         title: 'Vos tickets en carte',
         text: 'Statut, porteur, dernier commentaire, lus en direct dans Jira. Changez le statut ou prenez le ticket en deux clics, sans ouvrir d’onglet. Les merge requests GitLab aussi, en lecture.',
       },
@@ -91,39 +91,39 @@ export const HIGHLIGHTS = [
         settings: 'functions/exp-page-actions',
       },
       {
-        icon: 'timer', tint: '#6d3df5',
+        icon: 'server', art: 'wake', tint: '#12b886', size: 'half',
+        title: 'Sur le téléphone, Mia réveille sa machine',
+        text: 'Votre Codespace dort ? Ouvrez Mia : elle montre où en est le réveil, puis affiche le chat dès qu’il est prêt. Avec un jeton GitHub, gardé sur le téléphone, plus besoin d’ouvrir le Codespace. Expérimental : voir le guide.',
+      },
+      {
+        icon: 'play', art: 'host', tint: '#6d3df5', size: 'half',
+        title: 'Animer une réunion d’un clic',
+        text: '« Animer » ouvre l’appel et, dans un nouvel onglet, la page de la réunion : board du sprint, rétro, document. Collez son lien une fois, il revient à chaque séance.',
+        settings: 'functions/exp-dashboard',
+      },
+      {
+        icon: 'eye', art: 'sources', tint: '#0f9d76', size: 'half',
+        title: 'Voyez ce que Mia a consulté',
+        text: 'Mia a lu Teams, Outlook ou une page web pour vous répondre ? Un bloc replié montre les messages, mails et pages sur lesquels elle s’appuie. Ouvrez l’original d’un clic.',
+      },
+      {
+        icon: 'timer', art: 'focus', tint: '#6d3df5',
         title: 'Le temps passé, mesuré puis saisi',
         text: '« Je démarre sur PROJ-12 » lance un minuteur en haut du chat. À l’arrêt, vérifiez la durée et saisissez-la dans Tempo d’un clic.',
         setting: { path: 'experimental.focusTimer' },
         settings: 'more/exp-focus-timer',
       },
       {
-        icon: 'timer', tint: '#257de0',
+        icon: 'timer', art: 'dayend', tint: '#257de0',
         title: 'Votre journée, prête pour Tempo',
         text: 'Chaque soir, à votre heure, Mia reconstitue la journée d’après vos réunions et vos tickets. Corrigez une durée ou un ticket, puis saisissez tout d’un clic.',
         settings: 'services/tempo-evening',
       },
       {
-        icon: 'play', tint: '#6d3df5',
-        title: 'Animer une réunion d’un clic',
-        text: '« Animer » ouvre l’appel et, dans un nouvel onglet, la page de la réunion : board du sprint, rétro, document. Collez son lien une fois, il revient à chaque séance.',
-        settings: 'functions/exp-dashboard',
-      },
-      {
-        icon: 'calendar', tint: '#257de0',
+        icon: 'calendar', art: 'headinfo', tint: '#257de0',
         title: 'L’heure, la semaine et le sprint en tête',
         text: 'Heure, date, numéro de semaine, sprint en cours et son thème, lus dans Jira : choisissez vos repères. Ils s’affichent en haut de Mia quand il reste de la place.',
         settings: 'perso/head-info',
-      },
-      {
-        icon: 'eye', tint: '#0f9d76',
-        title: 'Voyez ce que Mia a consulté',
-        text: 'Mia a lu Teams, Outlook ou une page web pour vous répondre ? Un bloc replié montre les messages, mails et pages sur lesquels elle s’appuie. Ouvrez l’original d’un clic.',
-      },
-      {
-        icon: 'server', art: 'phone', tint: '#12b886',
-        title: 'Sur le téléphone, Mia réveille sa machine',
-        text: 'Votre Codespace dort ? Ouvrez Mia : elle montre où en est le réveil, puis affiche le chat dès qu’il est prêt. Avec un jeton GitHub, gardé sur le téléphone, plus besoin d’ouvrir le Codespace. Expérimental : voir le guide.',
       },
     ],
   },

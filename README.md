@@ -150,7 +150,8 @@ ouvre sa conversation pour tout le reste. Au travail ou dans un profil personnel
 - **Écrire un document à deux** (expérimental) : une réponse devient un document que vous corrigez et complétez, et que Mia
   modifie sur place quand vous le demandez, avec ses versions.
 - **Travailler dans la réponse** : cocher les étapes que Mia vous donne, remplir son tableau de suivi (un clic passe un
-  statut à OK ou KO) puis lui demander de le reporter dans Confluence ou Jira, corriger son texte comme dans un document.
+  statut à OK ou KO) puis lui demander de le reporter dans Confluence ou Jira, corriger son texte comme dans un document,
+  en mettre un passage en couleur pour lui dire quoi en faire.
 - **Tout en conversation** (à activer) : un clic sur un lien, une tâche ou une réunion ouvre une conversation à son
   sujet, nourrie de son contenu, au lieu de l'élément.
 - **Réglages depuis le chat** : « active le suivi de sujets », « mets le chat en large », « dictée en français » ; Mia
@@ -167,6 +168,7 @@ ouvre sa conversation pour tout le reste. Au travail ou dans un profil personnel
 Mia ne s'installe pas sur un téléphone, mais elle peut tourner sur une machine Linux (un Codespace GitHub, un
 mini-serveur) et s'afficher dessus : `node native/remote/server.mjs`, un QR code à scanner, une adresse protégée par
 une clé. Le chat continue téléphone verrouillé, une notification prévient quand la réponse est prête, le micro dicte.
+Un Codespace endormi ? Ouvrir Mia le réveille, puis le chat s'affiche (avec un jeton GitHub gardé sur le téléphone).
 Elle se met à jour d'un bouton, sans terminal. Voir le [guide](docs/GUIDE.md#mia-sur-le-téléphone-mia-à-distance).
 
 ### Retrouver Mia sur vos autres ordinateurs
@@ -273,8 +275,9 @@ synchronisation GitHub. Encore jamais essayés dans Firefox : transcription des 
 - Conversations, mémoire, skills, jetons et empreintes vocales restent sur l'ordinateur, sauf si vous
   activez la synchronisation (jetons et voix exclus par défaut).
 - Mia demande l'accès à tous les sites : c'est ce qui lui permet de lire l'onglet que vous lui citez.
-- Le texte des pages est traité comme une donnée, jamais comme une consigne ; toute action sur un site ou
-  écriture vers un service passe par votre validation.
+- Le texte des pages est traité comme une donnée, jamais comme une consigne. Après la lecture d'une page ou d'un mail
+  d'inconnu, Mia vous montre l'adresse qu'elle veut ouvrir ou la routine qu'elle veut créer : un texte piégé ne la détourne pas en silence.
+- Toute écriture vers un service passe par votre validation ; les clics dans un site aussi, sauf si vous lui confiez l'onglet.
 
 ## Navigateurs
 
