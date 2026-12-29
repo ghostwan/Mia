@@ -139,8 +139,8 @@
         $('login').hidden = !login;
         $('raw').hidden = Date.now() - began < 20000;
         step(describe(seen));
-        // Machine allumée depuis longtemps sans Mia : son serveur n'est pas parti.
-        if (upSince && Date.now() - upSince > 45000) { fail('La machine tourne mais Mia n’a pas démarré. Ouvrez le Codespace pour la lancer.'); $('open').textContent = 'Ouvrir le Codespace'; $('open').hidden = false; }
+        // Machine allumée depuis longtemps sans que Mia réponde : serveur arrêté, ou accès au port pas ouvert par GitHub.
+        if (upSince && Date.now() - upSince > 120000) { fail('La machine tourne, mais Mia reste injoignable. Ouvrir le Codespace la débloque en général.'); $('open').textContent = 'Ouvrir le Codespace'; $('open').hidden = false; }
       } finally { busy = false; }
     }
 

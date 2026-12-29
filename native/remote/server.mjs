@@ -29,6 +29,7 @@ import { spawn as spawnProcess } from 'node:child_process';
 import { qrTerminal } from './qr.mjs';
 import { device } from './device.mjs';
 import { finishReload, clearStaleLock } from './profile.mjs';
+import { openPort } from './port.mjs';
 import { WAKE_CSP, wakePage, workerSource } from './wake.mjs'; // page de réveil gardée sur le téléphone
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -560,6 +561,8 @@ const server = createServer(async (req, res) => {
 
 // ---------- Démarrage ----------
 const launcher = installHost();
+// Lancée à l'allumage du Codespace (autostart.sh) : personne d'autre n'ouvrira l'accès au port.
+if (process.env.MIA_REMOTE_ALLUMAGE && process.env.CODESPACE_NAME && PORT) process.on('exit', openPort({ port: PORT, name: process.env.CODESPACE_NAME, log }));
 const bin = startChrome();
 await cdp('Target.setDiscoverTargets', { discover: true });
 await ensureBridge();

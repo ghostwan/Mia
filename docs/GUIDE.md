@@ -1832,7 +1832,7 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
 - **Redémarrage automatique** (Codespace) : une fois Mia à distance lancée une première fois à la main, elle repart seule à
   chaque réveil du Codespace (`.devcontainer/devcontainer.json` appelle `native/remote/autostart.sh`) et se relance après une
   erreur. GitHub ne joue cette commande qu'à l'ouverture de l'éditeur : au premier lancement, Mia ajoute donc une ligne au script
-  d'allumage du Codespace (`/usr/local/share/docker-init.sh`), à refaire après un « Rebuild ». Même adresse, même clé.
+  d'allumage du Codespace (`/usr/local/share/docker-init.sh`), à refaire après un « Rebuild », et demande elle-même à GitHub d'ouvrir l'accès à son port (il reste privé). Même adresse, même clé.
   Journal : `~/.mia-remote/serveur.log` ; arrêt : `kill $(cat ~/.mia-remote/serveur.pid)`. Sur un Codespace créé avant ce
   fichier, ajoutez plutôt `sh /workspaces/Mia/native/remote/autostart.sh` à la fin de `~/.bashrc` (un « Rebuild » appliquerait
   le fichier mais efface l'installation et les connexions).
