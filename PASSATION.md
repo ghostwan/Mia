@@ -110,6 +110,8 @@ se lit dans le code (`grep` du nom cité).
 | `lib/rooms.js` | Salles de réunion (expérimental `rooms`, salles habituelles `rooms.sites`) : outils `rooms_find`, `rooms_book`, `rooms_wait` (chat seulement : `getToolkit({ progress, signal })`), skill `/salles`. Pilote l'écran d'Outlook par `outlookPage` (injectée) dans une fenêtre à part, visible (un onglet caché est ralenti par Chrome), sans jeton. Un travail à la fois (`job`), attendu par tranches de 45 s : l'outil rend « En cours », le modèle rappelle `rooms_wait`. `progress(texte)` remplace le libellé de l'étape en cours. L'utilisateur envoie lui-même. Tests : `unit/rooms.mjs`, `e2e/rooms.js`. |
 | `lib/pdf.js` | Texte d'un PDF joint, sans dépendance (Flate seulement, refuse chiffrés et scannés). Tests : `unit/pdf.mjs`, `e2e/chat-pdf.js`. |
 | `lib/favorites.js`, `lib/mcpsuggest.js` | favoris rapides (`favorites`, synchronisés dans `favorites.json` par `mergeFavorites` de `lib/sync.js` : fusion par favori, `tombstones` à la suppression ; favoris Chrome filtrés par `chromeFolders`) ; favoris automatiques (`favorites.auto` : raccourcis appris dans la clé synchronisée `shortcuts`, section de `lib/sync.js` fusionnée champ par champ (`mergeFields`), et pages au `typedCount` ≥ 2 dans l'historique, lues au plus une fois par minute ; une page choisie une fois dans l'autocomplétion de Chrome compte comme tapée) ; suggestion du connecteur MCP du site visité (`MCP_CATALOG`, `mcpSuggestHidden`). |
+| `lib/gitlab.js`, `lib/analytics.js` | GitLab en lecture (code, fichiers, merge requests ; session du navigateur, jeton `read_api` en repli) ; BigQuery par l'onglet de la console, Datadog (clés ou onglet). |
+| `lib/docx.js`, `lib/secretfield.js`, `content/selection.js` | Texte d'un `.docx` joint ; bouton œil des champs de jetons et de clés ; bulle ✦ sur le texte sélectionné dans les pages. |
 | `native/` | Hôte natif Node, sans shell (sauf la commande de terminal tapée par l'utilisateur, expérimental, `lib/terminal.js`) : pont ACP (CLI Copilot, ou `claude-agent-acp` pour Claude Code), serveur MCP des outils de Mia, transcription (Python, Parakeet), git (`skills`, `repo` : identifiants git de la machine), apps. macOS : lancé par launchd (`com.mia.host`), Chrome ne lance que `mia-relay.mjs` (quarantaine Gatekeeper) ; son environnement n'a ni `GH_TOKEN` ni le PATH du terminal. `platform.mjs` : différences entre systèmes (test `unit/platform.mjs`). Windows : `install.ps1`, workflow `windows.yml`. |
 | `native/remote/` | **Mia à distance** (expérimental) : **chat tenu par le Chromium distant** (`mirror.mjs` ouvre la vraie page `sidepanel.html` de l'extension, le « pilote », et y injecte `mirror-agent.js` : arbre complet puis changements par MutationObserver, valeurs des champs surveillées par leurs propriétés, gestes rejoués, `tabs.create`/presse-papiers/choix de fichier renvoyés au téléphone ; `chat.html` + `chat.js` servis à la place de `/sidepanel/sidepanel.html` dessinent l'arbre et renvoient les gestes par `POST /__mia/mirror/input` ; flux `GET /__mia/mirror/watch` ; un seul pilote pour tous les appareils, à la taille du dernier ; `?direct=1` = ancienne page qui tourne sur le téléphone, gardée pour les tests et en secours) ; **mise à jour depuis le téléphone** (`update.mjs` : `git fetch` au plus toutes les dix minutes, avance rapide seulement, puis `restartServer` de `server.mjs` relance le serveur avec les mêmes options ; `serveur.pid` réécrit à chaque démarrage ; bandeau dans `chat.js`) ; **notifications** (`push.mjs` : Web Push sans dépendance, clé VAPID `~/.mia-remote/push-cle.pem`, abonnements `push.json` propres à la machine, message vide signé ; `sw.js` lit le texte par `/__mia/push/last` ; `mirror-agent.js` annonce la fin d'une réponse, soit la disparition de `.msg.assistant.live`, et l'arrivée d'une carte `.confirm` ; envoi seulement si aucun appareil ne signale le chat visible) ; le reste des pages (réglages, to-do…) tourne toujours sur le téléphone par `shim.js` : `server.mjs` (Node sans dépendance) lance Chromium sans écran avec l'extension (`--load-extension`, profil `~/.mia-remote/profil`, hôte natif déclaré dans ce profil), le pilote par le protocole de débogage (descripteurs 3 et 4, aucun port ouvert) et sert les fichiers de l'extension sur 127.0.0.1 avec `shim.js` en tête de chaque page. Les pages tournent donc **dans le navigateur du téléphone** (le chat et sa boucle d'outils compris) ; `shim.js` y remplace `chrome.*` : tout appel part en lot ordonné (`POST /__mia/ops`, rejoué tel quel après une coupure, jamais exécuté deux fois), `bridge.js` l'exécute dans une page de la vraie extension (`manifest.json` ouvert comme page : origine de l'extension, aucun script à elle) et renvoie résultats, événements, messages des ports (`connectNative` compris) et changements de `chrome.storage` par un seul flux ordonné (`GET /__mia/events`, SSE, reprise par `Last-Event-ID` sur 64 Mo gardés une heure, sinon `reset` = la page se recharge). `chrome.storage` : copie complète sur le téléphone (`snapshot`), écritures appliquées tout de suite, changements reçus ignorés pour une clé en cours d'écriture ; c'est l'ordre unique du flux qui garde la copie juste, ne pas répondre aux appels par la réponse HTTP. `fetch` vers un autre site : fait par le pont (droits de l'extension), réponse par morceaux. Fonctions passées en argument (`executeScript`) : envoyées en source, remises en code par `literal` (l'évaluation du protocole de débogage n'est pas soumise à la CSP). Sur le téléphone plutôt que dans le Chromium distant : pages de Mia, liens touchés depuis moins de 1,5 s (`openHere`), navigation de « son » onglet (celui du pont). Accès : clé de `~/.mia-remote/cle` (`?k=` puis cookie), en-tête `x-mia-remote` exigé pour écrire. Empreintes vocales (`voices`) jamais envoyées ni réécrites (`PRIVATE` de `bridge.js`). Pont fermé (`chrome.runtime.reload()` : l'extension ne revient pas en mode sans écran) : Chromium est relancé, les téléphones rechargent. **Onglets distants** (`screen.mjs` côté serveur ; `screen.html`, `screen.js`, `screen.css` servis sous `/__mia/`, bouton `#btn-remote` ajouté à l'en-tête du chat par `shim.js`) : un onglet du Chromium distant, ouvert dans sa propre fenêtre, est filmé par `Page.startScreencast` à la taille de l'écran du téléphone (`Emulation.setDeviceMetricsOverride`, levé quand le téléphone part pour que Mia retrouve la page en taille d'ordinateur) ; touchers rejoués par `Input.dispatchTouchEvent`, saisie par différence avec ce qui a déjà été envoyé (`Input.insertText`, retours arrière), ce qui convient à la correction du clavier. Adresses web seulement (`webUrl`). L'agent utilisateur est celui d'un Chrome ordinaire (`--user-agent`, sans « Headless »). **QR code** de l'adresse au démarrage (`qr.mjs`, sans dépendance, versions 1 à 10, masque fixe ; `--url` pour une adresse hors Codespace, terminal seulement sauf `--qr`). Repère de session à distance : pastille verte sur `.brand .logo`, posée par une feuille de style de `shim.js` (classe `mia-remote` sur `<html>`) ; la même pastille est redessinée sur l'icône de l'onglet (canvas, `MutationObserver` sur `<head>` pour suivre l'icône de la conversation). Démarrage d'une page : `/__mia/shim.js` est servi avec l'identifiant de sa session et une copie de `chrome.storage` (`__miaBridge.snapshots()`), la session étant créée avant la lecture pour que les changements suivants l'attendent dans son flux — les réglages se lisent sans attendre le flux (0,4 s au lieu de 7 s avec 1,5 Mo de données et 150 ms de latence). Application web installable : `/__mia/app.webmanifest` et `icon-192|512.png` (refaits par `tests/tools/remote-icons.js`), lien `crossorigin="use-credentials"` pour que le cookie suive. Taille du texte par appareil : `localStorage` `mia-remote-text`, appliquée par la largeur de `<meta name="viewport">` (sans effet sur ordinateur), réglée dans Réglages → Personnalisation par un bloc qu'ajoute `shim.js`. Rapidité : les pages (HTML) gardent leur adresse et sont relues à chaque fois ; leurs scripts, styles et images sont réécrits vers `/v/<empreinte de l'arbre>/…` (`versioned`, `stampOfTree`), servis `immutable` (aucune requête à la visite suivante, nouvelle empreinte dès qu'un fichier change), et les modules importés en cascade sont annoncés par `modulepreload` (`moduleGraph`) ; les écritures `chrome.storage` n'attendent plus l'aller-retour (appliquées à la copie, envoyées dans la file, `keepalive` pour survivre à la fermeture de la page). Mesuré avec 150 ms de latence : chat affiché en 1,2 s au lieu de 3,2 s, réponse en 1,4 s au lieu de 1,9 s. `tabs.create` : seuls les onglets à montrer (`active` non faux) et les pages de Mia s'ouvrent sur le téléphone ; un onglet d'arrière-plan reste dans le Chrome distant. Dictée à distance : `sidepanel/dictate.js` passe par `SpeechRecognition` du navigateur quand la page porte la classe `mia-remote` (repli sur le moteur de transcription après un échec du service). **Journal** : `device.mjs` décrit l'appareil de chaque session ouverte, clé acceptée ou accès refusé (type, navigateur, système, modèle demandé par `Accept-CH`, adresse IP de `x-forwarded-for`), une ligne par appareil et par minute pour les refus. Tests : `e2e/remote.js`, `unit/qr.mjs` (empreintes de matrices relues par jsQR). `profile.mjs` : avant chaque lancement de Chromium, retire l'état « en rechargement » laissé dans le profil si Chromium a été arrêté pendant `chrome.runtime.reload()` (sinon Mia y reste bloquée ; test `unit/remote-profile.mjs`). |
 | `release/` | `build.sh` : zip distribué (`DEV_COPY` à false ; `key` déjà dans le manifeste du dépôt, identifiant `RELEASE_ID` partout ; `native/migrate-id.mjs` migre une ancienne copie à identifiant tiré du chemin ; dépôt des releases injecté par `MIA_RELEASE_REPO`). `installer/` : outils de Mia pour macOS (`.pkg`), Linux (`.run`), Windows (Inno Setup, non signé), cœur commun `install-tools.sh` (`--engine copilot,claude`) ; transcription facultative (Python 3.12 géré par uv, `UV_PYTHON_PREFERENCE=only-managed`, quel que soit le Python du terminal : onnxruntime n'a pas de paquets au-delà de 3.13 ; un `.venv` hors 3.10–3.13 est recréé) : son échec n'arrête pas l'installation (`transcription-erreur.txt` dans le dossier des outils, affiché par le `postinstall` macOS ; Windows : nouvel essai de `install.ps1` sans `-Transcription`, non vérifié sous Windows). `release.yml` : release officielle, à la demande seulement ; publiée dans les releases de ce dépôt ; elle appelle `readme-public.yml`, qui refait sur macOS les captures du README (`docs/*.png`, `tests/tools/readme-shots.js`) et les committe sur `master` ; lançable seul. |
@@ -344,6 +346,81 @@ qui supposent encore quelqu'un capable d'écrire un serveur et de juger une comm
 
 À vérifier d'abord en réel (macOS) : un serveur lancé détaché par l'hôte (lui-même lancé par launchd via
 `mia-relay.mjs`) survit à la fin de l'hôte.
+
+## Distribuer Mia (sans le Chrome Web Store)
+
+- **Release officielle, à la demande seulement** : GitHub, Actions → « Release officielle » → *Run workflow* (branche `master`). Elle publie
+  la version `vX.Y.Z` du manifeste (refusée si elle existe déjà) dans les releases de ce dépôt, puis refait les captures du README. Les
+  commits de `master` entre deux releases ne sont pas publiés.
+- **Zip local** : `sh release/build.sh` (outils Linux : `sh release/installer/build-linux.sh`). Contenu et installateurs : ligne `release/`
+  de la carte du code.
+- **Paquet macOS non signé** tant qu'aucun certificat « Developer ID Installer » n'est fourni dans les secrets de l'action : macOS demande
+  « Ouvrir quand même ».
+- **Hôte natif** : zip et dépôt ont le même identifiant ; sur un même ordinateur, le dernier installé sert les deux.
+- **Copie du dépôt chargée avant la 1.133** (identifiant tiré du chemin) : après le `git pull`, recharger le dossier, quitter Chrome, lancer
+  `node native/migrate-id.mjs` (données, raccourcis et hôte natif repris pour tous les profils, sauvegarde dans `~/.mia/migration-id-…`),
+  relancer Chrome. Si l'ancienne entrée est restée (Mia disparaît à la réouverture d'un profil) : Chrome fermé, même commande avec
+  `--remove-old`.
+
+## Agent local : options passées à la CLI
+
+- **Copilot CLI** : `--allow-tool=mia`, `--disable-mcp-server=<nom>` par serveur décoché, `--deny-tool=shell --deny-tool=write` sauf option
+  « terminal et fichiers », `--allow-all-tools` si « tout autoriser », `--context long_context` pour le contexte long. Demande d'accord :
+  `kind: "read"` sans fichier visé = lecture d'un connecteur, acceptée ; avec `locations`, soumise.
+- **Claude Code** : `_meta.claudeCode.options` de `session/new` ; outils `mcp__mia` autorisés, `Bash` / `Write` / `Edit` refusés sauf option,
+  serveur décoché = `disallowedTools`, « tout autoriser » = `bypassPermissions`.
+- **Reprise d'une session** : `session/list` quand la CLI le permet, sinon `~/.copilot/session-state/`, puis `session/load` (capacité
+  `loadSession`).
+- **macOS** : `MIA_SANS_LAUNCHD=1 sh native/install.sh …` se passe de launchd ; `install.sh` et l'hôte retirent alors eux-mêmes la marque de
+  quarantaine.
+
+## Safari
+
+**Safari n'est pas pris en charge**, et le rendre compatible serait un chantier à part entière, pour une
+version dégradée.
+
+### Pourquoi c'est difficile
+
+- **Distribution** : une extension Safari ne s'installe pas depuis un dossier. Elle est livrée dans une
+  application macOS, générée avec Xcode, qui doit être signée et notarisée par Apple (programme Apple
+  Developer, 99 $ par an) ou passer par l'App Store. Sans signature, il faut réactiver « Autoriser les
+  extensions non signées » dans Safari à chaque lancement.
+- **Pas de panneau latéral** : Mia vit dans le panneau latéral de Chrome, lié à chaque onglet. Safari n'offre
+  pas d'équivalent aux extensions : Mia s'ouvrirait dans une fenêtre à part ou en pleine page.
+- **Pas d'accès aux outils de l'ordinateur** : dans Chrome, Mia parle à un petit programme local (l'« hôte
+  natif ») qui lance la CLI GitHub Copilot ou Claude Code, la transcription des réunions et git. Safari ne
+  laisse une extension parler qu'à l'application qui la contient. Il faudrait écrire un relais en Swift dans
+  cette application, et le bac à sable imposé par Apple risque de l'empêcher de joindre ces outils.
+- **Connexions aux comptes** : Safari n'a pas l'API de connexion de Chrome (`identity`). La connexion à
+  Microsoft 365 devrait passer par un onglet dont on capte le retour, comme Apple
+  le recommande.
+- **API absentes ou différentes** : document hors écran (copie dans le presse-papiers), et à vérifier une à une :
+  historique de navigation, notifications, recherche depuis la barre d'adresse (`mia` + espace), favicons,
+  favoris, page Nouvel onglet, modification d'en-têtes réseau, accès au micro et à l'audio d'un onglet depuis
+  l'extension.
+- **Tests** : les tests automatiques de Mia pilotent Chromium ; ils ne savent pas charger une extension dans
+  Safari. Tout serait à vérifier à la main.
+
+### Ce qu'il faudrait faire
+
+1. Convertir Mia avec l'outil d'Apple (`xcrun safari-web-extension-converter`), qui génère le projet Xcode et
+   liste les clés du manifeste non prises en charge.
+2. Ajouter dans Mia une couche qui détecte ce que le navigateur sait faire, sans rien changer pour Chrome.
+3. Ouvrir Mia en fenêtre ou en pleine page à la place du panneau latéral.
+4. Faire les connexions (Microsoft 365) dans un onglet.
+5. Écrire le relais natif en Swift vers l'hôte de Mia, puis le faire accepter par le bac à sable de macOS.
+6. Signer, notariser et publier l'application, à chaque version.
+
+### Ce qui ne marcherait pas, ou moins bien
+
+- Pas de panneau latéral par onglet : Mia dans une fenêtre séparée ou un onglet.
+- Sans le relais natif (étape 5) : ni CLI Copilot, ni Claude Code, ni connecteurs MCP (Work IQ, Atlassian,
+  Notion…), ni transcription locale des réunions, ni dépôts git. Restent les modèles par clé d'API (API Claude,
+  GitHub Models, compatible OpenAI).
+- Probablement : raccourci `mia` dans la barre d'adresse, page Nouvel onglet de Mia, suggestions tirées de
+  l'historique et des favoris, notifications (brief, réunions), enregistreur de réunion.
+
+En pratique, sur Mac, le plus simple est d'utiliser Mia dans Chrome, Edge, Brave, Arc ou Dia, à côté de Safari.
 
 ## Bêta Firefox
 

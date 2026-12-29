@@ -69,3 +69,16 @@ dans le dossier temporaire, ou `MIA_SHOTS`), `certs()` et `PYTHON`/`hasPython()`
 Les pages de l'extension s'ouvrent à `chrome-extension://${ID}/…` ; les modules se testent depuis une page
 de l'extension avec `page.evaluate(() => import('/lib/…'))`. Pour une donnée datée, figer l'horloge avec
 `page.clock.install({ time })`.
+
+## Comparer deux moteurs de transcription sur une même réunion
+
+Outil de développement, `tools/asr-eval.mjs` (Node seul), lancé depuis la racine du dépôt :
+
+1. Décochez « Corriger les transcriptions avec mon lexique » (pour comparer le texte brut des moteurs), puis téléchargez la
+   transcription (« Télécharger (.txt) ») : `parakeet.txt`.
+2. Choisissez un autre modèle à côté de « Retranscrire » (par exemple un Whisper), retranscrivez, téléchargez : `whisper.txt`.
+   Retranscrire remplace le texte : téléchargez avant.
+3. Corrigez à la main quelques minutes d'une des deux (ou d'une copie) : `reference.txt` — la même plage dans chaque fichier.
+4. `node tests/tools/asr-eval.mjs reference.txt parakeet.txt whisper.txt --lexicon lexique.txt` (le lexique : le contenu de la
+   zone « Lexique » des réglages). Rend, par transcription, le taux d'erreur de mots, et pour chacun de vos termes la part
+   retrouvée telle quelle puis après application du lexique.
