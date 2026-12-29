@@ -258,6 +258,17 @@ async function run(label, copilotPath, scenario, extra = {}, env = {}) {
     await panel.waitForSelector('#history-list .note.error');
     verify('sans loadSession: erreur claire', /ne permet pas de reprendre/.test(await panel.textContent('#history-list .note.error')));
   }, {}, { HOME: home });
+  // Conversation temporaire : la session que la CLI a gardée sur le disque est effacée une fois la conversation fermée, elle seule.
+  await run('conversation temporaire', path.join(FIX, 'fake-copilot.mjs'), async (panel) => {
+    await panel.click('#btn-temp'); await panel.fill('#input', 'question passagère'); await panel.press('#input', 'Enter');
+    await panel.waitForSelector('.msg.assistant:not(.live) .actions');
+    const noted = await panel.evaluate(async () => (await chrome.storage.local.get('tempSessions')).tempSessions);
+    const kept = path.join(home, '.copilot/session-state', noted[0].id);
+    fs.mkdirSync(kept); fs.writeFileSync(path.join(kept, 'events.jsonl'), 'question passagère');
+    await panel.click('#btn-new');
+    for (let i = 0; i < 100 && fs.existsSync(kept); i++) await new Promise((r) => setTimeout(r, 50));
+    same('temporaire: session de la CLI notée puis effacée, les autres gardées', [noted.length, fs.existsSync(kept), fs.existsSync(path.join(home, '.copilot/session-state/old-1'))], [1, false, true]);
+  }, {}, { HOME: home });
   // Claude Code : même hôte, autre agent ; les réglages passent par « _meta » de session/new.
   const claudeEnv = { MIA_CLAUDE_ACP_PATH: path.join(FIX, 'fake-copilot.mjs'), FAKE_ACP_CLAUDE: '1' };
   await run('Claude Code', '/nonexistent/copilot', async (panel, ctx) => {

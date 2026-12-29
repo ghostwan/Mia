@@ -12,6 +12,7 @@ import {
 } from '../lib/storage.js';
 import { allConversations, getOldConversations, readOldConversation, recallConversation, keepHere } from '../lib/oldchats.js';
 import { convChanges } from '../lib/convstore.js';
+import { noteTempSession, sweepTempSessions } from '../lib/tempchat.js';
 import { getTabContext, getHistoryContext, renderContextBlocks, perPageBudget } from '../lib/context.js';
 import { getAllSkills, skillPrompt, builtinSkill } from '../lib/skills.js';
 import { todoSources, todoSourceIds, seenSources, suggestedSources, sourcePicker, sourcesPatch } from '../lib/todosources.js';
@@ -155,6 +156,13 @@ function renderEmpty() {
       ? ['Cherche dans mes autres sources ce qui se rapporte à cette page.', 'Trouver le contexte lié', 'Tickets, pages, mails et messages en rapport']
       : ['/traduire', 'Traduire cette page', 'En français, ou dans la langue de votre choix'],
   ]).filter(Boolean);
+  if (state.conv.temp) {
+    messagesEl.replaceChildren(el('div', { className: 'empty' }, el('span', { className: 'temp-ico' }, icon('temp')),
+      el('h2', { textContent: 'Conversation temporaire' }),
+      el('p', { textContent: 'Rien n’en est gardé : ni historique, ni synchronisation, ni mémoire. Elle disparaît quand vous la fermez ou en ouvrez une autre.' }),
+      el('p', { className: 'temp-more', textContent: 'Vos questions partent quand même à votre modèle. Ce que vous demandez à Mia de créer (tâche, page, ticket) reste.' })));
+    return;
+  }
   // Tout en conversation (expérimental), nouvel onglet : on part d'un lien ou d'un élément, pas d'une suggestion générale.
   if (state.fullPage && convFirst(state.settings)) {
     messagesEl.replaceChildren(el('div', { className: 'empty' }, ...newTabShortcuts(),
@@ -476,7 +484,7 @@ function widgetCtx(conv, msg, n, active) {
     fill: (text) => { input.value = text; autosize(); input.focus(); input.dispatchEvent(new Event('input')); },
     warn: (text) => showBanner(text),
     redraw: () => { if (state.conv === conv) renderConversation({ stay: true }); },
-    todo: feature(settings, 'todo') ? (items) => addTodos(items, { source: 'chat', convId: conv.id }) : null,
+    todo: feature(settings, 'todo') ? (items) => addTodos(items, { source: 'chat', ...(conv.temp ? {} : { convId: conv.id }) }) : null,
     ticket: serviceOn(settings, 'jira'),
     ticketLive: (t) => ticketLive(settings, t),
     focus: settings?.experimental?.focusTimer ? startTimer : null,
@@ -728,6 +736,7 @@ function fixLabel(before, list) {
  * rien (reformulation). Rend { lexicon, note } pour l'annuler, ou null.
  */
 async function rememberFixes({ conv, index, before, after, whole, signal }) {
+  if (conv.temp) return null; // rien n'est appris d'une conversation temporaire
   const settings = await getSettings();
   const names = (await getDirectory()).flatMap((p) => [p.full, p.nick]);
   const found = learnFixes(before, after, { lexicon: settings.transcription?.lexicon, names, whole });
@@ -1457,7 +1466,7 @@ function updateTabTitle() {
 /** Pleine page : l'adresse suit la conversation affichée, pour la retrouver si l'onglet est rechargé ou rouvert. */
 function syncAddress() {
   if (!state.fullPage || !state.started) return; // au démarrage, l'adresse dit encore quelle conversation ouvrir
-  const search = state.conv?.messages.length ? `?conv=${encodeURIComponent(state.conv.id)}` : '';
+  const search = state.conv?.messages.length && !state.conv.temp ? `?conv=${encodeURIComponent(state.conv.id)}` : '';
   if (search !== location.search) history.replaceState(null, '', location.pathname + search);
 }
 
@@ -2225,7 +2234,8 @@ function renderConversation({ stay = false } = {}) {
   // Une réponse qui se termine ne ferme pas l'atelier d'icône ouvert sur cette conversation.
   if (iconMenu?.convId !== conv.id) closeConvMenu();
   envCard?.finish(false);
-  $('btn-conv').hidden = !conv.messages.length;
+  $('btn-conv').hidden = !conv.messages.length || !!conv.temp;
+  paintTemp();
   // Une réponse arrive pendant qu'on relit une épingle : la lecture ne bouge pas, sauf si on vient d'écrire à Mia.
   if (pinBack && (pinBack.conv !== conv || pinBack.users !== userCount(conv))) pinBack = null;
   renderPins();
@@ -2619,7 +2629,7 @@ async function syncConversation() {
     const tab = state.activeTab;
     if (!tab) return;
     const key = pageKey(tab);
-    const started = (c) => c && (c.messages.length || c.live);
+    const started = (c) => c && (c.messages.length || c.live || c.temp);
     conv = state.tabConvs.get(tab.id);
     // Les pages d'une vue scindée partagent une seule conversation.
     if (!started(conv)) conv = state.splitTabs.map((t) => state.tabConvs.get(t.id)).find(started) || conv;
@@ -2642,6 +2652,7 @@ async function syncConversation() {
 async function bindConvToTab(conv, tab) {
   if (conv.mode === 'global' || !tab) return;
   rememberConv(conv);
+  if (conv.temp) { state.tabConvs.set(tab.id, conv); return; } // rien n'en est noté, pas même son onglet
   const key = pageKey(tab);
   if (key && !conv.pageKeys.includes(key)) conv.pageKeys.push(key);
   const { tabConvs = {} } = await chrome.storage.session.get('tabConvs');
@@ -2654,7 +2665,7 @@ async function bindConvToTab(conv, tab) {
 
 function setMode(mode, { conv } = {}) {
   state.mode = mode;
-  if (conv) state.globalConv = conv;
+  if (conv) { if (conv !== state.globalConv) endTemp(state.globalConv); state.globalConv = conv; }
   document.querySelectorAll('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   delete input.dataset.idle; // invite « préciser » remise par renderConversation si la conversation travaille
   input.placeholder = homeHint();
@@ -2865,7 +2876,7 @@ async function send(raw, { onQueued, meta } = {}) {
     const fromPage = state.mode === 'page' && readable(tab);
     const { added } = await addTodos([{ title: rest, details: state.selection.slice(0, 500) }], fromPage
       ? { source: 'page', sourceLabel: tab.title, url: tab.url }
-      : { source: 'chat', sourceLabel: conv.title || 'Chat Mia', convId: conv.id });
+      : { source: 'chat', sourceLabel: conv.title || 'Chat Mia', ...(conv.temp ? {} : { convId: conv.id }) });
     const reply = added.length
       ? `✅ Ajouté à votre to-do : **${added[0].title}**${fromPage ? ` (depuis « ${tab.title} »)` : ''} — [Ouvrir ma to-do](${todoPageUrl()})`
       : `Cette tâche figure déjà dans votre to-do — [Ouvrir ma to-do](${todoPageUrl()})`;
@@ -3120,7 +3131,7 @@ async function compactConversation(conv, skill, focus) {
     await releaseHeld(conv);
     await state.providerReady?.catch(() => {});
     const turn = await chatTurn({
-      model: turnModel(conv) || undefined, signal, tools: [], meter: { use: 'compact', conv: conv.id },
+      model: turnModel(conv) || undefined, signal, tools: [], meter: { use: 'compact', conv: conv.temp ? '' : conv.id }, onSession: (id) => trackTemp(conv, id),
       messages: [{ role: 'user', content: request }],
       onDelta: (_, text) => { msg.text = text; renderLive(conv); },
     });
@@ -3570,9 +3581,9 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
   let memories = [];
   let sentLog = null; // ce qui a été envoyé au modèle (expérimental requestView)
   try {
-    // Fil privé (1 to 1) : rien n'en est retenu dans la mémoire de Mia.
-    const settings = conv.private ? { ...state.settings, memoryEnabled: false } : state.settings;
-    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
+    // Fil privé (1 to 1) ou conversation temporaire : rien n'en est retenu dans la mémoire de Mia.
+    const settings = conv.private || conv.temp ? { ...state.settings, memoryEnabled: false } : state.settings;
+    const toolkit = await getToolkit(settings, { excludeConvId: conv.id, temp: !!conv.temp, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
       show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
       doc: { text: () => docs.docOf(conv)?.text ?? null, edit: (args) => docs.edit(conv, args, msg) },
       discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
@@ -3597,7 +3608,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     const docMsg = docs.docOf(conv);
     if (docMsg && messages.at(-1).role === 'user') messages.at(-1).content = withDoc(messages.at(-1).content, docBlock(docs.title(conv), docMsg.text));
     const viaCli = !!resume || settings.provider === 'copilot-cli';
-    const meter = { use: usageOf(conv), conv: conv.id, ctx: contextTokens(modelMessages(conv)) };
+    const meter = { use: usageOf(conv), conv: conv.temp ? '' : conv.id, ctx: contextTokens(modelMessages(conv)) };
     // Copie de la requête (réglage expérimental) : les tableaux sont lus à la fin, outils et résultats compris.
     if (settings.experimental?.requestView && !viaCli) sentLog = () => ({ kind: 'api', provider: settings.provider, model: model || '', messages: apiMessages(messages), tools: toolList(tools) });
     if (viaCli) {
@@ -3744,7 +3755,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
   // Requête envoyée (expérimental) : gardée sur cet ordinateur, la réponse en porte l'identifiant.
   const sent = msg.cliSent || sentLog?.();
   delete msg.cliSent;
-  if (sent && state.settings.experimental?.requestView) {
+  if (sent && state.settings.experimental?.requestView && !conv.temp) {
     msg.reqId = crypto.randomUUID();
     await saveRequestLog(msg.reqId, { ...sent, steps: (msg.steps || []).filter((st) => typeof st === 'object' && !st.tech).map((st) => ({ text: st.text, detail: clipLog(st.detail || '') })) }).catch(() => { delete msg.reqId; });
   }
@@ -3964,6 +3975,7 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     opened = true;
     addStep(msg, `Session ${cli} ouverte`, { tech: true, detail: `sessionId : ${sessionId}` });
     acpSessions.set(conv.id, { client, id: sessionId });
+    await trackTemp(conv, sessionId);
     if (session.models.length) await saveCliModels(cliEngine(state.settings), session.models);
     // Modèle choisi par la CLI quand Mia laisse « par défaut » (coût des requêtes premium dans la jauge).
     if (session.currentModel) conv.cliModel = session.currentModel;
@@ -4713,8 +4725,69 @@ document.querySelectorAll('#mode button').forEach((b) => b.addEventListener('cli
 $('btn-mention').addEventListener('click', () => { input.focus(); openMentionPopup(''); });
 $('btn-skill').addEventListener('click', () => { input.focus(); openSkillPopup(''); });
 $('btn-settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
+// ---------- Conversation temporaire (lib/tempchat.js) ----------
+/** Fermée : la réponse en cours s'arrête, rien n'en reste ici, et la session de la CLI est effacée. */
+function endTemp(conv) {
+  if (!conv?.temp) return;
+  state.deletedConvs.add(conv.id);
+  conv.queued?.splice(0);
+  conv.abort?.abort();
+  state.liveConvs.delete(conv.id);
+  for (const [tabId, c] of state.tabConvs) if (c === conv) state.tabConvs.delete(tabId);
+  resetConv(conv, [], {});
+  clearUndo.delete(conv.id);
+  releaseHeld(conv);
+  closeTempSessions(conv);
+}
+/** Session ouverte par la CLI pour elle : à effacer du disque quand elle se ferme (déjà fermée : tout de suite). */
+async function trackTemp(conv, sessionId) {
+  if (!conv.temp) return;
+  (conv.tempSessions ||= []).push(await noteTempSession(cliEngine(state.settings), sessionId));
+  if (state.deletedConvs.has(conv.id)) await closeTempSessions(conv);
+}
+async function closeTempSessions(conv, opts) {
+  const done = conv.tempSessions || [];
+  conv.tempSessions = [];
+  for (const end of done) await end(opts).catch(() => {});
+  if (!opts?.keep) sweepTempSessions().catch((e) => console.warn('Conversation temporaire', e.message));
+}
+/** En fin de compte utile : elle devient une conversation comme les autres. */
+async function keepTemp(conv) {
+  if (!conv.temp) return;
+  delete conv.temp;
+  await closeTempSessions(conv, { keep: true });
+  delete conv.tempSessions;
+  if (state.conv === conv) renderConversation({ stay: true });
+  if (conv.messages.length) await saveConversation(conv).catch((e) => showBanner(`Conversation non enregistrée : ${e.message || e}`));
+  if (conv.mode !== 'global') await bindConvToTab(conv, state.activeTab);
+  syncAddress();
+}
+/** Bouton de l'en-tête (à la place de « ⋯ » tant que rien n'est écrit) et ligne qui rappelle que rien n'est gardé. */
+function paintTemp() {
+  const conv = state.conv; const on = !!conv.temp; const talking = !!(conv.messages.length || conv.live);
+  document.body.classList.toggle('temp-chat', on);
+  const b = $('btn-temp');
+  b.hidden = !on && (talking || !!conv.contexts?.length);
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  b.title = !on ? 'Conversation temporaire : rien n’est gardé' : talking ? 'Quitter la conversation temporaire : elle disparaît' : 'Revenir à une conversation normale';
+  const note = $('temp-note');
+  note.hidden = !on || !talking;
+  if (note.hidden) return note.replaceChildren();
+  const keep = el('button', { type: 'button', className: 'link', textContent: 'Garder', title: 'L’enregistrer finalement, comme une conversation normale', disabled: !!conv.abort });
+  keep.addEventListener('click', () => keepTemp(conv));
+  note.replaceChildren(el('div', { className: 'pin-row' }, icon('temp'), el('span', { className: 'temp-label', textContent: 'Temporaire : rien n’est gardé' }), keep));
+}
+$('btn-temp').addEventListener('click', () => {
+  const conv = state.conv;
+  if (conv.temp && conv.messages.length) return $('btn-new').click();
+  if (conv.temp) delete conv.temp; else conv.temp = true;
+  if (state.mode === 'page' && state.activeTab) state.tabConvs.set(state.activeTab.id, rememberConv(conv));
+  renderConversation();
+  input.focus();
+});
 $('btn-new').addEventListener('click', () => {
   // L'ancienne conversation continue en arrière-plan si elle répond encore, et reste dans l'historique.
+  endTemp(state.conv);
   if (state.mode === 'global') state.globalConv = newConv('global');
   else if (state.activeTab) {
     state.tabConvs.set(state.activeTab.id, rememberConv(newConv('page')));
@@ -5528,7 +5601,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
   const shown = tabId === state.activeTab?.id || state.splitTabs.some((t) => t.id === tabId);
   if ('splitViewId' in change || (shown && (change.url || change.title || change.favIconUrl))) refreshActiveTab();
 });
-chrome.tabs.onRemoved.addListener((tabId) => state.tabConvs.delete(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => { endTemp(state.tabConvs.get(tabId)); state.tabConvs.delete(tabId); });
 
 // ---------- Démarrage ----------
 

@@ -431,6 +431,24 @@ function listLocalSessions() {
   return sessions.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100);
 }
 
+/**
+ * Session d'une conversation temporaire de Mia, effacée du disque : le dossier ou fichier de ce nom exact, là où chaque CLI range ses
+ * sessions. Rend le nombre d'éléments retirés (0 : déjà partie, ou rangée ailleurs).
+ */
+function forgetSession({ engine, id }) {
+  if (!/^[A-Za-z0-9][\w-]{0,99}$/.test(String(id || ''))) throw new Error('identifiant de session invalide');
+  const list = (dir) => { try { return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(dir, e.name)); } catch { return []; } };
+  const roots = engine === 'claude' ? list(join(homedir(), '.claude', 'projects')) : [join(homedir(), '.copilot', 'session-state')];
+  let removed = 0;
+  for (const root of roots) {
+    for (const name of [id, `${id}.jsonl`]) {
+      const path = join(root, name);
+      if (existsSync(path)) { rmSync(path, { recursive: true, force: true }); removed++; }
+    }
+  }
+  return { removed };
+}
+
 // ---------- Ancien dépôt de skills (remplacé par les catalogues) ----------
 //
 // Mia lisait un clone git local (dossier réglé par l'utilisateur) : un dossier par skill avec son SKILL.md, dans
@@ -1495,6 +1513,9 @@ function onExtensionMessage(msg) {
   else if (msg.term) termRun(msg.term);
   else if (msg.termStop) termStop(msg.termStop.id);
   else if (msg.listSessions) send({ localSessions: engine === 'copilot' ? listLocalSessions() : [] });
+  else if (msg.sessionForget) {
+    try { send({ sessionForgetResult: { ok: true, ...forgetSession(msg.sessionForget) } }); } catch (e) { send({ sessionForgetResult: { ok: false, error: e.message } }); }
+  }
   else if (msg.catalog) {
     catalogOp(msg.catalog).then((r) => send({ catalogResult: { ok: true, ...r } }), (e) => send({ catalogResult: { ok: false, error: e.message } }));
   }

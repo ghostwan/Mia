@@ -48,6 +48,8 @@ Sur Signal ? Mia lit vos conversations et prépare vos réponses, envoyées apr�
 
 Des réunions récurrentes sans salle ? Mia les repère dans Outlook, trouve les salles libres à chaque date et prépare les réservations (expérimental) ; vous cliquez sur « Envoyer ».
 
+Une question passagère ? La conversation temporaire ne laisse rien derrière elle : ni historique, ni synchronisation, ni mémoire.
+
 Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je travaille sur l'appli Android »).
 
 <br clear="right">

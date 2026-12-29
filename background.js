@@ -9,6 +9,7 @@ import { highlightsFor, baseVersion } from './whatsnew/highlights.js';
 import { ensureCombos } from './lib/asrcombos.js';
 import { buildSystemPrompt, splitMemories } from './lib/prompt.js';
 import { convEdited, migrateConversations } from './lib/convstore.js';
+import { sweepTempSessions } from './lib/tempchat.js';
 import { syncNow, anySyncConfigured, SYNCED_SECTIONS } from './lib/sync.js';
 import { LOGIN_NOTE, loginDone, showLogin, SWEEP, sweepMiaTabs } from './lib/worktabs.js';
 import { servePulse } from './lib/pulse.js';
@@ -737,6 +738,7 @@ async function leftAppTab(tabId, url) {
 }
 // Conversations à l'ancien format (une seule liste, jusqu'à la 2.4) : converties. Rien n'est écrit s'il n'y en a pas.
 exclusive(migrateConversations).catch((e) => console.warn('Conversations', e.message));
+sweepTempSessions().catch((e) => console.warn('Conversation temporaire', e.message)); // sans effet s'il n'y en a pas
 watchTabMarks(); // icônes et noms d'onglets choisis par l'utilisateur
 chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url) leftAppTab(tabId, info.url); });
 chrome.tabs.onRemoved.addListener((tabId) => { leftAppTab(tabId, null); });

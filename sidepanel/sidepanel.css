@@ -944,3 +944,14 @@ main.doc-view { padding-bottom: 0; }
 .doc-undo { height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .doc-undo:hover { background: var(--accent-soft); }
 @media (hover: none) { .doc-ins button { opacity: .3; } }
+
+/* Conversation temporaire : pas d'épingle, de document à garder ni de pleine page ; saisie en pointillés. */
+.temp-chat #btn-full, .temp-chat .actions > .pin, .temp-chat .actions > .follow { display: none; }
+.temp-ico { display: flex; color: var(--accent); }
+.temp-ico svg { width: 34px; height: 34px; }
+.empty .temp-more { font-size: 12px; }
+#temp-note .pin-row { padding: 0 8px; height: 30px; gap: 7px; font-size: 13px; color: var(--muted); }
+#temp-note button { flex: none; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }
+#temp-note button:hover { background: var(--accent-soft); }
+#temp-note svg { width: 16px; height: 16px; flex: none; }
+.temp-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

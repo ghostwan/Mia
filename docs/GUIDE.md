@@ -162,6 +162,21 @@ de la période, anciennes comprises, qu'elle relit dans le dépôt en disant où
 par leur titre, comme le filtre de l'historique, et le signale. Les 1 to 1 n'y figurent jamais. Le texte relu part à votre modèle : une
 longue période consomme des tokens en conséquence.
 
+### Conversation temporaire
+
+Pour une question dont il n'est pas utile de garder trace : le fantôme de l'en-tête, visible tant que rien n'est écrit. La conversation
+n'est enregistrée nulle part : ni historique, ni synchronisation, ni recherche. Votre mémoire n'y est ni lue ni complétée, et vos
+corrections n'apprennent rien au lexique. Elle disparaît quand vous fermez Mia ou l'onglet, recliquez sur le fantôme, ou en ouvrez une
+autre ; une réponse en cours s'arrête alors. **Garder**, en haut du fil, en fait une conversation normale.
+
+Ce que Mia ne maîtrise pas, ou garde quand même :
+
+- vos questions partent à votre fournisseur de modèle, qui applique ses propres règles de conservation ;
+- Copilot CLI et Claude Code gardent une session sur l'ordinateur : Mia l'efface à la fermeture (outils de Mia à jour nécessaires), au
+  plus tard à son prochain démarrage. Ces outils peuvent tenir d'autres journaux, auxquels Mia ne touche pas ;
+- la consommation en tokens est comptée, sans le titre ni l'identifiant de la conversation ;
+- ce que vous demandez de créer (tâche, page, ticket, routine) est bien créé, et les pages ouvertes figurent dans l'historique de Chrome.
+
 ### Écrire, dicter, préciser
 
 **Question sans réponse** : une question est enregistrée dès son envoi. Panneau fermé ou coupure avant la réponse : à la

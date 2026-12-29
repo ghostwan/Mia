@@ -27,6 +27,11 @@ export const HIGHLIGHTS = [
         settings: 'services/guard-sec',
       },
       {
+        icon: 'temp', tint: '#495057', size: 'half',
+        title: 'Une question, sans laisser de trace',
+        text: 'Le fantôme en haut du chat ouvre une conversation temporaire : ni historique, ni synchronisation, ni mémoire. Elle disparaît en la fermant, ou se garde d’un clic si elle devient utile.',
+      },
+      {
         icon: 'history', tint: '#6d3be0', size: 'half',
         title: 'Vos conversations, sans limite de temps',
         text: 'Avec votre dépôt GitHub, les plus anciennes y restent et se relisent d’un clic. « Regarde ce qu’on a fait l’an dernier » : Mia parcourt la période entière.',
