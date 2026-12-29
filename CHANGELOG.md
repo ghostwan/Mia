@@ -2,6 +2,8 @@
 
 ## Prochaine version
 - Conversation temporaire : le fantôme en haut du chat ouvre une conversation dont rien n'est gardé, ni historique, ni synchronisation, ni mémoire. Elle disparaît quand vous la fermez ou en ouvrez une autre ; « Garder » l'enregistre si elle devient utile. Avec Copilot CLI ou Claude Code, la session gardée sur l'ordinateur est effacée aussi (mettez à jour les outils de Mia).
+- Réglages allégés : l'essentiel visible, le reste par la recherche ou le chat, et la liste « Modifiés par moi ».
+- Fonctions à l'essai : un seul interrupteur pour toutes.
 - La barre d'onglets verticale rétractable est retirée : elle marchait mal, et Chrome propose maintenant la sienne.
 - Plus aucune conversation perdue : avec un dépôt de synchronisation, l'ordinateur garde les 300 plus récentes et les autres restent dans le dépôt. Elles sont toujours dans l'historique, à leur date, avec un petit nuage : un clic les relit et vous pouvez les continuer. Jusqu'ici, les plus anciennes étaient supprimées. Sans dépôt, tout reste sur l'ordinateur.
 - Retrouver ce que vous avez fait sur une période : « regarde ce qu'on a fait l'an dernier », « qu'a-t-on dit du budget en mars ? ». Mia parcourt les conversations de la période, même les plus anciennes.

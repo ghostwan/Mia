@@ -108,7 +108,7 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
     check('vue gardée au rechargement :', (await page.$$('.plot button')).length === 8);
 
     // Case décochée : plus rien n'est compté, l'historique reste.
-    const opt = await open('options/options.html#perso', 1000);
+    const opt = await open('options/options.html#more', 1000);
     check('case cochée par défaut :', await opt.waitForFunction(() => document.getElementById('usage-history').checked, null, { timeout: 5000 }).then(() => true, () => false));
     await opt.uncheck('#usage-history');
     await page.waitForSelector('#off:not([hidden])');

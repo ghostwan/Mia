@@ -1,7 +1,7 @@
 // Repères de l'en-tête : décochés au départ, activés dans les réglages, sprint lu dans Jira, effacés un à un sans masquer de bouton.
 const http = require('node:http');
 const { chromium } = require('playwright');
-const { EXT, tmp, shot, verify, same } = require('../lib');
+const { EXT, tmp, shot, verify, same, waitFor } = require('../lib');
 
 let hits = 0;
 const server = http.createServer((req, res) => {
@@ -32,7 +32,8 @@ const server = http.createServer((req, res) => {
     await o.goto(`chrome-extension://${id}/options/options.html#perso`); await o.waitForSelector('#head-info', { state: 'attached' });
     await o.evaluate(() => document.querySelector('[data-tab="perso"]').click());
     verify('réglages : détail replié :', await o.isHidden('#head-detail'));
-    await o.locator('#head-info').check(); await o.locator('#head-detail').waitFor();
+    for (const k of ['time', 'date', 'week', 'sprint', 'goal']) { await o.locator(`#head-${k}`).check(); await waitFor(o, async (x) => (await chrome.storage.local.get('settings')).settings?.headInfo?.[x], k); }
+    await o.locator('#head-detail').waitFor();
     await o.waitForFunction(() => document.getElementById('head-status').textContent.includes('activez le service Jira'));
     await p.locator('.hi-time').waitFor();
     same('sans Jira : heure, date et semaine', await p.locator('#head-info > span').evaluateAll((l) => l.map((x) => x.className)), ['hi-time', 'hi-date', 'hi-week']);

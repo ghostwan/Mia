@@ -39,7 +39,7 @@ const { EXT, ID, tmp, verify } = require('../lib');
   verify('   socle seul : pas de fil d’activité', !bare.includes('tab_teams_activity'), '| réunions enregistrées toujours', bare.includes('recorded_meetings'));
   // Réglages : vider la to-do (confirmation sur la ligne), tâches marquées supprimées.
   await sw.evaluate(() => chrome.storage.local.set({ settings: { features: { todo: true } } }));
-  const o = await ctx.newPage(); await o.goto(`chrome-extension://${ID}/options/options.html#services`);
+  const o = await ctx.newPage(); await o.goto(`chrome-extension://${ID}/options/options.html#functions`);
   await o.click('#todo-clear');
   verify('vider: confirmation avec le nombre', (await o.textContent('#todo-clear-ask')).includes('Vider 260 tâches ?'), '| rien d’effacé avant', (await sw.evaluate(async () => (await chrome.storage.local.get('todos')).todos.filter((t) => !t.deleted).length)) === 260);
   await o.click('#todo-clear-yes');

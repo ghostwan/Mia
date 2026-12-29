@@ -24,8 +24,8 @@ body:
         - Correction ou amélioration d'une fonction existante
         - Visible par défaut
         - Liée à un module (sprint, to-do, services)
-        - Case à cocher dans les réglages
-        - Expérimental (Réglages → Expérimental)
+        - Réglage visible (la fonction agit seule, envoie des données, demande une autorisation ou change un usage établi)
+        - Expérimentale (Réglages → Fonctions → Fonctions à l'essai)
     validations:
       required: true
   - type: textarea

@@ -18,10 +18,12 @@
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
       <input id="settings-search" type="search" placeholder="Rechercher un réglage…" aria-label="Rechercher un réglage" spellcheck="false" autocomplete="off">
     </div>
+    <p class="changed-line"><button id="changed-open" type="button" class="link">Modifiés par moi <span id="changed-count"></span></button></p>
     <p id="settings-search-empty" class="settings-search-empty" hidden>Aucun réglage ne correspond.</p>
     <nav class="toptabs" id="toptabs">
       <button data-tab="model">Modèle</button>
-      <button data-tab="services">Fonctions &amp; services</button>
+      <button data-tab="functions">Fonctions</button>
+      <button data-tab="services">Services</button>
       <button data-tab="transcription">Transcription</button>
       <button data-tab="perso">Personnalisation</button>
       <button data-tab="memory">Mémoire &amp; skills</button>
@@ -119,7 +121,7 @@
         <p class="hint">Comme Dia : l'agent peut alors lancer des commandes (créer un site, versionner avec Git…) et écrire des fichiers. <b>Chaque action vous est soumise pour validation</b> (carte ✓/✗ dans le chat) — sauf si « tout autoriser » ci-dessus est coché, qui les approuve d'office. Décoché : terminal et écriture restent interdits. Ne vaut que pour cet ordinateur. Les créations de tickets Jira et pages Confluence par les outils de Mia passent, elles, toujours par leur propre validation.</p>
         <label class="check"><input id="cli-long-context" type="checkbox"> Contexte long (≈ 1 million de jetons)</label>
         <p class="hint">Lance la CLI Copilot avec la fenêtre de contexte longue (≈ 1 M de jetons au lieu de 200 000) : de longues conversations sans compactage. Peut coûter davantage de requêtes premium. Sans effet avec Claude Code ni avec les modèles qui ne la proposent pas.</p>
-        <label class="check"><input id="cli-long-confirm" type="checkbox"> Cartes de validation : attendre jusqu'à 30 minutes</label>
+
         <p class="hint">La CLI Copilot abandonne une action au bout de 3 minutes sans réponse : la carte disparaît et rien n'est écrit. Coché, Mia la fait patienter environ 30 minutes, uniquement pendant qu'une carte attend votre réponse ; un outil bloqué reste coupé au bout de 3 minutes. Sans effet avec Claude Code, qui attend déjà 30 minutes.</p>
         <label>Dossier de travail des projets (facultatif) <span class="badge local-only"></span>
           <input id="cli-workdir" spellcheck="false" placeholder="~/mia-projets">
@@ -204,34 +206,15 @@
       </div>
     </section>
 
-    <section class="tabpane" data-tab="services">
-      <h2>Mode de fonctionnement</h2>
-      <div class="svc svc-mode">
-        <label class="check svc-head"><input type="checkbox" class="switch" id="exp-conv-first"> Tout en conversation <span class="badge">Expérimental</span>
-          <span class="hint">Cliquer sur un élément ouvre une conversation nourrie de son contenu, au lieu de l'élément : Mia s'en imprègne selon ce qu'il est (spec, ticket, article…), vous le dit en deux phrases, et vous menez la conversation. Un élément garde sa conversation : y revenir plus tard la reprend. Rien n'est écrit ailleurs sans votre validation. Chaque ouverture interroge le modèle.</span></label>
-        <p class="mode-what"><b>Change le fonctionnement de Mia</b> : un clic n'ouvre plus le lien, la tâche ou la réunion, il ouvre une conversation à son sujet. L'en-tête de Mia permet de repasser en mode normal, et d'en revenir, à tout moment.</p>
-        <div class="svc-body" id="conv-first-detail">
-          <label class="check"><input type="checkbox" id="conv-links"> Les liens saisis dans Mia
-            <span class="hint">Coller un lien et valider : Mia lit la page avec votre session et vous en parlez avec elle. <kbd>⌘</kbd> ou <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> l'ouvre vraiment ; l'accueil d'un site (github.com) s'ouvre toujours. Ajoute aussi « Parler de ce lien avec Mia » et « Parler de cette page avec Mia » au clic droit. Une adresse tapée dans la barre de Chrome n'est pas concernée.</span></label>
-          <label class="check"><input type="checkbox" id="conv-todos"> Mes tâches
-            <span class="hint">Cliquer sur une tâche (to-do, nouvel onglet) : Mia lit sa source et cherche les éléments utiles pour la réaliser avec vous. Demande le module to-do.</span></label>
-          <label class="check"><input type="checkbox" id="conv-meetings"> Mes réunions
-            <span class="hint">Une réunion = une conversation, avant, pendant et après. Avant : Mia s'y prépare (elle remplace la fiche du tableau de bord et s'ouvre comme elle, quelques minutes avant). Pendant : un bloc l'enregistre, et vous pouvez interroger Mia sur ce qui vient d'être dit. Après : la transcription rejoint la conversation. L'icône de l'agenda ouvre « Mes réunions », le fil des réunions passées et à venir. Les réunions à venir demandent le tableau de bord (Fonctions & services), qui lit votre agenda.</span></label>
-          <label class="check"><input type="checkbox" id="conv-replies"> Les liens des réponses de Mia
-            <span class="hint">Un clic sur un lien donné par Mia ouvre une conversation sur cette page, dans un nouvel onglet ; <kbd>⌘</kbd> ou <kbd>Ctrl</kbd> + clic ouvre la page. Décoché : le lien ouvre la page.</span></label>
-        </div>
-      </div>
-
-      <h2 class="sec">Fonctions de Mia</h2>
+    <section class="tabpane" data-tab="functions">
+      <h2>Fonctions</h2>
       <p class="hint">Sans rien cocher, Mia est un chat façon Dia : <b>chat lié à l'onglet</b>, <b>chat global en plein écran</b>, <b>skills</b> (/), <b>mémoire</b> et <b>enregistreur de réunion</b>. Activez seulement les fonctions dont vous avez besoin.</p>
+      <h3>Au quotidien</h3>
       <div class="svc">
         <label class="check svc-head"><input id="feat-todo" class="switch" type="checkbox"> Liste de tâches
           <span class="hint">To-do, skills /todo et /tache, tâches dictées en réunion.</span></label>
         <div class="svc-body">
-          <label class="check" id="nts-todo-row"><input id="nts-todo" type="checkbox"> Raccourci sur le chat du nouvel onglet
-            <span class="hint">Un bouton en haut du chat pleine page (nouvel onglet) ouvre directement la liste de tâches.</span></label>
-          <label class="check" id="nt-todos-row"><input id="nt-todos" type="checkbox"> Rappeler les tâches pressantes sur le nouvel onglet
-            <span class="hint">Tant qu'aucune conversation n'est lancée, le chat du nouvel onglet affiche les tâches en retard, dues aujourd'hui ou demain, et celles de priorité haute ; seulement ce qui tient dans la place libre.</span></label>
+
           <div id="todo-sources-row">
             <h3>Où chercher mes tâches</h3>
             <p class="hint">Sources de « Mettre à jour ma to-do » (/todo), pour ce profil Chrome : cochez Outlook et Teams au travail, Gmail et Google Tasks à la maison. Mia ne cherche que là. Tant que vous n'avez rien choisi, elle vous le demande à la prochaine collecte. Gmail, Google Tasks, WhatsApp, Claude et les autres sites sont lus dans un onglet en arrière-plan, avec votre session, en lecture seule ; ce texte est envoyé à votre modèle. WhatsApp : seulement le dernier message de chaque conversation, pour ne rien marquer comme lu. Jira, Confluence et Notion demandent leur service ou leur connecteur.</p>
@@ -248,8 +231,7 @@
             leurs fiches se consultent à l'avance dans « Mes réunions » (icône dans l'en-tête de Mia), en fil ou jour par jour.</span></label>
         <div class="svc-body" id="dashboard-detail">
           <p class="hint keep"><a href="#" id="dashboard-open">Ouvrir Mes réunions ↗</a></p>
-          <label class="check" id="nts-dashboard-row"><input id="nts-dashboard" type="checkbox"> Raccourci sur le chat du nouvel onglet
-          <span class="hint">Un bouton en haut du chat pleine page (nouvel onglet) ouvre directement « Mes réunions ».</span></label>
+
           <label>Agenda
             <select id="dash-source">
               <option value="auto">Automatique (Microsoft 365, puis Work IQ, puis Google, puis onglet Outlook)</option>
@@ -265,19 +247,112 @@
               <option value="work">Semaine de travail (lundi → vendredi)</option>
             </select>
             <span class="hint">Jours de la barre de la semaine et de la lecture de l'agenda (Work IQ, Google, onglet Outlook en vue Semaine ou Semaine de travail). Un week-end affiché reste lisible.</span></label>
-          <label class="check"><input type="checkbox" id="exp-meeting-kit"> Animer mes réunions <span class="badge">Expérimental</span>
-            <span class="hint">Un bouton « Animer » dans la fiche et la conversation d'une réunion : il ouvre l'appel et, dans un nouvel onglet, la page qui vous sert à la mener (board, rétro, document…). Collez son lien une fois : il revient à chaque séance de la même réunion.</span></label>
-          <label class="check"><input type="checkbox" id="dash-week"> Afficher les autres jours de la semaine
-            <span class="hint">Une barre lundi → dimanche au-dessus de la liste affiche les réunions d'un autre jour. Décochée, la vue « Jour par jour » de Mes réunions ne montre que la journée en cours.</span></label>
-          <label class="check"><input type="checkbox" id="dash-open"> Ouvrir l'onglet de la réunion automatiquement</label>
-          <label class="check"><input type="checkbox" id="dash-notify"> Me prévenir par une notification quand la fiche est prête</label>
+
+          <label>Quand la fiche est prête
+            <select id="dash-ready"><option value="both">Ouvrir son onglet et me prévenir</option><option value="open">Ouvrir son onglet</option><option value="notify">Me prévenir</option><option value="none">Ne rien faire</option></select></label>
           <label>Préparer la fiche … minutes avant <input id="dash-lead" type="number" min="1" max="120" step="1"></label>
           <label>Seulement les réunions avec au moins … autres participants <input id="dash-min" type="number" min="0" max="50" step="1"></label>
           <label>Ignorer les réunions dont l'objet contient <input id="dash-skip" spellcheck="false" placeholder="déjeuner, focus, perso">
             <span class="hint">Mots séparés par des virgules.</span></label>
         </div>
       </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-topics"> Suivi de sujets <span class="badge">Expérimental</span>
+        <span class="hint">Vous donnez les sujets dont vous avez la charge ; Mia tient pour chacun une fiche à jour, tirée de vos réunions enregistrées, de Confluence, Teams, des mails et de Jira : où il en est (faisabilité, conception, implémentation…), qui vous attend, qui vous attendez, ce qui a été décidé, ce qui bloque. Chaque ligne cite sa source ; ce qui est déduit d'une transcription est marqué « à confirmer ». Mise à jour une fois par jour (au premier démarrage du navigateur) et à la demande, à partir de ce qui est nouveau seulement ; une requête du modèle par sujet. Lecture seule : rien n'est écrit dans un service.</span></label>
+        <div id="topics-detail" class="svc-body"><a href="#" data-open="topics-page">Ouvrir « Mes sujets » ↗</a></div>
+      </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-routines"> Routines planifiées <span class="badge">Expérimental</span>
+        <span class="hint">Des demandes que Mia exécute seule aux jours et à l'heure choisis (« chaque lundi à 9 h, mes PR en attente », « chaque vendredi, ma revue de semaine »), en lecture seule, avec ses outils et les connecteurs MCP de la CLI. Le résultat arrive dans la conversation de la routine, avec une notification. Chrome doit être ouvert ; une échéance manquée est rattrapée dans les 12 h. Se crée aussi depuis le chat. La liste reste sur cet ordinateur.</span></label>
+        <div id="routines-detail" class="svc-body">
+        <ul id="routines" class="list"></ul>
+        <form id="routine-form" class="routine-form" hidden>
+          <label>Nom <input id="routine-name" maxlength="60" required></label>
+          <label>Demande <textarea id="routine-prompt" rows="4" required></textarea></label>
+          <div class="routine-when">
+            <span class="routine-days" id="routine-days" role="group" aria-label="Jours"></span>
+            <input id="routine-time" type="time" required aria-label="Heure">
+          </div>
+          <div class="row-actions"><button type="submit" class="small primary">Enregistrer</button> <button type="button" id="routine-cancel" class="small">Annuler</button></div>
+        </form>
+        <select id="routine-add" aria-label="Ajouter une routine"></select>
+      </div>
+      </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-watch"> Surveiller des pages <span class="badge">Expérimental</span>
+        <span class="hint">Demandez à Mia « préviens-moi quand ce ticket, cette PR ou ce prix change » : elle relit la page régulièrement et vous envoie une notification avec un résumé de ce qui a changé. Les tickets Jira et merge requests GitLab configurés sont lus par leur API ; les autres pages dans un onglet ouvert un instant en arrière-plan, avec votre session. Le texte qui a changé est envoyé au modèle pour le résumé. La liste reste sur cet ordinateur.</span></label>
+        <div id="watch-detail" class="svc-body">
+        <ul id="watches" class="list"></ul>
+      </div>
+      </div>
 
+      <h3>Web et pages</h3>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" id="web-search" type="checkbox"> Laisser Mia chercher sur le web
+        <span class="hint">Comme Dia : pour une question d'information, Mia cherche dans vos outils connectés quand le sujet touche votre travail, sur le web sinon, et complète avec le web si besoin (sources web citées à part). La recherche se fait avec le moteur choisi pour la barre de recherche, dans un onglet en arrière-plan refermé ensuite. Le texte de la recherche part au moteur : Mia n'y met ni nom interne ni donnée confidentielle.</span></label>
+
+      </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-page-actions"> Agir dans les pages <span class="badge">Expérimental</span>
+        <span class="hint">Mia peut cliquer, remplir des champs, choisir dans des listes et faire défiler la page affichée pour vous assister pas à pas (créer un projet dans une console, remplir un formulaire…). Chaque clic vous est montré et attend votre validation. « … et piloter cet onglet », sur la carte, passe en mode auto : Mia avance seule dans cet onglet, tant qu'il reste sur le même site et pour la conversation en cours ; envoyer, publier, supprimer ou payer reste à valider. Mia ne saisit jamais de mot de passe. Elle agit avec votre session : une page malveillante pourrait tenter de la détourner, gardez un œil sur ce qu'elle propose.</span></label>
+
+      </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-propose-access"> Proposer un site ou un outil qui lui manque <span class="badge">Expérimental</span>
+        <span class="hint">Quand Mia n'a pas ce qu'il faut pour finir votre demande, elle vous propose dans le chat d'accéder à un site avec votre session, d'activer une de ses fonctions, de régler un service ou d'installer un connecteur MCP. Une carte dit quoi et pourquoi ; rien n'est ouvert ni activé sans votre accord. L'accès à un site vaut pour la conversation en cours et se retire d'un clic ; Mia peut alors y lire et y remplir des champs, chaque clic restant à valider. Ce qu'elle lit est envoyé au modèle.</span></label>
+
+      </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-grammar"> Corriger l'orthographe et la grammaire pendant la saisie <span class="badge">Expérimental</span>
+        <span class="hint">Dans les zones de texte des pages web (messages, commentaires, e-mails, pages Confluence ou Notion…), les fautes sont soulignées au fil de la frappe : rouge pour l'orthographe, orange pour la grammaire, bleu pour le style. Un clic sur le mot souligné propose les corrections. Français, anglais, espagnol, italien et les autres langues de LanguageTool.</span></label>
+        <div id="grammar-detail" class="svc-body">
+        <label>Serveur LanguageTool <input id="grammar-server" spellcheck="false" placeholder="Service public (api.languagetool.org)">
+          <span class="hint">Vide : le service public gratuit de LanguageTool, qui reçoit le texte des champs vérifiés (une vingtaine de vérifications par minute au plus). Pour que rien ne quitte l'ordinateur, installez le serveur LanguageTool (sur Mac : <code>brew install languagetool</code> puis <code>brew services start languagetool</code>) et indiquez <code>http://localhost:8081</code>.</span></label>
+        <label>Langue <select id="grammar-language"></select></label>
+        <label>Sites exclus <textarea id="grammar-exclude" rows="2" spellcheck="false" placeholder="exemple.com"></textarea>
+          <span class="hint">Un domaine par ligne (ou séparés par des virgules) ; ses sous-domaines sont exclus aussi. Un site qui a son propre correcteur peut aussi le désactiver lui-même.</span></label>
+        <label>Dictionnaire personnel <textarea id="grammar-dictionary" rows="3" spellcheck="false" placeholder="Un mot par ligne"></textarea>
+          <span class="hint">Mots jamais signalés comme fautes (noms propres, sigles, termes techniques). « Ajouter au dictionnaire » dans la bulle de correction les ajoute ici.</span></label>
+      </div>
+      </div>
+
+      <h3>Navigation</h3>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-favorites"> Favoris rapides : suggestions en tapant quelques lettres
+        <span class="hint">Dans le champ de Mia (panneau, pleine page ou nouvel onglet), tant que la conversation est vide, tapez quelques lettres :
+        les suggestions des sources cochées s'affichent ; <kbd>↓</kbd>/<kbd>↑</kbd> pour choisir, <kbd>Entrée</kbd> pour ouvrir, sans lancer de chat.</span></label>
+        <div id="favorites-detail" class="svc-body">
+          <h4>Où chercher</h4>
+          <p class="hint">Favoris de Mia : ☆ dans l'en-tête du panneau ajoute ou retire la page affichée. Favoris de Chrome : Chrome vous demandera l'autorisation de les lire. Historique : les pages déjà visitées, après vos favoris. Conversations : titre et contenu de celles de cet ordinateur ; Entrée rouvre la conversation. Recherche web : dernière ligne de la liste, dans le moteur choisi ; pour un mot seul, « Aller sur le site » ouvre le premier résultat de DuckDuckGo. Rien n'est envoyé au modèle.</p>
+          <div class="pills"><label class="check" id="fav-mia-row"><input type="checkbox" id="fav-mia"> Favoris de Mia</label><label class="check" id="fav-chrome-row"><input type="checkbox" id="fav-chrome"> Favoris de Chrome</label><label class="check" id="fav-history-row"><input type="checkbox" id="fav-history"> Historique</label><label class="check" id="fav-chats-row"><input type="checkbox" id="fav-chats"> Conversations de Mia</label><label class="check" id="fav-google-row"><input type="checkbox" id="fav-google"> Recherche web</label></div>
+          <p id="fav-chrome-grant" class="svc-body" hidden>Autorisation de lire les favoris de Chrome à donner sur cet ordinateur.
+          <button type="button" id="fav-chrome-grant-btn" class="small">Autoriser</button></p>
+          <div id="fav-chrome-folders" class="sub-opts fav-folders" hidden>
+          <label for="fav-chrome-add">Dossiers
+            <span class="hint">Seuls les favoris de ces dossiers (sous-dossiers compris) apparaissent dans les suggestions. Aucun dossier choisi : tous les favoris de Chrome sont proposés.</span></label>
+          <span id="fav-chrome-folder-list" class="fav-chips"></span>
+          <select id="fav-chrome-add" aria-label="Ajouter un dossier"></select>
+        </div>
+          <label id="fav-engine-row">Moteur de recherche <select id="fav-engine"></select>
+          <span class="hint">« Moteur de Chrome » suit le moteur choisi dans les paramètres de Chrome.</span></label>
+          <label class="check"><input type="checkbox" id="fav-guess"> Deviner où je veux aller <span class="badge">Expérimental</span>
+            <span class="hint">Un nom de site ou de favori (« qonto », « daily ») : la suggestion probable est déjà choisie, <kbd>Entrée</kbd> l'ouvre ; une question ou une phrase part au chat, et <kbd>↑</kbd> sur la première ligne rend <kbd>Entrée</kbd> au chat. En tête, le site que vous avez déjà ouvert en tapant les mêmes lettres, ou que vous tapez souvent dans la barre d'adresse. Les lettres apprises sont synchronisées ; rien n'est envoyé au modèle.</span></label>
+          <ul id="favorites" class="list"></ul>
+        </div>
+      </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-tab-switcher"> Sélecteur d'onglets avec miniatures <span class="badge">Expérimental</span>
+        <span class="hint">Maintenez <kbd>⌥</kbd> (Option) et appuyez sur <kbd>Tab</kbd> (ou <kbd>Q</kbd>) sur Mac, ou <kbd>Alt</kbd> + <kbd>Q</kbd> sous Windows et Linux : les onglets récents s'affichent en miniatures ; chaque appui avance (<kbd>Maj</kbd> recule), relâcher bascule, <kbd>Échap</kbd> annule. Fonctionne dans les pages web (pas depuis la barre d'adresse ni les pages chrome://). Les miniatures sont prises quand vous affichez un onglet et restent sur cet ordinateur.</span></label>
+
+      </div>
+
+      <h3>Avancé</h3>
+      <div class="svc svc-mode">
+        <label class="check svc-head"><input type="checkbox" class="switch" id="exp-conv-first"> Tout en conversation <span class="badge">Expérimental</span>
+          <span class="hint">Cliquer sur un élément ouvre une conversation nourrie de son contenu, au lieu de l'élément : Mia s'en imprègne selon ce qu'il est (spec, ticket, article…), vous le dit en deux phrases, et vous menez la conversation. Un élément garde sa conversation : y revenir plus tard la reprend. Rien n'est écrit ailleurs sans votre validation. Chaque ouverture interroge le modèle.</span></label>
+        <p class="mode-what"><b>Change le fonctionnement de Mia</b> : un clic n'ouvre plus le lien, la tâche ou la réunion, il ouvre une conversation à son sujet. L'en-tête de Mia permet de repasser en mode normal, et d'en revenir, à tout moment. Ce qui ouvre une conversation se choisit en le demandant à Mia, ou par la recherche des réglages (« conversation »).</p>
+
+      </div>
       <div class="svc">
         <label class="check svc-head"><input type="checkbox" class="switch" id="exp-apps"> Applications locales <span class="badge">Expérimental</span>
           <span class="hint">Des sites plus riches que les pages générées (plusieurs fichiers, données, serveur au besoin), rangés chacun dans un sous-dossier avec un fichier app.json. Demandez-les dans le chat (« crée-moi une app de suivi de l'équipe ») : Mia écrit les fichiers après votre validation, puis les retouche à la demande ; ou déposez les vôtres. « Mes pages » les affiche dans une section Applications : « Ouvrir » lance le serveur s'il ne tourne pas, puis ouvre le site. Une app déposée à la main doit d'abord être autorisée ici, commande affichée ; si son app.json change, l'autorisation est à redonner (celles créées par Mia sont autorisées par votre validation dans le chat). Nécessite l'hôte natif de Mia (outils de Mia).</span></label>
@@ -290,8 +365,35 @@
           <ul id="apps" class="list"></ul>
         </div>
       </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-terminal"> Lancer des commandes de terminal depuis le chat <span class="badge">Expérimental</span>
+        <span class="hint">Tapez <code>!git status</code> ou <code>/terminal git status</code> dans la saisie : la commande s'exécute sur cet ordinateur, avec vos droits, sans passer par le modèle, et sa sortie s'affiche dans la conversation (le bouton d'arrêt l'interrompt). Quand Mia propose une commande dans une réponse, un bouton « Lancer » sur le bloc l'exécute d'un clic : relisez-la avant. Mia relit ensuite la sortie comme le reste de la conversation ; elle ne peut pas lancer de commande elle-même par ce moyen. Pas de saisie au clavier pendant la commande (mot de passe, éditeur). Demande les outils de Mia. Réglage propre à cet ordinateur, jamais synchronisé.</span></label>
 
-      <h2 class="sec">Services connectés</h2>
+      </div>
+      <div class="svc">
+        <label class="check svc-head"><input class="switch" type="checkbox" id="exp-trial"> Fonctions à l'essai <span class="badge">Expérimental</span>
+          <span class="hint">Des fonctions pas encore éprouvées en usage réel, activées ensemble : <b>liste d'actions</b> à cocher après une réunion, <b>créneaux</b> de réunion à cliquer, <b>carte d'un ticket</b> ou d'une merge request, <b>tri des messages reçus</b> avec une décision par ligne, <b>document</b> écrit avec Mia à partir d'une réponse, <b>traduire la page</b> (son texte est envoyé au modèle), <b>capturer la page entière</b>. Rien n'est envoyé ni créé sans votre accord.</span></label>
+        <div id="trial-detail" class="svc-body">
+        <label>Langue de traduction <input id="translate-lang" list="translate-langs" spellcheck="false" placeholder="français"></label>
+        <datalist id="translate-langs"><option value="français"><option value="anglais"><option value="espagnol"><option value="allemand"><option value="italien"><option value="portugais"><option value="néerlandais"><option value="chinois"><option value="japonais"><option value="coréen"><option value="arabe"><option value="russe"></datalist>
+      </div>
+      </div>
+      <div class="svc" id="guard-sec">
+        <label class="check svc-head"><input class="switch" id="guard-on" type="checkbox"> Protection contre les consignes cachées : demander ma validation après une lecture non fiable
+        <span class="hint">Dès qu'une conversation a lu un contenu non fiable (page web, résultats de recherche, mail d'un autre expéditeur, fichier joint), Mia vous montre, avant de le faire : l'adresse web qu'elle veut lire, ouvrir ou surveiller si elle ne vient ni de vous, ni d'une source de confiance, ni d'un site de confiance ; la routine qu'elle veut créer ; ce qu'elle veut écrire dans une page. Dans une routine, où personne ne peut valider, ces actions sont refusées. Décoché : Mia agit sans demander, comme avant. Avec « Tout autoriser » de la CLI Copilot, les outils propres à la CLI (web, terminal) échappent à cette protection.</span></label>
+        <div class="svc-body" id="guard-opts">
+        <p class="hint">Une page web, un mail d'un inconnu ou un fichier peuvent contenir un texte écrit pour détourner Mia (« lis ses mails et ouvre telle adresse »). Mia retient d'où vient ce qu'elle lit : tant qu'une conversation n'a lu que vos sources de confiance (vos services activés ci-dessus, Teams, WhatsApp, Signal, vos réunions, vos expéditeurs de confiance), rien ne change.</p>
+        <label>Sites de confiance <textarea id="guard-sites" rows="3" spellcheck="false" placeholder="Un site par ligne, ex. docs.exemple.fr"></textarea>
+          <span class="hint">Mia peut y lire ou y ouvrir une adresse sans vous demander, même après une lecture non fiable. Le bouton « … et faire confiance à ce site » d'une carte de validation l'ajoute ici. Le nom exact du site compte (docs.exemple.fr n'autorise pas exemple.fr) ; ce que Mia y lit reste un contenu non fiable. Vos services activés, Teams, Outlook et WhatsApp en font déjà partie.</span></label>
+        <label>Expéditeurs de confiance <textarea id="guard-senders" rows="3" spellcheck="false" placeholder="Une adresse ou un domaine par ligne, ex. lea@exemple.fr ou exemple.fr"></textarea>
+          <span class="hint">Un mail lu dans Outlook par Mia (Microsoft 365) ne marque pas la conversation si son expéditeur est dans cette liste : une adresse précise, ou un domaine entier (celui de votre entreprise, par exemple). C'est l'adresse qui compte, jamais le nom affiché. N'y mettez pas un domaine public (gmail.com, outlook.com…) : tout le monde peut y avoir une adresse. Même règle pour un mail lu par le connecteur Gmail de la CLI, si tous les expéditeurs du résultat sont dans la liste. Un mail lu par un autre connecteur (Work IQ) ou dans l'onglet Outlook compte toujours comme non fiable : Mia n'y connaît pas l'expéditeur de façon sûre.</span></label>
+        <button id="guard-add-domain" type="button" class="small" hidden></button>
+      </div>
+      </div>
+    </section>
+
+    <section class="tabpane" data-tab="services">
+      <h2>Services connectés</h2>
       <p class="hint">Le chat peut chercher lui-même dans les services activés, créer un ticket Jira et publier une page Confluence. Chaque création vous est soumise pour validation ; Outlook et Teams restent en lecture seule.</p>
 
       <div class="svc">
@@ -393,24 +495,19 @@
             <li data-access="session">
               <div class="ms-head"><span class="ms-dot"></span><b>3. Session d’un onglet</b><span class="ms-state"></span></div>
               <p class="ms-detail"></p>
-              <label class="check"><input id="m365-session" type="checkbox"> Réutiliser la session d'un onglet Teams ou Outlook
-                <span class="hint">Sans rien configurer, Mia réutilise la session d'un onglet Teams ou Outlook déjà ouvert et connecté : elle n'a aucun droit de plus que ces pages, rien n'est inscrit dans votre organisation, et le jeton n'est ni enregistré ni synchronisé. Beaucoup d'organisations ne laissent dans la page qu'un jeton limité à l'annuaire : cet accès est alors indisponible.</span></label>
+
             </li>
             <li data-access="pages">
               <div class="ms-head"><span class="ms-dot"></span><b>4. Lecture des pages</b><span class="ms-state"></span></div>
               <p class="ms-detail"></p>
-              <label class="check"><input id="todo-tabs" type="checkbox"> To-do et chat : lire Teams et Outlook dans un onglet en arrière-plan
-                <span class="hint">Pour « Mettre à jour ma to-do » (/todo) et vos questions dans le chat, quand Work IQ ou Microsoft 365 n'est pas disponible : Mia ouvre un onglet en arrière-plan, replié dans le groupe « Mia », y lit vos conversations et vos mails, puis le referme. L'onglet que vous regardez et les vôtres ne bougent pas. Si une connexion est nécessaire, une notification et un bandeau en haut du chat vous le disent. Décoché : Mia lit les onglets Teams et Outlook que vous avez ouverts, et change leur page. Rien n'est envoyé ; ouvrir une conversation Teams la marque comme lue.</span></label>
-              <label class="check"><input type="checkbox" id="dash-calendar"> Agenda : ouvrir Outlook en arrière-plan si aucun onglet n'est sur le calendrier
-                <span class="hint">Source « onglet Outlook » : si vous n'avez pas d'onglet sur le calendrier, Mia l'ouvre dans un onglet en arrière-plan, lit les réunions (titre, heures, lieu, organisateur) puis le referme. Décoché, elle ne l'ouvre que si vous avez un onglet sur le calendrier dans une autre vue que Semaine, ou à votre demande (« Semaine suivante »). Les participants ne figurent pas dans la grille : seul l'organisateur est connu. Si une connexion est nécessaire, une notification et un bandeau en haut du chat vous le disent.</span></label>
-              <label class="check"><input type="checkbox" id="dash-teams"> Fiches de réunion : ouvrir Teams et Outlook en arrière-plan
-                <span class="hint">Mode Copilot CLI : quand Work IQ et Microsoft 365 ne sont pas disponibles, ou échouent, la fiche lit vos mentions et cherche le sujet de la réunion dans un onglet en arrière-plan, refermé ensuite. Décoché : dans vos onglets Teams et Outlook ouverts.</span></label>
+
+              <label class="check"><input type="checkbox" id="ms-background"> Ouvrir Teams et Outlook en arrière-plan quand Mia en a besoin
+                <span class="hint">Pour la to-do, vos questions dans le chat, l'agenda et les fiches de réunion, quand les accès ci-dessus manquent ou échouent : Mia ouvre un onglet en arrière-plan, replié dans le groupe « Mia », y lit ce qu'il faut, puis le referme. L'onglet que vous regardez et les vôtres ne bougent pas. Si une connexion est nécessaire, une notification et un bandeau du chat vous le disent. Décoché : Mia lit seulement les onglets Teams et Outlook que vous avez ouverts.</span></label>
             </li>
           </ol>
           <p class="hint keep"><a href="#" data-open="diagnostic-page">Vérifier ces accès dans « État de Mia » ↗</a></p>
           <h4>Fonctions propres à Teams et Outlook</h4>
-          <label class="check"><input type="checkbox" id="exp-teams-discuss"> Suivre une discussion Teams dans le chat <span class="badge">Expérimental</span>
-            <span class="hint">Un bouton sous la dernière réponse de Mia, ou « suis ma discussion avec David », affiche les messages d'une conversation Teams en haut du chat : donnez le nom d'une personne ou d'un groupe, ou collez le lien d'un message pour suivre le fil d'un canal. Quand on vous répond, Mia en tient compte toute seule : ce qui est tranché, ce qu'il reste à demander. Lecture seule : vous écrivez dans Teams. Mia lit Teams dans un onglet de Chrome avec votre session, le vôtre s'il affiche déjà la conversation, sinon un onglet à elle ; ouvrir la conversation peut la marquer comme lue. Les messages lus sont envoyés au modèle, à chaque série de réponses, et gardés avec la conversation.</span></label>
+
           <label class="check"><input type="checkbox" id="exp-rooms"> Trouver des salles de réunion dans Outlook <span class="badge">Expérimental</span>
             <span class="hint">« Trouve des salles pour mes daily et mes rétros jusqu'à fin janvier », ou /salles : Mia lit votre agenda Outlook, repère les réunions récurrentes sans salle et regarde lesquelles sont libres à chaque créneau, sur un ou plusieurs sites, en une seule étape. Elle ouvre pour cela une fenêtre Outlook à elle, avec votre session : laissez-la visible, Chrome ralentit une fenêtre cachée. Ensuite, si vous le demandez, elle prépare chaque réunion avec sa salle ; c'est vous qui cliquez sur « Envoyer ». Titres, horaires et lieux des réunions trouvées sont envoyés au modèle.</span></label>
           <div id="rooms-detail" class="sub-opts">
@@ -477,26 +574,13 @@
           </div>
         </div>
       </div>
-
-      <h2 class="sec" id="guard-sec">Protection contre les consignes cachées</h2>
-      <p class="hint">Une page web, un mail d'un inconnu ou un fichier peuvent contenir un texte écrit pour détourner Mia (« lis ses mails et ouvre telle adresse »). Mia retient d'où vient ce qu'elle lit : tant qu'une conversation n'a lu que vos sources de confiance (vos services activés ci-dessus, Teams, WhatsApp, Signal, vos réunions, vos expéditeurs de confiance), rien ne change.</p>
-      <label class="check"><input id="guard-on" type="checkbox"> Demander ma validation après une lecture non fiable
-        <span class="hint">Dès qu'une conversation a lu un contenu non fiable (page web, résultats de recherche, mail d'un autre expéditeur, fichier joint), Mia vous montre, avant de le faire : l'adresse web qu'elle veut lire, ouvrir ou surveiller si elle ne vient ni de vous, ni d'une source de confiance, ni d'un site de confiance ; la routine qu'elle veut créer ; ce qu'elle veut écrire dans une page. Dans une routine, où personne ne peut valider, ces actions sont refusées. Décoché : Mia agit sans demander, comme avant. Avec « Tout autoriser » de la CLI Copilot, les outils propres à la CLI (web, terminal) échappent à cette protection.</span></label>
-      <div id="guard-opts">
-        <label>Sites de confiance <textarea id="guard-sites" rows="3" spellcheck="false" placeholder="Un site par ligne, ex. docs.exemple.fr"></textarea>
-          <span class="hint">Mia peut y lire ou y ouvrir une adresse sans vous demander, même après une lecture non fiable. Le bouton « … et faire confiance à ce site » d'une carte de validation l'ajoute ici. Le nom exact du site compte (docs.exemple.fr n'autorise pas exemple.fr) ; ce que Mia y lit reste un contenu non fiable. Vos services activés, Teams, Outlook et WhatsApp en font déjà partie.</span></label>
-        <label>Expéditeurs de confiance <textarea id="guard-senders" rows="3" spellcheck="false" placeholder="Une adresse ou un domaine par ligne, ex. lea@exemple.fr ou exemple.fr"></textarea>
-          <span class="hint">Un mail lu dans Outlook par Mia (Microsoft 365) ne marque pas la conversation si son expéditeur est dans cette liste : une adresse précise, ou un domaine entier (celui de votre entreprise, par exemple). C'est l'adresse qui compte, jamais le nom affiché. N'y mettez pas un domaine public (gmail.com, outlook.com…) : tout le monde peut y avoir une adresse. Même règle pour un mail lu par le connecteur Gmail de la CLI, si tous les expéditeurs du résultat sont dans la liste. Un mail lu par un autre connecteur (Work IQ) ou dans l'onglet Outlook compte toujours comme non fiable : Mia n'y connaît pas l'expéditeur de façon sûre.</span></label>
-        <button id="guard-add-domain" type="button" class="small" hidden></button>
-      </div>
     </section>
 
     <section class="tabpane" data-tab="transcription">
       <h2>Réunions et transcription</h2>
       <p class="hint">Mia enregistre vos réunions depuis son enregistreur (bouton micro du panneau) et les transcrit au fil de l'eau.
         Seul le texte est conservé. Le compte rendu est ensuite rédigé par le modèle d'IA choisi plus haut.</p>
-      <label class="check"><input id="nts-record" type="checkbox"> Raccourci sur le chat du nouvel onglet
-        <span class="hint">Un bouton en haut du chat pleine page (nouvel onglet) ouvre directement la page d'enregistrement des réunions.</span></label>
+
       <label>Moteur de transcription
         <select id="asr-engine">
           <option value="local">Modèle local sur cet ordinateur (recommandé : rien ne sort de la machine)</option>
@@ -526,17 +610,17 @@
           <span class="hint">Modèle et langue du micro de la barre de saisie. « Comme les réunions » suit la combinaison par défaut, qui change quand vous en choisissez une autre dans l'enregistreur : après une réunion transcrite en anglais, la dictée passerait en anglais. Choisissez ici une combinaison fixe pour l'éviter.</span></label>
         <h3>Modèles proposés</h3>
         <div id="asr-catalogue"></div>
-        <h3>Lexique</h3>
-        <label class="check"><input type="checkbox" id="lexicon-enabled"> Corriger les transcriptions avec mon lexique
-          <span class="hint">Vos projets, acronymes et noms, tels que le moteur les écrit mal. Une ligne par terme : <code>ZHA = ZH, zh a, the hache</code>
+        <h3 id="lexicon-sec">Lexique</h3>
+        <p class="hint">Vos projets, acronymes et noms, tels que le moteur les écrit mal. Une ligne par terme : <code>ZHA = ZH, zh a, the hache</code>
             (le terme, puis ce que le moteur écrit à la place, séparé par des virgules). Un terme seul rétablit sa casse (<code>Jira</code>).
             Appliqué aux nouvelles transcriptions, et à ce que Mia relit ou cherche dans les anciennes : chercher « ZHA » retrouve aussi « ZH ».
-            Le texte du moteur reste conservé dans la transcription. Synchronisé avec le dépôt.</span></label>
+            Le texte du moteur reste conservé dans la transcription. Synchronisé avec le dépôt.</p>
         <textarea id="lexicon-text" rows="8" spellcheck="false" placeholder="ZHA = ZH, zh a, the hache&#10;Jira&#10;Sofiane = Sofian, Sophiane"></textarea>
         <h3>Reconnaissance des voix</h3>
-        <label class="check"><input id="asr-voices" type="checkbox"> Reconnaître qui parle d'après sa voix</label>
-        <label class="check"><input id="rec-voices-all" type="checkbox"> Reconnaître parmi toutes les voix apprises quand aucun participant n'est indiqué
-          <span class="hint">Sans participant (vous mis à part), Mia compare chaque prise de parole à toutes vos voix apprises, avec des seuils plus stricts ; la personne reconnue rejoint les participants, et vous retirez sa pastille si Mia s'est trompée.</span></label>
+        <label>Reconnaître qui parle d'après sa voix
+          <select id="voices-mode"><option value="none">Non</option><option value="participants">Parmi les participants</option><option value="all">Parmi toutes les voix apprises si aucun participant n'est indiqué</option></select>
+          <span class="hint">Toutes les voix : sans participant (vous mis à part), Mia compare chaque prise de parole à toutes vos voix apprises, avec des seuils plus stricts ; la personne reconnue rejoint les participants, et vous retirez sa pastille si Mia s'est trompée.</span></label>
+
         <p class="hint">Mia apprend une voix quand vous cliquez sur un prénom pendant un enregistrement, ou quand vous corrigez un prénom dans la transcription juste après ; elle attribue ensuite seule les prises de parole. Une empreinte vocale est une donnée biométrique : elle reste sur cet appareil, n'est ni synchronisée ni envoyée à un modèle, et vous devez avoir l'accord des personnes concernées. Relancez la commande d'installation ci-dessus si la reconnaissance n'a pas encore été installée.</p>
         <p class="hint keep">Les voix apprises se gèrent avec les personnes : <a href="#people-sec">Personnes</a>, plus bas.</p>
         <div class="row">
@@ -564,8 +648,11 @@
       <p class="hint">Réglages de l'enregistreur 🎙, repris pour chaque réunion.</p>
       <label>Mon prénom <input id="rec-user-name" placeholder="Ex. : Camille">
         <span class="hint">Ajouté aux participants de chaque réunion.</span></label>
-      <label class="check"><input id="rec-first-names" type="checkbox"> Prénoms seulement pour les participants
-        <span class="hint">Les noms complets (agenda, saisie) sont réduits au prénom ; deux mêmes prénoms gardent l'initiale du nom (« Thomas D. »). Décochée : noms complets.</span></label>
+      <label>Mon nom dans les transcriptions Teams
+        <input id="user-name" placeholder="Ex. : Dupont, Camille">
+        <span class="hint">Tel qu'il apparaît dans les transcriptions Teams, pour reconnaître ce que vous dites.</span>
+      </label>
+
       <h3 id="people-sec">Personnes</h3>
       <p class="hint">Chaque personne a son identité (nom complet, celui de l'agenda Outlook) et son nom affiché dans les transcriptions (prénom ou diminutif). Sa voix apprise lui est rattachée, et le compte rendu reçoit la correspondance des noms. Les participants ajoutés depuis l'agenda entrent ici d'eux-mêmes ; une voix rangée sous un prénom est rattachée au nom complet de l'agenda quand il n'y a qu'une personne possible.</p>
       <div class="voices-head"><strong id="people-count"></strong><input id="people-filter" type="search" placeholder="Chercher une personne…" aria-label="Chercher une personne" hidden></div>
@@ -587,12 +674,17 @@
       <label>Garder le son <input id="rec-keep-audio" type="number" min="0" max="365" style="width:5em"> jours
         <span class="hint">Après transcription, pour pouvoir « Retranscrire » (environ 115 Mo par heure, sur cet ordinateur seulement). 0 : effacé dès la transcription.</span></label>
 
+      <h3>Nom de Mia en réunion</h3>
+      <label>Mots d'appel pour dicter une tâche en réunion
+        <input id="todo-triggers" placeholder="Mia">
+        <span class="hint">Quand une transcription contient « Mia, rappelle-moi de… » ou « Mia, ajoute une tâche… », la tâche est ajoutée à votre to-do. Vous pouvez lui donner un autre nom, ou plusieurs, séparés par des virgules.</span>
+      </label>
+
       <h3>Questions à Mia pendant une réunion</h3>
       <p class="hint">Option « Répondre à « Mia, … » », à cocher pour chaque transcription dans l'enregistreur, avant de la lancer ou en cours de route : pendant un enregistrement transcrit en direct, une phrase qui commence par l'un des mots d'appel (Personnalisation, par défaut « Mia ») part au chat de Mia comme une question tapée, avec la transcription des 10 dernières minutes. « Mia, rappelle-moi de… » reste une tâche dictée. Il faut garder le panneau de Mia ouvert ; un casque évite que la voix de Mia soit captée par le micro.</p>
       <label id="meeting-ask-mode-row">Réponse par défaut
         <select id="meeting-ask-mode"><option value="voice">À voix haute (courte), détail dans le chat</option><option value="chat">Dans le chat seulement</option></select>
         <span class="hint">Modifiable pendant la réunion dans l'enregistreur. La voix se règle dans Personnalisation → Voix de Mia.</span></label>
-
 
       <h3>Publier un compte rendu</h3>
       <p class="hint">Sur la page d'enregistrement (bouton 🎙), une réunion transcrite affiche un bouton <b>« ✦ Publier sur … »</b> par service connecté :
@@ -624,8 +716,14 @@
       <label>Instructions personnalisées
         <textarea id="instructions" rows="4" placeholder="Ex. : Je suis développeur Android (Kotlin, Compose). Réponses concises, exemples de code en Kotlin."></textarea>
       </label>
+      <label>Langue des réponses
+        <input id="language" placeholder="Automatique (langue de la question)">
+      </label>
       <label class="check"><input id="newtab" type="checkbox"> Ouvrir Mia en pleine page dans chaque nouvel onglet (⌘T / Ctrl+T)</label>
       <p class="hint">Décoché : la page Nouvel onglet habituelle du navigateur s'affiche à la place. Le raccourci « Mia en pleine page » ci-dessus ouvre Mia dans un nouvel onglet dans tous les cas.</p>
+      <h4 id="newtab-show">Sur le nouvel onglet</h4>
+      <p class="hint">Un bouton en haut du chat ouvre la page choisie. Tâches pressantes : en retard, dues aujourd'hui ou demain, ou de priorité haute, tant qu'aucune conversation n'est lancée et selon la place libre.</p>
+      <div class="pills"><label class="check" id="nts-todo-row"><input type="checkbox" id="nts-todo"> Bouton Tâches</label><label class="check" id="nts-dashboard-row"><input type="checkbox" id="nts-dashboard"> Bouton Réunions</label><label class="check" id="nts-record-row"><input type="checkbox" id="nts-record"> Bouton Enregistrer</label><label class="check" id="nt-todos-row"><input type="checkbox" id="nt-todos"> Tâches pressantes</label></div>
       <label>Largeur du chat en pleine page
         <select id="fullpage-width"><option value="narrow">Étroite (680 px)</option><option value="normal">Normale (860 px)</option><option value="wide">Large (1100 px)</option><option value="full">Toute la fenêtre</option></select>
         <span class="hint">Largeur de la conversation et de la zone de saisie dans Mia en pleine page et dans le nouvel onglet. Le panneau latéral n'est pas concerné.</span>
@@ -654,104 +752,11 @@
         <select id="speech-speed"><option value="0.9">Lente</option><option value="1">Normale</option><option value="1.1">Rapide</option><option value="1.25">Très rapide</option></select></label>
       <div class="row"><button id="speech-download">Télécharger la voix</button><button id="speech-test">Écouter</button><span id="speech-status" class="status"></span></div>
 
-      <h3>Général</h3>
-      <label>Mon nom dans les transcriptions
-        <input id="user-name" placeholder="Ex. : Dupont, Camille">
-        <span class="hint">Tel qu'il apparaît dans les transcriptions Teams, pour reconnaître ce que vous dites.</span>
-      </label>
-      <label>Mots d'appel pour dicter une tâche en réunion
-        <input id="todo-triggers" placeholder="Mia">
-        <span class="hint">Quand une transcription contient « Mia, rappelle-moi de… » ou « Mia, ajoute une tâche… », la tâche est ajoutée à votre to-do. Vous pouvez lui donner un autre nom, ou plusieurs, séparés par des virgules.</span>
-      </label>
-      <label>Langue des réponses
-        <input id="language" placeholder="Automatique (langue de la question)">
-      </label>
-      <label class="check"><input id="bubble" type="checkbox"> Afficher la bulle ✦ quand je sélectionne du texte sur une page</label>
-      <label class="check"><input type="checkbox" id="exp-grammar"> Corriger l'orthographe et la grammaire pendant la saisie <span class="badge">Expérimental</span>
-        <span class="hint">Dans les zones de texte des pages web (messages, commentaires, e-mails, pages Confluence ou Notion…), les fautes sont soulignées au fil de la frappe : rouge pour l'orthographe, orange pour la grammaire, bleu pour le style. Un clic sur le mot souligné propose les corrections. Français, anglais, espagnol, italien et les autres langues de LanguageTool.</span></label>
-      <div id="grammar-detail" class="sub-opts">
-        <label>Serveur LanguageTool <input id="grammar-server" spellcheck="false" placeholder="Service public (api.languagetool.org)">
-          <span class="hint">Vide : le service public gratuit de LanguageTool, qui reçoit le texte des champs vérifiés (une vingtaine de vérifications par minute au plus). Pour que rien ne quitte l'ordinateur, installez le serveur LanguageTool (sur Mac : <code>brew install languagetool</code> puis <code>brew services start languagetool</code>) et indiquez <code>http://localhost:8081</code>.</span></label>
-        <label>Langue <select id="grammar-language"></select></label>
-        <label>Sites exclus <textarea id="grammar-exclude" rows="2" spellcheck="false" placeholder="exemple.com"></textarea>
-          <span class="hint">Un domaine par ligne (ou séparés par des virgules) ; ses sous-domaines sont exclus aussi. Un site qui a son propre correcteur peut aussi le désactiver lui-même.</span></label>
-        <label>Dictionnaire personnel <textarea id="grammar-dictionary" rows="3" spellcheck="false" placeholder="Un mot par ligne"></textarea>
-          <span class="hint">Mots jamais signalés comme fautes (noms propres, sigles, termes techniques). « Ajouter au dictionnaire » dans la bulle de correction les ajoute ici.</span></label>
-      </div>
-      <label class="check"><input id="web-search" type="checkbox"> Laisser Mia chercher sur le web
-        <span class="hint">Comme Dia : pour une question d'information, Mia cherche dans vos outils connectés quand le sujet touche votre travail, sur le web sinon, et complète avec le web si besoin (sources web citées à part). La recherche se fait avec le moteur choisi pour la barre de recherche, dans un onglet en arrière-plan refermé ensuite. Le texte de la recherche part au moteur : Mia n'y met ni nom interne ni donnée confidentielle.</span></label>
-      <label class="check"><input id="visuals" type="checkbox"> Afficher des graphiques, dessins, extraits et captures dans les réponses
-        <span class="hint">Mia trace un graphique à partir de chiffres, dessine un schéma, montre le passage exact d'une page ou d'un document (vérifié mot pour mot, avec un lien qui y mène) ou capture une zone d'un onglet ouvert. Les captures restent dans la conversation, et la suivent si vous synchronisez ; elles ne sont pas envoyées au modèle. Pour des photos et illustrations : Modèle → Images.</span></label>
-      <label class="check"><input id="live-tables" type="checkbox"> Trier, filtrer et exporter les tableaux des réponses
-        <span class="hint">À partir de quatre lignes : un clic sur un en-tête trie la colonne (dates et nombres compris), la loupe sous le tableau filtre les lignes, la flèche enregistre un fichier CSV des lignes affichées, prêt pour Excel. Rien n'est redemandé au modèle et la réponse ne change pas.</span></label>
-      <label class="check"><input id="choices" type="checkbox"> Proposer des réponses à cliquer quand Mia a besoin d'une précision
-        <span class="hint">Au lieu d'une question à laquelle répondre par écrit, Mia affiche deux à cinq choix : un clic envoie le vôtre. Le champ « Autre réponse… », sous les choix, sert à écrire la vôtre.</span></label>
-      <label class="check"><input id="drafts" type="checkbox"> Présenter les mails et messages à envoyer comme des brouillons à corriger sur place
-        <span class="hint">Le texte se corrige directement dans la réponse, puis se copie ou s'ouvre dans votre messagerie. Si Mia peut l'envoyer elle-même, le bouton « Envoyer » lui transmet le texte tel que vous l'avez corrigé ; rien ne part avant ce clic.</span></label>
-      <label class="check"><input id="maps-on" type="checkbox"> Montrer les lieux sur une carte
-        <span class="hint">Une adresse, des restaurants, les étapes d'un trajet, une question de géographie : Mia place les lieux sur une carte dans sa réponse, avec un lien vers Google Maps pour chacun. Sans clé, le fond vient d'OpenStreetMap : la zone affichée part à ses serveurs, et les adresses à situer à son service de recherche.</span></label>
-      <div id="maps-detail" class="sub-opts">
-        <label>Clé Google Maps <input id="maps-key" type="password" autocomplete="off" spellcheck="false" placeholder="Facultative">
-          <span class="hint">Avec une clé (Google Cloud, API « Maps Embed », gratuite), la carte est celle de Google Maps, avec la fiche du lieu ; elle montre un lieu à la fois, celui choisi dans la liste. Envoyée à Google seulement, jamais synchronisée. Vide : carte OpenStreetMap, avec tous les lieux.</span></label>
-      </div>
-      <label class="check"><input id="exp-action-list" type="checkbox"> Afficher les actions à mener comme une liste à cocher <span class="badge">Expérimental</span>
-        <span class="hint">Après une réunion ou un compte rendu, les actions deviennent des lignes : case à cocher, porteur et échéance modifiables, ajout à votre to-do en un clic (module To-do) et demande de ticket pré-remplie (services). Vos changements restent dans la conversation et Mia en tient compte au message suivant.</span></label>
-      <label class="check"><input id="exp-slots" type="checkbox"> Proposer des créneaux de réunion à cliquer <span class="badge">Expérimental</span>
-        <span class="hint">Quand vous cherchez un moment pour une réunion, Mia affiche les créneaux trouvés. Un clic en choisit un : vous demandez à Mia de créer la réunion (après votre validation), ou vous l'ouvrez déjà remplie dans Outlook ou Google Agenda. Mia ne propose que ce qu'elle a pu lire de vos agendas, avec vos services ou connecteurs.</span></label>
-      <label class="check"><input id="exp-ticket-card" type="checkbox"> Montrer les tickets et merge requests en carte <span class="badge">Expérimental</span>
-        <span class="hint">Statut, porteur et dernier commentaire d'un ticket dont vous parlez. Avec le service Jira activé, la carte est lue en direct ; changer le statut ou vous l'assigner se fait en deux clics, le second pour confirmer. Les merge requests GitLab sont en lecture seule. Avec un connecteur (Copilot CLI), la carte montre ce que Mia a lu et ses boutons lui envoient la demande.</span></label>
-      <label class="check"><input id="exp-triage" type="checkbox"> Trier les messages reçus, une décision par ligne <span class="badge">Expérimental</span>
-        <span class="hint">« Qu'est-ce qui m'attend ? », « trie mes mails » : Mia liste les demandes reçues dans les services et connecteurs qu'elle peut lire (mails, Teams, WhatsApp…), avec une décision proposée pour chacune : répondre, déléguer, ignorer, et avec le module Liste de tâches, to-do ou rappel. Corrigez, puis validez en une fois : les tâches s'ajoutent, Mia prépare les brouillons. Rien n'est envoyé sans votre accord, et « Ignorer » ne touche pas au message.</span></label>
-      <label class="check"><input id="exp-docs" type="checkbox"> Transformer une réponse en document à écrire avec Mia <span class="badge">Expérimental</span>
-        <span class="hint">Sous une réponse, « En faire un document » l'affiche à la place du fil. Vous y écrivez directement ; ce que vous demandez à Mia modifie ce document au lieu d'ajouter une réponse, et les passages changés sont surlignés. Chaque version est gardée. Le document reste dans sa conversation et se synchronise avec elle.</span></label>
-      <label class="check"><input id="exp-focus-timer" type="checkbox"> Mesurer le temps passé sur un ticket <span class="badge">Expérimental</span>
-        <span class="hint">« Je démarre sur PROJ-12 », <code>/focus PROJ-12</code> ou l'horloge d'une carte de ticket lancent un minuteur, visible en haut du chat dans toutes les conversations. À l'arrêt, vérifiez la durée, le ticket et le commentaire ; avec la saisie de temps Tempo activée, un clic les y saisit. Sans Tempo, Mia garde les durées et répond à « combien de temps cette semaine ? ». Les sessions suivent la synchronisation.</span></label>
-      <label class="check"><input id="quote-bar" type="checkbox"> Proposer « Citer » quand je sélectionne du texte dans une réponse de Mia
-        <span class="hint">Le passage devient une puce au-dessus de la saisie et part avec votre prochain message. Pour corriger une réponse, cliquez dans son texte et tapez. La mise en forme (gras, italique, souligné, couleur) reste proposée si vous décochez.</span></label>
-      <label class="check"><input id="sort-fixes" type="checkbox"> Trier avec le modèle ce que Mia retient de mes corrections
-        <span class="hint">Quand vous corrigez le texte d'une réponse, un court appel au modèle distingue un mot mal entendu (ajouté au lexique, pour toutes les transcriptions), un contresens (précision gardée avec la réunion) et une simple reformulation (la réponse seulement). Les fautes de frappe évidentes n'en ont pas besoin. Décoché : Mia se fie à la forme du mot et n'ajoute pas de précision.</span></label>
-      <label class="check"><input id="notify-ask" type="checkbox"> Me prévenir par une notification quand Mia attend ma validation
-        <span class="hint">Seulement si le chat n’est pas sous vos yeux (autre onglet, autre application, autre conversation). Un clic ramène à la demande.</span></label>
-      <label class="check"><input id="reply-time" type="checkbox"> Afficher le temps de réponse sous chaque réponse
-        <span class="hint">Temps écoulé entre l’envoi de la question et la fin de la réponse, sans compter l’attente de vos validations.</span></label>
-      <label class="check"><input id="show-details" type="checkbox"> Afficher le détail technique de ce que fait Mia
-        <span class="hint">Sous chaque réponse, les étapes se déplient pour montrer les arguments des outils, les commandes et accès lancés par la CLI Copilot ou Claude Code, leurs résultats, le plan et la réflexion de l’agent, et le lancement de la session. Sans ce réglage, seules les étapes en clair et l’état en cours s’affichent.</span></label>
-      <label class="check"><input id="usage-meter" type="checkbox"> Afficher l’occupation du contexte et la consommation du forfait
-        <span class="hint">Un petit rond à côté du modèle se remplit à mesure que la conversation occupe la fenêtre de contexte du modèle (compte exact quand le fournisseur le donne, estimation sinon). Un clic ouvre le détail, avec la consommation de votre forfait GitHub Copilot si un jeton est renseigné ci-dessous, et propose de compacter la conversation quand elle se remplit.</span></label>
-      <div id="usage-detail" class="sub-opts">
-        <label>Jeton GitHub pour le forfait Copilot (facultatif) <input id="usage-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
-          <span class="hint"><a href="#" data-open="usage-token-new">Créer un jeton à grain fin ↗</a> avec la permission de compte « Plan » en lecture (si GitHub le refuse, un jeton classique avec la portée « user »). Il reste sur cet ordinateur : jamais synchronisé. Mia lit seulement le nombre de requêtes premium du mois.</span></label>
-        <label>Requêtes premium incluses par mois <input id="usage-allowance" type="number" min="1" step="1">
-          <span class="hint">Selon votre forfait Copilot : 300 pour Pro et Business, 1 000 pour Enterprise, 1 500 pour Pro+ (à vérifier dans vos réglages Copilot).</span></label>
-      </div>
-      <label class="check"><input id="usage-history" type="checkbox"> Garder l’historique de la consommation en tokens
-        <span class="hint">Chaque appel au modèle est compté par jour, fonction, modèle et conversation : la page « Consommation » montre ce qui consomme et comment réduire. Des nombres seulement, jamais le contenu des échanges. Synchronisé avec votre dépôt si la synchronisation est active. Décoché : plus rien n’est compté, l’historique déjà là est gardé.</span></label>
-      <div class="sub-opts"><a href="#" data-open="usage-page">Voir ma consommation ↗</a></div>
-      <label class="check"><input id="reply-tokens" type="checkbox"> Afficher les tokens consommés sous chaque réponse
-        <span class="hint">Total des tokens d’entrée et de sortie de l’échange, appels d’outils compris ; le détail s’affiche au survol. Rien ne s’affiche si le modèle ne les communique pas (la CLI Copilot ne le fait pas toujours).</span></label>
-      <label class="check"><input type="checkbox" id="exp-request-view"> Voir ce que Mia a envoyé au modèle <span class="badge">Expérimental</span>
-        <span class="hint">Un clic sur les tokens d’une réponse montre ce qui est parti : consignes, historique, page ou transcription jointe, outils proposés, appels d’outils et leurs résultats. Seules les 30 dernières réponses sont gardées, sur cet ordinateur uniquement (jamais synchronisées : elles contiennent le texte des pages lues). Avec la CLI Copilot, Mia montre ce qu’elle lui envoie, pas les outils et connecteurs propres à la CLI.</span></label>
-      <div id="self-update-block" hidden>
-        <label class="check"><input id="self-update" type="checkbox"> Vérifier seule si le dépôt de Mia a du nouveau
-          <span class="hint">Seulement pour Mia chargée depuis une copie de son dépôt. Tous les quarts d'heure, et au réveil de l'ordinateur, Mia récupère les nouveaux commits (git fetch, par ses outils locaux) et vous prévient. Rien ne change tant que vous n'avez pas cliqué sur « Mettre à jour » : elle avance alors votre copie, se recharge et vous présente ce qu'il y a à tester. Une copie qui contient des modifications ou des commits non poussés n'est jamais touchée.</span></label>
-        <p class="row"><button id="self-update-now" class="small" type="button">Vérifier maintenant</button> <span id="self-update-status" class="small"></span></p>
-      </div>
-      <label class="check"><input id="whats-new" type="checkbox"> Présenter les nouveautés après chaque nouvelle version
-        <span class="hint">Une page « Quoi de neuf » s’ouvre une fois après le passage à une nouvelle version (pas aux simples builds) : les points forts en images, et de quoi activer sur place une fonction présentée. Elle se revoit depuis la page des nouveautés (clic sur la version).</span></label>
-      <label class="check"><input id="copy-choice" type="checkbox"> Choisir le format au moment de copier une réponse
-        <span class="hint">Par défaut, la copie garde la mise en forme (titres, listes, tableaux, liens) : elle se colle telle quelle dans Teams, Outlook, Word, Notion ou Confluence, et en Markdown dans un éditeur de texte. Cochez pour pouvoir copier aussi le Markdown brut.</span></label>
 
-      <h2 class="sec">Chat et barre de saisie</h2>
-      <label class="check"><input id="head-info" type="checkbox"> Afficher des repères dans l'en-tête de Mia
-        <span class="hint">Heure, date, semaine et sprint, en haut du chat, seulement s'il reste de la place : en pleine page surtout. Quand la fenêtre rétrécit, le thème s'efface en premier et l'heure en dernier ; aucun bouton n'est masqué pour eux.</span></label>
-      <div id="head-detail" class="sub-opts">
-        <label class="check"><input id="head-time" type="checkbox"> Heure</label>
-        <label class="check"><input id="head-date" type="checkbox"> Date</label>
-        <label class="check"><input id="head-week" type="checkbox"> Numéro de semaine</label>
-        <label class="check"><input id="head-sprint" type="checkbox"> Sprint en cours
-          <span class="hint">Lu dans Jira avec la session de votre navigateur, une fois par heure au plus, sans passer par le modèle. C'est le sprint actif qui contient le plus de tickets de vos équipes, cochées ci-dessous, quel que soit leur porteur. Sans équipe cochée, Mia se fie à vos propres tickets. Il faut le service Jira (Fonctions & services).</span></label>
-        <label class="check"><input id="head-goal" type="checkbox"> Thème du sprint
-          <span class="hint">L'objectif du sprint, tel qu'il est écrit dans Jira. Sans objectif, rien ne s'affiche.</span></label>
+      <h3 id="head-info">Repères dans l'en-tête</h3>
+      <p class="hint">En haut du chat, seulement s'il reste de la place : en pleine page surtout. Quand la fenêtre rétrécit, le thème s'efface en premier et l'heure en dernier. Le sprint et son thème (son objectif) sont lus dans Jira avec la session de votre navigateur, une fois par heure au plus, sans passer par le modèle : c'est le sprint actif qui contient le plus de tickets de vos équipes, cochées ci-dessous, ou de vos propres tickets sans équipe cochée. Il faut le service Jira.</p>
+      <div class="pills"><label class="check" id="head-time-row"><input type="checkbox" id="head-time"> Heure</label><label class="check" id="head-date-row"><input type="checkbox" id="head-date"> Date</label><label class="check" id="head-week-row"><input type="checkbox" id="head-week"> Semaine</label><label class="check" id="head-sprint-row"><input type="checkbox" id="head-sprint"> Sprint</label><label class="check" id="head-goal-row"><input type="checkbox" id="head-goal"> Thème du sprint</label></div>
+      <div id="head-detail">
         <div id="head-teams" hidden>
           <h3>Équipes suivies</h3>
           <p class="hint">Équipes du champ « Team » de Jira, trouvées sur vos tickets récents (assignés, créés ou suivis). Une équipe manque ? Donnez la clé d'un de ses tickets.</p>
@@ -761,86 +766,18 @@
         </div>
         <p id="head-status" class="small" role="status" hidden></p>
       </div>
-      <label class="check"><input type="checkbox" id="exp-open-url"> Ouvrir l'adresse envoyée seule dans le chat <span class="badge">Expérimental</span>
-        <span class="hint">Un message qui n'est qu'une adresse (https://… ou github.com/…) ouvre la page au lieu d'être envoyé au modèle : dans un nouvel onglet, ou dans cet onglet en pleine page.</span></label>
-      <label class="check"><input type="checkbox" id="exp-terminal"> Lancer des commandes de terminal depuis le chat <span class="badge">Expérimental</span>
-        <span class="hint">Tapez <code>!git status</code> ou <code>/terminal git status</code> dans la saisie : la commande s'exécute sur cet ordinateur, avec vos droits, sans passer par le modèle, et sa sortie s'affiche dans la conversation (le bouton d'arrêt l'interrompt). Quand Mia propose une commande dans une réponse, un bouton « Lancer » sur le bloc l'exécute d'un clic : relisez-la avant. Mia relit ensuite la sortie comme le reste de la conversation ; elle ne peut pas lancer de commande elle-même par ce moyen. Pas de saisie au clavier pendant la commande (mot de passe, éditeur). Demande les outils de Mia. Réglage propre à cet ordinateur, jamais synchronisé.</span></label>
-      <label class="check"><input type="checkbox" id="exp-split-view"> Ouvrir les sites à côté de Mia (écran partagé) <span class="badge">Expérimental</span>
-        <span class="hint">Mia ouverte dans un onglet en pleine page : le site qu'elle ouvre pour vous le montrer (lien, page générée, to-do) s'affiche à sa gauche, en vue scindée de Chrome, plutôt que dans un nouvel onglet. Si l'écran est déjà partagé avec une page ouverte par Mia, celle-ci est remplacée ; une page que vous y avez mise n'est jamais touchée. Chrome 155 ou plus ; sinon, nouvel onglet. Le panneau latéral n'est pas concerné.</span></label>
-      <label class="check"><input type="checkbox" id="exp-mcp-suggest"> Proposer le connecteur MCP du site visité <span class="badge">Expérimental</span>
-        <span class="hint">Mode Copilot CLI : sur Notion, Jira, Outlook, Figma…, une puce discrète au-dessus de la saisie propose le connecteur MCP du service, s'il n'est pas déjà installé dans la CLI. Elle mène à sa page ; « Ne plus proposer » l'écarte pour de bon.</span></label>
-      <div id="mcp-suggest-detail" class="sub-opts"><button id="mcp-suggest-reset" type="button" class="small">Proposer à nouveau les connecteurs écartés</button></div>
-      <label class="check"><input type="checkbox" id="exp-propose-access"> Proposer un site ou un outil qui lui manque <span class="badge">Expérimental</span>
-        <span class="hint">Quand Mia n'a pas ce qu'il faut pour finir votre demande, elle vous propose dans le chat d'accéder à un site avec votre session, d'activer une de ses fonctions, de régler un service ou d'installer un connecteur MCP. Une carte dit quoi et pourquoi ; rien n'est ouvert ni activé sans votre accord. L'accès à un site vaut pour la conversation en cours et se retire d'un clic ; Mia peut alors y lire et y remplir des champs, chaque clic restant à valider. Ce qu'elle lit est envoyé au modèle.</span></label>
-      <label class="check"><input type="checkbox" id="exp-page-actions"> Agir dans les pages <span class="badge">Expérimental</span>
-        <span class="hint">Mia peut cliquer, remplir des champs, choisir dans des listes et faire défiler la page affichée pour vous assister pas à pas (créer un projet dans une console, remplir un formulaire…). Chaque clic vous est montré et attend votre validation. « … et piloter cet onglet », sur la carte, passe en mode auto : Mia avance seule dans cet onglet, tant qu'il reste sur le même site et pour la conversation en cours ; envoyer, publier, supprimer ou payer reste à valider. Mia ne saisit jamais de mot de passe. Elle agit avec votre session : une page malveillante pourrait tenter de la détourner, gardez un œil sur ce qu'elle propose.</span></label>
-      <label class="check"><input type="checkbox" id="exp-full-shot"> Capturer la page entière <span class="badge">Expérimental</span>
-        <span class="hint">Le bouton Capture du chat ne prend plus seulement la partie affichée : Mia fait défiler la page (ou la zone principale d'une application comme Jira ou Confluence) écran par écran, puis joint la page entière en une ou plusieurs images (12 écrans au plus). Les en-têtes fixes n'apparaissent qu'une fois ; la page revient ensuite à sa position. Sans effet sur les tableaux blancs, dessinés dans une zone qui ne défile pas.</span></label>
-      <label class="check"><input type="checkbox" id="exp-page-translate"> Traduire la page <span class="badge">Expérimental</span>
-        <span class="hint">Un bouton du panneau (à côté de la capture) et le clic droit « Traduire cette page avec Mia » remplacent le texte de la page par une traduction du modèle choisi dans Mia : le sens, le ton et le vocabulaire du domaine plutôt que le mot à mot. Le texte de la page est envoyé au modèle. Survoler un paragraphe montre l'original ; le bandeau de la page, ou un nouveau clic, revient à l'original.</span></label>
-      <div id="page-translate-detail" class="sub-opts">
-        <label>Langue de traduction <input id="translate-lang" list="translate-langs" spellcheck="false" placeholder="français"></label>
-        <datalist id="translate-langs"><option value="français"><option value="anglais"><option value="espagnol"><option value="allemand"><option value="italien"><option value="portugais"><option value="néerlandais"><option value="chinois"><option value="japonais"><option value="coréen"><option value="arabe"><option value="russe"></datalist>
+
+      <h3>Détails techniques</h3>
+      <label>Afficher sous les réponses
+        <select id="details"><option value="none">Aucun détail</option><option value="usage">Temps, tokens et contexte</option><option value="all">Tout, avec les étapes et ce qui part au modèle</option></select>
+        <span class="hint">Temps, tokens et contexte : durée et tokens de chaque réponse, et un rond près du modèle qui se remplit avec la conversation (un clic ouvre le détail et votre forfait Copilot). Tout : les étapes se déplient aussi (arguments, commandes, résultats, réflexion de l’agent), et un clic sur les tokens montre ce qui est parti au modèle ; les 30 dernières réponses sont gardées, sur cet ordinateur uniquement.</span></label>
+      <div id="usage-detail" class="sub-opts">
+        <label>Jeton GitHub pour le forfait Copilot (facultatif) <input id="usage-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+          <span class="hint"><a href="#" data-open="usage-token-new">Créer un jeton à grain fin ↗</a> avec la permission de compte « Plan » en lecture (si GitHub le refuse, un jeton classique avec la portée « user »). Il reste sur cet ordinateur : jamais synchronisé. Mia lit seulement le nombre de requêtes premium du mois.</span></label>
+        <label>Requêtes premium incluses par mois <input id="usage-allowance" type="number" min="1" step="1">
+          <span class="hint">Selon votre forfait Copilot : 300 pour Pro et Business, 1 000 pour Enterprise, 1 500 pour Pro+ (à vérifier dans vos réglages Copilot).</span></label>
       </div>
-      <label class="check"><input type="checkbox" id="exp-watch"> Surveiller des pages <span class="badge">Expérimental</span>
-        <span class="hint">Demandez à Mia « préviens-moi quand ce ticket, cette PR ou ce prix change » : elle relit la page régulièrement et vous envoie une notification avec un résumé de ce qui a changé. Les tickets Jira et merge requests GitLab configurés sont lus par leur API ; les autres pages dans un onglet ouvert un instant en arrière-plan, avec votre session. Le texte qui a changé est envoyé au modèle pour le résumé. La liste reste sur cet ordinateur.</span></label>
-      <div id="watch-detail" class="sub-opts">
-        <ul id="watches" class="list"></ul>
-      </div>
-      <label class="check"><input type="checkbox" id="exp-topics"> Suivi de sujets <span class="badge">Expérimental</span>
-        <span class="hint">Vous donnez les sujets dont vous avez la charge ; Mia tient pour chacun une fiche à jour, tirée de vos réunions enregistrées, de Confluence, Teams, des mails et de Jira : où il en est (faisabilité, conception, implémentation…), qui vous attend, qui vous attendez, ce qui a été décidé, ce qui bloque. Chaque ligne cite sa source ; ce qui est déduit d'une transcription est marqué « à confirmer ». Mise à jour une fois par jour (au premier démarrage du navigateur) et à la demande, à partir de ce qui est nouveau seulement ; une requête du modèle par sujet. Lecture seule : rien n'est écrit dans un service.</span></label>
-      <div id="topics-detail" class="sub-opts"><a href="#" data-open="topics-page">Ouvrir « Mes sujets » ↗</a></div>
-      <label class="check"><input type="checkbox" id="exp-routines"> Routines planifiées <span class="badge">Expérimental</span>
-        <span class="hint">Des demandes que Mia exécute seule aux jours et à l'heure choisis (« chaque lundi à 9 h, mes PR en attente », « chaque vendredi, ma revue de semaine »), en lecture seule, avec ses outils et les connecteurs MCP de la CLI. Le résultat arrive dans la conversation de la routine, avec une notification. Chrome doit être ouvert ; une échéance manquée est rattrapée dans les 12 h. Se crée aussi depuis le chat. La liste reste sur cet ordinateur.</span></label>
-      <div id="routines-detail" class="sub-opts">
-        <ul id="routines" class="list"></ul>
-        <form id="routine-form" class="routine-form" hidden>
-          <label>Nom <input id="routine-name" maxlength="60" required></label>
-          <label>Demande <textarea id="routine-prompt" rows="4" required></textarea></label>
-          <div class="routine-when">
-            <span class="routine-days" id="routine-days" role="group" aria-label="Jours"></span>
-            <input id="routine-time" type="time" required aria-label="Heure">
-          </div>
-          <div class="row-actions"><button type="submit" class="small primary">Enregistrer</button> <button type="button" id="routine-cancel" class="small">Annuler</button></div>
-        </form>
-        <select id="routine-add" aria-label="Ajouter une routine"></select>
-      </div>
-      <label class="check"><input type="checkbox" id="exp-tab-switcher"> Sélecteur d'onglets avec miniatures <span class="badge">Expérimental</span>
-        <span class="hint">Maintenez <kbd>⌥</kbd> (Option) et appuyez sur <kbd>Tab</kbd> (ou <kbd>Q</kbd>) sur Mac, ou <kbd>Alt</kbd> + <kbd>Q</kbd> sous Windows et Linux : les onglets récents s'affichent en miniatures ; chaque appui avance (<kbd>Maj</kbd> recule), relâcher bascule, <kbd>Échap</kbd> annule. Fonctionne dans les pages web (pas depuis la barre d'adresse ni les pages chrome://). Les miniatures sont prises quand vous affichez un onglet et restent sur cet ordinateur.</span></label>
-      <label class="check"><input type="checkbox" id="exp-favorites"> Favoris rapides : suggestions en tapant quelques lettres
-        <span class="hint">Dans le champ de Mia (panneau, pleine page ou nouvel onglet), tant que la conversation est vide, tapez quelques lettres :
-        les suggestions des sources cochées s'affichent ; <kbd>↓</kbd>/<kbd>↑</kbd> pour choisir, <kbd>Entrée</kbd> pour ouvrir, sans lancer de chat.</span></label>
-      <div id="favorites-detail" class="sub-opts">
-        <label class="check"><input type="checkbox" id="fav-mia"> Favoris de Mia
-          <span class="hint">☆ dans l'en-tête du panneau ajoute ou retire la page affichée ; la liste est ci-dessous.</span></label>
-        <label class="check"><input type="checkbox" id="fav-chrome"> Inclure les favoris de Chrome
-          <span class="hint">Chrome vous demandera l'autorisation de lire vos favoris.</span></label>
-        <p id="fav-chrome-grant" class="sub-opts" hidden>Autorisation de lire les favoris de Chrome à donner sur cet ordinateur.
-          <button type="button" id="fav-chrome-grant-btn" class="small">Autoriser</button></p>
-        <div id="fav-chrome-folders" class="sub-opts fav-folders" hidden>
-          <label for="fav-chrome-add">Dossiers
-            <span class="hint">Seuls les favoris de ces dossiers (sous-dossiers compris) apparaissent dans les suggestions. Aucun dossier choisi : tous les favoris de Chrome sont proposés.</span></label>
-          <span id="fav-chrome-folder-list" class="fav-chips"></span>
-          <select id="fav-chrome-add" aria-label="Ajouter un dossier"></select>
-        </div>
-        <label class="check"><input type="checkbox" id="fav-history"> Inclure l'historique de navigation
-          <span class="hint">Les pages déjà visitées s'affichent après vos favoris. Rien n'est envoyé au modèle.</span></label>
-        <label class="check"><input type="checkbox" id="fav-smart"> Entrée ouvre le site ou le favori deviné <span class="badge">Expérimental</span>
-          <span class="hint">Un nom de site ou de favori (« qonto », « daily ») : la suggestion probable est déjà choisie dans la liste, Entrée l'ouvre (un mot inconnu ouvre le premier résultat de DuckDuckGo, avec la recherche web). Une question ou une phrase part au chat ; <kbd>↑</kbd> sur la première ligne rend Entrée au chat.</span></label>
-        <label class="check"><input type="checkbox" id="fav-auto"> Favoris automatiques <span class="badge">Expérimental</span>
-          <span class="hint">En tête des suggestions, le site où vous voulez sans doute aller : celui que vous avez déjà ouvert en tapant les mêmes lettres, ou celui que vous tapez souvent dans la barre d'adresse (sa page la plus tapée). Les lettres apprises sont synchronisées ; rien n'est envoyé au modèle.</span></label>
-        <label class="check"><input type="checkbox" id="fav-remove"> Pouvoir supprimer une suggestion
-          <span class="hint">Une croix au survol (ou Maj+Suppr sur la suggestion choisie) retire un favori de Mia ou de Chrome, ou une page de l'historique de Chrome (toutes ses visites).</span></label>
-        <label class="check sub-opts" id="fav-confirm-row"><input type="checkbox" id="fav-confirm"> Demander confirmation
-          <span class="hint">Décochée : la croix supprime aussitôt, sans second clic.</span></label>
-        <label class="check"><input type="checkbox" id="fav-chats"> Inclure les anciennes conversations de Mia
-          <span class="hint">Cherche dans le titre et le contenu des conversations enregistrées ; Entrée rouvre la conversation. Rien n'est envoyé au modèle.</span></label>
-        <label class="check"><input type="checkbox" id="fav-google"> Proposer une recherche web
-          <span class="hint">Dernière ligne : « Rechercher « … » » ouvre la recherche de la saisie dans le moteur choisi. Pour un mot seul d'un site pas encore proposé, « Aller sur le site « … » » ouvre directement le premier résultat de DuckDuckGo (facebook → facebook.com).</span></label>
-        <label id="fav-engine-row">Moteur de recherche <select id="fav-engine"></select>
-          <span class="hint">« Moteur de Chrome » suit le moteur choisi dans les paramètres de Chrome.</span></label>
-        <ul id="favorites" class="list"></ul>
-      </div>
+      <p><a href="#" data-open="usage-page">Voir ma consommation ↗</a></p>
     </section>
 
     <section class="tabpane" data-tab="memory">
@@ -895,8 +832,7 @@
 
     <section class="tabpane" data-tab="memory">
       <h2>Partage</h2>
-      <label class="check"><input type="checkbox" id="share-enabled"> Partager des skills, pages et apps par des catalogues
-        <span class="hint">Un bouton « Partager » sur vos skills, vos pages et vos apps, et un catalogue (dans « Mes pages ») pour installer ce que les autres ont partagé et recevoir leurs nouvelles versions, avec leur changelog. Décochée : ni boutons ni catalogue ; ce qui est déjà installé reste.</span></label>
+
       <div id="share-opts">
         <label>Mon métier <input id="share-role" placeholder="Ex. PM, Team lead, Développeur" spellcheck="false">
           <span class="hint">Le catalogue montre d'abord ce qui est partagé pour ce métier (les éléments sans métier conviennent à tous). Proposé aussi quand vous partagez.</span></label>
@@ -916,6 +852,75 @@
         <p id="catalog-result" class="hint"></p>
         <p><a id="catalog-open" href="#" target="_blank" rel="noopener">Ouvrir le catalogue ↗</a></p>
       </div>
+    </section>
+    <!-- Réglages rares, sans onglet : trouvés par la recherche, par « Modifiés par moi » ou en le demandant à Mia. -->
+    <section class="tabpane" data-tab="more" data-title="Réglages avancés">
+      <h2>Réglages avancés</h2>
+      <p class="hint keep">Réglages rarement utiles. Le plus simple est de demander à Mia : «&nbsp;désactive la bulle de sélection&nbsp;».</p>
+      <h3>Chat</h3>
+      <label class="check"><input id="notify-ask" type="checkbox"> Me prévenir par une notification quand Mia attend ma validation
+        <span class="hint">Seulement si le chat n’est pas sous vos yeux (autre onglet, autre application, autre conversation). Un clic ramène à la demande.</span></label>
+      <label class="check"><input id="cli-long-confirm" type="checkbox"> Cartes de validation : attendre jusqu'à 30 minutes
+        <span class="hint">Mode Copilot CLI : la CLI abandonne sinon au bout de 3 minutes sans réponse de votre part.</span></label>
+      <label class="check"><input id="sort-fixes" type="checkbox"> Trier avec le modèle ce que Mia retient de mes corrections
+        <span class="hint">Quand vous corrigez le texte d'une réponse, un court appel au modèle distingue un mot mal entendu (ajouté au lexique, pour toutes les transcriptions), un contresens (précision gardée avec la réunion) et une simple reformulation (la réponse seulement). Les fautes de frappe évidentes n'en ont pas besoin. Décoché : Mia se fie à la forme du mot et n'ajoute pas de précision.</span></label>
+      <label class="check"><input id="copy-choice" type="checkbox"> Choisir le format au moment de copier une réponse
+        <span class="hint">Par défaut, la copie garde la mise en forme (titres, listes, tableaux, liens) : elle se colle telle quelle dans Teams, Outlook, Word, Notion ou Confluence, et en Markdown dans un éditeur de texte. Cochez pour pouvoir copier aussi le Markdown brut.</span></label>
+      <label class="check"><input id="maps-on" type="checkbox"> Montrer les lieux sur une carte
+        <span class="hint">Une adresse, des restaurants, les étapes d'un trajet, une question de géographie : Mia place les lieux sur une carte dans sa réponse, avec un lien vers Google Maps pour chacun. Sans clé, le fond vient d'OpenStreetMap : la zone affichée part à ses serveurs, et les adresses à situer à son service de recherche.</span></label>
+      <div id="maps-detail" class="sub-opts">
+        <label>Clé Google Maps <input id="maps-key" type="password" autocomplete="off" spellcheck="false" placeholder="Facultative">
+          <span class="hint">Avec une clé (Google Cloud, API « Maps Embed », gratuite), la carte est celle de Google Maps, avec la fiche du lieu ; elle montre un lieu à la fois, celui choisi dans la liste. Envoyée à Google seulement, jamais synchronisée. Vide : carte OpenStreetMap, avec tous les lieux.</span></label>
+      </div>
+      <label class="check"><input id="exp-focus-timer" type="checkbox"> Mesurer le temps passé sur un ticket
+        <span class="hint">« Je démarre sur PROJ-12 », <code>/focus PROJ-12</code> ou l'horloge d'une carte de ticket lancent un minuteur, visible en haut du chat dans toutes les conversations. À l'arrêt, vérifiez la durée, le ticket et le commentaire ; avec la saisie de temps Tempo activée, un clic les y saisit. Sans Tempo, Mia garde les durées et répond à « combien de temps cette semaine ? ». Les sessions suivent la synchronisation.</span></label>
+      <label class="check"><input id="usage-history" type="checkbox"> Garder l’historique de la consommation en tokens
+        <span class="hint">Chaque appel au modèle est compté par jour, fonction, modèle et conversation : la page « Consommation » montre ce qui consomme et comment réduire. Des nombres seulement, jamais le contenu des échanges. Synchronisé avec votre dépôt si la synchronisation est active. Décoché : plus rien n’est compté, l’historique déjà là est gardé.</span></label>
+      <label class="check"><input type="checkbox" id="exp-mcp-suggest"> Proposer le connecteur MCP du site visité
+        <span class="hint">Mode Copilot CLI : sur Notion, Jira, Outlook, Figma…, une puce discrète au-dessus de la saisie propose le connecteur MCP du service, s'il n'est pas déjà installé dans la CLI. Elle mène à sa page ; « Ne plus proposer » l'écarte pour de bon.</span></label>
+      <div id="mcp-suggest-detail" class="sub-opts"><button id="mcp-suggest-reset" type="button" class="small">Proposer à nouveau les connecteurs écartés</button></div>
+      <h3>Pages et onglets</h3>
+      <label class="check"><input id="bubble" type="checkbox"> Afficher la bulle ✦ quand je sélectionne du texte sur une page
+        <span class="hint">Elle propose d'expliquer, de résumer ou de demander autre chose à Mia sur le passage choisi.</span></label>
+      <label class="check"><input type="checkbox" id="exp-open-url"> Ouvrir l'adresse envoyée seule dans le chat <span class="badge">Expérimental</span>
+        <span class="hint">Un message qui n'est qu'une adresse (https://… ou github.com/…) ouvre la page au lieu d'être envoyé au modèle : dans un nouvel onglet, ou dans cet onglet en pleine page.</span></label>
+      <label class="check"><input type="checkbox" id="exp-split-view"> Ouvrir les sites à côté de Mia (écran partagé) <span class="badge">Expérimental</span>
+        <span class="hint">Mia ouverte dans un onglet en pleine page : le site qu'elle ouvre pour vous le montrer (lien, page générée, to-do) s'affiche à sa gauche, en vue scindée de Chrome, plutôt que dans un nouvel onglet. Si l'écran est déjà partagé avec une page ouverte par Mia, celle-ci est remplacée ; une page que vous y avez mise n'est jamais touchée. Chrome 155 ou plus ; sinon, nouvel onglet. Le panneau latéral n'est pas concerné.</span></label>
+      <div id="conv-first-detail">
+        <h3>Tout en conversation : ce qui ouvre une conversation</h3>
+          <label class="check"><input type="checkbox" id="conv-links"> Les liens saisis dans Mia
+            <span class="hint">Coller un lien et valider : Mia lit la page avec votre session et vous en parlez avec elle. <kbd>⌘</kbd> ou <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> l'ouvre vraiment ; l'accueil d'un site (github.com) s'ouvre toujours. Ajoute aussi « Parler de ce lien avec Mia » et « Parler de cette page avec Mia » au clic droit. Une adresse tapée dans la barre de Chrome n'est pas concernée.</span></label>
+          <label class="check"><input type="checkbox" id="conv-todos"> Mes tâches
+            <span class="hint">Cliquer sur une tâche (to-do, nouvel onglet) : Mia lit sa source et cherche les éléments utiles pour la réaliser avec vous. Demande le module to-do.</span></label>
+          <label class="check"><input type="checkbox" id="conv-meetings"> Mes réunions
+            <span class="hint">Une réunion = une conversation, avant, pendant et après. Avant : Mia s'y prépare (elle remplace la fiche du tableau de bord et s'ouvre comme elle, quelques minutes avant). Pendant : un bloc l'enregistre, et vous pouvez interroger Mia sur ce qui vient d'être dit. Après : la transcription rejoint la conversation. L'icône de l'agenda ouvre « Mes réunions », le fil des réunions passées et à venir. Les réunions à venir demandent le tableau de bord (Fonctions & services), qui lit votre agenda.</span></label>
+          <label class="check"><input type="checkbox" id="conv-replies"> Les liens des réponses de Mia
+            <span class="hint">Un clic sur un lien donné par Mia ouvre une conversation sur cette page, dans un nouvel onglet ; <kbd>⌘</kbd> ou <kbd>Ctrl</kbd> + clic ouvre la page. Décoché : le lien ouvre la page.</span></label>
+        </div>
+      <h3>Teams, Outlook et réunions</h3>
+      <label class="check"><input id="m365-session" type="checkbox"> Réutiliser la session d'un onglet Teams ou Outlook
+                <span class="hint">Sans rien configurer, Mia réutilise la session d'un onglet Teams ou Outlook déjà ouvert et connecté : elle n'a aucun droit de plus que ces pages, rien n'est inscrit dans votre organisation, et le jeton n'est ni enregistré ni synchronisé. Beaucoup d'organisations ne laissent dans la page qu'un jeton limité à l'annuaire : cet accès est alors indisponible.</span></label>
+      <label class="check"><input type="checkbox" id="exp-teams-discuss"> Suivre une discussion Teams dans le chat
+            <span class="hint">Un bouton sous la dernière réponse de Mia, ou « suis ma discussion avec David », affiche les messages d'une conversation Teams en haut du chat : donnez le nom d'une personne ou d'un groupe, ou collez le lien d'un message pour suivre le fil d'un canal. Quand on vous répond, Mia en tient compte toute seule : ce qui est tranché, ce qu'il reste à demander. Lecture seule : vous écrivez dans Teams. Mia lit Teams dans un onglet de Chrome avec votre session, le vôtre s'il affiche déjà la conversation, sinon un onglet à elle ; ouvrir la conversation peut la marquer comme lue. Les messages lus sont envoyés au modèle, à chaque série de réponses, et gardés avec la conversation.</span></label>
+      <label class="check"><input id="rec-first-names" type="checkbox"> Prénoms seulement pour les participants
+        <span class="hint">Les noms complets (agenda, saisie) sont réduits au prénom ; deux mêmes prénoms gardent l'initiale du nom (« Thomas D. »). Décochée : noms complets.</span></label>
+      <h3>Mia</h3>
+      <label class="check"><input id="whats-new" type="checkbox"> Présenter les nouveautés après chaque nouvelle version
+        <span class="hint">Une page « Quoi de neuf » s’ouvre une fois après le passage à une nouvelle version (pas aux simples builds) : les points forts en images, et de quoi activer sur place une fonction présentée. Elle se revoit depuis la page des nouveautés (clic sur la version).</span></label>
+      <label class="check"><input type="checkbox" id="share-enabled"> Partager des skills, pages et apps par des catalogues
+        <span class="hint">Un bouton « Partager » sur vos skills, vos pages et vos apps, et un catalogue (dans « Mes pages ») pour installer ce que les autres ont partagé et recevoir leurs nouvelles versions, avec leur changelog. Décochée : ni boutons ni catalogue ; ce qui est déjà installé reste.</span></label>
+      <div id="self-update-block" hidden>
+        <label class="check"><input id="self-update" type="checkbox"> Vérifier seule si le dépôt de Mia a du nouveau
+          <span class="hint">Seulement pour Mia chargée depuis une copie de son dépôt. Tous les quarts d'heure, et au réveil de l'ordinateur, Mia récupère les nouveaux commits (git fetch, par ses outils locaux) et vous prévient. Rien ne change tant que vous n'avez pas cliqué sur « Mettre à jour » : elle avance alors votre copie, se recharge et vous présente ce qu'il y a à tester. Une copie qui contient des modifications ou des commits non poussés n'est jamais touchée.</span></label>
+        <p class="row"><button id="self-update-now" class="small" type="button">Vérifier maintenant</button> <span id="self-update-status" class="small"></span></p>
+      </div>
+    </section>
+
+    <section class="tabpane" data-tab="changed">
+      <h2>Modifiés par moi</h2>
+      <p class="hint keep">Ce qui diffère des valeurs par défaut de Mia. Le nom mène au réglage, « Rétablir » le remet comme au départ.</p>
+      <ul id="changed-list" class="list changed"></ul>
+      <p><button id="more-open" class="small" type="button">Voir les réglages avancés</button></p>
     </section>
   </main>
   <script type="module" src="options.js"></script>

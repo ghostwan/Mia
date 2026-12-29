@@ -88,6 +88,17 @@ body.sf-on .toptabs button.sf-none { opacity: .45; }
 /* Deux sections sous le même onglet (Mémoire + Skills) : léger espace entre elles */
 .tabpane.on + .tabpane.on { margin-top: 28px; }
 
+/* Réglage à plusieurs options : des pastilles à cocher, sur une ou deux lignes. */
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.pills label.check { margin: 0; gap: 0 6px; flex-wrap: nowrap; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 9px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.pills label.check:has(input:checked) { background: var(--soft); border-color: var(--accent); }
+/* « Modifiés par moi » : lien discret sous la recherche, et sa liste. */
+.changed-line { margin: -4px 0 10px; font-size: 13px; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); }
+#changed-count:not(:empty) { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--soft); font-size: 12px; text-align: center; }
+.changed li { align-items: center; }
+body.sf-on .tabpane[data-tab="changed"], body.sf-on .changed-line { display: none; }
+
 /* Explications repliées derrière l'icône « i » */
 .hint.tip-off { display: none; }
 button.info { border: 0; background: none; padding: 0 4px; margin-left: 2px; color: var(--muted); font-size: 14px; font-weight: 400; line-height: 1; vertical-align: baseline; }
@@ -117,7 +128,7 @@ button.info svg.i { width: 15px; height: 15px; fill: none; stroke: currentColor;
 .mcp-servers label.check .mcp-state.err { color: var(--danger); border-color: currentColor; }
 .mcp-servers label.check small { color: var(--muted); flex-shrink: 0; width: 5.5em; text-align: right; white-space: nowrap; }
 .mcp-servers label.check.err span { color: var(--danger); }
-/* Fonctions & services : une carte par fonction ou service, réglages visibles seulement s'il est activé. */
+/* Fonctions, Services : une carte par fonction ou service, réglages visibles seulement s'il est activé. */
 h2.sec { margin-top: 26px; }
 h4 { font-size: 13px; margin: 14px 0 2px; }
 .svc { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; margin: 10px 0; transition: border-color .15s; }

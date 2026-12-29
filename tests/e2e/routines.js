@@ -97,7 +97,7 @@ const server = http.createServer((req, res) => {
 
   // Réglages : liste, formulaire, modèles restants.
   await page.reload();
-  await page.click('button[data-tab="perso"]');
+  await page.click('button[data-tab="functions"]');
   await page.waitForSelector('#routines li.routine');
   verify('réglages: routines', (await page.locator('#routines li.routine').count()) === 2, '| modèles restants', JSON.stringify(await page.$$eval('#routine-add option', (o) => o.map((x) => x.textContent))) === '["Ajouter une routine…","PR en attente","Revue de semaine","Routine vide"]');
   const over = await page.evaluate(() => [...document.querySelectorAll('#routines li.routine')].some((li) => li.scrollWidth > li.clientWidth + 1));

@@ -156,11 +156,6 @@ const server = http.createServer((req, res) => {
     const conv = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations[0]);
     same('visuels gardés avec les réponses', conv.messages.filter((m) => m.visuals).map((m) => Object.values(m.visuals)[0].kind), ['excerpt', 'excerpt', 'capture', 'image']);
 
-    // Réglage décoché : plus d'outils ni de consigne.
-    await opt.bringToFront(); await opt.click('text=Personnalisation'); await opt.uncheck('#visuals');
-    await p.bringToFront(); await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).visuals === false; });
-    await ask('Encore', 'Oui.'); await p.waitForFunction(() => [...document.querySelectorAll('.msg.assistant:not(.live)')].at(-1)?.textContent.includes('Oui.'));
-    verify('réglage décoché : outils et consigne retirés :', !offered.includes('show_excerpt') && !system.includes('```graphique'), '| les images restent, elles ont leur réglage :', offered.includes('generate_image'));
     same('erreurs de page', errors, []);
   } finally { await ctx.close(); server.close(); }
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

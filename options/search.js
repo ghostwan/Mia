@@ -28,7 +28,7 @@ export function initSettingsSearch({ input, empty, tabs, panes }) {
   for (const p of panes) {
     if (seen.has(p.dataset.tab)) continue;
     seen.add(p.dataset.tab);
-    p.dataset.title = tabs.querySelector(`button[data-tab="${p.dataset.tab}"]`)?.textContent || '';
+    p.dataset.title ||= tabs.querySelector(`button[data-tab="${p.dataset.tab}"]`)?.textContent || '';
   }
   const opened = new Set();
   const highlight = 'CSS' in globalThis && CSS.highlights ? CSS.highlights : null;
@@ -117,5 +117,5 @@ export function initSettingsSearch({ input, empty, tabs, panes }) {
     e.preventDefault();
     input.focus();
   });
-  return { run, clear };
+  return { run, clear, reset: () => { input.value = ''; clear(); } };
 }

@@ -33,14 +33,16 @@ const whatsNewTab = (ctx, ms = 6000) => new Promise((resolve) => {
     await page.setViewportSize({ width: 1100, height: 900 });
     await page.waitForSelector('.card');
     const r = await page.evaluate(() => ({ title: document.getElementById('title').textContent, cards: document.querySelectorAll('.card').length,
-      sections: document.querySelectorAll('.release').length, hero: document.querySelector('.card')?.classList.contains('hero'), toggle: !!document.querySelector('.card.hero .toggle input'),
+      sections: document.querySelectorAll('.release').length, hero: document.querySelector('.card')?.classList.contains('hero'), 
       stats: document.querySelectorAll('.stat').length, what: document.querySelector('.stat span')?.textContent, showcase: !document.getElementById('showcase').hidden, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth }));
-    verify('   titre', r.title === 'Mia 2.2', '| une section', r.sections === 1, '| cartes', r.cards >= 3, '| chiffres clés', r.stats >= 2 && /^nouveautés?$/.test(r.what), '| lien vers la vitrine complète', r.showcase, '| fonction à activer en tête', r.hero && r.toggle, '| rien ne déborde', !r.overflow);
-    // Interrupteur → réglage enregistré.
-    await page.click('.card.hero .toggle');
-    await waitFor(page, async () => (await chrome.storage.local.get('settings')).settings?.experimental?.requestView === true, null, { timeout: 5000 }).catch(() => {});
-    verify('   « Activer » enregistre le réglage', await page.evaluate(async () => (await chrome.storage.local.get('settings')).settings?.experimental?.requestView === true),
-      '| libellé', (await page.textContent('.card.hero .toggle')).trim() === 'Activé');
+    verify('   titre', r.title === 'Mia 2.2', '| une section', r.sections === 1, '| cartes', r.cards >= 3, '| chiffres clés', r.stats >= 2 && /^nouveautés?$/.test(r.what), '| lien vers la vitrine complète', r.showcase, '| carte en tête', r.hero, '| rien ne déborde', !r.overflow);
+    // Interrupteur d'une carte (vitrine complète) → réglage enregistré, partout où il figure.
+    const every = await ctx.newPage(); every.on('pageerror', (e) => errors.push(e.message)); await every.goto(`chrome-extension://${ID}/whatsnew/whatsnew.html`);
+    const trial = '.toggle:has([data-path="experimental.trial"])'; await every.waitForSelector(trial, { state: 'attached' }); await every.$eval(`${trial} input`, (x) => x.click());
+    await waitFor(every, async () => (await chrome.storage.local.get('settings')).settings?.experimental?.trial === true, null, { timeout: 5000 }).catch(() => {});
+    verify('   « Activer » enregistre le réglage', await every.evaluate(async () => (await chrome.storage.local.get('settings')).settings?.experimental?.pageTranslate === true),
+      '| libellé', (await every.locator(trial).first().textContent()).trim() === 'Activé', '| toutes ses cartes suivent', await every.$$eval('[data-path="experimental.trial"]', (l) => l.length > 1 && l.every((x) => x.checked)));
+    await every.close();
     await page.setViewportSize({ width: 470, height: 900 });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     verify('   étroit (470 px): rien ne déborde', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));

@@ -24,8 +24,7 @@ const { EXT, ID, tmp, shot, verify, waitFor } = require('../lib');
   const open = async (url) => { const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(url); return p; };
   const ext = await open('chrome://extensions'); await ext.evaluate(() => chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }));
 
-  const o = await open(`${base}options/options.html`);
-  await o.click('button[data-tab="perso"]');
+  const o = await open(`${base}options/options.html#more`);
   verify('réglages : active d’office', await o.isChecked('#self-update'));
   await o.click('#self-update-now'); await o.waitForFunction(() => /^À jour/.test(document.getElementById('self-update-status').textContent));
   verify('   « Vérifier maintenant » : à jour', true);

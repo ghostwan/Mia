@@ -61,7 +61,7 @@ const teamsSrv = https.createServer(certs(), (q, r) => {
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--no-proxy-server', `--host-resolver-rules=MAP teams.microsoft.com 127.0.0.1:${teamsSrv.address().port}`, '--ignore-certificate-errors'] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const id = sw.url().split('/')[2];
-  const settings = { provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${model.address().port}/v1` }, model: { custom: 'mock' } };
+  const settings = { features: { todo: false, services: false }, provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${model.address().port}/v1` }, model: { custom: 'mock' } };
   await sw.evaluate(([s, conversations]) => chrome.storage.local.set({ settings: s, conversations }), [settings,
     [{ id: 'a', mode: 'global', title: 'Rôles', pageKeys: [], updatedAt: Date.now(), messages: [{ role: 'user', text: 'détail moi ce que je dois demander a Zoé' }, { role: 'assistant', text: '- [ ] Scènes\n- [ ] Thermostat' }] }]]);
   const errors = [];
@@ -69,8 +69,8 @@ const teamsSrv = https.createServer(certs(), (q, r) => {
   await p.goto(`chrome-extension://${id}/sidepanel/sidepanel.html?conv=a`);
   const open = async () => { await p.waitForSelector('#model option', { state: 'attached' }); if (!(await p.locator('.msg.assistant .actions').count())) { await p.click('#btn-history'); await p.click('#history-list .conv'); } await p.waitForSelector('.msg.assistant .actions'); };
   await open();
-  verify('case décochée : pas de bouton', await p.locator('.actions .follow').count() === 0);
-  await sw.evaluate(async () => { const { settings: s } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...s, experimental: { teamsDiscuss: true } } }); });
+  verify('Outlook et Teams non utilisés : pas de bouton', await p.locator('.actions .follow').count() === 0);
+  await sw.evaluate(async () => { const { settings: s } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...s, services: { m365: { enabled: true, session: true } } } }); });
   await p.waitForTimeout(400); await p.reload(); await open();
 
   // L'utilisateur a son propre onglet Teams, sur une autre conversation.

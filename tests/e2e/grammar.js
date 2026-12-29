@@ -102,7 +102,7 @@ const srv = http.createServer((q, r) => {
 
   // 9. Réglages : section visible une fois la case cochée.
   const o = await ctx.newPage(); await o.goto(`chrome-extension://${new URL(sw.url()).host}/options/options.html`);
-  await o.click('button[data-tab="perso"]');
+  await o.click('button[data-tab="functions"]');
   verify('9. réglages → case cochée:', await o.isChecked('#exp-grammar'), '| serveur:', (await o.inputValue('#grammar-server')) === 'http://127.0.0.1:9', '| langues:', (await o.$$eval('#grammar-language option', (l) => l.length)) === 6, '| dictionnaire:', (await o.inputValue('#grammar-dictionary')) === 'Mialand');
   await o.uncheck('#exp-grammar');
   await o.waitForFunction(() => document.querySelector('#grammar-detail').hidden);

@@ -35,7 +35,7 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   // Réglages : la case révèle le dossier et la liste ; l'app est à autoriser, commande affichée.
   await setSettings({ apps: { dir: apps, approved: {} } });
   const opt = await ctx.newPage(); opt.on('pageerror', (e) => errors.push(e.message));
-  await opt.goto(`chrome-extension://${ID}/options/options.html#services`);
+  await opt.goto(`chrome-extension://${ID}/options/options.html#functions`);
   await opt.waitForSelector('#exp-apps'); await opt.waitForTimeout(400);
   verify('réglages: détail masqué', await opt.isHidden('#apps-detail'));
   await opt.check('#exp-apps');

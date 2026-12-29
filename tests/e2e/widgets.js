@@ -125,11 +125,11 @@ const server = http.createServer((req, res) => {
     // ---- Expérimentaux : cases des réglages, puis consignes.
     const opt = await ctx.newPage(); await opt.goto(`chrome-extension://${id}/options/options.html`);
     const box = async (sel) => { const b = opt.locator(sel); await b.evaluate((x) => { for (let e = x; e; e = e.parentElement) if (e.hidden) e.hidden = false; x.closest('.tab-panel, section')?.removeAttribute('hidden'); }); return b; };
-    verify('réglages : choix et brouillons cochés, actions et créneaux décochés :', await (await box('#choices')).isChecked() && await (await box('#drafts')).isChecked() && !(await (await box('#exp-action-list')).isChecked()) && !(await (await box('#exp-slots')).isChecked()));
-    same('badge Expérimental', await opt.$$eval('#exp-action-list, #exp-slots', (all) => all.map((x) => x.closest('label').querySelector('.badge')?.textContent)), ['Expérimental', 'Expérimental']);
-    await opt.evaluate(async () => { const { saveSettings } = await import('/lib/storage.js'); await saveSettings({ experimental: { actionList: true, slots: true }, features: { todo: true }, dashboard: { source: 'google' } }); });
+    verify('réglages : fonctions à l’essai décochées :', !(await (await box('#exp-trial')).isChecked()));
+    same('badge Expérimental', await opt.$$eval('#exp-trial', (all) => all.map((x) => x.closest('label').querySelector('.badge')?.textContent)), ['Expérimental']);
+    await opt.evaluate(async () => { const { saveSettings } = await import('/lib/storage.js'); await saveSettings({ experimental: { trial: true }, features: { todo: true }, dashboard: { source: 'google' } }); });
     await opt.reload();
-    verify('cases cochées après enregistrement :', await (await box('#exp-action-list')).isChecked() && await (await box('#exp-slots')).isChecked());
+    verify('case cochée après enregistrement :', await (await box('#exp-trial')).isChecked());
     await opt.close();
     await p.setViewportSize({ width: 380, height: 900 });
     await open();

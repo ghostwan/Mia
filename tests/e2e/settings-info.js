@@ -29,10 +29,10 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await lbl.locator('button.info').click();
   check('aide repliée au second clic :', !(await lbl.locator('.hint').isVisible()));
   // Case à cocher : l'aide s'affiche sur sa ligne, sous le libellé (et non à côté).
-  await p.click('button[data-tab="perso"]');
-  const box = p.locator('label:has(#quote-bar)');
+  await p.click('button[data-tab="services"]'); await p.check('#svc-jira');
+  const box = p.locator('label:has(#tempo-enabled)');
   await box.locator('button.info').click();
-  check('aide d\'une case à cocher : sous la case :', await box.locator('.hint').isVisible() && await below(box, '#quote-bar'));
+  check('aide d\'une case à cocher : sous la case :', await box.locator('.hint').isVisible() && await below(box, '#tempo-enabled'));
   await box.screenshot({ path: shot('settings-info-case.png') });
   await p.click('button[data-tab="model"]');
   const chk = p.locator('label.check:has(#cli-shell-write)');

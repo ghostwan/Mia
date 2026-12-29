@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
   await panel.waitForSelector('.confirm');
   verify('1. outils et consigne présents:', tools.includes('settings_list') && tools.includes('settings_set'), '| prompt:', /settings_set/.test(system), '| un réglage n\'est pas une modification du code:', /n'est pas une modification de ton code/.test(system));
   same('   carte: titre', await panel.textContent('.confirm strong'), 'Activer ce réglage de Mia ?');
-  same('   carte: champs', await fields(), ['Réglage=Suivi de sujets (expérimental)', 'Changement=désactivé → activé', 'Où le retrouver=Réglages → Personnalisation']);
+  same('   carte: champs', await fields(), ['Réglage=Suivi de sujets (expérimental)', 'Changement=désactivé → activé', 'Où le retrouver=Réglages → Fonctions']);
   verify('   champs en lecture seule:', await panel.$$eval('.confirm label input', (is) => is.every((i) => i.readOnly)), '| bouton:', await panel.textContent('.confirm .primary') === 'Activer');
   verify('   rien écrit avant validation:', !(await stored()).experimental?.topics, '| case des réglages décochée:', !(await opt.isChecked('#exp-topics')));
   await panel.click('.confirm .primary'); await done();

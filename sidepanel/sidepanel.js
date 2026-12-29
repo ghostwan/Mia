@@ -3022,7 +3022,7 @@ async function askTodoSources(conv, signal) {
     msg.status = 'En attente de votre choix…';
     msg.confirmNode = el('div', { className: 'confirm' },
       el('strong', { textContent: 'Où chercher vos tâches ?' }),
-      el('p', { className: 'note', textContent: 'Pour ce profil Chrome seulement. Ce que Mia y lit est envoyé à votre modèle. À changer quand vous voulez dans Réglages → Liste de tâches.' }),
+      el('p', { className: 'note', textContent: 'Pour ce profil Chrome seulement. Ce que Mia y lit est envoyé à votre modèle. À changer quand vous voulez dans Réglages → Fonctions → Liste de tâches.' }),
       picker.node, el('div', { className: 'confirm-bar' }, later, ok));
     renderLive(conv);
   });

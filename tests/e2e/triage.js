@@ -40,8 +40,8 @@ const server = http.createServer((req, res) => {
     const reply = `Voici.\n\n\`\`\`tri\n${JSON.stringify(TRI)}\n\`\`\``;
 
     // ---- Réglage : décoché par défaut, la case s'enregistre.
-    const opt = await ctx.newPage(); await opt.goto(`chrome-extension://${id}/options/options.html#perso/exp-triage`);
-    const box = opt.locator('#exp-triage'); await box.waitFor();
+    const opt = await ctx.newPage(); await opt.goto(`chrome-extension://${id}/options/options.html#functions/exp-trial`);
+    const box = opt.locator('#exp-trial'); await box.waitFor();
     verify('décoché par défaut, badge Expérimental :', !(await box.isChecked()) && await box.evaluate((x) => x.closest('label').querySelector('.badge')?.textContent === 'Expérimental'));
     await box.check();
     await waitFor(opt, async () => (await chrome.storage.local.get('settings')).settings.experimental?.triage === true);

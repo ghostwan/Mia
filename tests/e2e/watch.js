@@ -76,7 +76,7 @@ const server = http.createServer((req, res) => {
   console.log('liste:', (await run('list_watches', {})).split('\n').length, 'surveillances');
 
   await page.reload();
-  await page.click('button[data-tab="perso"]');
+  await page.click('button[data-tab="functions"]');
   await page.waitForSelector('#watches li.watch');
   console.log('réglages: lignes', await page.locator('#watches li.watch').count(), '| case cochée', await page.isChecked('#exp-watch'));
   await page.locator('#exp-watch').scrollIntoViewIfNeeded();

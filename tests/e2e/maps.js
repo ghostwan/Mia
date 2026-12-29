@@ -133,7 +133,7 @@ const server = http.createServer((req, res) => {
     // ---- Réglages : case cochée par défaut, clé masquée et rangée avec la carte ; depuis le chat aussi.
     await put({ maps: { enabled: true, apiKey: '' } });
     const o = await ctx.newPage();
-    await o.goto(`chrome-extension://${id}/options/options.html#perso/maps-on`);
+    await o.goto(`chrome-extension://${id}/options/options.html#more/maps-on`);
     await o.waitForSelector('#maps-on:checked');
     same('réglages : clé visible, masquée, vide', await o.$eval('#maps-key', (i) => [i.type, i.value, i.closest('#maps-detail').hidden]), ['password', '', false]);
     await o.fill('#maps-key', ' CLE-2 '); await o.locator('#maps-key').blur();

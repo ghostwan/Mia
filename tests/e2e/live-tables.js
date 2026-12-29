@@ -74,10 +74,6 @@ const server = http.createServer((req, res) => {
     for (const width of [380, 470]) { await p.setViewportSize({ width, height: 900 }); verify(`${width} px : rien ne déborde :`, await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth && [...document.querySelectorAll('.table-bar, .table-bar *')].every((x) => x.getBoundingClientRect().right <= document.documentElement.clientWidth))); }
     await p.$eval('#messages', (m) => { m.scrollTop = 0; }); await p.screenshot({ path: shot('tables-470.png') });
 
-    await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, liveTables: false } }); });
-    await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).liveTables === false; });
-    await ask('Encore', TABLE);
-    same('réglage décoché : tableau simple', await p.locator('.msg.assistant').last().locator('.table-bar').count(), 0);
     same('aucune erreur dans la page', errors, []);
   } finally { await ctx.close(); server.close(); }
 })();

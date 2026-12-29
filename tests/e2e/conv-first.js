@@ -49,11 +49,11 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   check('désactivé : tâche non cliquable :', !(await todo.$('.title.talk')));
 
   // Réglages : case décochée, ses options n'apparaissent qu'avec elle.
-  const o = await ctx.newPage(); watch(o, 'réglages'); await o.goto(`chrome-extension://${ID}/options/options.html#services`);
+  const o = await ctx.newPage(); watch(o, 'réglages'); await o.goto(`chrome-extension://${ID}/options/options.html#functions`);
   await o.waitForSelector('#exp-conv-first', { state: 'visible' });
-  check('réglages : décoché, options masquées :', !(await o.isChecked('#exp-conv-first')) && await o.isHidden('#conv-links'));
-  check('réglages : mode de fonctionnement, avant les fonctions, changement annoncé :', await o.evaluate(() => document.querySelector('[data-tab="services"].tabpane .svc').matches('.svc-mode:has(#exp-conv-first)')) && await o.isVisible('.mode-what'));
-  await o.check('#exp-conv-first'); await o.waitForSelector('#conv-links', { state: 'visible' });
+  check('réglages : décoché, options masquées :', !(await o.isChecked('#exp-conv-first')) && !(await o.$eval('#conv-first-detail', (x) => !x.hidden)));
+  check('réglages : changement de fonctionnement annoncé :', await o.isVisible('.mode-what'));
+  await o.check('#exp-conv-first'); await o.fill('#settings-search', 'conversation'); await o.waitForSelector('#conv-links', { state: 'visible' });
   check('réglages : liens, tâches, réunions cochés, réponses non :', await o.isChecked('#conv-links') && await o.isChecked('#conv-todos') && await o.isChecked('#conv-meetings') && !(await o.isChecked('#conv-replies')));
   await o.locator('#conv-first-detail').scrollIntoViewIfNeeded(); await o.screenshot({ path: shot('conv-first-reglages.png') });
   await o.close();
@@ -176,8 +176,8 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   await side.screenshot({ path: shot('conv-first-panneau-off.png') });
 
   // Réglages : décoché, plus de choix dans l'en-tête ; recoché, mode Conversation.
-  const o2 = await ctx.newPage(); watch(o2, 'réglages'); await o2.goto(`chrome-extension://${ID}/options/options.html#services`); await o2.waitForSelector('#conv-links', { state: 'visible' });
-  await o2.uncheck('#exp-conv-first'); await side.waitForSelector('#talk-mode', { state: 'hidden' });
+  const o2 = await ctx.newPage(); watch(o2, 'réglages'); await o2.goto(`chrome-extension://${ID}/options/options.html#more/conv-links`); await o2.waitForSelector('#conv-links', { state: 'visible' });
+  await o2.click('button[data-tab="functions"]'); await o2.uncheck('#exp-conv-first'); await side.waitForSelector('#talk-mode', { state: 'hidden' });
   await o2.check('#exp-conv-first'); await side.waitForSelector('#talk-mode [data-talk="on"].on');
 
   check('erreurs de page :', errors.length === 0 || console.log(errors));

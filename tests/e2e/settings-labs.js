@@ -1,4 +1,4 @@
-// Réglages → Fonctions & services : une carte par service, réglages masqués tant qu'il est désactivé, migration des
+// Réglages → Fonctions et Services : une carte par service, réglages masqués tant qu'il est désactivé, migration des
 // réglages d'avant les interrupteurs. Fonctions expérimentales réparties (tableau de bord, favoris) : désactivées par
 // défaut, réglages du tableau de bord, liste des favoris.
 const { chromium } = require('playwright');
@@ -29,16 +29,17 @@ const { EXT, ID, tmp, shot, verify, waitFor } = require('../lib');
   await o.uncheck('#svc-jira');
   await o.waitForSelector('#jira-url', { state: 'hidden' });
   verify('désactivées par défaut:', !(await o.isChecked('#exp-dashboard')) && !(await o.isChecked('#exp-favorites')), '| détails masqués', await o.isHidden('#dashboard-detail') && await o.isHidden('#favorites-detail'));
+  await o.click('button[data-tab="functions"]');
   await o.check('#exp-dashboard');
   await o.waitForSelector('#dashboard-detail', { state: 'visible' });
   verify('tableau de bord: valeurs par défaut', await o.inputValue('#dash-lead') === '15' && await o.inputValue('#dash-min') === '1');
-  verify('   agenda automatique, ouverture et notification cochées:', await o.inputValue('#dash-source') === 'auto' && await o.isChecked('#dash-open') && await o.isChecked('#dash-notify'), '| semaine cochée', await o.isChecked('#dash-week'));
-  await o.selectOption('#dash-source', 'google'); await o.uncheck('#dash-open'); await o.uncheck('#dash-week');
+  verify('   agenda automatique, ouverture et notification cochées:', await o.inputValue('#dash-source') === 'auto' && await o.inputValue('#dash-ready') === 'both');
+  await o.selectOption('#dash-source', 'google'); await o.selectOption('#dash-ready', 'notify');
   await o.fill('#dash-lead', '10'); await o.press('#dash-lead', 'Tab');
   await o.fill('#dash-skip', 'déjeuner, 1:1 perso'); await o.press('#dash-skip', 'Tab');
   await o.waitForTimeout(300);
   let s = (await sw.evaluate(() => chrome.storage.local.get('settings'))).settings;
-  verify('   enregistré:', s.experimental.dashboard === true && s.dashboard.lead === 10 && s.dashboard.skip === 'déjeuner, 1:1 perso', '| Google, sans ouverture auto', s.dashboard.source === 'google' && s.dashboard.autoOpen === false && s.dashboard.notify === true, '| semaine décochée', s.dashboard.week === false);
+  verify('   enregistré:', s.experimental.dashboard === true && s.dashboard.lead === 10 && s.dashboard.skip === 'déjeuner, 1:1 perso', '| Google, sans ouverture auto', s.dashboard.source === 'google' && s.dashboard.autoOpen === false && s.dashboard.notify === true);
   const alarm = await sw.evaluate(async () => { for (let i = 0; i < 20; i++) { const a = await chrome.alarms.get('mia-dashboard'); if (a) return a.periodInMinutes; await new Promise((r) => setTimeout(r, 100)); } return null; });
   verify('   vérification toutes les 5 min programmée:', alarm === 5);
 
@@ -47,7 +48,7 @@ const { EXT, ID, tmp, shot, verify, waitFor } = require('../lib');
   await panel.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`); await panel.waitForSelector('#btn-dash:not([hidden])', { timeout: 3000 }).catch(() => {});
   verify('   bouton tableau de bord dans le chat:', await panel.isVisible('#btn-dash'));
   await o.bringToFront();
-  await o.click('button[data-tab="perso"]');
+  await o.click('button[data-tab="functions"]');
   await o.check('#exp-favorites');
   await o.waitForSelector('#favorites li');
   verify('sources par défaut: Mia et Google cochés', await o.isChecked('#fav-mia') && await o.isChecked('#fav-google') && !(await o.isChecked('#fav-chrome')) && !(await o.isChecked('#fav-history')));
@@ -75,7 +76,6 @@ const { EXT, ID, tmp, shot, verify, waitFor } = require('../lib');
   await o.click('#favorites li button:has-text("Supprimer")');
   await o.waitForFunction(() => /Aucun favori/.test(document.getElementById('favorites').textContent));
   verify('   renommé puis supprimé:', (await sw.evaluate(async () => (await chrome.storage.local.get('favorites')).favorites.length)) === 0);
-  await o.click('button[data-tab="services"]');
   await o.uncheck('#exp-dashboard');
   const cleared = await sw.evaluate(async () => { for (let i = 0; i < 20; i++) { if (!(await chrome.alarms.get('mia-dashboard'))) return true; await new Promise((r) => setTimeout(r, 100)); } return false; });
   await panel.waitForSelector('#btn-dash', { state: 'hidden', timeout: 3000 }).catch(() => {});

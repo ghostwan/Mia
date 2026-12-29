@@ -60,7 +60,7 @@ Mia retient aussi ce que vous lui demandez de mémoriser (« retiens que je trav
 Mia peut vous assister pas à pas dans un site : remplir des champs, choisir dans des listes, faire défiler,
 cliquer. **Chaque clic vous est montré et attend votre validation.** Ou confiez-lui l'onglet : en mode auto,
 elle avance seule sur ce site et ne vous redemande que pour envoyer, publier, supprimer ou payer. Mia ne
-saisit jamais de mot de passe. À activer dans Réglages → Personnalisation.
+saisit jamais de mot de passe. À activer dans Réglages → Fonctions.
 
 S'il lui manque un site ou un outil pour finir votre demande, elle peut aussi vous le **proposer dans le chat** : vous
 autorisez ou refusez, pour la conversation en cours (option expérimentale, au même endroit).
@@ -135,7 +135,7 @@ messages), participants et points à aborder. Un clic lance l'enregistrement ave
 Donnez à Mia les sujets que vous suivez (un nom, des mots-clés, des personnes) : elle tient pour chacun une fiche à
 jour d'après vos réunions, comptes rendus, tickets, pages et messages. Où il en est, qui vous attend, qui vous
 attendez, l'avancement par volet, les décisions et les blocages, chaque ligne avec sa source. À activer dans
-Réglages → Expérimental.
+Réglages → Fonctions.
 
 ### Et aussi
 - **Réponses en images** : graphiques, schémas, extrait exact d'une page ou d'un document, capture d'un tableau ; et, avec

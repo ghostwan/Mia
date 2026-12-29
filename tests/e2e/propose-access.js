@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
   check('désactivé par défaut : aucun outil :', offered.length > 0 && !offered.some((t) => /^(propose_|page_)/.test(t)));
 
   // Activation par la case des réglages.
-  const opts = await ctx.newPage(); await opts.goto(`chrome-extension://${id}/options/options.html#perso`);
+  const opts = await ctx.newPage(); await opts.goto(`chrome-extension://${id}/options/options.html#functions`);
   await opts.waitForSelector('#exp-propose-access', { state: 'visible' });
   check('case décochée par défaut :', !(await opts.isChecked('#exp-propose-access')));
   await opts.check('#exp-propose-access');

@@ -17,8 +17,8 @@ const LOG = join(DIR, 'messages.jsonl');
 const KEEP = 5000; // messages gardés
 const KEEP_DAYS = 90;
 const TEXT_MAX = 4000; // caractères gardés par message
-const INSTALL = "signal-cli n'est pas installé sur cet ordinateur (macOS : « brew install signal-cli » ; autres systèmes : github.com/AsamK/signal-cli). Réglages → Fonctions & services → Signal.";
-const UNLINKED = "Signal n'est pas associé sur cet ordinateur : Réglages → Fonctions & services → Signal → « Associer à mon téléphone ».";
+const INSTALL = "signal-cli n'est pas installé sur cet ordinateur (macOS : « brew install signal-cli » ; autres systèmes : github.com/AsamK/signal-cli). Réglages → Services → Signal.";
+const UNLINKED = "Signal n'est pas associé sur cet ordinateur : Réglages → Services → Signal → « Associer à mon téléphone ».";
 const CONV_ID = /^(g:[A-Za-z0-9+/=_-]{8,120}|u:(\+\d{6,15}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))$/;
 
 function exe() {

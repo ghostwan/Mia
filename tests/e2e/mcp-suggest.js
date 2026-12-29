@@ -20,7 +20,9 @@ const { EXT, ID, tmp, shot, waitFor } = require('../lib');
   await panel.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html?for=${wid}`);
   await panel.waitForSelector('#model option', { state: 'attached' });
   await panel.waitForTimeout(300);
-  check('désactivé par défaut : pas de puce :', !(await panel.$('#mcp-suggest .chip')));
+  await sw.evaluate(() => chrome.storage.local.set({ settings: { ...{}, experimental: { mcpSuggest: false } } }));
+  await panel.waitForFunction(() => !document.querySelector('#mcp-suggest .mcp-chip'));
+  check('coupé : pas de puce :', true);
 
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { mcpSuggest: true } } }); });
   await panel.waitForSelector('#mcp-suggest .mcp-chip');

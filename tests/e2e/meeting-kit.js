@@ -45,8 +45,7 @@ const outlook = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'cont
     };
     const BOARD = 'https://jira.test/boards/12';
 
-    await sheet('d1'); verify('décoché par défaut :', !(await kit.isVisible()));
-    await save({ experimental: { meetingKit: true } }); await sheet('d1');
+    await sheet('d1');
     same('sans page : Animer déjà là, pour l’appel', await kit.locator('.kit-go').getAttribute('title'), 'Ouvrir l’appel'); await kit.locator('.kit-new').click();
     await kit.locator('input').fill('bonjour'); await p.keyboard.press('Enter'); await kit.locator('.kit-err').waitFor();
     same('adresse invalide : dite, saisie gardée', await kit.locator('input').inputValue(), 'bonjour');

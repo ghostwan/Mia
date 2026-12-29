@@ -47,8 +47,8 @@ const server = http.createServer((req, res) => {
   verify('décochée par défaut : aucun bouton', !(await p.locator('.to-doc').count()) && !requests[0].tools?.some((t) => t.function.name === 'edit_document'));
 
   // Réglage coché dans les options.
-  const opt = await ctx.newPage(); await opt.goto(`chrome-extension://${ID}/options/options.html#perso/exp-docs`);
-  await opt.locator('#exp-docs').waitFor(); await opt.locator('#exp-docs').check();
+  const opt = await ctx.newPage(); await opt.goto(`chrome-extension://${ID}/options/options.html#functions/exp-trial`);
+  await opt.locator('#exp-trial').waitFor(); await opt.locator('#exp-trial').check();
   await until(() => sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings.experimental?.docs === true));
   await opt.close();
   await start(); await p.click('#btn-history'); await p.locator('#history-list .conv').first().click();

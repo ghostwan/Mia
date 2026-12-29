@@ -13,7 +13,7 @@ const { EXT, ID, tmp, waitFor } = require('../lib');
   await page.goto(`chrome-extension://${ID}/options/options.html`);
   await page.addStyleTag({ content: '.tabpane{display:block!important}' });
   await page.waitForSelector('#lexicon-text');
-  check('lexique actif par défaut, vide :', await page.isChecked('#lexicon-enabled') && (await page.inputValue('#lexicon-text')) === '');
+  check('lexique vide au départ :', (await page.inputValue('#lexicon-text')) === '');
   const kit = (name, args) => page.evaluate(async ([name, args]) => {
     const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js');
     return (await getToolkit(await getSettings())).run(name, args);
@@ -34,9 +34,9 @@ const { EXT, ID, tmp, waitFor } = require('../lib');
   const stored = await sw.evaluate(async () => (await chrome.storage.local.get('recMeetings')).recMeetings[0].segments[0].text);
   check('la transcription enregistrée n\'est pas modifiée :', /sur ZH cette/.test(stored));
 
-  await page.uncheck('#lexicon-enabled');
-  await waitFor(page, async () => (await chrome.storage.local.get('settings')).settings.transcription.lexicon.enabled === false);
-  check('désactivé : texte du moteur :', /sur ZH cette/.test(await kit('recorded_meeting_transcript', { id: 'm1' })));
+  await page.fill('#lexicon-text', ''); await page.locator('#lexicon-text').blur();
+  await waitFor(page, async () => !(await chrome.storage.local.get('settings')).settings.transcription.lexicon.entries.length);
+  check('lexique vidé : texte du moteur :', /sur ZH cette/.test(await kit('recorded_meeting_transcript', { id: 'm1' })));
   console.log('erreurs:', errors.length ? errors : 'aucune');
   await ctx.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

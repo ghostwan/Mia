@@ -37,7 +37,7 @@ const server = http.createServer((req, res) => {
   await panel.fill('#input', 'gr'); await panel.waitForTimeout(300);
   verify('   aucune suggestion', await panel.isHidden('#popup'));
 
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { favorites: true }, favorites: { ...settings.favorites, smartEnter: false } } }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { favorites: true }, favorites: { ...settings.favorites, guess: false } } }); });
   await panel.waitForSelector('#btn-fav:not([hidden])');
   await panel.click('#btn-fav');
   await panel.waitForSelector('#btn-fav.on');
@@ -71,32 +71,30 @@ const server = http.createServer((req, res) => {
   const home = await ctx.newPage(); await home.goto(`${base}/`); await home.close(); await site.bringToFront();
   await panel.fill('#input', ''); await panel.type('#input', 'accu'); await panel.waitForTimeout(400);
   same('historique désactivé: seule la recherche', await panel.$$eval('#popup .item .t', (e) => e.map((x) => x.textContent)), ['Aller sur le site « accu »', 'Rechercher « accu »']);
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { history: true, smartEnter: false } } }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { history: true, guess: false } } }); });
   await panel.waitForTimeout(300);
   await panel.fill('#input', ''); await panel.type('#input', 'accu'); await panel.waitForSelector('#popup .item:nth-child(3)').catch(() => {});
   same('historique activé', await panel.$$eval('#popup .item .t', (e) => e.map((x) => x.textContent)), ['Accueil', 'Aller sur le site « accu »', 'Rechercher « accu »']); same('   en-tête', await panel.textContent('#popup .head').catch(() => ''), 'Historique');
 
   // Favoris automatiques (option) : la suggestion ouverte est retenue pour ce qui a été tapé, puis proposée en tête.
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, auto: true } } }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, guess: true } } }); });
   await panel.waitForTimeout(300);
   await panel.fill('#input', ''); await panel.type('#input', 'accu'); await panel.waitForSelector('#popup .item');
   const learnedTab = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
-  await panel.press('#input', 'ArrowDown'); await panel.press('#input', 'Enter');
+  await panel.press('#input', 'Enter'); // déjà choisie : Entrée devine l'intention
   await (await learnedTab)?.close();
   await waitFor(panel, async () => !!(await chrome.storage.local.get('shortcuts')).shortcuts, null, { timeout: 3000 }).catch(() => {});
   const learned = await panel.evaluate(async () => (await chrome.storage.local.get('shortcuts')).shortcuts || {});
   await panel.fill('#input', ''); await panel.type('#input', 'ac'); await panel.waitForSelector('#popup .item');
   const autoHead = await panel.textContent('#popup .head').catch(() => '');
   verify('favoris automatiques: appris', Object.values(learned).some((x) => x.keys?.accu === 1), '| en tête', /^Automatiques/.test(autoHead), JSON.stringify(autoHead));
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, auto: false } }, shortcuts: {} }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, guess: false } }, shortcuts: {} }); });
   await panel.waitForTimeout(300);
 
-  // Supprimer une suggestion (option) : croix au survol ou Maj+Suppr, puis confirmation.
-  await panel.fill('#input', ''); await panel.type('#input', 'accu'); await panel.waitForSelector('#popup .item');
-  verify('suppression désactivée: pas de croix', !(await panel.$('#popup .item .del')));
+  // Supprimer une suggestion : croix au survol ou Maj+Suppr, puis confirmation.
   await sw.evaluate(async (b) => {
     const { settings, favorites = [] } = await chrome.storage.local.get(['settings', 'favorites']);
-    await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, remove: true } }, favorites: [...favorites, { id: 'z', title: 'Zeta temporaire', url: `${b}/zeta`, opens: 0 }] });
+    await chrome.storage.local.set({ settings, favorites: [...favorites, { id: 'z', title: 'Zeta temporaire', url: `${b}/zeta`, opens: 0 }] });
   }, base);
   await panel.waitForTimeout(300);
   await panel.fill('#input', ''); await panel.type('#input', 'accu'); await panel.waitForSelector('#popup .item');
@@ -117,19 +115,6 @@ const server = http.createServer((req, res) => {
   await panel.press('#input', 'Enter');
   await waitFor(panel, async () => !((await chrome.storage.local.get('favorites')).favorites || []).some((f) => f.id === 'z'));
   verify('favori de Mia: supprimé après confirmation', true, '| aucun appel au modèle', calls.length === 0);
-  // « Demander confirmation » décochée : la croix supprime aussitôt.
-  await sw.evaluate(async (b) => {
-    const { settings, favorites = [] } = await chrome.storage.local.get(['settings', 'favorites']);
-    await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, confirmRemove: false } }, favorites: [...favorites, { id: 'y', title: 'Ypsilon temporaire', url: `${b}/ypsilon`, opens: 0 }] });
-  }, base);
-  await panel.waitForTimeout(300);
-  await panel.fill('#input', ''); await panel.type('#input', 'ypsi'); await panel.waitForSelector('#popup .item .del', { state: 'attached' });
-  await panel.hover('#popup .item'); await panel.click('#popup .item .del');
-  await waitFor(panel, async () => !((await chrome.storage.local.get('favorites')).favorites || []).some((f) => f.id === 'y'), null, { timeout: 3000 }).catch(() => {});
-  const ypsiGone = await panel.evaluate(async () => !((await chrome.storage.local.get('favorites')).favorites || []).some((f) => f.id === 'y'));
-  verify('sans confirmation: supprimé d’un clic', ypsiGone, '| pas de ligne de confirmation', !(await panel.$('#popup .item.del-confirm')));
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, remove: false, confirmRemove: true } } }); });
-
   // Moteur par défaut : celui de Chrome (API search), nommé « Moteur de Chrome ».
   await panel.fill('#input', ''); await panel.type('#input', 'zzqx météo');
   await panel.waitForSelector('#popup .item');
@@ -149,14 +134,14 @@ const server = http.createServer((req, res) => {
   verify('site jamais visité: « Aller sur le site » avant la recherche', JSON.stringify(await panel.$$eval('#popup .item .t', (e) => e.map((x) => x.textContent))) === JSON.stringify(['Aller sur le site « zzqxsite »', 'Rechercher « zzqxsite »']));
   // Entrée devine l'intention (smartEnter) : nom de favori → présélectionné ; mot inconnu → « Aller sur le site » ;
   // phrase → aucune ligne choisie (chat) ; ↑ sur la première ligne rend Entrée au chat.
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, smartEnter: true } } }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, guess: true } } }); });
   await panel.waitForTimeout(300);
   const selected = async (q) => { await panel.fill('#input', ''); await panel.type('#input', q); await panel.waitForSelector('#popup .item'); return panel.$eval('#popup', (p) => p.querySelector('.item.sel .t')?.textContent || null); };
   const favSel = await selected('graf'), siteSel = await selected('qontoz'), chatSel = await selected('quel temps fait il');
   await selected('graf'); await panel.press('#input', 'ArrowUp');
   const upSel = await panel.$eval('#popup', (p) => p.querySelector('.item.sel') ? 'choisie' : 'aucune');
   verify('Entrée devine: favori', favSel === 'Grafana production', '| mot inconnu', siteSel === 'Aller sur le site « qontoz »', '| phrase → chat', chatSel === null, '| ↑ rend au chat', upSel === 'aucune', JSON.stringify([favSel, siteSel, chatSel]));
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, smartEnter: false } } }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, favorites: { ...settings.favorites, guess: false } } }); });
   await panel.waitForTimeout(300);
   await panel.fill('#input', ''); await panel.type('#input', 'zzqx météo'); await panel.waitForSelector('#popup .item');
   await panel.press('#input', 'ArrowDown'); await panel.press('#input', 'Enter');

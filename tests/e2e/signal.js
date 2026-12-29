@@ -66,16 +66,16 @@ const server = http.createServer((req, res) => {
   await opt.check('#exp-signal');
   await opt.waitForFunction(() => /Il reste à l'associer/.test(document.getElementById('signal-status').textContent));
   verify('   activé: signal-cli reconnu, pas encore associé', (await opt.textContent('#signal-status')).includes('0.13.99'), '| enregistré', (await stored()).experimental.signal === true);
-  await opt.waitForSelector('#todo-sources input[value="signal"]');
+  await opt.click('button[data-tab="functions"]'); await opt.waitForSelector('#todo-sources input[value="signal"]');
   verify('   source « Signal » proposée dans la to-do, non cochée', !(await opt.isChecked('#todo-sources input[value="signal"]')));
-  await opt.click('#signal-link');
+  await opt.click('button[data-tab="services"]'); await opt.click('#signal-link');
   await opt.waitForSelector('#signal-qr svg path');
   const qr = await opt.evaluate(() => { const s = document.querySelector('#signal-qr svg'); const r = s.getBoundingClientRect(); return { box: s.getAttribute('viewBox'), dots: s.querySelector('path').getAttribute('d').split('M').length - 1, w: r.width, bg: s.querySelector('rect').getAttribute('fill') }; });
   verify('   QR code affiché', qr.dots > 300 && qr.w >= 180 && qr.bg === '#fff', qr.box, '| en attente du scan', /En attente du scan/.test(await opt.textContent('#signal-status')));
   await opt.screenshot({ path: shot('signal-settings.png') });
   await opt.waitForFunction(() => /Associé au compte \+33600000001 · signal-cli/.test(document.getElementById('signal-status').textContent));
   verify('   associé: QR code retiré', await opt.isHidden('#signal-qr'), '| bouton', await opt.textContent('#signal-link') === 'Associer à nouveau');
-  await opt.check('#todo-sources input[value="signal"]');
+  await opt.click('button[data-tab="functions"]'); await opt.check('#todo-sources input[value="signal"]');
   await waitFor(sw, async () => (await chrome.storage.local.get('settings')).settings.todoSources.ids.includes('signal'));
   verify('   source to-do enregistrée', (await stored()).todoSources.ids.includes('signal'));
 

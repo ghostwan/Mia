@@ -41,6 +41,7 @@ import { testJira, testConfluence, tempoDays } from '../lib/tools.js';
 import { dayKey } from '../lib/dashboard.js';
 import { afterTranscript } from '../lib/publish.js';
 import { exclusive } from '../lib/lock.js';
+import { valueOf as settingValue, findSetting, loadAll, saveAll, changedSettings, resetSetting } from '../lib/settingstool.js';
 import { m365Login, m365Logout, m365Status, m365RedirectUri } from '../lib/m365.js';
 import { companyDomain, parseSites, parseSenders } from '../lib/guard.js';
 import { accessRows } from '../lib/microsoft.js';
@@ -155,21 +156,13 @@ async function paintTodoSources() {
   $('todo-sources').replaceChildren(node);
 }
 const CHECKS = [
-  ['todo-tabs', 'todoTabs'],
+  ['ms-background', 'msBackground'],
   ['nt-todos', 'newTabTodos'],
   ['memory', 'memoryEnabled'],
   ['web-search', 'webSearch'],
   ['bubble', 'selectionBubble'],
-  ['visuals', 'visuals'],
-  ['live-tables', 'liveTables'],
-  ['choices', 'choices'],
-  ['drafts', 'drafts'],
-  ['quote-bar', 'quoteBar'],
   ['sort-fixes', 'sortFixes'],
   ['notify-ask', 'notifyAsk'],
-  ['reply-time', 'replyTime'],
-  ['reply-tokens', 'replyTokens'],
-  ['show-details', 'showDetails'],
   ['copy-choice', 'copyChoice'],
   ['newtab', 'newTab'],
   ['whats-new', 'whatsNew'],
@@ -450,7 +443,6 @@ $('gh-chat-days').addEventListener('change', async (e) => {
   e.target.value = n;
   settings = await saveSettings({ sync: { github: { chatDays: n } } });
 });
-$('lexicon-enabled').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { lexicon: { enabled: e.target.checked } } }); });
 $('gh-transcripts').addEventListener('change', async (e) => { settings = await saveSettings({ sync: { github: { transcripts: e.target.checked } } }); });
 for (const k of GH_CHECKS) {
   $(`gh-${k}`).addEventListener('change', async (e) => { settings = await saveSettings({ sync: { github: { [k]: e.target.checked } } }); });
@@ -876,37 +868,29 @@ $('catalog-add').addEventListener('click', async () => {
 // ---------- Expérimental ----------
 
 function paintUsage() {
-  $('usage-meter').checked = !!settings.usage?.meter;
-  $('usage-detail').hidden = !settings.usage?.meter;
+  $('details').value = settings.details;
+  $('usage-detail').hidden = settings.details === 'none';
   $('usage-history').checked = settings.usage?.history !== false;
 }
-$('usage-meter').addEventListener('change', async (e) => { settings = await saveSettings({ usage: { meter: e.target.checked } }); paintUsage(); });
+$('details').addEventListener('change', async (e) => { settings = await saveSettings({ details: e.target.value }); paintUsage(); });
 $('usage-history').addEventListener('change', async (e) => { settings = await saveSettings({ usage: { history: e.target.checked } }); });
 // Jeton changé : la consommation en cache est relue.
 $('usage-token').addEventListener('change', () => chrome.storage.local.remove('copilotQuota'));
 
 const CONV_FIRST = ['links', 'todos', 'meetings', 'replies']; // ce qui ouvre une conversation (lib/convcontext.js)
 // Repères de l'en-tête : [case, champ de settings.headInfo].
-const HEAD_INFO = [['head-info', 'on'], ['head-time', 'time'], ['head-date', 'date'], ['head-week', 'week'], ['head-sprint', 'sprint'], ['head-goal', 'goal']];
+const HEAD_INFO = [['head-time', 'time'], ['head-date', 'date'], ['head-week', 'week'], ['head-sprint', 'sprint'], ['head-goal', 'goal']];
 function paintLabs() {
   paintUsage();
   $('exp-propose-access').checked = !!settings.experimental?.proposeAccess;
   $('exp-page-actions').checked = !!settings.experimental?.pageActions;
-  $('exp-full-shot').checked = !!settings.experimental?.fullShot;
-  $('exp-request-view').checked = !!settings.experimental?.requestView;
-  $('exp-page-translate').checked = !!settings.experimental?.pageTranslate;
   $('exp-teams-discuss').checked = !!settings.experimental?.teamsDiscuss;
   $('exp-rooms').checked = !!settings.experimental?.rooms;
-  $('exp-action-list').checked = !!settings.experimental?.actionList;
-  $('exp-slots').checked = !!settings.experimental?.slots;
   $('exp-focus-timer').checked = !!settings.experimental?.focusTimer;
   paintHeadInfo();
-  $('exp-docs').checked = !!settings.experimental?.docs;
-  $('exp-triage').checked = !!settings.experimental?.triage;
-  $('exp-ticket-card').checked = !!settings.experimental?.ticketCard;
   $('rooms-detail').hidden = !settings.experimental?.rooms;
   $('exp-teams-speaker').checked = !!settings.experimental?.teamsSpeaker;
-  $('page-translate-detail').hidden = !settings.experimental?.pageTranslate;
+  $('exp-trial').checked = !!settings.experimental?.trial;
   $('exp-conv-first').checked = !!settings.experimental?.convFirst;
   $('conv-first-detail').hidden = !settings.experimental?.convFirst;
   for (const key of CONV_FIRST) $(`conv-${key}`).checked = !!settings.convFirst?.[key];
@@ -935,7 +919,6 @@ function paintLabs() {
   $('exp-grammar').checked = !!settings.experimental?.grammar;
   $('grammar-detail').hidden = !settings.experimental?.grammar;
   $('exp-dashboard').checked = !!settings.experimental?.dashboard;
-  $('exp-meeting-kit').checked = !!settings.experimental?.meetingKit;
   $('exp-favorites').checked = !!settings.experimental?.favorites;
   $('exp-tab-switcher').checked = !!settings.experimental?.tabSwitcher;
   $('meeting-ask-mode').value = settings.meetingAsk?.mode === 'chat' ? 'chat' : 'voice';
@@ -944,28 +927,41 @@ function paintLabs() {
   $('fav-chrome').checked = !!settings.favorites?.chrome;
   paintChromeGrant();
   $('fav-history').checked = !!settings.favorites?.history;
-  $('fav-auto').checked = !!settings.favorites?.auto;
-  $('fav-smart').checked = !!settings.favorites?.smartEnter;
+  $('fav-guess').checked = !!settings.favorites?.guess;
   $('fav-mia').checked = settings.favorites?.mia !== false;
   $('fav-google').checked = settings.favorites?.google !== false;
   $('fav-engine').replaceChildren(...Object.entries(SEARCH_ENGINES).map(([value, e]) => el('option', { value, textContent: value === 'chrome' ? `${e.name} (recommandé)` : e.name })));
   $('fav-engine').value = searchEngine(settings);
   $('fav-engine-row').hidden = settings.favorites?.google === false;
   $('fav-chats').checked = !!settings.favorites?.chats;
-  $('fav-remove').checked = !!settings.favorites?.remove;
-  $('fav-confirm').checked = settings.favorites?.confirmRemove !== false;
-  $('fav-confirm-row').hidden = !settings.favorites?.remove;
   $('favorites').hidden = settings.favorites?.mia === false;
-  $('dash-open').checked = settings.dashboard.autoOpen !== false;
-  $('dash-notify').checked = settings.dashboard.notify !== false;
-  $('dash-week').checked = settings.dashboard.week !== false;
+  $('dash-ready').value = settingValue(settings, findSetting('dashboard.ready'));
+  paintShortcuts();
   $('dash-weekdays').value = settings.dashboard.weekDays === 'work' ? 'work' : 'full';
-  $('dash-calendar').checked = settings.dashboard.openCalendar === true;
-  $('dash-teams').checked = settings.dashboard.openTeams !== false;
   renderFavorites();
   renderChromeFolders();
   paintCards();
 }
+// Boutons du nouvel onglet : proposés seulement quand leur fonction est activée.
+function paintShortcuts() {
+  for (const f of ['todo', 'dashboard', 'record']) $(`nts-${f}`).checked = !!settings.newTabShortcuts?.[f];
+  $('nts-todo-row').hidden = $('nt-todos-row').hidden = !feature(settings, 'todo');
+  $('nts-dashboard-row').hidden = !settings.experimental?.dashboard;
+}
+/** « Modifiés par moi » : ce qui diffère des valeurs par défaut, tous onglets confondus (lib/settingstool.js). */
+async function renderChanged() {
+  const list = changedSettings(await loadAll());
+  $('changed-count').textContent = list.length || '';
+  $('changed-open').hidden = !list.length;
+  $('changed-list').replaceChildren(...(list.length ? list.map(({ s, now, before }) => {
+    const go = el('a', { href: `#${s.tab}/${s.box}`, textContent: s.key === 'experimental.trial' ? 'Fonctions à l’essai' : s.label });
+    go.addEventListener('click', (e) => { e.preventDefault(); openSetting(s.box); });
+    const back = el('button', { type: 'button', className: 'small', textContent: 'Rétablir', title: `Remettre : ${before}` });
+    back.addEventListener('click', async () => { back.disabled = true; await resetSetting(s); await reloadFromStorage(); await renderChanged(); });
+    return el('li', {}, el('span', {}, go, el('small', { textContent: now })), back);
+  }) : [el('li', { className: 'empty', textContent: 'Rien : tout est réglé par défaut.' })]));
+}
+let openSetting = () => {}; // posé avec les onglets, en fin de fichier
 // Cartes des fonctions et des services : les réglages ne s'affichent que si l'interrupteur est activé.
 function paintCards() {
   for (const card of document.querySelectorAll('.svc')) {
@@ -984,9 +980,7 @@ for (const name of SERVICES) {
   });
 }
 $('dash-weekdays').addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { weekDays: e.target.value } }); });
-for (const [id, key] of [['dash-open', 'autoOpen'], ['dash-notify', 'notify'], ['dash-week', 'week'], ['dash-calendar', 'openCalendar'], ['dash-teams', 'openTeams']]) {
-  $(id).addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { [key]: e.target.checked } }); });
-}
+$('dash-ready').addEventListener('change', async (e) => { settings = await saveSettings(findSetting('dashboard.ready').patch(e.target.value)); });
 // Repères dans l'en-tête (lib/headinfo.js) : ce que Mia a trouvé pour le sprint est dit sous les cases.
 let foundTeams = { url: '', list: [] }; // équipes lues dans Jira pour cette adresse, une fois par ouverture des réglages
 function teamNote(text) { $('head-team-note').textContent = text; $('head-team-note').hidden = !text; }
@@ -1029,7 +1023,7 @@ $('head-team-add').addEventListener('click', async () => {
 });
 $('head-team-ticket').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('head-team-add').click(); });
 async function paintHeadInfo() {
-  for (const [id, key] of HEAD_INFO) $(id).checked = !!settings.headInfo?.[key];
+  for (const [id, key] of HEAD_INFO) $(id).checked = !!(settings.headInfo?.on && settings.headInfo[key]);
   $('head-detail').hidden = !settings.headInfo?.on;
   const say = async () => {
     const text = sprintStatus(settings, (await chrome.storage.local.get('headSprint')).headSprint);
@@ -1042,12 +1036,17 @@ async function paintHeadInfo() {
   await say();
 }
 for (const [id, key] of HEAD_INFO) {
-  $(id).addEventListener('change', async (e) => { settings = await saveSettings({ headInfo: { [key]: e.target.checked } }); paintHeadInfo(); });
+  // Affichés dès que l'un est choisi (headInfo.on suit).
+  $(id).addEventListener('change', async () => {
+    const shown = Object.fromEntries(HEAD_INFO.map(([i, k]) => [k, $(i).checked]));
+    settings = await saveSettings({ headInfo: { ...shown, on: Object.values(shown).some(Boolean) } });
+    paintHeadInfo();
+  });
 }
 for (const key of CONV_FIRST) {
   $(`conv-${key}`).addEventListener('change', async (e) => { settings = await saveSettings({ convFirst: { [key]: e.target.checked } }); });
 }
-for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-meeting-kit', 'meetingKit'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-terminal', 'terminal'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-full-shot', 'fullShot'], ['exp-request-view', 'requestView'], ['exp-page-translate', 'pageTranslate'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-action-list', 'actionList'], ['exp-slots', 'slots'], ['exp-ticket-card', 'ticketCard'], ['exp-triage', 'triage'], ['exp-focus-timer', 'focusTimer'], ['exp-docs', 'docs'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-signal', 'signal'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-terminal', 'terminal'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-trial', 'trial'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-focus-timer', 'focusTimer'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-signal', 'signal'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
   $(id).addEventListener('change', async (e) => {
     // Tout en conversation : (re)coché, Mia part en mode Conversation, même si l'en-tête était resté sur Normal.
     settings = await saveSettings({ experimental: { [key]: e.target.checked }, ...(key === 'convFirst' ? { convFirst: { on: true } } : {}) });
@@ -1398,7 +1397,7 @@ $('speech-test').addEventListener('click', () => {
 });
 $('meeting-ask-mode').addEventListener('change', async (e) => { settings = await saveSettings({ meetingAsk: { mode: e.target.value } }); });
 $('fav-engine').addEventListener('change', async (e) => { settings = await saveSettings({ favorites: { engine: e.target.value } }); });
-for (const [id, key] of [['fav-mia', 'mia'], ['fav-history', 'history'], ['fav-auto', 'auto'], ['fav-smart', 'smartEnter'], ['fav-chats', 'chats'], ['fav-google', 'google'], ['fav-remove', 'remove'], ['fav-confirm', 'confirmRemove']]) {
+for (const [id, key] of [['fav-mia', 'mia'], ['fav-history', 'history'], ['fav-guess', 'guess'], ['fav-chats', 'chats'], ['fav-google', 'google']]) {
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ favorites: { [key]: e.target.checked } }); paintLabs(); });
 }
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.favorites) renderFavorites(); });
@@ -1692,9 +1691,7 @@ async function reloadFromStorage() {
   for (const f of MODULES) $(`feat-${f}`).checked = feature(settings, f);
   paintServices();
   paintChatColor();
-  $('asr-voices').checked = settings.transcription.voices;
   $('publish-after').value = afterTranscript(settings);
-  $('lexicon-enabled').checked = settings.transcription.lexicon?.enabled !== false;
   combosUi.refresh(settings);
   paintDictationCombo();
   showAsrEngine();
@@ -1712,7 +1709,6 @@ async function reloadFromStorage() {
   settings = await getSettings();
   showProvider(settings.provider);
   $('publish-after').value = afterTranscript(settings);
-  $('lexicon-enabled').checked = settings.transcription.lexicon?.enabled !== false;
   document.querySelectorAll('input[name=provider]').forEach((r) => r.addEventListener('change', async () => {
     settings = await saveSettings({ provider: r.value });
     showProvider(r.value);
@@ -1747,13 +1743,6 @@ async function reloadFromStorage() {
   for (const id of ['guard-senders', 'guard-sites']) $(id).addEventListener('change', () => setTimeout(paintGuard, 0));
   paintGuard();
   // Modules de Mia (to-do) et services activés un à un : rien d'activé = socle façon Dia.
-  // Raccourci sur le chat du nouvel onglet : proposé seulement quand la fonction est activée.
-  const paintShortcuts = () => {
-    for (const f of ['todo', 'dashboard', 'record']) {
-      $(`nts-${f}`).checked = !!settings.newTabShortcuts?.[f];
-      if (f === 'todo') $(`nts-${f}-row`).hidden = $('nt-todos-row').hidden = !feature(settings, f);
-    }
-  };
   for (const f of MODULES) {
     $(`feat-${f}`).checked = feature(settings, f);
     $(`feat-${f}`).addEventListener('change', async (e) => { settings = await saveSettings({ features: { [f]: e.target.checked } }); paintShortcuts(); paintCards(); paintTaskModels(); });
@@ -1907,12 +1896,10 @@ async function reloadFromStorage() {
     $('asr-install-row').replaceChildren(link('Télécharger les outils de Mia ↗'));
   }
   paintChatColor();
-  $('asr-voices').checked = settings.transcription.voices;
-  $('asr-voices').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { voices: e.target.checked } }); });
   renderPeople();
   chrome.storage.onChanged.addListener((c) => { if (c.voices || c.recSettings) renderPeople(); });
   // Participants des réunions : rangés dans recSettings, comme l'enregistreur 🎙 qui les relit.
-  const recFields = [['rec-user-name', 'userName', ''], ['rec-first-names', 'firstNames', true], ['rec-voices-all', 'voicesAll', true], ['rec-keep-audio', 'keepAudioDays', 7]];
+  const recFields = [['rec-user-name', 'userName', ''], ['rec-first-names', 'firstNames', true], ['rec-keep-audio', 'keepAudioDays', 7]];
   const recStored = async () => (await chrome.storage.local.get('recSettings')).recSettings || {};
   const paintRec = async () => {
     const rec = await recStored();
@@ -1920,6 +1907,7 @@ async function reloadFromStorage() {
       const v = rec[key] ?? def;
       if (typeof def === 'boolean') $(id).checked = v; else if (document.activeElement !== $(id)) $(id).value = v;
     }
+    $('voices-mode').value = settingValue(await loadAll(), findSetting('voices'));
   };
   await paintRec();
   for (const [id, key] of recFields) $(id).addEventListener('change', async (e) => {
@@ -1927,7 +1915,10 @@ async function reloadFromStorage() {
     const value = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Math.max(0, Number(t.value) || 0) : t.value.trim();
     await exclusive(async () => chrome.storage.local.set({ recSettings: { ...await recStored(), [key]: value } }));
   });
-  chrome.storage.onChanged.addListener((c) => { if (c.recSettings) paintRec(); });
+  $('voices-mode').addEventListener('change', async (e) => { settings = await saveAll(findSetting('voices').patch(e.target.value)); });
+  chrome.storage.onChanged.addListener((c) => { if (c.recSettings || c.settings) paintRec(); });
+  chrome.storage.onChanged.addListener((c) => { if (c.recSettings || c.settings) renderChanged(); });
+  await renderChanged();
   settings = await ensureCombos();
   combosUi.refresh(settings);
   paintDictationCombo();
@@ -1957,18 +1948,24 @@ async function reloadFromStorage() {
   const tabs = document.getElementById('toptabs');
   if (!tabs) return;
   const panes = [...document.querySelectorAll('.tabpane')];
-  initSettingsSearch({ input: $('settings-search'), empty: $('settings-search-empty'), tabs, panes });
+  const search = initSettingsSearch({ input: $('settings-search'), empty: $('settings-search-empty'), tabs, panes: panes.filter((p) => p.dataset.tab !== 'changed') });
   const show = (name) => {
+    document.body.dataset.pane = name;
     panes.forEach((p) => p.classList.toggle('on', p.dataset.tab === name));
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    try { localStorage.setItem('mia-settings-tab', name); } catch { /* localStorage indisponible */ }
+    if (tabs.querySelector(`[data-tab="${name}"]`)) try { localStorage.setItem('mia-settings-tab', name); } catch { /* localStorage indisponible */ }
   };
   tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); });
   // Lien depuis une autre page : #onglet (#transcription), ou #onglet/élément pour y descendre (#services/apps).
   const [fromLink, target] = location.hash.slice(1).split('/');
   let saved = fromLink || null;
   if (!saved) try { saved = localStorage.getItem('mia-settings-tab'); } catch { /* ignore */ }
-  show(panes.some((p) => p.dataset.tab === saved) ? saved : 'model');
+  // L'élément visé décide de l'onglet : un lien d'avant un déplacement mène toujours au bon endroit.
+  const paneOf = (id) => id && document.getElementById(id)?.closest('.tabpane')?.dataset.tab;
+  show(paneOf(target) || (panes.some((p) => p.dataset.tab === saved) ? saved : 'model'));
+  openSetting = (id) => { show(paneOf(id)); document.getElementById(id)?.closest('.svc, label, .pills')?.scrollIntoView({ block: 'center' }); };
+  $('changed-open').addEventListener('click', () => { search.reset(); show('changed'); });
+  $('more-open').addEventListener('click', () => show('more'));
   if (target && !target.startsWith('skill=')) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: 'center' }));
 })();
 

@@ -22,13 +22,35 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
   disque par l'hôte natif, sur le modèle des applications locales (`apps/` du dépôt). Pas de donnée qui reste
   sur un seul ordinateur, sauf ce qui lui est propre (chemins locaux, caches) et les exceptions ci-dessus.
 - Un seul service de synchronisation : le dépôt GitHub privé (Google Drive et Dropbox ont été retirés ; ne pas les réintroduire).
-- Les fonctions expérimentales sont désactivées par défaut, avec un badge « Expérimental » dans l'onglet de réglages qui les concerne.
-- **Nouvelle fonctionnalité** (qui n'existe pas encore) : demander à l'utilisateur, avant de la coder, si
-  elle doit apparaître par défaut ou s'activer dans les réglages (module, case à cocher, badge Expérimental).
+- **Nouvelle fonctionnalité** (qui n'existe pas encore) : la classer selon la section « Réglages » ci-dessous et proposer
+  ce classement à l'utilisateur avant de la coder.
 - Modules : sans module coché, Mia offre le socle façon Dia ; `settings.features.todo|services`
   (`feature()` / `diaBase()` dans `lib/storage.js`) gardent les boutons, outils, skills et prompts. Une
   fonction liée à un module se branche sur lui, pas sur un nouvel interrupteur. Chaque service a son
   interrupteur `settings.services.<x>.enabled` (`serviceOn()`) ; `feature(s,'services')` = au moins un service actif.
+
+## Réglages : en ajouter le moins possible
+
+Par défaut, une fonction n'a **pas de case**. Suivre cet ordre et s'arrêter au premier qui convient :
+
+1. **Toujours active, sans interrupteur** (`ALWAYS` de `lib/storage.js`) : elle n'agit que si on s'en sert, n'envoie rien de
+   nouveau dehors et coûte peu de texte à chaque requête du modèle.
+2. **À l'essai** (`TRIAL`) : même genre, mais jamais vérifiée en réel. Elle rejoint l'interrupteur unique « Fonctions à l'essai »
+   (désactivé, badge Expérimental), sans case à elle ; une fois vérifiée, elle passe en 1.
+3. **Active, réglable par le chat et la recherche** (onglet sans bouton `more` de `options.html`) : elle peut gêner quelqu'un ou
+   envoie peu de données. Inactive par défaut si elle change un geste établi (Entrée, clic sur un lien). Ce qui s'affiche de
+   soi-même se coupe aussi sur place (« Ne plus proposer »).
+4. **Réglage visible** (Fonctions, Services…) seulement si elle agit seule, envoie des données à un tiers, demande une
+   autorisation ou un paramétrage, ou change un usage établi. Désactivée par défaut tant qu'elle est expérimentale.
+
+- Une option de plus sur un sujet déjà réglé **se fond dans le réglage existant** (liste de choix, pastilles `.pills`), jamais
+  une case à côté. Pas de sous-case pour un détail que presque personne ne changera : choisir le bon comportement.
+- Onglets : **Fonctions** = ce que Mia sait faire ; **Services** = comptes et outils extérieurs ; **Personnalisation** =
+  apparence et façon de parler.
+- Tout réglage passe par `SWITCHES` ou `VALUES` de `lib/settingstool.js` (chat, « Modifiés par moi », « Rétablir »), ou par
+  `LOCKED` + `BY_HAND` s'il élargit ce que l'agent fait ou ce qui sort de l'ordinateur.
+- Changer un défaut : `saveSettings` enregistre tous les réglages, un refus enregistré se garde donc. Réunir ou retirer des
+  réglages : reprendre les anciennes valeurs dans `withSimple`, avec un cas dans `unit/settings-simple.mjs`.
 
 ## Contexte et attentes de l'utilisateur
 
@@ -89,9 +111,9 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
   branche, rien n'est bloqué en attendant la fusion.
 - **Après chaque fonctionnalité ou correction** : lancer les tests touchés, **monter le numéro de build** (4ᵉ nombre
   de la version de `manifest.json` : `2.0.0` → `2.0.0.1` → `2.0.0.2`… ; il s'affiche « 2.0.0 · build 2 » et
-  déclenche le badge « MAJ » des copies du dépôt), **mettre à jour `CHANGELOG.md`** (puces courtes rédigées pour
-  l'utilisateur, affichées dans Mia au clic sur la version) dans la section `## Prochaine version` en tête (la
-  créer si besoin). L'entrée dit ce que l'utilisateur y gagne, pas l'historique du travail : une retouche ou un
+  déclenche le badge « MAJ » des copies du dépôt), **mettre à jour `CHANGELOG.md`** (affiché dans Mia au clic sur la version) dans la section `## Prochaine version` en tête (la
+  créer si besoin). **Une puce = un changement, en quelques mots** (une dizaine, une seule phrase, sans mode d'emploi ni
+  chemin de réglage : « Quoi de neuf » et `docs/GUIDE.md` expliquent) ; ne garder une consigne que si l'utilisateur doit agir : une retouche ou un
   correctif d'une fonction pas encore publiée se fond dans la puce de cette fonction, réécrite pour décrire le
   résultat final ; pas de puce « corrigé » pour un défaut que l'utilisateur n'a jamais eu. Ensuite, committer avec
   un message en français, puis pousser sur `master`. Un commit par sujet ; ne pas laisser de travail non poussé.
@@ -109,8 +131,8 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
   `'next'` de `whatsnew/highlights.js` (avec `setting` si elle s'active dans les réglages) ; la release relit l'ensemble.
 - Tâches : issues GitHub étiquetées `copilot` (modèle « Tâche pour Copilot »). « Traite les issues » = les
   coder une par une sur `master` (un commit par issue, `Closes #n` dans le message).
-- Agent cloud (pas de dialogue en direct) : en cas de doute, prendre l'option la plus prudente (désactivée par
-  défaut, derrière une case des réglages) et lister les questions en tête de la PR sous « ❓ À valider ».
+- Agent cloud (pas de dialogue en direct) : en cas de doute, prendre l'option la plus prudente (« Fonctions à
+  l'essai », ou désactivée par défaut) et lister les questions en tête de la PR sous « ❓ À valider ».
 - Le dépôt ne contient aucun nom de collègue, nom d'entreprise, identifiant interne ni jeton. Les skills
   personnels de l'utilisateur (noms, ID de pages) ne sont jamais committés.
 

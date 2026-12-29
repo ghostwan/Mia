@@ -36,10 +36,10 @@ const { EXT, ID, tmp, shot } = require('../lib');
   await p.fill('#people-chips .people-add', 'Sarah Lefèvre'); await p.press('#people-chips .people-add', 'Enter'); await p.waitForTimeout(150);
 
   // Case décochée : la saisie garde le nom complet.
-  // Ces réglages se posent dans les réglages de Mia (onglet Transcription) ; l'enregistreur ouvert les suit.
+  // Ces réglages se posent dans les réglages de Mia (réglages avancés) ; l'enregistreur ouvert les suit.
   const o = await ctx.newPage(); o.on('pageerror', (e) => errors.push(e.message));
-  await o.goto(`chrome-extension://${ID}/options/options.html#transcription`);
-  check('lien #transcription:', await o.isVisible('#rec-first-names'));
+  await o.goto(`chrome-extension://${ID}/options/options.html#more/rec-first-names`);
+  check('réglage avancé, par son lien :', await o.isVisible('#rec-first-names'));
   await o.uncheck('#rec-first-names'); await p.waitForTimeout(150);
   await p.fill('#people-chips .people-add', 'Léa Bernard'); await p.press('#people-chips .people-add', 'Enter'); await p.waitForTimeout(150);
   check('case décochée → nom complet:', (await stored()).endsWith('\nLéa Bernard'));

@@ -58,7 +58,7 @@ const last = () => { const c = calls.at(-1).messages.filter((m) => m.role === 'u
   const [p] = await Promise.all([ctx.waitForEvent('page'), line.click('.lrow.next')]); watch(p, 'réunion');
   await p.waitForSelector('.msg.assistant:not(.live) .actions');
   check('à venir : invitation, participants, séance précédente :', ['MARQUEUR_INVITATION', 'Camille Martin', 'MARQUEUR_PRECEDENTE'].every((x) => last().includes(x)));
-  check('à venir : heure et Rejoindre :', /dans \d+ min/.test(await p.textContent('#context')) && await p.isVisible('#context .pin-text:has-text("Rejoindre")'));
+  check('à venir : heure et Rejoindre :', /dans \d+ min/.test(await p.textContent('#kit')) && await p.isVisible('#kit :text("Rejoindre")'));
   await p.waitForSelector('#dock iframe'); const f = await (await p.$('#dock iframe')).contentFrame();
   await f.waitForFunction(() => document.getElementById('people').value.includes('Camille'));
   check('bloc : prérempli, options repliées :', (await f.inputValue('#rec-title')) === 'Bascule mobile' && await f.isHidden('#opt-tab'));

@@ -25,7 +25,7 @@ const paneOf = (box) => {
 
 // Chaque interrupteur : un booléen des réglages par défaut, une case à cocher de la page, dans le bon onglet.
 for (const s of SWITCHES) {
-  assert.strictEqual(typeof at(DEFAULT_SETTINGS, s.key), 'boolean', `${s.key} : booléen des réglages par défaut`);
+  assert.strictEqual(typeof at({ ...DEFAULT_SETTINGS, rec: { firstNames: true } }, s.key), 'boolean', `${s.key} : booléen des réglages par défaut`);
   assert.strictEqual(paneOf(s.box), s.tab, `${s.key} : case #${s.box} dans l'onglet ${s.tab}`);
   assert.ok(new RegExp(`<input[^>]*id="${s.box}"[^>]*>`).exec(html)[0].includes('checkbox'), `${s.key} : #${s.box} est une case`);
 }
@@ -36,8 +36,7 @@ const APART = {
   'gh-full': 'synchronisation', 'gh-private': 'synchronisation', 'gh-transcripts': 'synchronisation', 'gh-agenda': 'synchronisation', 'gh-voices': 'synchronisation', 'gh-secrets': 'synchronisation',
   'cli-allow-all': "autorisation de l'agent", 'cli-shell-write': "autorisation de l'agent", 'exp-terminal': 'terminal', 'exp-self-improve': 'auto-amélioration',
   'guard-on': 'protection contre les consignes cachées',
-  'fav-chrome': 'autorisation Chrome à accorder par un clic', 'cli-workiq-off': 'case inversée (« Désactiver »)', 'self-update': 'mode développement seulement',
-  'rec-voices-all': "réglage de l'enregistreur (recSettings)", 'rec-first-names': "réglage de l'enregistreur (recSettings)",
+  'fav-chrome': 'autorisation Chrome à accorder par un clic', 'cli-workiq-off': 'case inversée (« Désactiver »)',
 };
 const boxes = [...html.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)].map((m) => /id="([^"]+)"/.exec(m[0])?.[1]);
 assert.ok(boxes.every(Boolean), 'toute case des réglages a un id');
@@ -87,9 +86,9 @@ assert.strictEqual((await T.settings_list.run({ query: 'sujets' })).split('\n').
 // Carte : réglage, avant → après, où le retrouver. Rien n'est écrit avant la validation.
 const card = await T.settings_set.confirm({ setting: 'experimental.topics', enabled: true });
 assert.strictEqual(card.title, 'Activer ce réglage de Mia ?');
-assert.deepStrictEqual(card.fields.map((f) => f.show()), ['Suivi de sujets (expérimental)', 'désactivé → activé', 'Réglages → Personnalisation']);
+assert.deepStrictEqual(card.fields.map((f) => f.show()), ['Suivi de sujets (expérimental)', 'désactivé → activé', 'Réglages → Fonctions']);
 assert.deepStrictEqual(store, {}, 'aucune écriture avant validation');
-assert.match(await T.settings_set.run({ setting: 'experimental.topics', enabled: true }), /^✓ « Suivi de sujets » \(expérimental\) activé \(Réglages → Personnalisation\)\.$/);
+assert.match(await T.settings_set.run({ setting: 'experimental.topics', enabled: true }), /^✓ « Suivi de sujets » \(expérimental\) activé \(Réglages → Fonctions\)\.$/);
 assert.strictEqual((await getSettings()).experimental.topics, true);
 assert.strictEqual(await T.settings_set.confirm({ setting: 'experimental.topics', enabled: true }), undefined, 'déjà activé : pas de carte');
 assert.match(await T.settings_set.run({ setting: 'experimental.topics', enabled: true }), /déjà activé/);
@@ -117,12 +116,12 @@ const optionsOf = (id) => { const m = new RegExp(`<select[^>]*id="${id}"[^>]*>([
 const paneOfField = (box) => { const i = html.search(new RegExp(`id="${box}"`)); return i < 0 ? null : [...html.slice(0, i).matchAll(/<section class="tabpane" data-tab="(\w+)"/g)].at(-1)?.[1]; };
 for (const v of VALUES) {
   assert.strictEqual(paneOfField(v.box), v.tab, `${v.key} : champ #${v.box} dans l'onglet ${v.tab}`);
-  const def = at(DEFAULT_SETTINGS, v.key);
+  const def = v.patch && !v.key.startsWith('transcription.') ? v.read({ ...DEFAULT_SETTINGS, rec: {} }) : at(DEFAULT_SETTINGS, v.key); // réglage réuni : pas de champ à lui
   assert.ok(def !== undefined, `${v.key} : présent dans les réglages par défaut`);
   assert.strictEqual(typeof def, v.kind === 'number' || v.key === 'speech.speed' ? 'number' : 'string', `${v.key} : type du réglage par défaut`);
   // Liste écrite dans la page : mêmes valeurs, dans le même ordre.
   const listed = optionsOf(v.box);
-  if (v.kind === 'choice' && listed?.length) assert.deepStrictEqual(v.choices.map(([x]) => String(x)), listed, `${v.key} : choix de la page de réglages`);
+  if (v.kind === 'choice' && Array.isArray(v.choices) && listed?.length) assert.deepStrictEqual(v.choices.map(([x]) => String(x)), listed, `${v.key} : choix de la page de réglages`);
   assert.ok(!lockedWhy(v.key), `${v.key} : pas sous un préfixe verrouillé`);
 }
 assert.ok(!SETTINGS.some((s) => /baseurl|token$|(api|app)key|secret|\.pat$|clientid|tenant|scopes|repo|dir$|model$/i.test(s.key)), 'ni adresse, ni clé, ni dossier, ni modèle');

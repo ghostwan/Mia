@@ -76,11 +76,6 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   const text = typeof sent === 'string' ? sent : sent.map((x) => x.text || '').join('');
   check('envoyé : texte puis passages numérotés :', /Qui est-ce \?\s+Passages de ta réponse :\n\[1\] « Les noms sont approximatifs »\n\[2\] « Nadiya »/.test(text));
   check('puces retirées après l’envoi :', !(await p.textContent('#chips')).includes('Citer'));
-  // Désactivée dans les réglages : plus de barre.
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, quoteBar: false } }); });
-  await p.waitForFunction(() => true); await p.waitForTimeout(300);
-  await select('Nadiya'); await p.waitForTimeout(100);
-  check('réglage décoché : la mise en forme seule :', await p.isVisible('#quote-bar .fmt') && await p.isHidden('#quote-bar button:has-text("Citer")'));
   check(`aucune erreur de page (${errors.join(' | ')}) :`, !errors.length);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

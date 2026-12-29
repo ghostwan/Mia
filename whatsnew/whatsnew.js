@@ -131,7 +131,7 @@ Object.assign(ART, {
   switcher: launchArt([['chat', 'Mia', '#6d3df5'], ['note', 'Spec', '#257de0'], ['calendar', 'Agenda', '#e8710a']]),
   crlink: chipsArt([['#0f9d76', 'link', 'CR 12/12 – Comité'], ['#257de0', 'copy', 'Copié pour Teams']]),
   // 1.2
-  modules: fieldsArt('Fonctions & services', [['Liste de tâches', 'activée', true], ['Jira', 'activé', true], ['Datadog', 'désactivé'], ['GitLab', 'désactivé']]),
+  modules: fieldsArt('Fonctions et services', [['Liste de tâches', 'activée', true], ['Jira', 'activé', true], ['Datadog', 'désactivé'], ['GitLab', 'désactivé']]),
   mypages: launchArt([['table', 'Comparatif', '#d6336c'], ['chart', 'Suivi', '#257de0'], ['checklist', 'Liste', '#0f9d76']]),
   skillchat: chatArt('Crée un skill /revue pour relire une PR', 'Skill /revue enregistré.', '/revue'),
   pertab: chipsArt([['#257de0', 'note', 'Spec · sa conversation'], ['#e8710a', 'cart', 'Boutique · sa conversation']]),

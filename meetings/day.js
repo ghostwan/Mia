@@ -43,7 +43,7 @@ function selectDay(t) {
 export async function showDay({ refresh = false } = {}) {
   const settings = await getSettings();
   if (!dashboardEnabled(settings)) {
-    note('Vos réunions à venir s’affichent ici une fois l’agenda branché : activez le « Tableau de bord des réunions » dans Réglages → Fonctions & services.');
+    note('Vos réunions à venir s’affichent ici une fois l’agenda branché : activez le « Tableau de bord des réunions » dans Réglages → Fonctions.');
     return;
   }
   // Barre des jours décochée (Réglages) : seulement la journée en cours, comme avant son arrivée.
@@ -85,7 +85,7 @@ export async function showDay({ refresh = false } = {}) {
       m365: 'Microsoft 365 n’est pas connecté (Réglages → Services).',
       workiq: 'le connecteur Work IQ n’est pas connecté dans la CLI Copilot (Réglages → Modèle → Copilot CLI → serveurs MCP).',
       google: 'le connecteur Google n’est pas connecté dans la CLI Copilot (Réglages → Modèle → Copilot CLI → serveurs MCP).',
-      outlook: 'aucun onglet Outlook n’est ouvert sur le calendrier. Ouvrez-en un, ou cochez « Ouvrir Outlook en arrière-plan si besoin » (Réglages → Fonctions & services → Tableau de bord).',
+      outlook: 'aucun onglet Outlook n’est ouvert sur le calendrier. Ouvrez-en un, ou cochez « Ouvrir Teams et Outlook en arrière-plan » (Réglages → Services → Outlook et Teams).',
     }[agenda.pick];
     // Outlook n'atteint que la semaine en cours et les suivantes (bouton « semaine suivante »).
     const past = weekDays(date)[0] < weekDays(Date.now())[0] && ['auto', 'outlook'].includes(agenda.pick || 'auto');

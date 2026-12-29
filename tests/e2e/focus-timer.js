@@ -44,7 +44,8 @@ const server = http.createServer((req, res) => {
     // Recule le début : le temps passé, sans attendre.
     const spend = (min) => sw.evaluate(async (m) => { const { focus: list } = await chrome.storage.local.get('focus'); await chrome.storage.local.set({ focus: list.map((f) => (f.since ? { ...f, since: f.since - m * 60000 } : f)) }); }, min);
 
-    await ask('Bonjour'); verify('décoché : ni outil ni bandeau :', !offered.includes('focus_start') && await bar.isHidden());
+    await put({ experimental: { focusTimer: false } }); await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return !(await getSettings()).experimental.focusTimer; });
+    await ask('Bonjour'); verify('coupé : ni outil ni bandeau :', !offered.includes('focus_start') && await bar.isHidden());
     await put({ experimental: { focusTimer: true, ticketCard: true } });
     await waitFor(p, async () => { const { getSettings } = await import('/lib/storage.js'); return (await getSettings()).experimental.focusTimer; });
 

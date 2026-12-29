@@ -77,7 +77,7 @@ const site = https.createServer(certs(), (q, r) => {
   await p.fill('#input', '/todo'); await p.press('#input', 'Enter'); await p.press('#input', 'Enter');
   for (let i = 0; i < 60 && asked.length === n; i++) await p.waitForTimeout(250);
   verify('ensuite : plus de question', asked.length > n && !(await p.$('.confirm')));
-  const o = await ctx.newPage(); await o.goto(`chrome-extension://${ID}/options/options.html#services`);
+  const o = await ctx.newPage(); await o.goto(`chrome-extension://${ID}/options/options.html#functions`);
   await o.waitForSelector('#todo-sources input');
   await o.uncheck('#todo-sources input[value=whatsapp]');
   await waitFor(o, async () => !(await chrome.storage.local.get('settings')).settings.todoSources.ids.includes('whatsapp'));

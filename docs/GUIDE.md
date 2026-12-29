@@ -37,7 +37,7 @@ modèle d'IA et les fonctions. Il se relance depuis Réglages → Modèle.
 de la branche suivie. S'il y a un nouveau build, une notification et un repère « MAJ » (icône et panneau) l'annoncent. Un clic montre
 ce qu'il apporte ; « Mettre à jour et recharger » avance la copie, recharge Mia et ouvre la liste de ce qu'il y a à tester. Rien ne
 change dans le dossier avant ce clic. Une copie qui contient des modifications ou des commits non poussés n'est jamais touchée, et un
-enregistrement en cours fait attendre : Mia dit pourquoi. Pour couper la vérification ou la lancer : Réglages → Personnalisation.
+enregistrement en cours fait attendre : Mia dit pourquoi. Pour couper la vérification ou la lancer : cherchez « dépôt » dans les réglages.
 
 **Copie du dépôt, à la main** : après un `git pull`, l'icône porte « MAJ » : clic droit → **Recharger Mia**. Le rechargement coupe la
 réponse en cours (ce qui est écrit est gardé) et rouvre les onglets de Mia ; le panneau latéral est à rouvrir. Le bouton ↻ de
@@ -221,8 +221,8 @@ Pendant une réponse, une ligne d'état dit ce qui se passe, avec le temps écou
 Copilot ou Claude Code fait elle-même (connecteurs MCP, lectures, accès web, commandes), en cours puis terminée
 ou en échec. Dès qu'il y en a plusieurs, elles sont **repliées** sous une ligne « N étapes · dernière étape », qui se
 déplie d'un clic. Les noms d'outils internes de la CLI (« ToolSearch »…) ne s'affichent qu'avec le détail technique.
-Avant d'enchaîner des outils, le modèle annonce en une phrase ce qu'il va faire. Option **Afficher le
-détail technique** (Réglages → Personnalisation, décochée par défaut) : chaque étape se déplie pour montrer ses
+Avant d'enchaîner des outils, le modèle annonce en une phrase ce qu'il va faire. Avec *Réglages →
+Personnalisation → Détails techniques* sur « Tout », chaque étape se déplie pour montrer ses
 arguments, la commande lancée et son résultat, et s'ajoutent le lancement et la session de la CLI, son plan et sa
 réflexion. Cocher une option qui ajoute des outils (comme « Agir dans les pages ») en cours de conversation
 ouvre une nouvelle session de la CLI, qui reçoit l'historique : la CLI ne relit pas la liste des outils.
@@ -240,8 +240,8 @@ Copilot en tiendra compte plus tard. **Arrêter** interrompt la réponse, pas un
 
 ### Repères dans l'en-tête
 
-Réglages → Personnalisation → *Afficher des repères dans l'en-tête de Mia*, décoché par défaut :
-heure, date, numéro de semaine (ISO), sprint en cours et thème du sprint, chacun avec sa case. Ils n'apparaissent que s'il reste de
+*Réglages → Personnalisation → Repères dans l'en-tête*, rien au départ : heure, date, numéro de semaine (ISO), sprint en
+cours et thème du sprint, à cocher un par un. Ils n'apparaissent que s'il reste de
 la place : tous en pleine page, peu ou aucun dans le panneau étroit. Quand la fenêtre rétrécit, le thème s'efface
 d'abord, puis la semaine, la date, le sprint et l'heure ; aucun bouton n'est masqué pour eux. Le sprint demande le **service
 Jira** : Mia le lit avec la session du navigateur, une fois par heure au plus, sans passer par le modèle. Cochez vos **équipes suivies** :
@@ -251,7 +251,7 @@ sprint écrit dans Jira. Au survol : thème entier et dates. Sous les cases, les
 
 ### Recherche web
 
-Mia cherche aussi sur le web (*Réglages → Personnalisation → Laisser Mia chercher sur le web*, coché par
+Mia cherche aussi sur le web (*Réglages → Fonctions → Laisser Mia chercher sur le web*, coché par
 défaut). Pour une question d'information, elle cherche dans vos outils connectés quand le sujet touche votre travail,
 sur le web sinon, et complète avec le web si ce qu'elle trouve est incomplet ou daté. Les pages web sont citées en liens,
 à part des sources internes. La recherche passe par le moteur choisi pour la barre de recherche (Google, Bing,
@@ -272,7 +272,7 @@ vide, les favoris correspondants s'affichent, suivis d'une recherche dans votre 
   remontent. L'adresse complète s'affiche au survol.
 - **Gérer** : ☆ dans l'en-tête du panneau ajoute ou retire la page affichée ; renommer et supprimer se font dans les réglages. La liste
   est synchronisée.
-- **Sources**, chacune avec sa case :
+- **Où chercher**, à cocher :
   - favoris de Mia (cochés) ;
   - favoris de Chrome : autorisation à donner sur chaque ordinateur ; on peut n'en garder que certains dossiers ;
   - historique de navigation, toujours après les favoris : une page par titre et par site. Le nom d'un site propose d'abord sa page
@@ -280,15 +280,15 @@ vide, les favoris correspondants s'affichent, suivis d'une recherche dans votre 
   - anciennes conversations de Mia (décochée) : titre et contenu, avec un extrait ;
   - recherche web (cochée), moteur au choix : celui de Chrome, Google, Bing, DuckDuckGo, Qwant, Ecosia ou Brave Search. Pour un mot seul
     d'un site jamais visité, « Aller sur le site » ouvre le premier résultat de DuckDuckGo.
-- **Pouvoir supprimer une suggestion** (décochée) : croix au survol ou Maj+Suppr, avec confirmation (décochable). Retire le favori de
+- **Supprimer une suggestion** : croix au survol ou Maj+Suppr, avec confirmation. Retire le favori de
   Mia ou de Chrome, la page de l'historique de Chrome, ou l'accueil deviné.
 
-**Entrée devine l'intention** (case à part, *Expérimental*, décochée) : quand la saisie ressemble à un site ou à un favori
+**Deviner où je veux aller** (*Expérimental*, décoché) réunit deux aides. **Entrée devine l'intention** : quand la saisie ressemble à un site ou à un favori
 (un ou deux mots sans point d'interrogation : « qonto », « daily »), la suggestion probable est déjà choisie dans la
 liste et <kbd>Entrée</kbd> l'ouvre ; un mot inconnu ouvre « Aller sur le site » (avec la recherche web). Une question, une
 phrase ou un mot de conversation (« bonjour », « résume ») part au chat ; <kbd>↑</kbd> sur la première ligne rend Entrée au chat.
 
-**Favoris automatiques** (case à part, *Expérimental*, décochée) : en tête des suggestions (icône éclair), au plus deux
+**Favoris automatiques** : en tête des suggestions (icône éclair), au plus deux
 sites où vous voulez sans doute aller, sans les avoir mis en favori. Mia les reconnaît de deux façons : la suggestion
 que vous avez ouverte après avoir tapé les mêmes lettres (« ama » → la page choisie la dernière fois, retenue aussi
 pour « am » ou « amazon »), et les sites que vous tapez souvent à la main dans la barre d'adresse de Chrome (la page
@@ -312,7 +312,7 @@ les couleurs de Mia.
 (JavaScript, TypeScript, Kotlin, Java, Python, SQL, shell, JSON, YAML, HTML, CSS…). Un langage inconnu ou un très long
 bloc (plus de 50 000 caractères) reste en texte simple. **Copier** prend le code seul.
 
-Réglages → Personnalisation → **Choisir le format au moment de copier** (décoché) : le bouton propose « Mis en forme » ou « Markdown ».
+Dites « laisse-moi choisir le format quand je copie » : le bouton propose alors « Mis en forme » ou « Markdown ».
 
 ### Corriger, annoter, supprimer
 
@@ -339,8 +339,8 @@ correction. Un court appel au modèle tranche, avec la phrase et le passage de l
   à chaque fois. Sans réunion, ou dans une conversation privée, la correction reste dans la réponse ;
 - **reformulé** : la réponse seulement.
 
-Une faute de frappe, un accent ou une casse rétablie n'ont pas besoin du modèle. S'il ne répond pas, rien d'autre n'est retenu. Pour s'en passer : *Réglages →
-Personnalisation → Trier avec le modèle ce que Mia retient de mes corrections* (coché par défaut) ; décoché, Mia se fie à la forme du mot et n'ajoute pas de précision.
+Une faute de frappe, un accent ou une casse rétablie n'ont pas besoin du modèle. S'il ne répond pas, rien d'autre n'est retenu. Pour s'en passer, dites « ne trie plus
+mes corrections avec le modèle » : Mia se fie alors à la forme du mot et n'ajoute pas de précision.
 
 **Supprimer une puce** : dans une liste, à puces, numérotée ou à cocher, survolez l'élément (ou touchez-le) et cliquez sur la corbeille au bout de la ligne, à droite. Ses
 sous-points partent avec lui, et les numéros suivants se resserrent. **Annuler**, au-dessus de la saisie, ou `⌘Z` / `Ctrl+Z` le remet. Utile pour
@@ -359,7 +359,7 @@ la version courante du dépôt de synchronisation, pas de l'historique git de ce
 **Répondre sur un passage** : sélectionnez du texte dans une réponse de Mia (un compte rendu à relire, par
 exemple) ; **Citer** apparaît. Le passage devient une puce au-dessus de
 la saisie, rien n'est encore envoyé : citez-en d'autres, écrivez votre demande, puis envoyez. Mia reçoit votre texte suivi des passages, numérotés s'il y en a
-plusieurs. Désactivable dans Réglages → Personnalisation.
+plusieurs.
 
 **Cocher les cases d'une réponse** : une liste de contrôle ou des étapes données par Mia se cochent dans la
 conversation. L'état est gardé avec elle (et synchronisé), repris par **Copier**, et rien n'est envoyé au clic : Mia
@@ -390,35 +390,35 @@ Certaines réponses contiennent un bloc sur lequel vous agissez, sans retaper vo
 la conversation (et la suit sur vos autres ordinateurs) ; Mia en tient compte à votre message suivant. Copiée, la réponse
 donne du texte simple.
 
-- **Choix** (coché par défaut, *Proposer des réponses à cliquer*, Personnalisation) : quand il manque une précision à Mia,
+- **Choix** : quand il manque une précision à Mia,
   elle propose deux à cinq réponses. Un clic envoie la vôtre ; s'il y en a plusieurs à cocher, « Valider » les envoie. Pour
   répondre autre chose, écrivez dans « Autre réponse… », sous les propositions, puis Entrée (Maj+Entrée : à la ligne) ; s'il
   y en a plusieurs à cocher, votre réponse s'ajoute à celles cochées. Une fois répondu, le bloc garde la trace de votre choix.
-- **Brouillon** (coché par défaut, *Présenter les mails et messages à envoyer comme des brouillons*) : destinataire, objet
+- **Brouillon** : destinataire, objet
   et texte se corrigent dans la réponse. **Copier** prend le texte ; pour un mail, la flèche l'ouvre dans la messagerie de
   l'ordinateur. **Envoyer** (ou **Publier**) n'apparaît que si Mia a un outil pour le faire : elle reçoit alors le texte tel
   que vous l'avez corrigé. Rien ne part avant ce clic ; un outil de Mia montre encore sa carte de validation.
-- **Carte de lieux** (cochée par défaut, *Montrer les lieux sur une carte*) : pour une adresse, des commerces, les étapes
+- **Carte de lieux** (« n'affiche plus de carte » la coupe) : pour une adresse, des commerces, les étapes
   d'un trajet ou une question de géographie, Mia place les lieux sur une carte, numérotés comme la liste en dessous. La
   carte se déplace à la souris et se zoome (boutons, double-clic) ; un clic sur un lieu y centre la carte, la double flèche
   remontre tous les lieux. Chaque ligne ouvre le lieu dans Google Maps, et sa page s'il y en a une. Un lieu donné par son
   adresse est situé par Mia ; s'il reste introuvable, il garde sa ligne, numéro en pointillé. Sans clé, le fond vient
   d'**OpenStreetMap** : la zone affichée part à ses serveurs, les adresses à situer à son service de recherche. Avec une
-  **clé Google Maps** (Google Cloud, API « Maps Embed », gratuite ; saisie sous la case, jamais synchronisée), la carte est
+  **clé Google Maps** (Google Cloud, API « Maps Embed », gratuite ; à saisir dans les réglages, cherchez « carte » ; jamais synchronisée), la carte est
   celle de Google, avec la fiche du lieu : elle montre un lieu à la fois, celui choisi dans la liste.
-- **Liste d'actions** (*Expérimental*, décochée) : les actions d'une réunion ou d'un compte rendu en lignes à cocher. Cliquez
+- **Liste d'actions** (à l'essai) : les actions d'une réunion ou d'un compte rendu en lignes à cocher. Cliquez
   sur le porteur ou l'échéance pour les corriger. L'icône de to-do ajoute l'action à votre to-do (module To-do), le « + » de
   l'en-tête les ajoute toutes ; le drapeau prépare dans la saisie la demande de ticket (service Jira), que vous complétez.
-- **Créneaux** (*Expérimental*, décochée) : « trouve-moi 30 minutes avec… » affiche les créneaux que Mia a pu vérifier avec
+- **Créneaux** (à l'essai) : « trouve-moi 30 minutes avec… » affiche les créneaux que Mia a pu vérifier avec
   vos services ou connecteurs. Un clic en choisit un : **Créer la réunion** le demande à Mia (qui vous fait valider), le
   lien **Outlook** ou **Google Agenda** ouvre l'événement déjà rempli, que vous enregistrez vous-même. Le lien proposé suit
   l'agenda du tableau de bord ; sans réglage, les deux.
-- **Ticket ou merge request** (*Expérimental*, décochée) : « où en est PROJ-12 ? » affiche statut, porteur, échéance et dernier
+- **Ticket ou merge request** (à l'essai) : « où en est PROJ-12 ? » affiche statut, porteur, échéance et dernier
   commentaire. Avec le service **Jira**, la carte est lue en direct (la flèche ronde relit) et propose les changements de statut
   possibles pour vous et **Me l'assigner** ; un second clic confirme avant toute écriture. Un changement qui demande de remplir un
   champ s'ouvre dans Jira. Les merge requests **GitLab** montrent relecteurs, pipeline et conflits, en lecture seule. Sans ces
   services, avec un connecteur, la carte montre ce que Mia a lu ; ses boutons lui envoient la demande.
-- **Tri** (*Expérimental*, décochée) : « qu'est-ce qui m'attend ? », « trie mes mails ». Mia liste jusqu'à quinze demandes reçues,
+- **Tri** (à l'essai) : « qu'est-ce qui m'attend ? », « trie mes mails ». Mia liste jusqu'à quinze demandes reçues,
   lues dans vos services et connecteurs, avec une décision proposée pour chacune : **Répondre**, **Déléguer**, **Ignorer**, et
   avec le module To-do, **To-do** ou **Rappel**. Un clic sur une autre icône change la décision, un second l'enlève ; la flèche
   ouvre le message. **Valider** traite toutes les lignes décidées : les tâches s'ajoutent à la to-do aussitôt, sans passer par
@@ -427,8 +427,7 @@ donne du texte simple.
 
 ### Graphiques, dessins, extraits et captures
 
-Mia illustre ses réponses quand c'est plus parlant qu'un texte, ou à votre demande (réglage **Afficher des graphiques,
-dessins, extraits et captures dans les réponses**, Personnalisation, coché par défaut) :
+Mia illustre ses réponses quand c'est plus parlant qu'un texte, ou à votre demande :
 
 - **Graphique** (« fais un graphique de… ») : barres, barres couchées pour un classement, courbe, aire ou secteurs. Le
   survol donne les valeurs ; **Voir les données** le remplace par son tableau.
@@ -451,8 +450,7 @@ Dans une réponse terminée, un tableau d'au moins quatre lignes s'explore sans 
 - **Filtrer** : la loupe sous le tableau ouvre un champ ; seules les lignes qui contiennent tous les mots restent. <kbd>Échap</kbd> le ferme.
 - **Exporter** : la flèche enregistre un fichier CSV des lignes affichées, dans leur ordre, lisible par Excel en français.
 
-Ce n'est qu'un affichage : la réponse ne change pas, et vous pouvez toujours remplir une cellule ou supprimer une ligne. Pour s'en
-passer : Réglages → Personnalisation, *Trier, filtrer et exporter les tableaux des réponses*.
+Ce n'est qu'un affichage : la réponse ne change pas, et vous pouvez toujours remplir une cellule ou supprimer une ligne.
 
 ### Générer des images
 
@@ -498,7 +496,7 @@ tant que rien n'est choisi. Avec la CLI, un second modèle lance une seconde CLI
 
 ### Occupation du contexte et forfait
 
-Réglages → Personnalisation, décoché par défaut : un petit rond à côté du
+*Réglages → Personnalisation → Détails techniques*, à partir de « Temps, tokens et contexte » : un petit rond à côté du
 modèle se remplit à mesure que la conversation occupe la fenêtre de contexte du modèle (orange à 70 %, rouge à
 90 %) ; au survol, le compte de tokens. Le compte est exact quand le fournisseur le donne (dernier échange), estimé
 sinon ; la fenêtre est supposée selon le modèle (200 000 tokens pour Claude, 128 000 sinon). Avec la **CLI
@@ -542,13 +540,13 @@ case **Garder l'historique de la consommation en tokens** arrête le comptage sa
 
 ### Temps de réponse et tokens sous une réponse
 
-Options de Réglages → Personnalisation, décochées par défaut :
+*Réglages → Personnalisation → Détails techniques* : aucun au départ, « Temps, tokens et contexte », ou « Tout ».
 
-- **Afficher le temps de réponse** : la durée entre l'envoi de la question et la fin de la réponse s'affiche
+- **Temps de réponse** : la durée entre l'envoi de la question et la fin de la réponse s'affiche
   discrètement sous chaque réponse. Le temps passé à valider une écriture n'est pas compté.
-- **Afficher les tokens consommés** : à côté, le nombre de tokens de l'échange (entrée + sortie, détail au
+- **Tokens consommés** : à côté, le nombre de tokens de l'échange (entrée + sortie, détail au
   survol), cumulé sur les appels d'outils. N'apparaît que si le fournisseur communique sa consommation.
-- **Voir ce que Mia a envoyé au modèle** (expérimental) : un clic sur les tokens d'une réponse ouvre ce qui est
+- **Ce que Mia a envoyé au modèle** (« Tout » seulement) : un clic sur les tokens d'une réponse ouvre ce qui est
   parti, catégorie par catégorie, chacune dépliable pour le texte exact : consignes, messages (dont la page ou la
   transcription jointe), réponses précédentes, appels d'outils du modèle et leurs résultats, outils proposés, étapes ;
   « Copier en JSON » pour tout récupérer. En tête, deux mesures : « Envoyé par Mia » (estimé sur le texte ; avec une CLI,
@@ -610,7 +608,7 @@ dépliant, et ce qu'il remplace ; seuls les skills cochés deviennent des skills
 
 Pour échanger ce que vous créez dans Mia avec votre équipe, les gens de votre métier ou des amis. Un
 **catalogue** est un dépôt git sur GitHub ou GitLab, d'entreprise ou non (un dépôt privé entre amis convient).
-Activé par défaut (*Réglages → Mémoire & skills → Partage*, case à décocher pour tout masquer).
+Activé par défaut (*Réglages → Mémoire & skills → Partage* ; « désactive le partage » masque tout).
 
 - **Ajouter un catalogue** : nom et adresse du dépôt (`https://…` ou `git@…`), forge devinée d'après l'adresse
   (à choisir pour une forge d'entreprise sans « github » ni « gitlab » dans son nom). Mia le clone sur
@@ -717,7 +715,7 @@ saisi dans Tempo, un message Signal ou l'écriture d'un connecteur MCP passent a
 pour l'agent local et ses connecteurs).
 
 Si le chat n'est pas sous vos yeux (autre onglet, autre application, autre conversation), une **notification
-« Mia attend votre validation »** vous prévient ; un clic ramène à la demande (Réglages → Personnalisation pour la couper).
+« Mia attend votre validation »** vous prévient ; un clic ramène à la demande (« ne me préviens plus » la coupe).
 Avec un agent local (Copilot CLI ou Claude Code), la carte attend environ 30 minutes ; ensuite elle se retire et rien n'est écrit.
 Avec Copilot CLI, décochez « Cartes de validation : attendre jusqu'à 30 minutes » (Réglages → Modèle) pour revenir à 3 minutes.
 
@@ -761,14 +759,14 @@ l'appareil et ne sont pas synchronisées.
 
 ### Microsoft 365
 
-**Une seule fonction, « Outlook et Teams »** (Réglages → Fonctions & services). Désactivée, Mia n'a aucun outil Teams ou
+**Une seule fonction, « Outlook et Teams »** (Réglages → Services). Désactivée, Mia n'a aucun outil Teams ou
 Outlook, n'ouvre aucune fenêtre, ne démarre pas Work IQ et ne propose que l'agenda Google. Activée, elle essaie ces accès
 dans l'ordre et passe au suivant quand l'un manque ou échoue ; la carte montre l'état de chacun et celui qui sert :
 
 1. **Application Entra** connectée (Microsoft Graph, le plus complet) ;
 2. **Work IQ**, connecteur de Copilot CLI ou Claude Code (licence Microsoft 365 Copilot ; case « Désactiver Work IQ » :
    désactivé, coupé ou absent de la CLI, Mia ne le tente pas et n'en parle pas) ;
-3. **Session d'un onglet** Teams ou Outlook réutilisée pour Microsoft Graph (case à décocher si vous n'en voulez pas) ;
+3. **Session d'un onglet** Teams ou Outlook réutilisée pour Microsoft Graph (« n'utilise plus la session de mes onglets Teams » la coupe) ;
 4. **Lecture des pages**, dernier recours : dans un onglet en arrière-plan de Mia, ou dans vos onglets.
 
 Les fonctions propres à Teams et Outlook (discussion suivie, salles, « qui parle ») se cochent dans la même carte. Il n'y a
@@ -818,7 +816,7 @@ puis la recherche de l'application.
 Agenda »…), sans toucher aux vôtres, et le referme à la fin. Si Microsoft demande une connexion, une notification et un bandeau en haut
 du chat vous y invitent ; la page s'ouvre à votre clic et se referme une fois connecté. Seul `/salles` garde une fenêtre au premier plan.
 Une recherche demandée dans le chat sur l'onglet Outlook ou Teams que vous avez sous les yeux s'y fait sur place. La fiche de préparation
-d'une réunion passe aussi par là (case « Ouvrir Teams et Outlook en arrière-plan si besoin » du tableau de bord, cochée par défaut).
+d'une réunion passe aussi par là (même réglage : « Ouvrir Teams et Outlook en arrière-plan », carte Outlook et Teams, coché par défaut).
 
 **Fichiers d'une conversation Teams** : « résume le PDF que Léa vient d'envoyer ». Mia repère les PDF et documents Word (.docx) affichés
 dans la conversation ou le canal ouvert, les télécharge avec votre session SharePoint / OneDrive et en lit le texte. Les messages qui
@@ -869,7 +867,7 @@ Le réglage vaut pour cet ordinateur seulement, pour ne pas être sollicité deu
 
 ### Minuteur de focus
 
-*Expérimental* (Réglages → Personnalisation, *Mesurer le temps passé sur un ticket*) ; avec ou sans Tempo.
+Actif par défaut, sans effet tant que vous ne le lancez pas ; avec ou sans Tempo.
 
 - **Lancer** : « je démarre sur PROJ-12 », `/focus PROJ-12` (ou `/focus Préparer la rétro`, sans ticket), ou l'horloge d'une carte
   de ticket. Le minuteur s'affiche en haut du chat, dans toutes les conversations, et continue si vous fermez Mia.
@@ -903,7 +901,7 @@ corrigez un prénom dans la transcription juste après la réunion. Ensuite, ell
 prises de parole, y compris quand un prénom cliqué plus tôt est resté affiché. Une voix qu'elle ne
 reconnaît pas nettement n'est pas attribuée.
 
-**Qui parle d'après Teams** (expérimental, Réglages → Transcription, décoché par défaut) : si la réunion se tient
+**Qui parle d'après Teams** (expérimental, Réglages → Services → Outlook et Teams, décoché par défaut) : si la réunion se tient
 dans **Teams web** (un onglet de Chrome), Mia lit pendant l'enregistrement le nom de la personne qui parle : les
 sous-titres en direct s'ils sont activés (le plus fiable), sinon l'indicateur de prise de parole autour de sa
 vignette. Ce nom vaut un clic sur son bouton. Sous les boutons, la ligne **« Qui parle via Teams »** dit ce que Mia
@@ -941,8 +939,8 @@ s'efface dans les réglages. Recueillez l'accord des personnes concernées.
 
 Sans participant indiqué (vous mis à part), Mia compare chaque prise de parole à **toutes** vos voix apprises,
 avec des seuils plus stricts, pour toute la réunion ; chaque personne reconnue rejoint les participants (retirez sa
-pastille si Mia s'est trompée). Case « Reconnaître parmi toutes les voix apprises quand aucun participant n'est
-indiqué » (Réglages → Transcription, cochée par défaut).
+pastille si Mia s'est trompée). Réglages → Transcription →
+« Reconnaître qui parle d'après sa voix » limite la recherche aux participants, ou l'arrête.
 
 Les voix apprises se gèrent avec les personnes : nombre d'échantillons, date de mise à jour, « à
 renforcer » sous 3 échantillons, recherche dès 6 personnes.
@@ -1108,8 +1106,7 @@ fiche que vous avez déjà consultée vous-même ne s'ouvre plus d'elle-même (l
 Dans la conversation d'une réunion, un clic sur son nom, en haut, ouvre l'événement dans votre agenda : sa page si l'agenda en a donné
 l'adresse (Microsoft 365, Work IQ, Google) ; sinon Mia ouvre le calendrier d'Outlook et y clique la réunion, ou la journée dans Google Agenda.
 
-**Animer une réunion** (*Expérimental*, décochée : Réglages → Fonctions & services → Tableau de bord des réunions → **Animer mes
-réunions**). Dans la fiche de la réunion, et en haut de sa conversation dans « Tout en conversation », **Animer** ouvre la page qui
+**Animer une réunion** (avec le tableau de bord des réunions). Dans la fiche de la réunion, et en haut de sa conversation dans « Tout en conversation », **Animer** ouvre la page qui
 vous sert à la mener dans un nouvel onglet, puis l'appel, au premier plan. Collez le lien de cette page une fois (board Jira, Miro,
 Klaxoon, document…) : elle revient à chaque séance de la même réunion, reconnue à son titre sans la date ni le numéro de sprint. Le
 crayon la change ou la retire. Sans page gardée, un board écrit dans l'invitation est repris ; sans rien, le bouton ouvre l'appel seul
@@ -1124,9 +1121,9 @@ Copilot CLI avec le connecteur **Google** (Google Agenda, pratique pour une sess
   Work IQ choisi explicitement se replie sur l'onglet Outlook. Il suffit que Work IQ ou Google soit connecté dans la CLI de l'ordinateur.
 - **Lecture** : hors Microsoft 365, toute la semaine est lue en une fois (lundi → vendredi avec *Semaine affichée et lue* sur « Semaine de
   travail »), au chargement de Mia puis toutes les 30 minutes, ou par « Actualiser ». Si la lecture échoue, l'agenda déjà lu reste affiché.
-- **Onglet Outlook** : déjà en vue Semaine, il est lu sans y toucher. Sinon Mia ouvre le calendrier en arrière-plan, puis le referme : si
-  un de vos onglets montre le calendrier dans une autre vue, ou si « Ouvrir Outlook en arrière-plan si besoin » est cochée (décochée par
-  défaut). « Semaine suivante » l'ouvre aussi, même case décochée. Si Outlook demande une connexion, une notification et un bandeau vous y
+- **Onglet Outlook** : déjà en vue Semaine, il est lu sans y toucher. Sinon Mia ouvre le calendrier en arrière-plan, puis le referme.
+  Si « Ouvrir Teams et Outlook en arrière-plan » est décoché (Réglages → Services), elle ne le fait que si un de vos onglets montre le
+  calendrier dans une autre vue, ou pour « Semaine suivante ». Si Outlook demande une connexion, une notification et un bandeau vous y
   invitent, puis l'agenda est relu tout seul.
 - **Participants** : la grille d'Outlook ne les donne pas, seul l'organisateur est connu. Mia les lit à l'ouverture de la fiche, dans un
   de ses onglets, et la fiche attend cette lecture ; « Lire dans Outlook » sert à réessayer.
@@ -1136,7 +1133,7 @@ Copilot CLI avec le connecteur **Google** (Google Agenda, pratique pour une sess
 
 Pendant la préparation, la fiche montre en direct ce que fait Mia et le temps écoulé.
 
-**Mes réunions** s'ouvre par son icône dans l'en-tête du chat (ou *Réglages → Fonctions & services → Ouvrir Mes réunions*).
+**Mes réunions** s'ouvre par son icône dans l'en-tête du chat (ou *Réglages → Fonctions → Tableau de bord → Ouvrir Mes réunions*).
 C'est une seule page, dans Mia normale comme dans « Tout en conversation », avec deux vues à choisir en haut ; la dernière
 choisie est retenue. Seul le clic sur une réunion change avec le mode : dans Mia normale, il ouvre l'onglet de la réunion (sa
 fiche, rédigée à l'avance si elle ne l'est pas encore) ; en mode Conversation, sa conversation. Les anciennes adresses du
@@ -1202,7 +1199,7 @@ Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quat
   Teams et Outlook sur le web, sans réessayer. Elle lit aussi les
   derniers commentaires des tickets Jira que vous suivez.
   Sans Work IQ ni Microsoft 365, ou quand ils ne répondent pas, Mia lit Teams et Outlook dans un **onglet en arrière-plan**
-  (case « To-do et chat : lire Teams et Outlook en arrière-plan » de la carte Outlook et Teams, cochée par défaut), replié dans
+  (« Ouvrir Teams et Outlook en arrière-plan », carte Outlook et Teams, coché par défaut), replié dans
   un groupe « Mia » : aucune fenêtre ne surgit, l'onglet que vous regardez ne change pas. Il est **refermé en fin de tâche**, ou
   dès que vous fermez Mia. Case décochée, Mia lit les onglets que vous avez ouverts, et change leur page. Si Teams ou Outlook
   demande de vous connecter, le chat le dit et attend : « Se connecter » affiche la page, et vous ramène à votre onglet une fois
@@ -1224,7 +1221,7 @@ Une liste persistante, ouverte avec le bouton ☑ du panneau, alimentée de quat
 - **Mots d'appel en réunion** — quand une transcription passe par Mia (fichier joint, collecte `/todo`)
   et que vous y dites « Mia, rappelle-moi de… » ou « Mia, ajoute une tâche… », la tâche est
   ajoutée avec la phrase prononcée. Les mots d'appel et votre nom dans les transcriptions se règlent
-  dans *Personnalisation*.
+  dans *Réglages → Transcription*.
 
 Chaque tâche affiche sa **provenance** (Jira, Teams, Réunion, Confluence, Mail, Chat Mia, Page web,
 Manuel), le repère dans la source (clé du ticket, nom de la réunion…), le demandeur, l'échéance et,
@@ -1247,7 +1244,7 @@ dire « j'ai fini telle tâche, voilà ce qu'il en ressort » coche la tâche et
 significatifs avec votre demande (cinq au plus), avec leur état (faite et quand, en cours, à faire et son échéance) et leur
 note. Elle sait ainsi qu'un sujet est déjà traité et ce qui en est ressorti, sans recevoir toute la liste. Une demande
 formulée avec d'autres mots que la tâche ne la fait pas remonter : Mia peut alors chercher dans les notes.
-**Rappel sur le nouvel onglet** (case « Rappeler les tâches pressantes sur le nouvel onglet », décochée par défaut) :
+**Rappel sur le nouvel onglet** (*Réglages → Personnalisation → Sur le nouvel onglet → Tâches pressantes*, décoché par défaut) :
 tant qu'aucune conversation n'est lancée, le chat du nouvel onglet affiche « À ne pas oublier » : les tâches en retard,
 dues aujourd'hui, de priorité haute, puis dues demain, 5 au plus et seulement ce qui tient dans la place libre (le reste
 est annoncé, « + 2 · toute la to-do »). La **case** à gauche marque la tâche faite sans quitter l'onglet : la ligne reste barrée cinq
@@ -1267,7 +1264,7 @@ chaque tâche le fait à la main. Une tâche cochée quitte la section. L'état 
 - Les tâches cochées restent visibles dans « Fait cette semaine », puis passent dans les
   **Archives**, rangées par semaine, dès le lundi suivant.
 - Une tâche supprimée (✕) est retenue pour ne pas être rajoutée par une prochaine collecte. **« Vider la to-do list »**
-  (Réglages → Fonctions & services → Liste de tâches, avec confirmation) les supprime toutes de la même façon ;
+  (Réglages → Fonctions → Liste de tâches, avec confirmation) les supprime toutes de la même façon ;
   **« Restaurer les tâches vidées »** annule le dernier vidage. Supprimer `todo.md` ou `todos.json` du dépôt de
   synchronisation ne remet rien à zéro : la liste vit dans le navigateur et le dépôt est réécrit depuis elle.
 
@@ -1292,7 +1289,7 @@ de données privées pourrait les leur transmettre. À réserver aux pages sans 
 
 ## Fonctions de Mia (modules)
 
-*Réglages → Personnalisation → Fonctions de Mia.* Sans rien cocher, Mia est un assistant de navigation simple :
+*Réglages → Fonctions.* Sans rien cocher, Mia est un assistant de navigation simple :
 
 - le **chat lié à l'onglet** et le **chat global en pleine page**, les **skills** et la **mémoire** ;
 - un **enregistreur** (bouton 🎙) : la transcription se colle dans le chat, se publie, ou sert à un skill de compte rendu ;
@@ -1307,7 +1304,7 @@ On active ensuite seulement ce dont on a besoin :
 |---|---|
 | **Liste de tâches** | Page to-do et son raccourci, skills `/todo` et `/tache`, tâches dictées en réunion (« Mia, rappelle-moi… ») |
 
-Les modules et les services se règlent dans *Réglages → Fonctions & services* : une carte par fonction et par
+Les fonctions se règlent dans *Réglages → Fonctions*, les services dans *Réglages → Services* : une carte par fonction et par
 service (Jira, Confluence, Outlook et Teams, GitLab, BigQuery, Datadog), chacune avec son
 interrupteur. Les réglages d'un service n'apparaissent qu'une fois activé ; un service désactivé retire ses
 outils du chat et ses boutons (publication Confluence, synchronisation Jira…).
@@ -1328,6 +1325,18 @@ d'aide. Restent affichés les réglages trouvés, sous le nom de leur onglet et 
 les aides repliées qui contiennent les mots s'ouvrent. Un titre trouvé montre toute sa section. Les onglets sans
 résultat sont estompés. Échap, ou un clic sur un onglet, efface la recherche. Un réglage masqué par un autre (le
 détail d'une case décochée, un fournisseur non choisi) n'apparaît qu'une fois ce réglage activé.
+
+### Ce qui se règle, et ce qui n'a pas de réglage
+
+Les onglets ne montrent que les réglages qui comptent. Ce qui est utile à tous et n'agit que si l'on s'en sert (tableaux triables,
+brouillons, choix à cliquer, graphiques, « Citer »…) est toujours actif. Les réglages rares (bulle de sélection, notifications,
+carte des lieux, écran partagé…) n'ont pas d'onglet : demandez à Mia (« désactive la bulle de sélection ») ou cherchez-les.
+
+**« Modifiés par moi »**, sous la recherche, liste tout ce que vous avez changé par rapport au départ, avec « Rétablir ».
+
+**Fonctions à l'essai** (*Réglages → Fonctions → Avancé*, *Expérimental*, désactivé au départ) : un seul interrupteur pour les
+fonctions pas encore éprouvées en usage réel. Aujourd'hui : liste d'actions, créneaux, carte de ticket, tri des messages,
+document écrit avec Mia, traduire la page, capturer la page entière.
 
 ### Changer un réglage depuis le chat
 
@@ -1391,8 +1400,8 @@ comprise) s'y active directement par son interrupteur « Activer », sans passer
 réglages » mène au bon réglage.
 
 **Tout ce que Mia sait faire** : le lien « Quoi de neuf » de l'onglet Mia en pleine page, ou de la page des nouveautés, ouvre la même
-page, version par version jusqu'à la première. La case en bas de page, ou Réglages → Personnalisation → « Présenter les nouveautés après
-chaque nouvelle version », coupe l'ouverture automatique.
+page, version par version jusqu'à la première. La case en bas de page, ou « n'ouvre plus Quoi de neuf » dans
+le chat, coupe l'ouverture automatique.
 
 Dans l'onglet Mia en pleine page, la date de la dernière synchronisation (dépôt GitHub)
 s'affiche à côté de la version quand il y a la place : « synchro 18:42 », « synchro hier », « synchro 02/12 », ou
@@ -1405,7 +1414,7 @@ D'autres options expérimentales sont décrites avec la fonction qu'elles compl�
 
 ### Suivi de sujets
 
-*Réglages → Expérimental → Suivi de sujets*, décoché. Page « Mes sujets » : bouton ◎ dans la barre du chat (ou « … »), `/sujets`, ou lien
+*Réglages → Fonctions → Suivi de sujets*, décoché. Page « Mes sujets » : bouton ◎ dans la barre du chat (ou « … »), `/sujets`, ou lien
 dans les réglages. Donnez un nom, des mots-clés et des personnes ; Mia tient une fiche par sujet d'après vos réunions enregistrées, les
 comptes rendus du dépôt, Confluence, Teams, vos mails et Jira, selon les outils disponibles.
 
@@ -1423,7 +1432,7 @@ comptes rendus du dépôt, Confluence, Teams, vos mails et Jira, selon les outil
 
 ### Traduire la page
 
-Réglages → Personnalisation → « Traduire la page » (décoché par défaut), avec la **langue de traduction** (français
+*Expérimental*, avec les « Fonctions à l'essai » (Réglages → Fonctions), où se choisit la **langue de traduction** (français
 par défaut ; une langue de la liste ou n'importe laquelle, en toutes lettres). Le bouton **Traduire** de la barre de
 saisie du panneau (à côté de la capture), ou le clic droit **« Traduire cette page avec Mia »**, remplace le texte de
 l'onglet par une traduction du modèle choisi dans Mia, paragraphe par paragraphe, en commençant par ce qui est à
@@ -1438,7 +1447,7 @@ par la page après la traduction (défilement infini, application qui se redessi
 
 ### Agir dans les pages
 
-Réglages → Personnalisation → « Agir dans les pages » (décoché par défaut). Mia peut alors vous assister pas à
+Réglages → Fonctions → « Agir dans les pages » (décoché par défaut). Mia peut alors vous assister pas à
 pas dans un site : lister les éléments de la page affichée (liens, boutons, champs, listes, cases), **remplir un
 champ**, **choisir dans une liste**, **faire défiler**, appuyer sur une touche, **cliquer**, et charger une adresse
 dans l'onglet. Les éléments des cadres (iframes) sont lus aussi : la console Google Cloud, par exemple, affiche
@@ -1477,7 +1486,7 @@ cherché sans votre clic. Le modèle lit pour cela la transcription au fil de l'
 s'il s'est dit assez de choses : une heure de réunion peut représenter une vingtaine de requêtes. Choisissez un modèle peu
 coûteux dans *Réglages → Modèle → Pistes pendant une réunion*.
 
-**Répondre à « Mia, … »** : une phrase qui commence par un mot d'appel (*Personnalisation*, par défaut « Mia »), même au
+**Répondre à « Mia, … »** : une phrase qui commence par un mot d'appel (*Réglages → Transcription*, par défaut « Mia »), même au
 milieu d'une prise de parole (« Attends, Mia, cherche… »), part au chat comme une question tapée, avec ce qui vient de se
 dire : Mia peut chercher sur le web, dans vos onglets, services et connecteurs. « Mia, rappelle-moi de… » reste une tâche
 dictée (Mia répond seulement « C'est noté »). Le nom dit seul, puis la question, fonctionne aussi.
@@ -1506,7 +1515,7 @@ ordinateur ; la page visitée ne voit ni les titres ni les miniatures des autres
 
 ### Correcteur d'orthographe et de grammaire
 
-Activez **Corriger l'orthographe et la grammaire pendant la saisie** (Réglages → Personnalisation) : dans les
+Activez **Corriger l'orthographe et la grammaire pendant la saisie** (Réglages → Fonctions) : dans les
 zones de texte des pages web (messages, commentaires, e-mails, pages Confluence ou Notion…), les fautes sont
 soulignées au fil de la frappe — rouge pour l'orthographe, orange pour la grammaire, bleu pour le style — et une
 pastille en bas du champ en donne le nombre. Un clic sur le mot souligné ouvre ses corrections : choisir la bonne
@@ -1524,7 +1533,7 @@ pour éviter un double soulignement.
 
 ### Routines planifiées
 
-Activez **Routines planifiées** (Réglages → Personnalisation), puis demandez dans le chat : « chaque lundi à
+Activez **Routines planifiées** (Réglages → Fonctions), puis demandez dans le chat : « chaque lundi à
 9 h, liste mes PR en attente », « chaque vendredi à 16 h 30, fais ma revue de semaine ». Mia exécute la demande
 seule, aux jours et à l'heure choisis, et dépose le résultat dans la conversation de la routine (« Routine : … »,
 dans l'historique), avec une notification ; un clic l'ouvre en pleine page, où vous pouvez poursuivre.
@@ -1545,7 +1554,7 @@ dans l'historique), avec une notification ; un clic l'ouvre en pleine page, où 
 
 ### Surveiller une page
 
-Activez **Surveiller des pages** (Réglages → Personnalisation), puis demandez dans le chat : « préviens-moi
+Activez **Surveiller des pages** (Réglages → Fonctions), puis demandez dans le chat : « préviens-moi
 quand ce ticket change », « surveille le prix de cette page », « qu'est-ce qui a changé sur mes pages
 surveillées ? ». Mia relit la page régulièrement (toutes les 30 min par défaut ; 15 min à 1 jour) et, quand ce
 que vous suivez change, envoie une notification avec un résumé (« Statut : En cours → En revue »). Un clic sur
@@ -1593,7 +1602,7 @@ app y a son sous-dossier avec un `app.json` :
   par l'hôte natif), attend qu'il soit prêt, puis ouvre le site ; « Arrêter » arrête un serveur lancé par Mia.
   Le serveur continue de tourner après la fermeture de l'onglet ; son journal est dans `~/.mia/apps/<app>.log`.
 - **Raccourci dans l'onglet Mia** : cochez « Raccourci sur le chat du nouvel onglet » sous une app autorisée (Réglages →
-  Fonctions & services → Applications locales). Son bouton s'affiche au-dessus du chat pleine page ; un clic démarre
+  Fonctions → Applications locales). Son bouton s'affiche au-dessus du chat pleine page ; un clic démarre
   l'app au besoin et l'ouvre, ou revient à son onglet s'il est déjà ouvert. Le choix se synchronise ; une app absente
   de l'ordinateur reste listée sous les autres, avec « Retirer le raccourci ».
 - **Données de l'app** : une app servie par Mia garde ce que vous y saisissez (listes, réglages de l'app) dans des
@@ -1606,7 +1615,7 @@ app y a son sous-dossier avec un `app.json` :
 
 ### Tout en conversation
 
-Activez **Tout en conversation** (*Expérimental*, décochée ; Réglages → Fonctions & services → Mode de fonctionnement). Ce n'est
+Activez **Tout en conversation** (*Expérimental*, décochée ; Réglages → Fonctions → Avancé). Ce n'est
 pas une fonction de plus : **Mia change de fonctionnement**, partout où elle affiche un lien, une tâche ou une réunion. Cliquer sur
 un élément ouvre une conversation nourrie de son contenu, au lieu de l'élément. Mia s'en imprègne selon ce
 qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrases ce qu'elle a compris, puis vous menez la conversation. Toute écriture (page, ticket, message) reste soumise à votre validation.
@@ -1617,7 +1626,7 @@ qu'il est (spec, ticket, merge request, article…), dit en deux ou trois phrase
 | **Tâche** | Cliquer dessus dans la to-do ou sur l'accueil du nouvel onglet (elle passe « En cours ») | La tâche, et sa source : page, réunion ou conversation d'origine. Mails et messages : par ses outils |
 | **Réunion à venir** | « Mes réunions », le tableau de bord, l'accueil du nouvel onglet, ou d'elle-même quelques minutes avant (délai et ouverture automatique : réglages du tableau de bord) | L'invitation, les participants, la séance précédente du même nom si elle a été enregistrée |
 | **Réunion enregistrée** | « Mes réunions » ; la notification de fin de transcription ; « Discuter de cette réunion » dans l'enregistreur ; l'accueil (deux jours) | La transcription |
-| **Lien d'une réponse de Mia** | Cliquer dessus (option décochée au départ) | La page |
+| **Lien d'une réponse de Mia** | Cliquer dessus (inactif au départ : « les liens de tes réponses ouvrent une conversation ») | La page |
 
 - **Normal ou Conversation, en un clic** : une fois la fonction activée, l'en-tête de Mia en pleine page affiche « Normal / Conversation » ;
   dans le panneau, c'est la bulle à côté de « Global », colorée quand le mode est actif. En mode Normal, liens, tâches et réunions
@@ -1652,7 +1661,7 @@ une question.
 
 ### Lancer une commande de terminal
 
-Activez **Lancer des commandes de terminal depuis le chat** (Réglages → Personnalisation, décoché par défaut). Dans
+Activez **Lancer des commandes de terminal depuis le chat** (Réglages → Fonctions, décoché par défaut). Dans
 la saisie, tapez `!` suivi de la commande (`!git status`), ou `/terminal git status` : elle s'exécute sur cet
 ordinateur, avec vos droits et l'environnement de votre terminal, **sans passer par le modèle**. Sa sortie s'affiche
 dans la conversation au fil de l'eau ; le bouton d'arrêt l'interrompt.
@@ -1687,14 +1696,14 @@ dans la conversation au fil de l'eau ; le bouton d'arrêt l'interrompt.
 
 ### Écran partagé
 
-Activez **Ouvrir les sites à côté de Mia (écran partagé)** (*Expérimental*, décochée) : Mia ouverte dans un onglet en pleine
+Dites « active l'écran partagé » (*Expérimental*, inactif au départ) : Mia ouverte dans un onglet en pleine
 page, le site qu'elle ouvre pour vous le montrer (lien, page générée, to-do) s'affiche à sa gauche, en vue scindée de Chrome,
 au lieu d'un nouvel onglet. Si l'écran est déjà partagé avec une page ouverte par Mia, elle la remplace ; une page que vous avez
 mise à côté n'est jamais touchée. Il faut Chrome 155 ou plus (sinon, nouvel onglet) ; le panneau latéral n'est pas concerné.
 
 ### Proposer un site ou un outil manquant
 
-Réglages → Personnalisation → **Proposer un site ou un outil qui lui manque** (*Expérimental*, décochée). Quand Mia n'a pas
+Réglages → Fonctions → **Proposer un site ou un outil qui lui manque** (*Expérimental*, décochée). Quand Mia n'a pas
 ce qu'il faut pour finir votre demande, elle vous le propose dans le chat, avec la raison, au lieu de s'arrêter :
 
 - **un site** (« Laisser Mia accéder à exemple.fr ? ») : après votre accord, il s'ouvre dans un onglet en arrière-plan, avec
@@ -1711,7 +1720,7 @@ commande de chaussures ? ». Ce qui est lu sur le site est envoyé au modèle.
 
 ### Signal
 
-Réglages → Fonctions & services → **Signal** (*Expérimental*, désactivé). Signal n'a pas de version web (contrairement
+Réglages → Services → **Signal** (*Expérimental*, désactivé). Signal n'a pas de version web (contrairement
 à WhatsApp) : Mia passe par [signal-cli](https://github.com/AsamK/signal-cli), un logiciel libre non officiel.
 
 - **Installer** signal-cli sur l'ordinateur (macOS : `brew install signal-cli` ; il demande Java), puis « Vérifier ».
@@ -1732,7 +1741,7 @@ Réglages → Fonctions & services → **Signal** (*Expérimental*, désactivé)
 
 ### Suivre une discussion Teams
 
-Réglages → Personnalisation → **Suivre une discussion Teams dans le chat** (*Expérimental*, décochée). Mia vous a préparé ce
+Actif avec le service Outlook et Teams. Mia vous a préparé ce
 que vous devez demander à un collègue : plus besoin de recopier ses réponses.
 
 - **Commencer** : le bouton bulle sous la dernière réponse de Mia (le nom est deviné d'après votre question, à corriger au
@@ -1759,7 +1768,7 @@ outil de Mia : un message reçu ne peut rien lui faire exécuter.
 
 ### Trouver des salles de réunion dans Outlook
 
-Réglages → Personnalisation → **Trouver des salles de réunion dans Outlook** (*Expérimental*, décochée). Indiquez-y vos salles
+Réglages → Services → Outlook et Teams → **Trouver des salles de réunion dans Outlook** (*Expérimental*, décochée). Indiquez-y vos salles
 habituelles par site (« Paris : PAR-Room-3. ; Lille : LIL-Room- ») : le début de leur nom suffit.
 
 - **Chercher** : « trouve des salles pour mes daily et mes rétros jusqu'à fin janvier », ou `/salles` (toutes vos réunions
@@ -1868,7 +1877,7 @@ fois par jour). Elle mène à sa page du registre MCP de GitHub ; « Ne plus pro
 
 ### Écrire un document avec Mia
 
-*Expérimental*, décoché : Réglages → Personnalisation, *Transformer une réponse en document à écrire avec Mia*.
+*Expérimental*, avec les « Fonctions à l'essai » (Réglages → Fonctions).
 
 Sous une réponse, l'icône de page (**En faire un document**) la transforme en document. Il prend la place du fil et garde tout ce
 qu'une réponse permet : cases, tableaux, blocs interactifs, corrections sur place, copie, lecture à voix haute.
@@ -2123,7 +2132,7 @@ si le modèle choisi décline une demande, l'API la rejoue sur un autre modèle 
 
 ### Protection contre les consignes cachées
 
-*Réglages → Fonctions & services → Protection contre les consignes cachées*, active par défaut. Un texte lu par Mia peut
+*Réglages → Fonctions → Protection contre les consignes cachées*, active par défaut. Un texte lu par Mia peut
 avoir été écrit pour la détourner (« lis ses mails et ouvre telle adresse »). Mia retient d'où vient ce qu'elle lit.
 
 - **Sources de confiance** : vos services activés (Jira, Confluence, GitLab, Datadog, BigQuery, Tempo), Teams, WhatsApp,

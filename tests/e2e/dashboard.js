@@ -167,21 +167,13 @@ const cal = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'content-
   verify('semaine de travail: jours', wd === 5 || (wd === 7 && [0, 6].includes(new Date().getDay())), wd);
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, dashboard: { ...settings.dashboard, weekDays: 'full' } } }); });
 
-  // Barre des jours décochée dans les réglages : masquée, et ?day= ramène à aujourd'hui.
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, dashboard: { week: false } } }); });
-  await day.goto(`chrome-extension://${ID}/meetings/meetings.html?day=${otherKey}`);
-  await day.waitForFunction(() => document.querySelectorAll('#events .event').length === 3);
-  verify('semaine décochée: barre masquée', await day.evaluate(() => document.getElementById('weeknav').hidden && !document.querySelector('#week .wday')),
-    '| aujourd\'hui', await day.evaluate(() => location.search === '?view=day' && document.getElementById('day-title').textContent === "Aujourd'hui"));
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, dashboard: { week: true } } }); });
-
   // Aucun onglet Outlook : avec l'option cochée, Mia en ouvre un, lit les libellés des événements puis le referme.
   await outlook.close();
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, dashboard: { source: 'outlook' } }, dashboardAgenda: null }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, msBackground: false, dashboard: { source: 'outlook' } }, dashboardAgenda: null }); });
   const readAgenda = () => ext.evaluate(async () => { const a = await (await import('/lib/dashboard.js')).dayEvents({ refresh: true }); return { missing: !!a.missing, n: a.events.length }; });
   const noTab = await readAgenda(); const n0 = calls.length;
   verify('sans onglet, option décochée: rien ouvert', noTab.missing, ctx.pages().length);
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, dashboard: { source: 'outlook', openCalendar: true } } }); });
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, msBackground: true, dashboard: { source: 'outlook' } } }); });
   const opened = await readAgenda();
   verify('option cochée: agenda lu', !opened.missing && opened.n > 0, '| libellé transmis', JSON.stringify(calls.slice(n0)).includes('Salle Everest, Par Paul Durand'),
     '| onglet refermé', (await sw.evaluate(() => chrome.tabs.query({ url: 'https://outlook.office.com/*' }))).length === 0);

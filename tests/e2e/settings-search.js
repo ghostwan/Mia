@@ -19,10 +19,10 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
 
     // Réglage d'un autre onglet, sans accent ni majuscule.
     await search('traduire la page');
-    check('réglage d’un autre onglet trouvé (Personnalisation) :', await visible('#exp-page-translate') && (await shownPanes()).includes('perso') && !(await shownPanes()).includes('sync'));
+    check('réglage d’un autre onglet trouvé (Fonctions) :', await visible('#exp-trial') && (await shownPanes()).includes('functions') && !(await shownPanes()).includes('sync'));
     check('réglages qui ne correspondent pas masqués :', !(await visible('#exp-watch')) && !(await visible('#gh-repo')));
-    check('titre de section gardé :', await opt.evaluate(() => { const h = [...document.querySelectorAll('.tabpane[data-tab="perso"] h2, .tabpane[data-tab="perso"] h3')].filter((x) => x.getClientRects().length); return h.length > 0; }));
-    check('onglets sans résultat estompés :', await opt.evaluate(() => document.querySelector('#toptabs button[data-tab="sync"]').classList.contains('sf-none') && !document.querySelector('#toptabs button[data-tab="perso"]').classList.contains('sf-none')));
+    check('titre de section gardé :', await opt.evaluate(() => { const h = [...document.querySelectorAll('.tabpane[data-tab="functions"] h2, .tabpane[data-tab="functions"] h3')].filter((x) => x.getClientRects().length); return h.length > 0; }));
+    check('onglets sans résultat estompés :', await opt.evaluate(() => document.querySelector('#toptabs button[data-tab="sync"]').classList.contains('sf-none') && !document.querySelector('#toptabs button[data-tab="functions"]').classList.contains('sf-none')));
     check('mots surlignés :', await opt.evaluate(() => CSS.highlights.get('sf')?.size > 0));
     for (const w of [380, 470]) {
       await opt.setViewportSize({ width: w, height: 900 });
@@ -30,6 +30,10 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
       check(`${w} px : sans débordement :`, await opt.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await opt.setViewportSize({ width: 1000, height: 900 });
+
+    // Réglage rare, sans onglet : la recherche le trouve, sous « Réglages avancés ».
+    await search('bulle quand');
+    check('réglage avancé trouvé :', await visible('#bubble') && (await shownPanes()).join() === 'more' && await opt.evaluate(() => document.querySelector('.tabpane[data-tab="more"]').dataset.title === 'Réglages avancés'));
 
     // Mot présent seulement dans une aide repliée : l'aide s'ouvre.
     await search('LanguageTool');
@@ -59,6 +63,21 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
     await opt.click('h1');
     await opt.keyboard.press('/');
     check('« / » place le curseur dans la recherche :', await opt.evaluate(() => document.activeElement?.id === 'settings-search'));
+    // « Modifiés par moi » : rien au départ ; un réglage coupé y figure, son nom y mène, « Rétablir » le remet.
+    await opt.press('#settings-search', 'Escape');
+    check('rien de modifié : lien absent :', !(await visible('#changed-open')));
+    await opt.evaluate(async () => { const { saveSettings } = await import('/lib/storage.js'); await saveSettings({ selectionBubble: false }); });
+    await opt.waitForSelector('#changed-open'); await opt.click('#changed-open');
+    const items = opt.locator('#changed-list li'); await items.first().waitFor();
+    check('liste des écarts :', (await items.count()) === 1 && /Bulle de Mia[\s\S]*désactivé/.test(await items.first().innerText()));
+    await items.locator('a').click();
+    check('le nom mène au réglage :', (await shownPanes()).join() === 'more' && await visible('#bubble') && !(await opt.isChecked('#bubble')));
+    await opt.click('#changed-open'); await items.locator('button').click();
+    await opt.waitForFunction(() => document.getElementById('changed-open').hidden);
+    check('rétabli :', await opt.evaluate(async () => (await chrome.storage.local.get('settings')).settings.selectionBubble) && await opt.isChecked('#bubble'));
+    // Ancien lien vers un réglage déplacé : le bon onglet s'ouvre.
+    await opt.goto('about:blank'); await opt.goto(`chrome-extension://${ID}/options/options.html#perso/exp-watch`); await opt.waitForSelector('#exp-watch', { state: 'visible' });
+    check('ancien lien suivi :', (await shownPanes()).join() === 'functions');
     check('aucune erreur :', !errors.length);
     if (errors.length) console.log(errors);
   } finally {

@@ -1,9 +1,10 @@
 // Discussion Teams suivie : messages nettoyés et fusionnés, moment de faire le point, texte donné au modèle.
 import assert from 'node:assert';
 globalThis.chrome = { storage: { local: { get: async () => ({}) }, onChanged: { addListener() {} } }, runtime: { getURL: (p) => p } };
-const { shownName, cleanItems, newDiscussion, mergeMessages, pendingMessages, discussDue, discussBlock, guessName, DISCUSS_QUIET } = await import('../../lib/teamschat.js');
+const { shownName, cleanItems, newDiscussion, discussOn, mergeMessages, pendingMessages, discussDue, discussBlock, guessName, DISCUSS_QUIET } = await import('../../lib/teamschat.js');
 const { DEFAULT_SETTINGS } = await import('../../lib/storage.js');
-assert.strictEqual(DEFAULT_SETTINGS.experimental.teamsDiscuss, false, 'désactivé par défaut');
+assert.strictEqual(discussOn(DEFAULT_SETTINGS), false, 'sans le service Outlook et Teams : rien');
+assert.strictEqual(discussOn({ ...DEFAULT_SETTINGS, services: { m365: { enabled: true } } }), true, 'actif avec lui');
 
 assert.equal(shownName(['Conversation', 'Zoé MARTIN', 'Zoé MARTIN a écrit hier'], 'zoe martin'), 'Zoé MARTIN');
 assert.equal(shownName(['Conversation', 'Paul'], 'Zoé'), '');

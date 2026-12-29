@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
 
   // Réglages : case décochée, badge Expérimental, aide derrière l'icône d'information.
   const opt = await ctx.newPage(); opt.on('pageerror', (e) => errors.push(e.message));
-  await opt.goto(`chrome-extension://${ID}/options/options.html#perso`);
+  await opt.goto(`chrome-extension://${ID}/options/options.html#functions`);
   await opt.waitForSelector('#exp-terminal', { state: 'attached' });
   const label = await opt.evaluate(() => { const l = document.getElementById('exp-terminal').closest('label'); return { badge: l.querySelector('.badge')?.textContent, info: !!l.querySelector('.info, .hint-toggle, button'), checked: document.getElementById('exp-terminal').checked }; });
   verify('réglages: décochée par défaut', label.checked === false, '| badge', label.badge === 'Expérimental', '| aide repliée', label.info);
