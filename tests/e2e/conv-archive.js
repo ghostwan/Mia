@@ -71,6 +71,7 @@ const check = (label, ok) => { console.log(label, ok); if (!ok) { console.error(
   await p.waitForFunction(() => document.activeElement?.classList.contains('rename'));
   await p.keyboard.type('Annulé');
   await p.keyboard.press('Escape');
+  await p.waitForSelector('#history-list input.rename', { state: 'detached' }); // liste réaffichée après lecture du stockage
   check('renommer : Échap annule', (await titles()).includes('Plan de vacances') && await p.isVisible('#history'));
   await p.hover('#history-list .conv:has-text("Plan de vacances")');
   await p.click('#history-list .conv:has-text("Plan de vacances") button[title="Renommer"]');
