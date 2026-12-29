@@ -140,7 +140,7 @@
         $('raw').hidden = Date.now() - began < 20000;
         step(describe(seen));
         // Machine allumée depuis longtemps sans Mia : son serveur n'est pas parti.
-        if (upSince && Date.now() - upSince > 90000) { fail('La machine tourne mais Mia n’a pas démarré. Ouvrez le Codespace pour la lancer.'); $('open').textContent = 'Ouvrir le Codespace'; $('open').hidden = false; }
+        if (upSince && Date.now() - upSince > 45000) { fail('La machine tourne mais Mia n’a pas démarré. Ouvrez le Codespace pour la lancer.'); $('open').textContent = 'Ouvrir le Codespace'; $('open').hidden = false; }
       } finally { busy = false; }
     }
 

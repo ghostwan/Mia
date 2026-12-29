@@ -41,4 +41,28 @@ assert.equal(count(), 2, 'arrêt demandé : pas relancé');
 assert.match(run(), /démarre/, 'relançable ensuite');
 await until(() => count() === 3 && server() !== pid && readFileSync(`/proc/${server()}/cmdline`, 'utf8').includes('server.mjs'), 'relancé');
 process.kill(server());
+
+// Codespace : une ligne dans le script d'allumage lance Mia sans éditeur, sans gêner ce script ni recopier de jeton.
+await until(() => !alive(server()), 'arrêté');
+const init = path.join(root, 'docker-init.sh'); const seen = path.join(root, 'allume');
+writeFileSync(init, `#!/bin/sh\nset -e\necho ok > ${seen}\nexec "$@"\n`, { mode: 0o755 });
+const env = { ...process.env, MIA_REMOTE_DIR: dir, MIA_REMOTE_INIT: init, CODESPACES: 'true', CODESPACE_NAME: "l'essai", GITHUB_TOKEN: 'secret-a-ne-pas-garder' };
+const codespace = () => execFileSync('sh', [path.join(code, 'autostart.sh')], { encoding: 'utf8', env });
+assert.match(codespace(), /dès l'allumage/);
+const hooked = readFileSync(init, 'utf8');
+assert.doesNotMatch(codespace(), /dès l'allumage/, 'ligne ajoutée une seule fois');
+assert.equal(readFileSync(init, 'utf8'), hooked);
+assert.equal(hooked.split('mia-a-distance').length, 2);
+assert.ok(hooked.startsWith('#!/bin/sh\n') && hooked.endsWith('exec "$@"\n'));
+assert.doesNotMatch(readFileSync(path.join(dir, 'allumage.sh'), 'utf8'), /secret/);
+await until(() => count() === 4 && readFileSync(`/proc/${server()}/cmdline`, 'utf8').includes('server.mjs'), 'lancé');
+const before = server(); process.kill(before); await until(() => !alive(before), 'arrêté');
+await new Promise((r) => setTimeout(r, 300));
+// Allumage : environnement presque vide.
+execFileSync('sh', [init, 'true'], { env: { PATH: '/usr/bin:/bin' } });
+assert.ok(existsSync(seen), "le script d'allumage va au bout");
+await until(() => count() === 5 && server() !== before && readFileSync(`/proc/${server()}/cmdline`, 'utf8').includes('server.mjs'), "lancé à l'allumage");
+const environ = readFileSync(`/proc/${server()}/environ`, 'utf8');
+assert.ok(environ.includes("CODESPACE_NAME=l'essai"), 'nom du Codespace transmis');
+process.kill(server());
 console.log('démarrage à distance : ok');

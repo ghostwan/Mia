@@ -24,12 +24,42 @@ if [ "$1" = "--garde" ]; then
   exit 1
 fi
 
+# Codespace réveillé sans éditeur (jeton de la page de réveil) : GitHub ne joue « postStartCommand » qu'à l'ouverture de
+# l'éditeur. Une ligne en tête du script d'allumage de l'image, propre à cette machine, lance donc Mia aussitôt.
+# L'environnement utile est repris d'ici (jamais les jetons), celui de l'allumage étant presque vide.
+INIT="${MIA_REMOTE_INIT:-/usr/local/share/docker-init.sh}"
+hook() {
+  q() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
+  {
+    echo "# Écrit par native/remote/autostart.sh : lance Mia à distance à l'allumage de la machine."
+    for v in PATH HOME LANG CODESPACES CODESPACE_NAME GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN MIA_REMOTE_DIR; do
+      eval "val=\${$v:-}"
+      [ -n "$val" ] && echo "export $v=$(q "$val")"
+    done
+    echo "export MIA_REMOTE_ALLUMAGE=1"
+    echo "A=$(q "$HERE/autostart.sh"); n=0"
+    echo 'while [ ! -f "$A" ] && [ $n -lt 60 ]; do n=$((n + 1)); sleep 1; done'
+    echo "echo \"\$(date +%H:%M:%S) Machine allumée : lancement de Mia.\" >> $(q "$LOG")"
+    echo 'exec sh "$A"'
+  } > "$DIR/allumage.sh"
+  run="sh $(q "$DIR/allumage.sh")"
+  line="( if [ \"\$(id -u)\" = 0 ]; then su $(id -un) -s /bin/sh -c \"$run\"; else $run; fi ) > /dev/null 2>&1 < /dev/null & # mia-a-distance"
+  new="$DIR/allumage.tmp"
+  { head -n 1 "$INIT"; printf '%s\n' "$line"; tail -n +2 "$INIT" | grep -v '# mia-a-distance$'; } > "$new"
+  if ! cmp -s "$new" "$INIT" && sh -n "$new"; then
+    if [ -w "$INIT" ]; then cat "$new" > "$INIT"; else sudo -n tee "$INIT" < "$new" > /dev/null; fi &&
+      echo "Mia à distance se lancera désormais dès l'allumage de la machine."
+  fi
+  rm -f "$new"
+}
+if [ "$CODESPACES" = true ] && [ -z "$MIA_REMOTE_ALLUMAGE" ] && head -n 1 "$INIT" 2>/dev/null | grep -q '^#!'; then hook; fi
+
 # Le numéro gardé date peut-être d'avant la mise en veille : un autre programme a pu le reprendre depuis.
 running() {
   p="$(cat "$PID" 2>/dev/null)"
   [ -n "$p" ] || return 1
   case "$({ tr "\0" " " < "/proc/$p/cmdline"; } 2>/dev/null || ps -p "$p" -o args= 2>/dev/null)" in
-    *remote/server.mjs*|*remote/autostart.sh*) return 0 ;;
+    *remote/server.mjs*|*"remote/autostart.sh --garde"*) return 0 ;;
   esac
   return 1
 }
