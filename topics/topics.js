@@ -1,8 +1,8 @@
-// Mes sujets (expérimental), pro ou perso : une ligne par sujet, son étape et une alerte au plus (on m'attend, ou il est bloqué). Un clic
+// Mes sujets (expérimental) : une ligne par sujet, son étape et une alerte au plus (on m'attend, ou il est bloqué). Un clic
 // ouvre la conversation du sujet, où tout le détail se demande. Les sujets sont tenus à jour par lib/topics.js.
 import { getSettings } from '../lib/storage.js';
 import { openContext, topicContext } from '../lib/convcontext.js';
-import { isPerso, getTopics, upsertTopic, removeTopic, refreshTopic, headline, sortTopics, markDone } from '../lib/topics.js';
+import { cadreOf, isMine, getTopics, upsertTopic, removeTopic, refreshTopic, headline, sortTopics, markDone } from '../lib/topics.js';
 import { icon } from '../sidepanel/icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,19 +18,7 @@ export function age(date, now = Date.now()) {
 const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const dated = (text, date) => [text, age(date) && el('small', { textContent: ` · ${age(date)}` })].filter(Boolean);
 
-// Onglet affiché, propre à cet ordinateur : un nouveau sujet prend celui où l'on est.
-const CADRES = [['pro', 'Pro'], ['perso', 'Perso']];
-let cadre = localStorage.getItem('mia-topics-cadre') === 'perso' ? 'perso' : 'pro';
-const cadreOf = (t) => (isPerso(t) ? 'perso' : 'pro');
-function paintCadres(topics) {
-  $('cadres').replaceChildren(...CADRES.map(([key, label]) => {
-    const alerts = topics.filter((t) => !t.archived && cadreOf(t) === key && headline(t).alert).length;
-    const b = el('button', { type: 'button', role: 'tab', ariaSelected: String(key === cadre), title: alerts ? `${alerts} à regarder` : '' }, label, alerts ? el('small', { textContent: alerts }) : '');
-    b.addEventListener('click', () => { cadre = key; localStorage.setItem('mia-topics-cadre', key); render(); });
-    return b;
-  }));
-}
-
+let cadre = 'pro'; // usage de ce profil Chrome (réglage du suivi de sujets)
 const QUIET = 8; // sujets sans alerte montrés avant « Voir les autres »
 const folds = { quiet: false, finished: false };
 const running = new Map(); // sujet en cours de recherche → étape affichée
@@ -65,10 +53,6 @@ function openMenu(t, row, btn) {
     }) : null,
     t.archived ? null : item('refresh', 'Mettre à jour', () => refresh(t)),
     item('pen', 'Renommer', () => { renaming = t.id; render(); }),
-    item('folder', isPerso(t) ? 'Ranger dans Pro' : 'Ranger dans Perso', async () => {
-      const from = cadreOf(t); await upsertTopic({ id: t.id, cadre: from === 'pro' ? 'perso' : 'pro' });
-      toast(`Rangé dans ${from === 'pro' ? 'Perso' : 'Pro'}`, () => upsertTopic({ id: t.id, cadre: from }));
-    }),
     item(t.archived ? 'unarchive' : 'archive', t.archived ? 'Suivre à nouveau' : 'Archiver', async () => {
       await upsertTopic({ id: t.id, archived: !t.archived });
       if (!t.archived) toast(`« ${t.name} » archivé`, () => upsertTopic({ id: t.id, archived: false }));
@@ -122,16 +106,25 @@ function fold(key, label) {
   return b;
 }
 
+/** Sujets d'un profil de l'autre usage, venus par le même dépôt : dits, pas montrés ; on peut les reprendre. */
+function otherLine(n) {
+  const b = el('button', { type: 'button', textContent: 'Les reprendre ici' });
+  b.addEventListener('click', async () => { for (const t of await getTopics()) if (t.cadre && t.cadre !== cadre) await upsertTopic({ id: t.id, cadre }); });
+  return el('p', { className: 'topics-other' }, `${n} sujet${n > 1 ? 's' : ''} ${cadre === 'perso' ? 'du travail' : 'personnel' + (n > 1 ? 's' : '')}, gardé${n > 1 ? 's' : ''} pour votre autre profil. `, b);
+}
+
 let painting = 0;
 async function render() {
   const turn = ++painting;
-  const on = !!(await getSettings()).experimental?.topics;
+  const settings = await getSettings();
+  const on = !!settings.experimental?.topics;
   const all = on ? await getTopics() : [];
   if (turn !== painting) return;
-  const topics = all.filter((t) => cadreOf(t) === cadre);
-  $('cadres').hidden = !on; paintCadres(all);
+  cadre = cadreOf(settings);
+  const topics = all.filter((t) => isMine(t, settings));
+  const others = all.length - topics.length;
   $('f-name').placeholder = cadre === 'perso' ? 'Nom du sujet, ex. Voyage au Portugal' : 'Nom du sujet, ex. Paiement en un clic';
-  $('empty').textContent = cadre === 'perso' ? 'Aucun sujet perso. Donnez un nom : Mia cherche où il en est dans vos mails, votre agenda et vos notes, jamais dans vos outils du travail.'
+  $('empty').textContent = cadre === 'perso' ? 'Aucun sujet suivi. Donnez un nom : Mia cherche où il en est dans vos mails, votre agenda et vos notes, jamais dans vos outils du travail.'
     : 'Aucun sujet suivi. Donnez un nom : Mia cherche où il en est dans vos réunions, Confluence, Teams, vos mails et Jira.';
   $('off').hidden = on;
   $('add').hidden = !on; $('refresh-all').hidden = !topics.some((t) => !t.archived);
@@ -143,7 +136,7 @@ async function render() {
   const rest = quiet.length - QUIET;
   $('topics').replaceChildren(...loud.map(row), ...(folds.quiet || rest < 2 ? quiet : quiet.slice(0, QUIET)).map(row),
     ...(rest >= 2 ? [fold('quiet', folds.quiet ? 'Réduire' : `Voir les ${rest} autres, sans alerte`)] : []),
-    ...(finished.length ? [fold('finished', `${folds.finished ? 'Masquer les' : 'Voir les'} sujets terminés (${finished.length})`), ...(folds.finished ? finished.map(row) : [])] : []));
+    ...(finished.length ? [fold('finished', `${folds.finished ? 'Masquer les' : 'Voir les'} sujets terminés (${finished.length})`), ...(folds.finished ? finished.map(row) : [])] : []), ...(others ? [otherLine(others)] : []));
 }
 
 /** Met un sujet à jour ; sa ligne montre ce que Mia consulte. */
@@ -174,7 +167,8 @@ $('form').addEventListener('submit', async (e) => {
   } catch (err) { $('progress').textContent = err.message; }
 });
 $('refresh-all').addEventListener('click', async () => {
-  const todo = (await getTopics()).filter((t) => !t.archived && cadreOf(t) === cadre);
+  const settings = await getSettings();
+  const todo = (await getTopics()).filter((t) => !t.archived && isMine(t, settings));
   $('refresh-all').disabled = true;
   for (const [i, t] of todo.entries()) {
     $('progress').textContent = `${i + 1} sur ${todo.length} : ${t.name}`;

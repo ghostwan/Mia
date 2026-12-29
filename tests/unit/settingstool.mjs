@@ -59,7 +59,7 @@ assert.strictEqual(findSwitch('experimental.topics').label, 'Suivi de sujets');
 assert.strictEqual(findSwitch('suivi de SUJETS').key, 'experimental.topics', 'retrouvé par son libellé');
 assert.deepStrictEqual(searchSettings('recherche web').map((s) => s.key).sort(), ['favorites.google', 'webSearch']);
 assert.strictEqual(searchSettings('').length, SETTINGS.length);
-assert.deepStrictEqual(searchSettings('le suivi des sujets').map((s) => s.key), ['experimental.topics'], 'ceux qui contiennent le plus de mots');
+assert.deepStrictEqual(searchSettings('le suivi des sujets').map((s) => s.key), ['experimental.topics', 'topicsCadre'], 'ceux qui contiennent le plus de mots');
 
 const fn = (name, description, properties, required) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 const T = settingsTools(fn);
@@ -81,7 +81,7 @@ assert.match(list, /- webSearch — Recherche web : laisser Mia chercher sur le 
 assert.ok(!/secrets|allowAll|shellWrite|terminal/.test(list), 'rien de verrouillé dans la liste');
 assert.ok(list.length < 12000, 'liste entière sous la limite des résultats');
 assert.match(await T.settings_list.run({ query: 'zzz' }), /^Aucun réglage ne correspond à « zzz »/);
-assert.strictEqual((await T.settings_list.run({ query: 'sujets' })).split('\n').filter((l) => l.startsWith('- ')).length, 1);
+assert.strictEqual((await T.settings_list.run({ query: 'sujets' })).split('\n').filter((l) => l.startsWith('- ')).length, 2);
 
 // Carte : réglage, avant → après, où le retrouver. Rien n'est écrit avant la validation.
 const card = await T.settings_set.confirm({ setting: 'experimental.topics', enabled: true });

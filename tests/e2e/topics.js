@@ -114,19 +114,21 @@ const server = http.createServer((req, res) => {
   // Renommer, archiver.
   await menu(old, 'Renommer'); await page.waitForSelector('.topic-rename:focus'); await page.keyboard.type('Sujet renommé'); await page.keyboard.press('Enter'); await row('Sujet renommé').waitFor();
   await menu(row('Sujet renommé'), 'Archiver'); await waitFor(page, async () => (await chrome.storage.local.get('topics')).topics.find((t) => t.id === 'vieux').archived === true);
-  // Perso : son onglet, ses étapes choisies au premier passage puis stables, aucun outil du travail.
+  // Profil personnel (réglage du suivi de sujets) : ses sujets, leurs étapes choisies au premier passage puis stables, aucun outil du travail.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, services: { ...settings.services, jira: { enabled: true, baseUrl: 'https://jira.test' } } } }); });
-  await page.locator('#cadres button', { hasText: 'Perso' }).click(); await page.waitForSelector('#empty:not([hidden])');
+  const usage = async (v) => { const o = await ctx.newPage(); o.on('pageerror', (e) => errors.push(e.message)); await o.goto(`chrome-extension://${ID}/options/options.html#functions/exp-topics`); await o.locator('#topics-cadre').selectOption(v); await waitFor(o, async (x) => (await chrome.storage.local.get('settings')).settings.topicsCadre === x, v); await o.close(); await page.bringToFront(); };
+  await usage('perso'); await page.locator('.topics-other', { hasText: '1 sujet du travail' }).waitFor();
+  verify('sujets d’avant gardés (sans usage connu), ceux du travail seulement dits', await row('Paiement en un clic').count() === 0 && await row('Sujet calme').count() > 0);
   answer = { etapes: ['Idée', 'Réservations', 'Préparatifs', 'En voyage', 'Terminé'], etat: 'Réservations', resume: '', attendu: [], bloquants: [] };
-  let n = requests.length; await page.fill('#f-name', 'Voyage au Portugal'); await page.press('#f-name', 'Enter');
+  let n = requests.length; await page.click('#add'); await page.fill('#f-name', 'Voyage au Portugal'); await page.press('#f-name', 'Enter');
   const trip = row('Voyage au Portugal'); await trip.locator('.topic-step', { hasText: 'Réservations' }).waitFor({ timeout: 20000 });
   same('étapes propres au sujet', [await trip.locator('.topic-bar i').count(), await trip.locator('.topic-bar i.on').count()], [5, 2]);
-  verify('sujet perso : dit au modèle, sans outil du travail', /sujet PERSONNEL/.test(textOf(requests[n])) && !requests[n].tools?.some((t) => /^(jira|confluence|tab_teams|web_)/.test(t.function.name)), '| seul dans son onglet', await page.locator('.topic').count() === 1);
+  verify('profil perso : dit au modèle, sans outil du travail', /sujet PERSONNEL/.test(textOf(requests[n])) && !requests[n].tools?.some((t) => /^(jira|confluence|tab_teams|web_)/.test(t.function.name)));
   await page.screenshot({ path: shot('topics-perso.png') });
   answer = { ...answer, etapes: ['A', 'B', 'C'], etat: 'préparatifs' }; n = requests.length; await menu(trip, 'Mettre à jour'); await trip.locator('.topic-step', { hasText: 'Préparatifs' }).waitFor({ timeout: 20000 });
   verify('étapes stables ensuite', !/"etapes"/.test(textOf(requests[n])) && await trip.locator('.topic-bar i').count() === 5);
-  await menu(trip, 'Ranger dans Pro'); await page.waitForSelector('#empty:not([hidden])');
-  await page.locator('#cadres button', { hasText: 'Pro' }).click(); await trip.waitFor(); verify('rangé dans Pro', true);
+  await page.locator('.topics-other button').click(); await row('Paiement en un clic').waitFor(); verify('« Les reprendre ici »', await page.locator('.topics-other').count() === 0);
+  await usage('pro'); await page.locator('.topics-other', { hasText: '2 sujets personnels' }).waitFor(); await page.locator('.topics-other button').click(); await trip.waitFor(); verify('retour au travail', true);
   verify('renommé, puis archivé parmi les terminés', /\(2\)/.test(await page.locator('.topics-fold', { hasText: 'terminés' }).innerText()));
   const requestsBefore = requests.length;
   // Accès depuis le chat : bouton « Mes sujets » dans la barre, seulement quand la fonction est activée ; rien ne déborde.

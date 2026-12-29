@@ -134,7 +134,7 @@ messages), participants et points à aborder. Un clic lance l'enregistrement ave
 
 Donnez un nom : Mia suit où en est le sujet d'après vos réunions, pages, messages et tickets. Une ligne par sujet, ses étapes à
 lui (un développement, un voyage ou un achat n'ont pas les mêmes) et une seule alerte : quelqu'un vous attend, ou c'est bloqué. Un clic
-ouvre sa conversation pour tout le reste. Pro et perso sont séparés. À activer dans Réglages → Fonctions.
+ouvre sa conversation pour tout le reste. Au travail ou dans un profil personnel. À activer dans Réglages → Fonctions.
 
 ### Et aussi
 - **Réponses en images** : graphiques, schémas, extrait exact d'une page ou d'un document, capture d'un tableau ; et, avec

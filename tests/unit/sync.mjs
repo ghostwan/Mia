@@ -187,11 +187,11 @@ if (toFiles) {
   a2 = mergeState({ settings: { ...A.settings, copilotCli: { workdir: '/home/a' } }, syncStamps: a.local.syncStamps }, b.remote, T + 30, { fieldsBase: a.fieldsBase });
   verify('    reçu ailleurs : dossier et jeton d\'ici gardés:', a2.local.settings.copilotCli.workdir === '/home/a', a2.local.settings.services.gitlab.token === 'tok-local', a2.local.settings.model.anthropic === 'sonnet');
   // Autorisations de l'agent et apps approuvées : ni envoyées ni reçues, même déposées par une version d'avant ; gardées ici.
-  const rights = { copilotCli: { allowAll: true, shellWrite: true }, apps: { approved: { suivi: 'h1' } } };
+  const rights = { copilotCli: { allowAll: true, shellWrite: true }, apps: { approved: { suivi: 'h1' } }, topicsCadre: 'perso' };
   const sent = mergeState({ settings: { ...A.settings, ...rights }, syncStamps: { settings: T + 40 } }, { stamps: {} }, T + 40);
-  verify('    autorisations : pas envoyées:', !sent.remote.settings.copilotCli.allowAll, !sent.remote.settings.copilotCli.shellWrite, !sent.remote.settings.apps.approved.suivi);
+  verify('    autorisations : pas envoyées:', !sent.remote.settings.copilotCli.allowAll, !sent.remote.settings.copilotCli.shellWrite, !sent.remote.settings.apps.approved.suivi, '| usage du profil (sujets) non plus:', sent.remote.settings.topicsCadre !== 'perso');
   const got = mergeState({ settings: { ...A.settings, copilotCli: { allowAll: false }, apps: { approved: { ici: 'h2' } } }, syncStamps: { settings: T } }, { settings: { ...A.settings, ...rights }, stamps: { settings: T + 50 } }, T + 51);
-  verify('    pas reçues d\'une version d\'avant, celles d\'ici gardées:', !got.local.settings.copilotCli.allowAll, !got.local.settings.copilotCli.shellWrite, JSON.stringify(got.local.settings.apps.approved) === '{"ici":"h2"}');
+  verify('    pas reçues d\'une version d\'avant, celles d\'ici gardées:', !got.local.settings.copilotCli.allowAll, !got.local.settings.copilotCli.shellWrite, JSON.stringify(got.local.settings.apps.approved) === '{"ici":"h2"}', got.local.settings.topicsCadre !== 'perso');
   {
   // Clé et adresse du service : une adresse venue d'ailleurs n'emporte pas la clé d'ici.
   const { lostKeys, stillMissing } = await import('../../lib/sync.js');

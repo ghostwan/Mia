@@ -258,8 +258,12 @@
       </div>
       <div class="svc">
         <label class="check svc-head"><input class="switch" type="checkbox" id="exp-topics"> Suivi de sujets <span class="badge">Expérimental</span>
-        <span class="hint">Donnez un nom ; Mia suit où en est le sujet, étape par étape, et signale quand quelqu'un vous attend ou que c'est bloqué. Le reste se demande dans la conversation du sujet, à un clic. Sujets pro et perso séparés : un sujet perso n'est jamais cherché dans vos outils du travail. Mise à jour une fois par jour (au premier démarrage du navigateur), une requête du modèle par sujet. Lecture seule : rien n'est écrit dans un service.</span></label>
-        <div id="topics-detail" class="svc-body"><a href="#" data-open="topics-page">Ouvrir « Mes sujets » ↗</a></div>
+        <span class="hint">Donnez un nom ; Mia suit où en est le sujet, étape par étape, et signale quand quelqu'un vous attend ou que c'est bloqué. Le reste se demande dans la conversation du sujet, à un clic. Mise à jour une fois par jour (au premier démarrage du navigateur), une requête du modèle par sujet. Lecture seule : rien n'est écrit dans un service.</span></label>
+        <div id="topics-detail" class="svc-body">
+          <label>Ce profil Chrome me sert pour <span class="badge local-only"></span>
+            <select id="topics-cadre"><option value="pro">Le travail</option><option value="perso">Ma vie personnelle</option></select>
+            <span class="hint">Personnel : Mia ne cherche vos sujets ni dans Jira, Confluence, GitLab ou Work IQ, ni sur le web, ni dans Outlook et Teams si un outil du travail est branché.</span></label>
+          <a href="#" data-open="topics-page">Ouvrir « Mes sujets » ↗</a></div>
       </div>
       <div class="svc">
         <label class="check svc-head"><input class="switch" type="checkbox" id="exp-routines"> Routines planifiées <span class="badge">Expérimental</span>

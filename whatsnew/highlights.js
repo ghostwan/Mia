@@ -29,7 +29,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'topics', art: 'topics', tint: '#6d3df5', size: 'half',
         title: 'Vos sujets en une ligne chacun',
-        text: 'Une barre d’étapes propre à chaque sujet, du développement au voyage, et une seule alerte : on vous attend, ou c’est bloqué. Un clic ouvre la conversation du sujet. Pro et perso séparés.',
+        text: 'Une barre d’étapes propre à chaque sujet, du développement au voyage, et une seule alerte : on vous attend, ou c’est bloqué. Un clic ouvre la conversation du sujet.',
         setting: { path: 'experimental.topics', experimental: true },
         settings: 'functions/exp-topics',
       },

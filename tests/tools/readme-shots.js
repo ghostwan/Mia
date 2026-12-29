@@ -149,7 +149,6 @@ function model(req, res, body) {
         topic('s3', 'Refonte de l’écran d’accueil', 'recette'),
         topic('s4', 'Recrutement d’un développeur Android', 'Entretiens', {}, { steps: ['Besoin', 'Candidatures', 'Entretiens', 'Offre', 'Arrivé'] }),
         topic('s5', 'Migration vers Kotlin 2.1', 'livré'),
-        topic('p1', 'Voyage au Portugal', 'Réservations', {}, { cadre: 'perso', steps: ['Idée', 'Réservations', 'Préparatifs', 'En voyage', 'Terminé'] }),
       ];
     })(),
     todos: [

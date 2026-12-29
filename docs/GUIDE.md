@@ -1421,12 +1421,13 @@ surveillance de pages, proposition d'un site ou d'un outil, Signal, document éc
   Une alerte en pointillé est à confirmer. Au survol : où en est le sujet, ce qui est attendu et la source.
 - **Un clic ouvre la conversation du sujet**, toujours la même : Mia dit en deux phrases où il en est, puis va chercher le détail quand
   vous le demandez. **Quoi de neuf ?**, en haut, cherche ce qui a changé depuis votre dernier échange.
-- **Pro ou Perso** : deux onglets ; un nouveau sujet prend celui où vous êtes. Un sujet perso n'est cherché ni dans Jira, Confluence, GitLab
-  ou Work IQ, ni sur le web, ni dans Outlook et Teams quand un outil du travail est branché ; son nom n'apparaît pas dans les notifications.
+- **Profil du travail ou personnel** : dites à quoi sert ce profil Chrome (Réglages → Fonctions → Suivi de sujets ; choix propre au profil, non
+  synchronisé). Personnel : Mia ne cherche ni dans Jira, Confluence, GitLab ou Work IQ, ni sur le web, ni dans Outlook et Teams si un outil du
+  travail est branché. Deux profils sur le même dépôt : chacun ne montre que ses sujets, et dit combien l'autre en a.
 - **Des étapes propres à chaque sujet** : un développement, un voyage ou un achat n'ont pas les mêmes. Mia les choisit au premier passage et
   les garde ; « les étapes de ce sujet sont : devis, travaux, réception, terminé » les change.
 - **Corriger dans la conversation** : « c'est déjà réglé », « on est en recette », « cherche aussi avec le mot X ». Mia retient la correction.
-- **⋯** sur une ligne : C'est fait (ou Plus bloqué), Mettre à jour, Renommer, Ranger dans Perso ou Pro, Archiver, Supprimer.
+- **⋯** sur une ligne : C'est fait (ou Plus bloqué), Mettre à jour, Renommer, Archiver, Supprimer.
 - **Mise à jour** une fois par jour, au premier démarrage du navigateur, une requête au modèle par sujet ; une notification seulement si une
   étape ou une alerte a changé. **Lecture seule** : rien n'est écrit dans un service.
 - Sujets synchronisés (`topics/<id>.json`, et une copie lisible `topics/<id>.md`). Une fiche détaillée d'une version d'avant est gardée de

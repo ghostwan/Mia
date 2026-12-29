@@ -269,7 +269,7 @@ le bon écran, de lancer la page et de coller le rapport. Un point confirmé par
 35. Réunions et CR : outils `recorded_meetings_search` / `cr_*` en mode Copilot CLI (bien exposés ? coût réel en requêtes), rédaction par le chat. Échecs connus avant ce travail : `e2e/skills-viewer.js` et `e2e/todo-collect.js` (timeouts).
 36. Suivi de sujets, refondu le 29/12/2026 : testé avec un faux modèle seulement. À vérifier en réel : étapes choisies au premier passage
     (nombre, noms), justesse de l'alerte (fausses alertes surtout, « qui attend qui » tiré des transcriptions), un nom seul suffit-il à trouver ;
-    sujet perso : `topicSettings` (`lib/topics.js`) coupe services et connecteurs du travail, mais un connecteur absent de la liste lue dans la CLI
+    profil perso (`topicsCadre`, local) : `topicSettings` (`lib/topics.js`) coupe services et connecteurs du travail, mais un connecteur absent de la liste lue dans la CLI
     (`mcpSeen`) n'est écarté que par la consigne. Correction : outils `topics_list` / `topic_fix`, `topic.corrections` ; point réglé : `topic.done`.
 37. `/todo` et réunions : `recorded_meeting_actions` testé avec un faux modèle ; à vérifier en réel la qualité des actions relevées (oublis, actions des autres), le repérage de l'utilisateur sans nom réglé, et en Copilot CLI la relecture sans outils (`acpOneShot` sans `tools`).
 38. Lexique de transcription : testé avec l'hôte factice et des textes écrits à la main ; efficacité réelle sur les erreurs de Parakeet avec accent français (acronymes dits à l'anglaise, termes techniques) non mesurée, gain de la barre d'apprentissage (variantes proposées, faux positifs sur des mots courants) non observé.
@@ -495,7 +495,8 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
   testé ; les points de détail de « Jamais vérifié en réel » restent à voir un par un. Une fonction testée quitte `TRIAL` pour `ALWAYS`.
 - Tickets, créneaux et tri des messages ne sont proposés au modèle qu'avec un outil de travail (`readsWork` de `lib/widgets.js`).
 - **Mes sujets** (29/12/2026, choix de l'utilisateur) : une ligne par sujet (étape et une alerte), le détail dans sa conversation ; ne pas
-  remettre de rubriques à l'écran ni dans ce que Mia tient à jour. Pro et perso séparés, étapes propres à chaque sujet (`topic.steps`). Le format
+  remettre de rubriques à l'écran ni dans ce que Mia tient à jour. Pro ou perso = usage du profil Chrome (`topicsCadre`), pas
+  des onglets. Étapes propres à chaque sujet (`topic.steps`). Le format
   `fiche.data` d'avant est gardé (rubriques vides) pour les ordinateurs pas à jour ; `topic.ancienne` = dernière fiche détaillée.
 - Pas de barre d'onglets dans Mia (retirée le 29/12/2026) : elle marchait mal, Chrome a la sienne et ce n'est pas le rôle de Mia. Un ancien
   `settings.tabBar` peut rester enregistré : il n'est plus lu.

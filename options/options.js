@@ -907,6 +907,7 @@ function paintLabs() {
   $('routines-detail').hidden = !settings.experimental?.routines;
   $('exp-topics').checked = !!settings.experimental?.topics;
   $('topics-detail').hidden = !settings.experimental?.topics;
+  $('topics-cadre').value = settings.topicsCadre === 'perso' ? 'perso' : 'pro';
   renderRoutines();
   $('watch-detail').hidden = !settings.experimental?.watch;
   $('exp-self-improve').checked = !!settings.experimental?.selfImprove;
@@ -979,6 +980,7 @@ for (const name of SERVICES) {
     paintServices();
   });
 }
+$('topics-cadre').addEventListener('change', async (e) => { settings = await saveSettings({ topicsCadre: e.target.value }); });
 $('dash-weekdays').addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { weekDays: e.target.value } }); });
 $('dash-ready').addEventListener('change', async (e) => { settings = await saveSettings(findSetting('dashboard.ready').patch(e.target.value)); });
 // Repères dans l'en-tête (lib/headinfo.js) : ce que Mia a trouvé pour le sprint est dit sous les cases.

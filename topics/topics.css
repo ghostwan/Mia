@@ -10,11 +10,6 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: rou
 
 .topic { position: relative; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); transition: border-color .15s, box-shadow .15s; }
 .topic:hover, .topic:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 3px 14px color-mix(in srgb, var(--accent) 12%, transparent); }
-/* Pro / Perso, avec le nombre de sujets à regarder. */
-.cadres { display: flex; gap: 4px; align-self: flex-start; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--muted) 13%, transparent); }
-.cadres button { border: 0; background: none; padding: 5px 16px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--muted); }
-.cadres button[aria-selected=true] { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px #0002; }
-.cadres small { min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--soft); color: var(--accent); font-size: 12px; text-align: center; }
 /* Toute la ligne ouvre la conversation du sujet. */
 .topic-go { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 210px minmax(150px, auto); align-items: center; gap: 6px 20px; padding: 13px 4px 13px 16px; border: 0; background: none; text-align: left; }
 .topic-go:hover { filter: none; } .topic-go:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 13px; }
@@ -42,6 +37,8 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: rou
 .topic-rename { margin: 8px 12px; }
 
 .topics-fold { align-self: flex-start; border: 0; background: none; color: var(--muted); padding: 6px 4px; font-size: 13.5px; }
+.topics-other { margin: 6px 4px; font-size: 13px; color: var(--muted); }
+.topics-other button { border: 0; background: none; padding: 0; font-size: inherit; color: var(--accent); }
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 8px 10px 8px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px #0003; }
 
 @media (max-width: 640px) {

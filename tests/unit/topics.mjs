@@ -6,7 +6,7 @@ globalThis.chrome = { storage: { local: {
   get: async (k) => (k == null ? { ...store } : Object.fromEntries([k].flat().filter((x) => x in store).map((x) => [x, structuredClone(store[x])]))),
   set: async (o) => { Object.assign(store, structuredClone(o)); }, remove: async () => {},
 }, onChanged: { addListener() {} } }, runtime: { getURL: (p) => p } };
-const { parseFiche, parseSteps, headline, headKey, sortTopics, topicToMarkdown } = await import('../../lib/topicsdata.js');
+const { isMine, parseFiche, parseSteps, headline, headKey, sortTopics, topicToMarkdown } = await import('../../lib/topicsdata.js');
 
 const text = 'Voici la fiche :\n```json\n' + JSON.stringify({
   etat: 'Implémentation', resume: 'La feature avance.',
@@ -45,6 +45,7 @@ const trip = { name: 'Voyage', cadre: 'perso', steps: ['Idée', 'Réservations',
 const at = (etat) => headline({ ...trip, fiche: { at: 1, data: parseFiche(JSON.stringify({ etat, attendu: [{ qui: 'a', quoi: 'b' }] }), trip.steps) } });
 ok('   étapes propres au sujet : rang, casse et accents ignorés, la dernière termine (sans alerte):', at('reservations').step === 1 && at('TERMINE').over && at('TERMINE').alert === null && at('recette').step === -1);
 ok('   étapes proposées : 3 à 6, sans doublon, sinon refusées:', parseSteps({ etapes: ['A', 'a', 'B', 'C'] }).join() === 'A,B,C' && parseSteps(['A', 'B']) === null && parseSteps('x') === null && parseSteps(['1', '2', '3', '4', '5', '6', '7']) === null);
+ok('   profil : ses sujets et ceux d’avant, pas ceux de l’autre usage:', isMine({}, { topicsCadre: 'perso' }) && isMine({ cadre: 'pro' }, {}) && !isMine({ cadre: 'pro' }, { topicsCadre: 'perso' }) && !isMine({ cadre: 'perso' }, {}));
 const now = Date.now(); const ago = (n) => now - n * 86400000;
 const order = sortTopics([F({ etat: 'livré' }, { id: 'neuf', stepAt: ago(2) }), F({ etat: 'livré' }, { id: 'vieux', stepAt: ago(30) }), F({ etat: 'livré' }, { id: 'inconnu' }), F({ etat: 'recette' }, { id: 'calme' }),
   F({ etat: 'recette', bloquants: [{ texte: 'x', depuis: '2026-01-01' }] }, { id: 'stop' }), F({ etat: 'recette', attendu: [{ qui: 'a', quoi: 'b', depuis: '2026-12-05' }] }, { id: 'moi2' }), F({ etat: 'recette', attendu: [{ qui: 'a', quoi: 'b', depuis: '2026-12-01' }] }, { id: 'moi1' }), F({}, { id: 'arch', archived: true })], now);
@@ -56,18 +57,18 @@ ok('   sujet sans fiche : message clair:', /pas encore de fiche/.test(topicToMar
 
 const { upsertTopic, removeTopic, getTopics, fixFiche, markDone, topicSettings } = await import('../../lib/topics.js').catch(() => ({}));
 if (upsertTopic) {
-  const conf = { webSearch: true, services: { jira: { enabled: true }, m365: { enabled: true } }, copilotCli: { mcpOff: [{ name: 'x' }] } };
+  const conf = { webSearch: true, services: { jira: { enabled: true }, m365: { enabled: true } }, copilotCli: { mcpOff: [{ name: 'x' }] }, topicsCadre: 'perso' };
   Object.defineProperty(conf, 'mcpSeen', { value: [{ name: 'Atlassian' }, { name: 'gmail' }, { name: 'plugin', label: 'Work IQ' }], enumerable: false });
-  const p = topicSettings({ cadre: 'perso' }, conf);
-  ok('sujet perso : ni service ni connecteur du travail, ni recherche web:', !p.services.jira.enabled && !p.services.m365.enabled && !p.webSearch && p.copilotCli.mcpOff.map((m) => m.name).join() === 'x,Atlassian,plugin' && conf.services.jira.enabled);
-  const home = topicSettings({ cadre: 'perso' }, { services: { m365: { enabled: true } }, copilotCli: {} });
-  ok('   sans outil du travail, Outlook est le sien : gardé; sujet pro : réglages intacts:', home.services.m365.enabled && topicSettings({}, conf) === conf);
+  const p = topicSettings(conf);
+  ok('profil perso : ni service ni connecteur du travail, ni recherche web:', !p.services.jira.enabled && !p.services.m365.enabled && !p.webSearch && p.copilotCli.mcpOff.map((m) => m.name).join() === 'x,Atlassian,plugin' && conf.services.jira.enabled);
+  const home = topicSettings({ topicsCadre: 'perso', services: { m365: { enabled: true } }, copilotCli: {} });
+  ok('   sans outil du travail, Outlook est le sien : gardé; profil pro : réglages intacts:', home.services.m365.enabled && (() => { const pro = { services: {} }; return topicSettings(pro) === pro; })());
   const t = await upsertTopic({ name: '  Paiement en un clic ', keywords: 'one click' });
   ok('5. sujet créé (nom nettoyé, dates):', t.name === 'Paiement en un clic' && !!t.createdAt && (await getTopics()).length === 1);
   const fx = await fixFiche(t.id, { etat: 'recette', mots_cles: 'one click, paiement', changes: [{ section: 'bloquants', action: 'add', item: { texte: 'API en panne', depuis: '2026-12-01' } }] });
   ok('   corrigé : étape datée, mots-clés, blocage daté:', fx.topic.fiche.stepAt > 0 && fx.topic.keywords === 'one click, paiement' && fx.topic.fiche.data.bloquants[0].depuis === '2026-12-01');
-  const renamed = (await fixFiche(t.id, { etapes: ['Comparatif', 'Choix', 'Reçu'], etat: 'choix', cadre: 'perso' })).topic;
-  ok('   étapes et cadre changés depuis le chat:', headline(renamed).step === 1 && renamed.cadre === 'perso' && headline(renamed).steps.length === 3);
+  const renamed = (await fixFiche(t.id, { etapes: ['Comparatif', 'Choix', 'Reçu'], etat: 'choix' })).topic;
+  ok('   étapes changées depuis le chat:', headline(renamed).step === 1 && headline(renamed).steps.length === 3);
   const lifted = await markDone(t.id, 'bloquants', headline(fx.topic).alert); ok('   blocage levé:', headline(lifted).alert === null);
   await upsertTopic({ id: t.id, keywords: 'one click', archived: true });
   ok('   modifié sans perdre le reste:', (await getTopics())[0].keywords === 'one click' && (await getTopics())[0].archived === true);
