@@ -32,6 +32,11 @@ has(h, 'd', '-a'); has(h, 's', '+b');
 h = highlightCode("fn f<'a>(x: &'a str) -> char { 'x' }", 'rust');
 has(h, 's', "'x'"); has(h, 'k', 'str');
 
+h = highlightCode('#include <stdio.h>\n  # define MAX 10\nif (a <b> c) p = nullptr;', 'c++');
+has(h, 'k', '#include'); has(h, 's', '&lt;stdio.h&gt;'); has(h, 'k', '  # define'); has(h, 'n', '10'); has(h, 'n', 'nullptr'); not(h, '>&lt;b&gt;<');
+h = highlightCode('guard let a = f("b") else { return nil }', 'swift');
+has(h, 'k', 'guard'); has(h, 'f', 'f'); has(h, 'n', 'nil');
+
 // Langage absent, inconnu ou nommé comme une propriété d'objet, bloc très long : texte brut, échappé.
 for (const l of ['', undefined, 'text', 'constructor', '__proto__']) assert.strictEqual(highlightCode('if <b> "x"', l), 'if &lt;b&gt; &quot;x&quot;');
 assert.ok(!highlightCode('const a;\n'.repeat(9000), 'js').includes('<span'));
@@ -45,7 +50,7 @@ for (const l of 'js ts java kotlin groovy c csharp go rust swift dart php python
   }
 }
 // Temps : lignes piégées (guillemets jamais fermés, longues suites) sans emballement.
-for (const l of ['js', 'python', 'bash', 'html', 'css', 'yaml', 'sql', 'json', 'ini']) {
+for (const l of ['js', 'c', 'python', 'bash', 'html', 'css', 'yaml', 'sql', 'json', 'ini']) {
   for (const bit of ['"\\', "'\\", '<a ', '/*', '- ', ' ', 'a:', '<!--', 'a-', '`', '/']) {
     const t = performance.now();
     highlightCode(bit.repeat(Math.floor(20000 / bit.length)), l);
