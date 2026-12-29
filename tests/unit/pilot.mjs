@@ -1,9 +1,11 @@
 // Mode auto (lib/pilot.js) : ce qui passe sans carte dans l'onglet confié, et ce qui reste à valider.
 import assert from 'node:assert';
-import { irreversible, pilotStop, pilotUrlStop, piloting } from '../../lib/pilot.js';
+import { irreversible, sends, pilotStop, pilotUrlStop, piloting } from '../../lib/pilot.js';
 
 for (const t of ['Supprimer', 'Envoyer', 'Envoyer le message', 'Publier la page', 'Payer 12 €', 'Valider la commande', 'Delete branch', 'Send', 'btnDelete', 'send-button', 'Annuler l’abonnement', 'Commenter', 'Réinitialiser', 'Déployer', 'Submit', 'Buy now', 'Confirmer']) assert.ok(irreversible(t), `à valider : ${t}`);
 for (const t of ['Suivant', 'Rechercher', 'Annuler', 'Fermer', 'Ajouter un niveau', 'Créer', 'Enregistrer', 'Blog posts', 'Payload', 'Trier par date', 'Voir les commentaires', 'Sender', '', undefined]) assert.ok(!irreversible(t), `sans carte : ${t}`);
+for (const t of ['Envoyer', 'Envoyer (Ctrl+Entrée)', 'Send', 'Publier', 'Répondre']) assert.ok(sends(t), `message montré : ${t}`);
+for (const t of ['Supprimer', 'Suite', 'Payer', '']) assert.ok(!sends(t), `aucun message : ${t}`);
 
 const origin = 'https://exemple.fr';
 const at = (o) => ({ ok: true, text: 'x', origin, kind: 'other', hint: 'Suivant', target: '', submit: '', ...o });

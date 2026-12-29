@@ -1459,6 +1459,8 @@ Exemple : « crée le projet Google Cloud de Mia et configure son écran de cons
 **Chaque clic** (et Entrée ou Espace, qui peuvent envoyer un formulaire) affiche une carte avec la page et l'élément
 visé, et attend votre validation. Une fois la page lue, la saisie dans un champ et le choix dans une liste aussi, sauf
 sur vos sources de confiance (voir *Protection contre les consignes cachées*).
+Pour un envoi ou une publication, la carte montre aussi **le message qui va partir**. Mia vérifie que le texte saisi est bien dans
+la page ; si l'éditeur du site ne l'a pas pris, elle n'envoie rien et vous donne le texte à coller.
 
 **Mode auto.** Le bouton **« … et piloter cet onglet »** de la carte confie l'onglet à Mia : elle fait cette action, puis
 clique, écrit, choisit et navigue sans carte. Cela vaut pour **cet onglet** et **ce site exact** (pas ses sous-domaines),

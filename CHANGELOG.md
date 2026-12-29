@@ -59,6 +59,7 @@
 - Une option cochée apporte sa commande `/…` tout de suite.
 - Un lien vers une ancienne conversation est cliquable dans les réponses.
 - Barre d'onglets verticale retirée : Chrome a la sienne.
+- Agir dans les pages : texte bien pris par Teams, et montré avant l'envoi.
 
 ## 2.4.0 — 26/12/2026
 - « Quoi de neuf » : toutes les versions depuis la première.
