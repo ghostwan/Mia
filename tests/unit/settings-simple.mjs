@@ -72,4 +72,27 @@ assert.deepStrictEqual(changed.filter((c) => c.s.key === 'selectionBubble').map(
 for (const c of changed) await resetSetting(c.s);
 assert.deepStrictEqual(changedSettings(await loadAll()), []);
 assert.ok(findSetting('experimental.trial') && !findSetting('experimental.docs'));
+
+// ⌘ / Ctrl + Entrée : absent des anciens réglages = envoyer à Mia ; l'adresse libre ne se change pas depuis le chat.
+{
+  const { ctrlEnterTo, ctrlEnterUrl, searchTemplate } = await import('../../lib/favorites.js');
+  assert.strictEqual(ctrlEnterTo(await read({ userName: 'Camille' })), 'mia');
+  const go = (to, url = '') => ({ ctrlEnter: { to, url } });
+  assert.strictEqual(ctrlEnterUrl('météo & vent', go('google')), 'https://www.google.com/search?q=m%C3%A9t%C3%A9o%20%26%20vent');
+  assert.strictEqual(ctrlEnterTo(go('chrome')), 'chrome'); assert.strictEqual(ctrlEnterUrl('a', go('chrome')), '', 'moteur de Chrome : par son API');
+  assert.strictEqual(ctrlEnterUrl('$& b', go('custom', 'wiki.test/s?q=%s&l=fr')), 'https://wiki.test/s?q=%24%26%20b&l=fr');
+  for (const bad of ['', 'https://wiki.test/', 'https://%s.test/', 'https://%s/x', 'javascript://x/%s', 'pas une adresse %s']) {
+    assert.strictEqual(searchTemplate(bad), '', bad); assert.strictEqual(ctrlEnterTo(go('custom', bad)), 'mia', bad);
+  }
+  assert.strictEqual(ctrlEnterTo(go('inconnu')), 'mia');
+  const { settings_set: set } = settingsTools((name) => name);
+  await read();
+  assert.match(await set.run({ setting: 'ctrlEnter.to', value: 'google' }), /Chercher avec Google/);
+  assert.match(await set.run({ setting: 'ctrlEnter.to', value: 'custom' }), /manque encore l’adresse/);
+  await assert.rejects(set.check({ setting: 'ctrlEnter.url', value: 'https://x.test/%s' }), /ne se change pas depuis le chat/);
+  await saveSettings({ ctrlEnter: { url: 'https://x.test/%s' } });
+  assert.deepStrictEqual(changedSettings(await loadAll()).map((c) => c.s.key), ['ctrlEnter.to', 'ctrlEnter.url']);
+  for (const k of changedSettings(await loadAll())) await resetSetting(k.s);
+  assert.deepStrictEqual((await getSettings()).ctrlEnter, { to: 'mia', url: '' });
+}
 console.log('settings-simple : OK');

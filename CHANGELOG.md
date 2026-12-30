@@ -6,6 +6,7 @@
 - « Animer » ouvre la page de la réunion dans sa propre fenêtre.
 - Enregistreur : la raison des options Mia grisées est affichée.
 - Terminal : répondre aux questions d'une commande en cours (mettez à jour les outils de Mia).
+- ⌘/Ctrl + Entrée peut lancer une recherche web plutôt que Mia, au choix.
 - Corrigé : une ligne de tableau supprimée puis aussitôt remise pouvait disparaître de nouveau.
 
 ## 2.5.0 — 29/12/2026

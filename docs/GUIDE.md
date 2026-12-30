@@ -260,6 +260,17 @@ Le texte de la recherche part au moteur : Mia n'y met ni nom interne ni donnée 
 un consentement ou une vérification, Mia le signale : ouvrez-le une fois, ou changez de moteur. Marche dans tous les
 modes (API, Copilot CLI, Claude Code), y compris dans les routines.
 
+### ⌘/Ctrl + Entrée : chercher sur le web
+
+Par défaut, ce raccourci envoie à Mia, comme <kbd>Entrée</kbd>. Dites « règle Ctrl + Entrée sur Google », ou cherchez « raccourci »
+dans les réglages, pour qu'il cherche plutôt le texte saisi avec Google, Bing, DuckDuckGo, Qwant, Ecosia, Brave Search ou le moteur de
+Chrome, sans appel au modèle. <kbd>Entrée</kbd> continue d'envoyer à Mia.
+
+- **Mon adresse** : « Ouvrir une adresse à moi » cherche ailleurs (Jira, Confluence…). Collez l'adresse d'une page de résultats en
+  remplaçant vos mots par `%s` : `https://exemple.com/search?q=%s`. Elle se saisit à la main dans les réglages, pas depuis le chat.
+- Une adresse seule (`github.com`) s'ouvre directement ; une suggestion choisie aux flèches s'ouvre aussi.
+- En pleine page, la recherche s'ouvre dans l'onglet même, ou dans un nouvel onglet si la conversation est commencée.
+
 ### Favoris rapides
 
 Désactivés par défaut. Tapez quelques lettres du titre ou de l'adresse d'un favori dans le champ de Mia : tant que la conversation est

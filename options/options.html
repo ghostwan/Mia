@@ -858,6 +858,13 @@
       <h2>Réglages avancés</h2>
       <p class="hint keep">Réglages rarement utiles. Le plus simple est de demander à Mia : «&nbsp;désactive la bulle de sélection&nbsp;».</p>
       <h3>Chat</h3>
+      <label>Raccourci ⌘/Ctrl + Entrée dans le chat <select id="ctrl-enter"></select>
+        <span class="hint">Cherche le texte saisi sur le web au lieu de l'envoyer à Mia ; une adresse seule (github.com) s'ouvre directement. <kbd>Entrée</kbd> continue d'envoyer à Mia. Rien n'est envoyé au modèle.</span></label>
+      <div id="ctrl-enter-detail" class="sub-opts" hidden>
+        <label>Mon adresse <input id="ctrl-enter-url" type="text" autocomplete="off" spellcheck="false" placeholder="https://exemple.com/search?q=%s">
+          <span class="hint"><code>%s</code> est remplacé par le texte saisi. Pour la trouver : faites une recherche sur le site, copiez l'adresse de la page de résultats et remplacez vos mots par <code>%s</code>.</span></label>
+        <p id="ctrl-enter-status" class="small warn" role="status" hidden>Il faut une adresse avec <code>%s</code> à la place du texte. En attendant, le raccourci envoie à Mia.</p>
+      </div>
       <label class="check"><input id="notify-ask" type="checkbox"> Me prévenir par une notification quand Mia attend ma validation
         <span class="hint">Seulement si le chat n’est pas sous vos yeux (autre onglet, autre application, autre conversation). Un clic ramène à la demande.</span></label>
       <label class="check"><input id="cli-long-confirm" type="checkbox"> Cartes de validation : attendre jusqu'à 30 minutes

@@ -28,7 +28,7 @@ import { mountDictation } from './dictate.js';
 import { migrateSkillsRepo } from '../lib/catalog.js';
 import { openSkillSheet, skillOrigin } from '../viewer/skillsheet.js';
 import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
-import { favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
+import { ctrlEnterTo, ctrlEnterUrl, favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
 import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
 import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from '../lib/selfimprove.js';
 import { enableCells, enableDelete, suspendCell, resumeCell, finishCell } from './cells.js';
@@ -2601,21 +2601,32 @@ async function openFavPopup(query) {
 }
 
 /** Ouvre une adresse : dans cet onglet en pleine page (comme une barre d'adresse), sinon dans un nouvel onglet. */
-async function openUrl(url) {
+async function openUrl(url, { aside = false } = {}) {
   input.value = '';
   autosize();
-  if (state.fullPage) {
+  if (state.fullPage && !aside) {
     const self = await chrome.tabs.getCurrent();
     if (self) { chrome.tabs.update(self.id, { url }); return; }
   }
   chrome.tabs.create({ url, windowId: state.windowId, ...(state.activeTab ? { index: state.activeTab.index + 1 } : {}) });
 }
-/** Recherche avec le moteur par défaut de Chrome : dans cet onglet en pleine page, sinon dans un nouvel onglet. */
-async function openSearch(text) {
+/** Recherche avec le moteur par défaut de Chrome : dans cet onglet en pleine page, sinon (ou `aside`) dans un nouvel onglet. */
+async function openSearch(text, { aside = false } = {}) {
   input.value = '';
   autosize();
-  const self = state.fullPage ? await chrome.tabs.getCurrent() : null;
+  const self = state.fullPage && !aside ? await chrome.tabs.getCurrent() : null;
   chrome.search.query(self ? { text, tabId: self.id } : { text, disposition: 'NEW_TAB' });
+}
+/** ⌘ / Ctrl + Entrée réglé sur une recherche (settings.ctrlEnter) : ouvre l'adresse saisie ou cherche le texte, sans le modèle. */
+function searchInstead() {
+  const text = input.value.trim().replace(/\s+/g, ' ');
+  closePopup();
+  if (!text) return undefined;
+  if (text.length > 1000) return showBanner('Texte trop long pour une recherche : Entrée l’envoie à Mia.');
+  // Conversation commencée : elle reste dans son onglet, même en pleine page.
+  const opts = { aside: !!(state.conv.live || state.conv.messages.length) };
+  const url = typedUrl(text) || ctrlEnterUrl(text, state.settings);
+  return url ? openUrl(url, opts) : openSearch(text, opts);
 }
 /** Adresse seule saisie dans le chat (avec ou sans http(s)://), sinon null. */
 function typedUrl(text) {
@@ -4753,9 +4764,15 @@ input.addEventListener('keydown', (e) => {
     && p.items[p.index]?.fav && state.settings?.favorites?.remove) {
     e.preventDefault(); return askRemove(p.index);
   }
+  // ⌘ / Ctrl + Entrée réglé sur une recherche : passe avant une suggestion devinée, pas avant une ligne choisie aux flèches.
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !e.isComposing
+    && ctrlEnterTo(state.settings) !== 'mia' && (!p?.items.length || (p.kind === 'fav' && !(p.moved && p.index >= 0)))) {
+    e.preventDefault(); return searchInstead();
+  }
   if (p && p.items.length && !favIdle) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
+      p.moved = true;
       const n = p.items.length;
       // ↑ sur la première ligne : plus aucune choisie (Entrée envoie alors la question au chat).
       p.index = p.index < 0 ? (e.key === 'ArrowDown' ? 0 : n - 1) : p.index === 0 && e.key === 'ArrowUp' ? -1 : (p.index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;

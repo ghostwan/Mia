@@ -23,7 +23,7 @@ import { listModels, chatStream } from '../lib/providers.js';
 import { mountPresets } from '../lib/endpoints.js';
 import { sourcePicker, sourcesPatch, todoSourceIds, seenSources } from '../lib/todosources.js';
 import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill, skillsFromFiles } from '../lib/skills.js';
-import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, fold } from '../lib/favorites.js';
+import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, searchTemplate, fold } from '../lib/favorites.js';
 import { icon } from '../sidepanel/icons.js';
 import { COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
 import { addRevealButtons } from '../lib/secretfield.js';
@@ -933,6 +933,7 @@ function paintLabs() {
   $('fav-google').checked = settings.favorites?.google !== false;
   $('fav-engine').replaceChildren(...Object.entries(SEARCH_ENGINES).map(([value, e]) => el('option', { value, textContent: value === 'chrome' ? `${e.name} (recommandé)` : e.name })));
   $('fav-engine').value = searchEngine(settings);
+  paintCtrlEnter();
   $('fav-engine-row').hidden = settings.favorites?.google === false;
   $('fav-chats').checked = !!settings.favorites?.chats;
   $('favorites').hidden = settings.favorites?.mia === false;
@@ -1398,6 +1399,21 @@ $('speech-test').addEventListener('click', () => {
   });
 });
 $('meeting-ask-mode').addEventListener('change', async (e) => { settings = await saveSettings({ meetingAsk: { mode: e.target.value } }); });
+// ⌘ / Ctrl + Entrée dans le chat : l'adresse libre ne se montre que si elle est choisie.
+function paintCtrlEnter() {
+  const s = findSetting('ctrlEnter.to'); const url = $('ctrl-enter-url');
+  if (!$('ctrl-enter').options.length) $('ctrl-enter').replaceChildren(...s.choices().map(([value, textContent]) => el('option', { value, textContent })));
+  $('ctrl-enter').value = settingValue(settings, s);
+  if (document.activeElement !== url) url.value = settings.ctrlEnter.url;
+  $('ctrl-enter-detail').hidden = settings.ctrlEnter.to !== 'custom';
+  $('ctrl-enter-status').hidden = !!searchTemplate(settings.ctrlEnter.url);
+}
+$('ctrl-enter').addEventListener('change', async (e) => { settings = await saveSettings({ ctrlEnter: { to: e.target.value } }); paintCtrlEnter(); if (settings.ctrlEnter.to === 'custom' && !settings.ctrlEnter.url) $('ctrl-enter-url').focus(); });
+$('ctrl-enter-url').addEventListener('change', async (e) => {
+  const url = searchTemplate(e.target.value) || e.target.value.trim();
+  settings = await saveSettings({ ctrlEnter: { url } });
+  e.target.value = url; paintCtrlEnter();
+});
 $('fav-engine').addEventListener('change', async (e) => { settings = await saveSettings({ favorites: { engine: e.target.value } }); });
 for (const [id, key] of [['fav-mia', 'mia'], ['fav-history', 'history'], ['fav-guess', 'guess'], ['fav-chats', 'chats'], ['fav-google', 'google']]) {
   $(id).addEventListener('change', async (e) => { settings = await saveSettings({ favorites: { [key]: e.target.checked } }); paintLabs(); });
