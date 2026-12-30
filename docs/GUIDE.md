@@ -1352,7 +1352,8 @@ carte des lieux, écran partagé…) n'ont pas d'onglet : demandez à Mia (« d�
 **« Modifiés par moi »**, sous la recherche, liste tout ce que vous avez changé par rapport au départ, avec « Rétablir ».
 
 **Fonctions à l'essai** (*Réglages → Fonctions → Avancé*, *Expérimental*, désactivé au départ) : un seul interrupteur pour les
-fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia, et l'avancement d'une transcription sur l'icône de l'onglet.
+fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia, l'avancement d'une transcription sur l'icône de l'onglet, et le
+Codespace gardé allumé pendant l'usage de Mia sur le téléphone.
 
 ### Changer un réglage depuis le chat
 
@@ -1870,7 +1871,12 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   n'est envoyé qu'à GitHub ; « Oublier le jeton », sur la même page, l'efface. Un chat resté affiché ne rallume pas la machine
   sans un appui.
 - **Mise en veille** : un Codespace s'arrête après 30 minutes sans activité dans son terminal ou son éditeur, et l'usage de Mia peut
-  ne pas compter. Ce délai se règle jusqu'à 4 heures dans les réglages Codespaces de GitHub.
+  ne pas compter. Avec les « Fonctions à l'essai » (*Expérimental*), Mia le garde allumé tant que le chat est affiché ou qu'une
+  réponse est en cours. Chat masqué ou téléphone verrouillé, le délai de GitHub repart ; de même après 30 minutes sans aucun geste
+  (2 heures pendant une réponse), pour ne pas vider votre quota d'heures. Seul le chat compte, pas les autres pages de Mia. Il faut un serveur SSH
+  dans le Codespace (l'image par défaut en a un) ; à la première utilisation, `gh` crée une clé SSH dans `~/.ssh`. En cas de
+  refus, le chat le dit et le détail est dans `~/.mia-remote/serveur.log`. GitHub arrête de toute façon la machine après
+  12 heures. Le délai, lui, se règle de 5 minutes à 4 heures dans les réglages Codespaces de GitHub.
 - **Mettre à jour depuis le téléphone** : quand une nouvelle version de Mia est disponible sur la branche suivie par la machine,
   le chat l'annonce en bas de l'écran avec un bouton « Mettre à jour ». Un appui récupère la version et relance le serveur (une
   vingtaine de secondes, la page revient seule ; une réponse en cours est interrompue). Rien n'est fait si des fichiers ont été

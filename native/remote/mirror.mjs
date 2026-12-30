@@ -19,6 +19,7 @@ export function createMirror({ cdp, handlers, extensionId, log, onNotify }) {
   let driver = null; // { targetId, session, ready: Promise }
   const viewers = new Map(); // identifiant → { res, ready, size }
   let seq = 0;
+  let touched = 0; // dernier geste d'un téléphone (ouverture et retour sur le chat compris)
   const say = (v, m) => v.res.write(`data: ${m}\n\n`);
   const tell = (m) => (driver ? cdp('Runtime.evaluate', { expression: `globalThis.__miaMirrorIn?.(${JSON.stringify(JSON.stringify(m))})`, returnByValue: true }, driver.session) : Promise.resolve(null));
 
@@ -84,7 +85,8 @@ export function createMirror({ cdp, handlers, extensionId, log, onNotify }) {
   }
 
   /** Flux d'un téléphone : l'arbre complet d'abord, puis les changements. */
-  async function watch(req, res, { search, size }) {
+  async function watch(req, res, { search, size, opened }) {
+    if (opened) touched = Date.now(); // une reconnexion automatique n'est pas un geste
     await ensure(search);
     if (res.destroyed || req.socket.destroyed) return; // parti pendant l'ouverture du chat
     const id = `v${++seq}`;
@@ -106,11 +108,24 @@ export function createMirror({ cdp, handlers, extensionId, log, onNotify }) {
   /** Gestes d'un téléphone, dans l'ordre. */
   async function input(body) {
     if (!driver) throw new Error('Chat distant fermé');
-    if (typeof body.visible === 'boolean') { const v = viewers.get(String(body.me)); if (v) v.visible = body.visible; }
+    if (typeof body.visible === 'boolean') { const v = viewers.get(String(body.me)); if (v) { if (body.visible && !v.visible) touched = Date.now(); v.visible = body.visible; } }
+    if (body.dialog || body.events?.length) touched = Date.now();
     if (body.size) await fit(body.size);
     if (body.dialog) await cdp('Page.handleJavaScriptDialog', { accept: !!body.dialog.accept, promptText: String(body.dialog.value ?? '') }, driver.session).catch(() => {});
     if (Array.isArray(body.events) && body.events.length) await tell({ t: 'events', events: body.events });
   }
 
-  return { ensure, watch, input, reset() { driver = null; for (const v of viewers.values()) v.res.end(); viewers.clear(); }, get targetId() { return driver?.targetId; } };
+  /**
+   * Usage du chat, pour garder la machine allumée (awake.mjs) : affiché, réponse en cours (une carte qui attend une
+   * validation n'en est pas une), temps depuis le dernier geste, et réglage « Fonctions à l'essai ».
+   */
+  async function usage() {
+    const page = driver && viewers.size + touched ? await Promise.race([
+      cdp('Runtime.evaluate', { expression: `import(chrome.runtime.getURL('lib/storage.js')).then((m) => m.getSettings()).then((s) => ({ on: !!s.experimental.remoteAwake, answering: !!document.querySelector('.msg.assistant.live') && !document.querySelector('.msg .confirm') }))`, awaitPromise: true, returnByValue: true }, driver.session).then((r) => r.result?.value),
+      new Promise((ok) => { setTimeout(ok, 5000).unref(); }), // question bloquante affichée : la page ne répond pas
+    ]) : null;
+    return { on: !!page?.on, answering: !!page?.answering, shown: [...viewers.values()].some((v) => v.visible), idle: Date.now() - touched };
+  }
+
+  return { ensure, watch, input, usage, touch() { touched = Date.now(); }, note(text) { for (const v of viewers.values()) say(v, JSON.stringify({ t: 'note', text })); }, reset() { driver = null; for (const v of viewers.values()) v.res.end(); viewers.clear(); }, get targetId() { return driver?.targetId; } };
 }

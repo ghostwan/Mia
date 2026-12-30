@@ -30,6 +30,7 @@ import { qrTerminal } from './qr.mjs';
 import { device } from './device.mjs';
 import { finishReload, clearStaleLock } from './profile.mjs';
 import { openPort } from './port.mjs';
+import { inUse, keepAwake } from './awake.mjs';
 import { WAKE_CSP, wakePage, workerSource } from './wake.mjs'; // page de réveil gardée sur le téléphone
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -511,7 +512,7 @@ const server = createServer(async (req, res) => {
         try { body = JSON.parse(await readBody(req, 1024 * 1024)); } catch { return send(res, 400, 'Requête illisible'); }
         try {
           if (url.pathname === '/__mia/screen/open') return send(res, 200, JSON.stringify({ id: await screens.open(body.url) }), { 'content-type': TYPES.json });
-          if (url.pathname === '/__mia/screen/input') { await screens.input(String(body.id), Array.isArray(body.events) ? body.events : []); return send(res, 200, 'ok'); }
+          if (url.pathname === '/__mia/screen/input') { mirror.touch(); await screens.input(String(body.id), Array.isArray(body.events) ? body.events : []); return send(res, 200, 'ok'); }
           if (url.pathname === '/__mia/screen/close') { await screens.input(String(body.id), [{ k: 'close' }]).catch(() => cdp('Target.closeTarget', { targetId: String(body.id) })); return send(res, 200, 'ok'); }
         } catch (e) { return send(res, 400, e.message.split('\n')[0]); }
       }
@@ -536,7 +537,7 @@ const server = createServer(async (req, res) => {
       await ensureBridge();
       const n = (k) => Number(url.searchParams.get(k)) || 0;
       const q = url.searchParams.get('q') || '';
-      return await mirror.watch(req, res, { search: /^\?[\w=&%.~+-]*$/.test(q) ? q : '', size: { w: n('w'), h: n('h'), dark: url.searchParams.get('dark') === '1', tz: url.searchParams.get('tz') || '' } });
+      return await mirror.watch(req, res, { search: /^\?[\w=&%.~+-]*$/.test(q) ? q : '', size: { w: n('w'), h: n('h'), dark: url.searchParams.get('dark') === '1', tz: url.searchParams.get('tz') || '' }, opened: url.searchParams.get('opened') === '1' });
     }
     if (url.pathname === '/__mia/screen.html') return sendText(req, res, TYPES.html, readFileSync(path.join(HERE, 'screen.html'), 'utf8'), { 'content-security-policy': PAGE_CSP });
     if (url.pathname === '/__mia/screen.js') return sendText(req, res, TYPES.js, readFileSync(path.join(HERE, 'screen.js'), 'utf8'));
@@ -563,6 +564,14 @@ const server = createServer(async (req, res) => {
 const launcher = installHost();
 // Lancée à l'allumage du Codespace (autostart.sh) : personne d'autre n'ouvrira l'accès au port.
 if (process.env.MIA_REMOTE_ALLUMAGE && process.env.CODESPACE_NAME && PORT) process.on('exit', openPort({ port: PORT, name: process.env.CODESPACE_NAME, log }));
+// Machine gardée allumée pendant l'usage du chat (« Fonctions à l'essai »), que GitHub ne voit pas de lui-même.
+if (process.env.CODESPACE_NAME) {
+  process.on('exit', keepAwake({
+    name: process.env.CODESPACE_NAME, log, every: Number(process.env.MIA_REMOTE_AWAKE_EVERY) || undefined,
+    wanted: async () => { const u = await mirror.usage(); return u.on && inUse(u); },
+    onFail: () => mirror.note('Le Codespace ne peut pas être gardé allumé : il s’arrêtera après son délai habituel. Détail dans ~/.mia-remote/serveur.log.'),
+  }));
+}
 const bin = startChrome();
 await cdp('Target.setDiscoverTargets', { discover: true });
 await ensureBridge();

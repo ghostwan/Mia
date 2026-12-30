@@ -29,7 +29,11 @@ function startServer() {
   fs.writeFileSync(path.join(dir, 'profil', 'Default', 'Preferences'), JSON.stringify({ extensions: { settings: { [ID]: { creation_flags: 38, disable_reasons: [4], location: 8, path: EXT } } } }));
   const launcher = path.join(tmp('launcher'), 'hote.sh');
   fs.writeFileSync(launcher, `#!/bin/sh\nexport HOME="${tmp('home')}"\nexec "${process.execPath}" "${EXT}/native/mia-host.mjs" --copilot "${path.join(FIX, 'fake-copilot.mjs')}"\n`, { mode: 0o755 });
-  const child = spawn(process.execPath, [path.join(EXT, 'native/remote/server.mjs'), '--port', '0', '--dir', dir, '--host', launcher], { stdio: ['ignore', 'pipe', 'pipe'] });
+  // Faux « gh » : note quand le Codespace est gardé allumé (native/remote/awake.mjs) et quand il ne l'est plus.
+  const bin = tmp('gh');
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho debut >> "${dir}/gh.txt"\necho mia-allumee\ncat\necho fin >> "${dir}/gh.txt"\n`, { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, CODESPACE_NAME: 'essai', GITHUB_TOKEN: 'ghu_essai', MIA_REMOTE_AWAKE_EVERY: '300' };
+  const child = spawn(process.execPath, [path.join(EXT, 'native/remote/server.mjs'), '--port', '0', '--dir', dir, '--host', launcher], { stdio: ['ignore', 'pipe', 'pipe'], env });
   let out = '';
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`Le serveur ne démarre pas :\n${out}`)), 40000);
@@ -383,6 +387,23 @@ function startServer() {
     await chat.goto(`${base}/sidepanel/sidepanel.html`);
     await chat.waitForSelector('.msg.assistant .body');
     await chat.screenshot({ path: shot('remote-chat.png') });
+
+    // --- Codespace gardé allumé : seulement avec les « Fonctions à l'essai », et tant que le chat est affiché.
+    {
+      const seen = () => (fs.existsSync(path.join(dir, 'gh.txt')) ? fs.readFileSync(path.join(dir, 'gh.txt'), 'utf8').trim().split('\n') : []);
+      const until = async (want) => { for (let i = 0; i < 60 && seen().join() !== want.join(); i++) await new Promise((r) => setTimeout(r, 200)); return seen(); };
+      const trial = (on) => second.evaluate(async (v) => { const { settings = {} } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { ...settings.experimental, trial: v } } }); }, on);
+      const visible = (v) => chat.evaluate((on) => fetch('/__mia/mirror/input', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mia-remote': '1' }, body: JSON.stringify({ me: window.miaMirror.id, visible: on }) }), v);
+      same('gardé allumé : rien sans les fonctions à l’essai', seen(), []);
+      await trial(true);
+      same('gardé allumé : chat affiché', await until(['debut']), ['debut']);
+      await visible(false);
+      same('gardé allumé : relâché quand le chat est masqué', await until(['debut', 'fin']), ['debut', 'fin']);
+      await visible(true);
+      same('gardé allumé : repris au retour', await until(['debut', 'fin', 'debut']), ['debut', 'fin', 'debut']);
+      await trial(false);
+      same('gardé allumé : coupé avec le réglage', await until(['debut', 'fin', 'debut', 'fin']), ['debut', 'fin', 'debut', 'fin']);
+    }
 
     await phone.goto(base + DIRECT);
     await phone.waitForSelector('#model option', { state: 'attached' });

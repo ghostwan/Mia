@@ -8,6 +8,7 @@
 - Terminal : répondre aux questions d'une commande en cours (mettez à jour les outils de Mia).
 - ⌘/Ctrl + Entrée peut lancer une recherche web plutôt que Mia, au choix.
 - Corrigé : une ligne de tableau supprimée puis aussitôt remise pouvait disparaître de nouveau.
+- Expérimental : sur le téléphone, le Codespace reste allumé tant que vous utilisez Mia.
 
 ## 2.5.0 — 29/12/2026
 - Mes sujets refait : une ligne par sujet, le détail en conversation, étapes propres à chacun.

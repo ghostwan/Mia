@@ -300,18 +300,20 @@
   }, true);
 
   // ---------- Flux du serveur ----------
-  let source; let resized = 0;
+  let source; let resized = 0; let opened = 1; // ouvert ou retrouvé par l'utilisateur, pas une reconnexion automatique
   function connect() {
     source?.close();
     const s = size();
     const q = location.search.replace(/[?&]direct=[01]/, '').replace(/^&/, '?');
-    source = new EventSource(`/__mia/mirror/watch?w=${s.w}&h=${s.h}&dark=${s.dark ? 1 : 0}&tz=${encodeURIComponent(zone)}&q=${encodeURIComponent(q)}`);
+    source = new EventSource(`/__mia/mirror/watch?w=${s.w}&h=${s.h}&dark=${s.dark ? 1 : 0}&tz=${encodeURIComponent(zone)}&q=${encodeURIComponent(q)}&opened=${opened}`);
+    opened = 0;
     source.onmessage = (e) => {
       const m = JSON.parse(e.data);
       if (m.t === 'ops') apply(m.ops);
       else if (m.t === 'full') full(m);
       else if (m.t === 'you') { me = m.id; seen(); if (q) history.replaceState(null, '', location.pathname); } else if (m.t === 'title') document.title = m.title;
       else if (m.t === 'open') openHere(m.url);
+      else if (m.t === 'note') { note(m.text); setTimeout(() => note(''), 12000); }
       else if (m.t === 'copy') copy(m.text);
       else if (m.t === 'pick') nodes.get(m.id)?.click();
       else if (m.t === 'dialog') {
@@ -344,7 +346,7 @@
   // Retour au premier plan après une longue absence : le flux a pu être coupé sans que le navigateur le voie.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) back = Date.now();
-    if (!document.hidden && source.readyState !== EventSource.OPEN) connect();
+    if (!document.hidden && source.readyState !== EventSource.OPEN) { opened = 1; connect(); }
     else if (me) seen();
   });
   // Le serveur sait si le chat est affiché : sinon, il prévient par une notification quand Mia a répondu.
