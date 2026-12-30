@@ -54,6 +54,12 @@ quelle conversation, « corrige ça sur Mia », « ajoute à Mia… » : l'agent
 fichiers, modifie le code selon les règles du projet, puis propose de recharger Mia. Chaque commande et chaque écriture vous sont
 soumises (sauf « tout autoriser »).
 
+- **Commits à votre nom** : une carte montre les fichiers et demande **sous quel nom** les faire (« Nom <adresse> », retenu sur cet ordinateur).
+  Jamais au nom d'un modèle, ni avec une mention « Co-authored-by ». L'identité générale de git, souvent professionnelle, n'est pas prise d'office.
+- **Pas le droit d'écrire sur le dépôt de Mia ?** Elle le vérifie avec votre compte git et propose une branche, l'envoi sur votre fork et une
+  pull request, au lieu de committer sur `master`.
+- **Un outil qu'elle a demandé** (Développer avec Mia) porte alors aussi **Développer ici**.
+
 ### Navigateurs
 
 Chrome et les navigateurs Chromium : Edge, Brave, Arc, Dia (seul Chrome est vérifié par les tests automatiques). **Safari n'est pas pris
@@ -1973,7 +1979,7 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
   Les modèles viennent du dépôt et, si GitLab est activé dans *Réglages → Services*, du groupe et du projet. Relisez titre, cible et
   description : la page de création s'ouvre remplie, vous y choisissez les relecteurs et cliquez « Créer ». Mia n'a donc pas besoin d'un jeton
   qui écrit.
-- **Un outil lui manque** : Mia ne le développe pas, elle vous le demande. Sous sa réponse : ce qu'elle n'a pas pu faire et **Copier le
+- **Un outil lui manque** : Mia vous le demande, elle ne le développe pas (sauf si « Mia s'améliore elle-même » est activé et que vous le voulez). Sous sa réponse : ce qu'elle n'a pas pu faire et **Copier le
   prompt**, à donner à l'agent qui développe Mia (Claude Code…). **Écarter** : elle ne le redemandera pas. « Montre tes demandes d'outils » les
   retrouve toutes. Les noms de vos dépôts et services sont retirés du prompt ; relisez-le quand même, le dépôt de Mia est public.
 - **Relire** : chaque proposition, et chaque commande avec son résultat, reste sous la réponse, et suit la conversation sur vos autres appareils.

@@ -59,12 +59,20 @@ export function proposalCard(p, done) {
     el('p', { textContent: p.why }), patchNode(p.patch, p.path), ...nodes);
 }
 
+/** « Nom <adresse> » d'une personne. L'hôte natif refait ce contrôle. */
+export const authorOk = (a) => /^[^<>\n]{1,80} <[^<>\s@]+@[^<>\s@]+>$/.test(a.trim()) && !/^\s*(claude|claude code|(github )?copilot( cli)?|codex|chatgpt|gpt[\w.-]*|gemini|cursor|mia)\s*(\[bot\])?\s*</i.test(a) && !/noreply@anthropic\.com|[<+]copilot@/i.test(a);
+
 const STATES = { A: 'nouveau', D: 'supprimé' };
 /** Carte d'un commit : branche, auteur, message à corriger au besoin, et chaque fichier avec sa différence. */
 export function commitCard(c, done) {
   const message = el('textarea', { value: c.message, rows: Math.min(8, c.message.split('\n').length + 1), ariaLabel: 'Message du commit' });
-  const { ok, nodes } = choices('Committer', (decision, comment) => { c.decide(decision, { comment, message: message.value }); done(); });
-  message.addEventListener('input', () => { ok.disabled = !message.value.trim(); });
+  // Dépôt de Mia : l'auteur se choisit ici, retenu sur cet ordinateur ; jamais le nom d'un modèle.
+  const names = `authors-${crypto.randomUUID().slice(0, 8)}`;
+  const author = c.self ? el('input', { type: 'text', value: c.author || '', placeholder: 'Nom <adresse@exemple.fr>', spellcheck: false, ariaLabel: 'Auteur du commit' }) : null;
+  author?.setAttribute('list', names);
+  const { ok, nodes } = choices('Committer', (decision, comment) => { c.decide(decision, { comment, message: message.value, author: author?.value || '' }); done(); });
+  const ready = () => { ok.disabled = !message.value.trim() || (!!author && !authorOk(author.value)); };
+  message.addEventListener('input', ready); author?.addEventListener('input', ready); ready();
   const files = c.files.map((f) => el('details', { className: 'proposal-kept', open: c.files.length === 1 },
     el('summary', { title: f.path }, icon('code'), el('span', { className: 'p-name' }, fileName(f.path)), counts(f.patch), ...(STATES[f.state] ? [el('small', { textContent: STATES[f.state] })] : [])),
     el('div', { className: 'p-body' }, patchNode(f.patch, f.path))));
@@ -72,13 +80,13 @@ export function commitCard(c, done) {
   const warn = [c.onMain && `« ${c.branch} » est la branche principale : pour une merge request, demandez d’abord une branche.`, c.leaks?.length && `Une clé ou un jeton semble écrit dans ${c.leaks.join(', ')} : à retirer avant de committer.`].filter(Boolean);
   return el('div', { className: 'confirm proposal commit' },
     el('div', { className: 'p-head' }, icon('branch'), el('b', { className: 'p-title', textContent: `Commit dans ${c.repo}` })),
-    fact('Branche', c.branch), fact('Auteur', c.author), ...warn.map((text) => el('p', { className: 'p-warn' }, icon('alert'), el('span', { textContent: text }))),
+    fact('Branche', c.branch), author ? el('label', {}, 'Sous quel nom faire ce commit ?', author, el('datalist', { id: names }, ...(c.authors || []).map((value) => el('option', { value })))) : fact('Auteur', c.author), ...warn.map((text) => el('p', { className: 'p-warn' }, icon('alert'), el('span', { textContent: text }))),
     el('label', {}, 'Message', message), el('div', { className: 'p-files' }, ...files), ...nodes);
 }
 
 const opened = new WeakSet();
 /** Outil que Mia demande : ce qui lui manque, et le prompt à copier pour l'agent qui la développe. `settle(p, état)` l'enregistre. */
-function askNode(p, settle) {
+function askNode(p, settle, develop) {
   const copy = el('button', { type: 'button', className: 'primary' }, icon('copy'), el('span', { textContent: 'Copier le prompt' }));
   const drop = el('button', { type: 'button', textContent: p.status === 'dropped' ? 'Reprendre' : 'Écarter' });
   copy.addEventListener('click', async () => {
@@ -86,13 +94,15 @@ function askNode(p, settle) {
     if (p.status !== 'copied') settle?.(p, 'copied');
     copy.querySelector('span').textContent = 'Copié'; setTimeout(() => { copy.querySelector('span').textContent = 'Copier le prompt'; }, 1500);
   });
+  const build = develop && p.status !== 'building' && el('button', { type: 'button', textContent: 'Développer ici', title: 'Mia modifie son propre code, avec votre modèle et ses jetons' });
+  if (build) build.addEventListener('click', () => { settle?.(p, 'building'); develop(p); });
   drop.addEventListener('click', () => settle?.(p, p.status === 'dropped' ? 'asked' : 'dropped'));
   const text = el('details', { className: 'p-prompt', open: opened.has(p) }, el('summary', { textContent: 'Voir le prompt' }), el('pre', { textContent: p.prompt }));
   text.addEventListener('toggle', () => { if (text.open) opened.add(p); else opened.delete(p); });
   return el('div', { className: `proposal-kept ask ${p.status}` },
     el('div', { className: 'p-line', title: p.title }, icon('bulb'), el('span', { className: 'p-name', textContent: `Outil demandé : ${p.title}` }), el('small', { textContent: askStatus(p) })),
     ...(p.status === 'dropped' ? [el('div', { className: 'p-body' }, el('div', { className: 'confirm-bar' }, drop))] : [el('div', { className: 'p-body' }, el('p', { textContent: p.need }),
-      ...(p.warn ? [el('p', { className: 'p-warn' }, icon('alert'), el('span', { textContent: `À relire avant de transmettre, le dépôt de Mia est public. ${p.warn}` }))] : []), text, el('div', { className: 'confirm-bar' }, drop, copy))]));
+      ...(p.warn ? [el('p', { className: 'p-warn' }, icon('alert'), el('span', { textContent: `À relire avant de transmettre, le dépôt de Mia est public. ${p.warn}` }))] : []), text, el('div', { className: 'confirm-bar' }, drop, ...(build ? [build] : []), copy))]));
 }
 /** Commande lancée : son résultat, et ses erreurs dépliables. */
 function runNode(p) {
@@ -104,9 +114,9 @@ function runNode(p) {
   return box;
 }
 /** Propositions d'une réponse ; pendant qu'elle s'écrit, celle qui attend est déjà dans sa carte. */
-export const proposalNodes = (msg, streaming, { settle } = {}) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
+export const proposalNodes = (msg, streaming, { settle, develop } = {}) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
   if (p.kind === 'run') return runNode(p);
-  if (p.kind === 'ask') return askNode(p, settle);
+  if (p.kind === 'ask') return askNode(p, settle, develop);
   const box = el('details', { className: `proposal-kept ${p.status}`, open: opened.has(p) },
     el('summary', { title: `${p.repo}/${p.path}` }, icon('code'), el('span', { className: 'p-name' }, fileName(p.path)), counts(p.patch), el('small', { textContent: statusText(p) })),
     el('div', { className: 'p-body' }, el('p', { textContent: p.why }), ...(p.comment ? [el('p', { className: 'p-comment', textContent: p.status === 'failed' ? p.comment : `Vous : ${p.comment}` })] : []), patchNode(p.patch, p.path)));

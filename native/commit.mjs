@@ -17,6 +17,16 @@ const has = async (root, ref) => (await git(root, ['rev-parse', '-q', '--verify'
 /** Secret reconnaissable dans une ligne ajoutée. */
 const LEAK = /-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[pousr]_\w{30,}|github_pat_\w{30,}|glpat-[\w-]{15,}|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,}|AIza[\w-]{30,}|sk-[\w-]{30,})/;
 
+/** Auteur qui est un modèle ou son outil, jamais une personne : « Claude Martin » passe, « Claude » non. */
+export const isModel = (author) => /^\s*(claude|claude code|(github )?copilot( cli)?|codex|chatgpt|gpt[\w.-]*|gemini|cursor( agent)?|devin|mia)\s*(\[bot\])?\s*(<|·|$)/i.test(author) || /noreply@anthropic\.com|(^|[<+\s])copilot@|@openai\.com|cursoragent@/i.test(author);
+const AUTHOR = /^([^<>\n\0]{1,80}?) <([^<>\s@]{1,80}@[^<>\s@]{1,120})>$/;
+/** Auteurs à proposer pour le dépôt de Mia : celui réglé pour ce dépôt seulement, puis les personnes de l'historique. L'identité générale de l'ordinateur, souvent professionnelle, n'est pas proposée. */
+async function knownAuthors(root) {
+  const [name, mail] = [await line(root, ['config', '--local', 'user.name']), await line(root, ['config', '--local', 'user.email'])];
+  const past = (await line(root, ['log', '-300', '--format=%an <%ae>'])).split('\n');
+  return [...new Set([name && mail ? `${name} <${mail}>` : '', ...past])].filter((a) => AUTHOR.test(a) && !isModel(a)).slice(0, 5);
+}
+
 async function current(root) {
   const branch = await line(root, ['symbolic-ref', '--short', '-q', 'HEAD']);
   if (!branch) throw new Error("Aucune branche n'est ouverte (HEAD détachée) : crée ou ouvre d'abord une branche.");
@@ -57,7 +67,8 @@ async function commitPlan(req) {
   if (!wanted.length) throw new Error('donne les fichiers du commit.');
   if (wanted.length > FILES_MAX) throw new Error(`plus de ${FILES_MAX} fichiers : fais plusieurs commits plus petits.`);
   const author = [await line(root, ['config', 'user.name']), await line(root, ['config', 'user.email'])];
-  if (!author[0] || !author[1]) throw new Error("git ne connaît pas l'auteur (user.name, user.email) dans ce dépôt : l'utilisateur doit le régler avant de committer.");
+  if (!req.self && (!author[0] || !author[1])) throw new Error("git ne connaît pas l'auteur (user.name, user.email) dans ce dépôt : l'utilisateur doit le régler avant de committer.");
+  if (!req.self && isModel(`${author[0]} <${author[1]}>`)) throw new Error(`l'auteur réglé dans git est un modèle (${author.join(' · ')}) : l'utilisateur doit mettre son nom (user.name, user.email).`);
   const files = []; const print = createHash('sha256').update(`${at.branch}\n${at.head}\n`); const leaks = [];
   for (const path of wanted) {
     const { full, rel } = await fileIn(root, path); const there = existsSync(full);
@@ -75,12 +86,17 @@ async function commitPlan(req) {
   }
   // Un message vers l'extension fait 1 Mo au plus.
   let size = 0; for (const f of files) { size += f.patch.length; if (size > 300_000) f.patch = '…différence non affichée : commit trop gros'; }
-  return { dir: root, ...at, author: author.join(' · '), files, leaks, print: print.digest('hex') };
+  return { dir: root, ...at, author: req.self ? '' : author.join(' · '), ...(req.self ? { authors: await knownAuthors(root) } : {}), files, leaks, print: print.digest('hex') };
 }
 async function commit(req, env, progress) {
   const p = await commitPlan(req);
   if (p.print !== req.print) throw new Error("les fichiers, la branche ou le dernier commit ont changé depuis la carte : rien n'a été enregistré. Propose de nouveau le commit.");
   const message = String(req.message || '').trim(); if (!message) throw new Error('message de commit vide.');
+  if (/^\s*(co-authored-by|assisted-by|generated-by)\s*:.*(claude|copilot|anthropic|openai|gpt|gemini|cursor)/im.test(message)) throw new Error("le message nomme un modèle comme auteur : à retirer.");
+  if (req.self) { // dépôt de Mia : le nom choisi dans la carte, pour l'auteur comme pour qui enregistre ; la configuration de git ne change pas
+    const m = AUTHOR.exec(String(req.author || '').trim()); if (!m) throw new Error('auteur manquant, sous la forme « Nom <adresse> ».'); if (isModel(req.author)) throw new Error('un commit ne porte jamais le nom d’un modèle.');
+    env = { ...env, GIT_AUTHOR_NAME: m[1], GIT_AUTHOR_EMAIL: m[2], GIT_COMMITTER_NAME: m[1], GIT_COMMITTER_EMAIL: m[2] };
+  }
   const paths = p.files.map((f) => f.path);
   // Un fichier inconnu de git doit être annoncé pour entrer dans un commit limité à une liste ; retiré si le commit échoue.
   const added = []; for (const f of p.files) if (f.state === 'A' && (await git(p.dir, ['ls-files', '--error-unmatch', '--', `:(literal)${f.path}`])).code !== 0) added.push(f.path);
@@ -98,28 +114,51 @@ async function commit(req, env, progress) {
 
 // ---------- Envoi ----------
 
+/**
+ * Droit d'écrire sur un dépôt distant, avec le compte que git utilise ici : envoi à blanc d'une branche qui n'est jamais créée. true, false,
+ * ou null si on ne peut pas le savoir (réseau). Une branche protégée ne se voit qu'à l'envoi.
+ */
+async function canPush(root, remote, env) {
+  const r = await gitRun(root, ['-c', 'core.hooksPath=/dev/null', 'push', '--dry-run', '-q', remote, 'HEAD:refs/heads/mia/verification-des-droits'], env, { timeout: 60_000 });
+  return r.code === 0 ? true : /\b40[134]\b|denied|permission|not allowed|not found|authentication|could not read username|read.only/i.test(r.out) ? false : null;
+}
+const FORK = /^(https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)[\w.-]+\/[\w.-]+?(\.git)?\/?$/;
+/** Où envoyer : origin ; pour le dépôt de Mia sans droit dessus, le fork déjà connu de git, ou celui que donne l'utilisateur. */
+async function pushTarget(root, req, env) {
+  const origin = await line(root, ['remote', 'get-url', '--push', 'origin']); if (!origin) throw new Error("Ce dépôt n'a pas d'adresse distante (origin).");
+  if (!req.self || await canPush(root, 'origin', env)) return { remote: 'origin', url: origin };
+  for (const name of (await line(root, ['remote'])).split('\n').filter((n) => n && n !== 'origin')) if (await canPush(root, name, env)) return { remote: name, url: await line(root, ['remote', 'get-url', '--push', name]), fork: true };
+  const url = String(req.fork || '').trim();
+  if (!url) throw new Error("L'utilisateur n'a pas le droit d'envoyer sur le dépôt de Mia, et aucun fork n'est connu ici. Demande-lui l'adresse du sien (il le crée sur https://github.com/ghostwan/Mia/fork), puis redonne-la dans fork.");
+  if (!FORK.test(url)) throw new Error('Adresse de fork invalide : une adresse GitHub est attendue.');
+  if (!await canPush(root, url, env)) throw new Error(`Impossible d'écrire sur ${cleanUrl(url)} avec le compte git de cet ordinateur.`);
+  return { remote: url, url, fork: true, add: true };
+}
+
 async function pushPlan(req, env) {
   const root = await rootOf(req.dir); const at = await current(root);
   if (!at.head) throw new Error('Aucun commit à envoyer.');
-  const url = await line(root, ['remote', 'get-url', '--push', 'origin']); if (!url) throw new Error("Ce dépôt n'a pas d'adresse distante (origin).");
+  const to = await pushTarget(root, req, env); if (to.fork && at.onMain) throw new Error(`Sur le fork, une branche par sujet : crée-la d'abord (code_branch), pas « ${at.branch} ».`);
   const f = await git(root, ['fetch', '-q', 'origin'], { env, timeout: 60_000 }); if (f.code !== 0) throw new Error(`Dépôt distant injoignable, rien n'est envoyé : ${why(f)}`);
   // Toujours la branche distante du même nom : une branche partie de la principale la suit parfois encore.
-  const there = await line(root, ['rev-parse', '-q', '--verify', `refs/remotes/origin/${at.branch}`]);
+  const seen = await git(root, ['ls-remote', '--heads', '--', to.remote, `refs/heads/${at.branch}`], { env, timeout: 60_000 }); if (seen.code !== 0) throw new Error(`Dépôt distant injoignable, rien n'est envoyé : ${why(seen)}`);
+  const there = /^[0-9a-f]{40,64}/.exec(seen.out)?.[0] || '';
   if (there === at.head) throw new Error(`« ${at.branch} » est déjà à jour sur le dépôt distant : rien à envoyer.`);
   if (there && (await git(root, ['merge-base', '--is-ancestor', there, 'HEAD'])).code !== 0) throw new Error(`« ${at.branch} » a des commits distants que cet ordinateur n'a pas : à récupérer d'abord. Mia ne force jamais un envoi.`);
-  const base = there || (await has(root, `refs/remotes/origin/${await mainOf(root)}`) ? `refs/remotes/origin/${await mainOf(root)}` : '');
+  const main = `refs/remotes/origin/${await mainOf(root)}`; const base = there || (await has(root, main) ? main : '');
   const log = (await line(root, ['log', '-51', '--format=%h %an : %s', base ? `${base}..HEAD` : 'HEAD'])).split('\n').filter(Boolean);
-  return { dir: root, ...at, url: cleanUrl(url), print: createHash('sha256').update(url).digest('hex'), there, isNew: !there, commits: log.slice(0, 50), more: log.length > 50 };
+  return { dir: root, ...at, url: cleanUrl(to.url), remote: to.remote, fork: !!to.fork, add: !!to.add, print: createHash('sha256').update(to.url).digest('hex'), there, isNew: !there, commits: log.slice(0, 50), more: log.length > 50 };
 }
 async function push(req, env, progress) {
-  const p = await pushPlan(req, env);
+  progress('vérification avant envoi'); const p = await pushPlan(req, env);
   if (p.head !== req.head || p.branch !== req.branch || p.print !== req.print || p.there !== req.there) throw new Error("la branche, ses commits ou l'adresse ont changé depuis la carte : rien n'a été envoyé. Demande de nouveau l'envoi.");
   progress('envoi, et vérifications du dépôt s’il en a');
   // Le commit montré, vers la branche montrée ; un refus du serveur (branche protégée, droits) est rendu tel quel.
-  const r = await gitRun(p.dir, ['push', 'origin', `${p.head}:refs/heads/${p.branch}`], env);
+  const r = await gitRun(p.dir, ['push', p.remote, `${p.head}:refs/heads/${p.branch}`], env);
   if (r.stopped) return { stopped: true };
   if (r.code !== 0) throw new Error(`Envoi refusé : ${why({ err: r.out })}`);
-  await gitRun(p.dir, ['branch', '-q', `--set-upstream-to=origin/${p.branch}`, p.branch], env);
+  let name = p.remote; if (p.add) { name = 'fork'; await gitRun(p.dir, ['remote', 'add', name, p.remote], env); await gitRun(p.dir, ['fetch', '-q', name], env); }
+  await gitRun(p.dir, ['branch', '-q', `--set-upstream-to=${name}/${p.branch}`, p.branch], env);
   const link = [...r.out.matchAll(/https?:\/\/[^\s]+/g)].map((m) => m[0]).find((u) => /merge_requests|\/pull\/|pull-requests/.test(u)) || '';
   return { branch: p.branch, url: p.url, sent: p.commits.length, link };
 }
@@ -142,8 +181,12 @@ async function mrPlan(req, env) {
     const name = NAMED.exec(path)?.[1] || (SINGLE.test(path) ? 'Default' : ''); if (!name || templates.length >= 12) continue;
     const text = (await git(root, ['show', `${base}:${path}`])).out.trim(); if (text) templates.push({ name, text: text.slice(0, 12000) });
   }
+  // Envoyée sur le dépôt lui-même, ou sur un fork (autre dépôt distant que la branche suit).
+  const up = await line(root, ['config', `branch.${at.branch}.remote`]); const other = up && up !== 'origin' && !/[/:]/.test(up) ? up : '';
+  if (other) await git(root, ['fetch', '-q', other], { env, timeout: 60_000 });
+  const sent = { head: await line(root, ['rev-parse', '-q', '--verify', `refs/remotes/${other || 'origin'}/${at.branch}`]), fork: other ? cleanUrl(await line(root, ['remote', 'get-url', other])) : '' };
   return { dir: root, ...at, target, url: cleanUrl(await line(root, ['remote', 'get-url', 'origin'])), hint: tree.some((p) => p === '.gitlab-ci.yml' || p.startsWith('.gitlab/')) ? 'gitlab' : '',
-    pushed: await line(root, ['rev-parse', '-q', '--verify', `refs/remotes/origin/${at.branch}`]) === at.head, commits: commits.slice(0, 50), more: commits.length > 50, stat: (await git(root, ['diff', '--stat=120', '--no-color', '--no-ext-diff', `${base}...HEAD`])).out.trimEnd().slice(-6000), templates };
+    pushed: sent.head === at.head, head: at.head, fork: sent.fork, commits: commits.slice(0, 50), more: commits.length > 50, stat: (await git(root, ['diff', '--stat=120', '--no-color', '--no-ext-diff', `${base}...HEAD`])).out.trimEnd().slice(-6000), templates };
 }
 
 /** null : pas une opération d'ici. */
@@ -155,6 +198,7 @@ export function commitOp(req, shellEnv, progress) {
     case 'commitPlan': return commitPlan(req);
     case 'commit': return commit(req, env(), progress);
     case 'mrPlan': return mrPlan(req, env());
+    case 'canPush': return rootOf(req.dir).then(async (root) => ({ may: await canPush(root, 'origin', env()) }));
     case 'pushPlan': return pushPlan(req, env());
     case 'push': return push(req, env(), progress);
     default: return null;

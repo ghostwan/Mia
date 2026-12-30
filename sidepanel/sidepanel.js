@@ -31,7 +31,7 @@ import { openSkillSheet, skillOrigin } from '../viewer/skillsheet.js';
 import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
 import { ctrlEnterTo, ctrlEnterUrl, favoritesEnabled, autoEnabled, learnShortcut, searchFavorites, searchConversations, goToSite, guessIntent, shortUrl, deleteSuggestion, suggestionHome, fold, addFavorite, removeFavorite, isFavorite, recordOpen, SEARCH_ENGINES, searchEngine, searchUrl } from '../lib/favorites.js';
 import { buildSystemPrompt, splitMemories, boardCapture } from '../lib/prompt.js';
-import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt } from '../lib/selfimprove.js';
+import { isDevMode, selfImproveDir, selfImproveOptions, selfImprovePrompt, selfCommit } from '../lib/selfimprove.js';
 import { enableCells, enableDelete, suspendCell, resumeCell, finishCell } from './cells.js';
 import { enableText, changes, readable as lineText, plain, replaceShown, suspendText, resumeText, finishText, textTouched } from './edittext.js';
 import { getDirectory } from '../lib/directory.js';
@@ -69,6 +69,7 @@ import { enableLiveTables } from './livetable.js';
 import { mountFocus } from './focus.js';
 import { mountDocs } from './docview.js';
 import { codeOn, codePrompt, codeNote, openRepos, addRepo } from '../lib/code.js';
+import { buildRequest } from '../lib/codeask.js';
 import { proposalCard, commitCard, proposalNodes } from './codeview.js';
 import { docBlock, docPointer, withDoc } from '../lib/doc.js';
 import { headItems, refreshSprint } from '../lib/headinfo.js';
@@ -95,6 +96,8 @@ const PILOT_STEPS = 40; // onglet confié (mode auto) : une tâche entière dans
 const newConv = (mode = 'page') => ({ id: crypto.randomUUID(), mode, title: '', messages: [], sent: {}, pageKeys: [] });
 // Mode développement (copie du dépôt chargée dans Chrome) : condition de l'auto-amélioration.
 const devMode = isDevMode();
+let selfRepoDir = ''; // dépôt de Mia, si elle peut s'améliorer elle-même ici (relu à chaque réponse)
+Promise.all([getSettings(), devMode]).then(async ([s, dev]) => { selfRepoDir = await selfImproveDir(s, dev); }).catch(() => {});
 
 const state = {
   settings: null, skills: [], windowId: null,
@@ -1246,7 +1249,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   node.append(...consultedNodes(msg));
   if (streaming) { const line = el('div', { className: 'live-status' }); if (paintLiveStatus(line, msg)) node.append(line); }
   node.append(body);
-  node.append(...proposalNodes(msg, streaming, { settle: (p, status) => settleToolAsk(state.conv, p, status) }));
+  node.append(...proposalNodes(msg, streaming, { settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null }));
   // Le même nœud est réattaché à chaque rendu pour ne pas perdre les corrections en cours.
   if (msg.termNode) node.append(msg.termNode);
   if (msg.confirmNode) { body.classList.remove('cursor'); node.append(msg.confirmNode); }
@@ -3664,17 +3667,18 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
   try {
     // Fil privé (1 to 1) ou conversation temporaire : rien n'en est retenu dans la mémoire de Mia.
     const settings = conv.private || conv.temp ? { ...state.settings, memoryEnabled: false } : state.settings;
+    const selfDir = selfRepoDir = await selfImproveDir(settings, await devMode);
+    const code = codeOf(conv, msg, selfDir);
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, temp: !!conv.temp, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
       show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
       doc: { text: () => docs.docOf(conv)?.text ?? null, edit: (args) => docs.edit(conv, args, msg) },
-      code: codeOf(conv, msg), discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
+      code, discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
       consulted: (read) => { msg.consulted = addConsulted(msg.consulted, read); renderLive(conv); },
       // Outil long : son avancement remplace le libellé de l'étape en cours.
       progress: (text) => { const step = msg.steps?.findLast((s) => typeof s === 'object' && s.state === 'run' && !s.tech); if (step && step.text !== text) { step.text = text; renderLive(conv); } } });
-    const selfDir = await selfImproveDir(settings, await devMode);
     const system = await buildSystemPrompt(settings, {
       selfImprove: selfImprovePrompt(selfDir),
-      code: codeOn(settings) ? codePrompt(settings, await codeOf(conv, msg).list()) : '',
+      code: codeOn(settings) ? codePrompt(settings, await code.list()) : '',
       global: conv.mode === 'global',
       tabs: await chrome.tabs.query({}), // la liste complète n'est donnée au modèle qu'en chat global
       activeTabId: state.activeTab?.id,
@@ -4202,7 +4206,9 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     // Une demande d'autorisation concerne un outil propre à Copilot (lecture de fichier, accès web…).
     // « Autoriser pour cette conversation » : le même type de demande (cliTrust : commandes, fichiers hors du dossier,
     // écriture, site, ou outil MCP « serveur-outil ») passe ensuite sans carte jusqu'à la fin de la conversation.
-    onPermission: async (toolCall) => { const t = cliTrust(toolCall); const view = permissionPreview(toolCall.rawInput); return !!(await askConfirmation(conv, msg, {
+    onPermission: async (toolCall) => {
+      if (selfCommit(selfRepoDir, toolCall.rawInput)) { addStep(msg, 'Commit de Mia par le terminal refusé : il passe par sa carte, où vous choisissez l’auteur', { state: 'err' }); return false; }
+      const t = cliTrust(toolCall); const view = permissionPreview(toolCall.rawInput); return !!(await askConfirmation(conv, msg, {
       title: `${cliName(state.settings)} demande une autorisation`,
       publish: CREATE_PAGE.test(`${toolCall.toolName || ''} ${toolCall.title || ''}`),
       publishArgs: toolCall.rawInput || {},
@@ -4467,9 +4473,10 @@ function guardOf(conv, settings = state.settings) {
  * Dépôts ouverts dans une conversation et propositions de la réponse en cours, pour les outils de code (lib/code.js). Conversation
  * temporaire : rien n'est noté, ses dépôts ne vivent que dans cette page.
  */
-function codeOf(conv, msg) {
+function codeOf(conv, msg, self = '') {
   return {
-    list: async () => (conv.temp ? conv.tempRepos || [] : openRepos(conv.id)),
+    self, // dépôt de Mia (auto-amélioration), ouvert d'office sous le nom « Mia »
+    list: async () => [...(conv.temp ? conv.tempRepos || [] : await openRepos(conv.id)).filter((r) => r.dir !== self), ...(self ? [{ name: 'Mia', dir: self, url: '', self: true }] : [])],
     add: async (s) => {
       if (!conv.temp) return addRepo(conv.id, s);
       conv.tempRepos = [...(conv.tempRepos || []).filter((r) => r.dir !== s.dir), { name: s.name, dir: s.dir, url: s.url }];
