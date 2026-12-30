@@ -1938,16 +1938,27 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
 - **Dépôt déplacé** : si son adresse ne répond plus, Mia peut chercher la nouvelle dans vos réunions, vos pages ou vos messages. Elle
   l'essaie avant de vous proposer d'en changer.
 - **Vérifier le poste** : « vérifie mon poste » compare ce que demandent les fichiers de build (Gradle, JDK, SDK Android, build-tools, NDK)
-  à ce qui est installé, et donne quoi installer. Rien n'est lancé. Projets Gradle et Android seulement.
+  à ce qui est installé, et donne quoi installer. Rien n'est lancé. Avec votre accord, Mia
+  installe les paquets du SDK qui manquent (s'il a `sdkmanager`) ; accepter vaut acceptation de leurs licences.
 - **Changer le code** : Mia montre l'endroit, explique, puis propose **un changement à la fois**, en couleurs. **Appliquer** écrit le
   fichier ; **Discuter** lui envoie votre remarque, elle y répond aussitôt ; **Refuser** laisse tout en l'état. Un fichier que vous avez
   modifié entre-temps n'est jamais écrasé.
-- **Relire** : chaque proposition reste sous la réponse, avec ce qu'elle est devenue, et suit la conversation sur vos autres appareils.
+- **Compiler et tester** : « compile », « lance les tests du panier ». La commande `./gradlew` exacte est montrée, l'avancement s'affiche, et
+  les erreurs reviennent avec leur fichier et leur ligne. Le bouton d'arrêt l'interrompt. Si `JAVA_HOME` manque ou ne convient pas, Mia
+  prend un JDK qui convient sur l'ordinateur (celui d'Android Studio compris) et le dit. Projets Gradle seulement.
+- **Essayer sur un appareil** : téléphone branché (débogage USB) ou émulateur, que Mia peut démarrer. Elle installe l'application, la lance,
+  dit si elle plante et lit ses **journaux**. Seules les applications construites par le dépôt sont concernées. Faites les gestes à l'écran
+  vous-même.
+- **Autoriser pour cette conversation** couvre tout cela pour un dépôt : compiler, tester, installer, lancer, lire les journaux. Restent validés
+  à chaque fois : modifier un fichier, publier, construire une version de production (`build` et `assemble` seuls compris), installer un paquet
+  du SDK, et les tests « connected », qui désinstallent l'application de l'appareil et effacent ses données.
+- **Relire** : chaque proposition, et chaque commande avec son résultat, reste sous la réponse, et suit la conversation sur vos autres appareils.
   Ailleurs que sur cet ordinateur, elle se lit seulement.
 
 Le code que Mia lit part à votre modèle. Elle n'ouvre ni les fichiers de secrets (`.env`, `local.properties`, clés, magasins de clés), ni
 ceux que git ignore, ni rien hors du dépôt. Les changements proposés, donc des extraits de code, sont gardés dans la conversation : avec la
-synchronisation, ils vont dans votre dépôt privé. Mia ne compile pas, ne lance pas les tests et ne committe pas encore.
+synchronisation, ils vont dans votre dépôt privé. Les journaux lus partent aussi au modèle, jetons et mots de passe
+reconnus masqués. Mia ne committe pas encore.
 
 ### Écrire un document avec Mia
 

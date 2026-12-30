@@ -156,6 +156,11 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       const r = await mcp('tools/call', { name, arguments: args });
       say(`${name}: ${r.content[0].text.split('\n')[0].slice(0, 120)}. `);
     }
+    // Outil long sans carte : la CLI reçoit des avancements pendant qu'il travaille, sinon elle l'abandonnerait au bout de 3 min.
+    if (/CODE_CLI/.test(asked)) {
+      const res = await fetch(mcpUrl, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { _meta: { progressToken: 2 }, name: 'code_app', arguments: { action: 'list' } } }) });
+      const t = await res.text(); say(`code_app: ${/notifications\/progress/.test(t) && /Pixel 8/.test(t) ? 'patient' : 'muet'}. `);
+    }
     if (/CREER_TICKET/.test(asked)) { const r = await mcp('tools/call', { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Depuis Copilot CLI', description: 'h2. Test' } }); say(`Jira: ${r.content[0].text} `); }
     // Connecteur MCP : la CLI annonce l'appel (kind « read » pour une lecture, « other » pour une écriture),
     // puis demande l'accord avec kind « other », sans fichier visé.

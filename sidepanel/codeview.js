@@ -54,8 +54,18 @@ export function proposalCard(p, done) {
 }
 
 const opened = new WeakSet();
+/** Commande lancée : son résultat, et ses erreurs dépliables. */
+function runNode(p) {
+  const head = [icon(p.status === 'done' ? 'check' : 'terminal'), el('span', { className: 'p-name' }, fileName(p.title)), el('small', { textContent: statusText(p) })];
+  const title = `${p.repo} : ${p.title}`;
+  if (!p.text) return el('div', { className: `proposal-kept run ${p.status}`, title }, el('div', { className: 'p-line' }, ...head));
+  const box = el('details', { className: `proposal-kept run ${p.status}`, open: opened.has(p) }, el('summary', { title }, ...head), el('div', { className: 'p-body' }, el('pre', { textContent: p.text })));
+  box.addEventListener('toggle', () => { if (box.open) opened.add(p); else opened.delete(p); });
+  return box;
+}
 /** Propositions d'une réponse ; pendant qu'elle s'écrit, celle qui attend est déjà dans sa carte. */
 export const proposalNodes = (msg, streaming) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
+  if (p.kind === 'run') return runNode(p);
   const box = el('details', { className: `proposal-kept ${p.status}`, open: opened.has(p) },
     el('summary', { title: `${p.repo}/${p.path}` }, icon('code'), el('span', { className: 'p-name' }, fileName(p.path)), counts(p.patch), el('small', { textContent: statusText(p) })),
     el('div', { className: 'p-body' }, el('p', { textContent: p.why }), ...(p.comment ? [el('p', { className: 'p-comment', textContent: p.status === 'failed' ? p.comment : `Vous : ${p.comment}` })] : []), patchNode(p.patch, p.path)));

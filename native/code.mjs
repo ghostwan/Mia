@@ -44,7 +44,7 @@ const line = async (dir, args) => { const r = await git(dir, args); return r.cod
 const why = (r) => (r.err || r.out || 'raison inconnue').replace(/(https?:\/\/)[^/@\s]*@/g, '$1').trim().slice(-500);
 
 /** Racine d'un dépôt (dossier donné, ou un de ses sous-dossiers). */
-async function rootOf(dir) {
+export async function rootOf(dir) {
   const wanted = expand(String(dir || '').trim());
   if (!wanted || !isAbsolute(wanted)) throw new Error(`« ${dir || ''} » n'est pas un chemin complet.`);
   if (!existsSync(wanted)) throw new Error(`Le dossier ${wanted} n'existe pas sur cet ordinateur.`);
@@ -341,13 +341,22 @@ function installedTools(root, env, home = homedir()) {
   };
 }
 const BUILD_FILE = /(^|\/)(build\.gradle(\.kts)?|settings\.gradle(\.kts)?|gradle\.properties|gradle-wrapper\.properties|gradle-daemon-jvm\.properties|\.java-version|[\w.-]+\.versions\.toml)$|(^|\/)(buildSrc|build-logic)\/.*\.(kt|kts|gradle|groovy)$/;
-async function check(req, env) {
-  const root = await rootOf(req.dir);
+/** Ce que demande un dépôt et ce qu'a l'ordinateur ; `files` : fichiers de build lus. */
+export async function inspect(root, env) {
   const list = (await git(root, ['ls-files', '-z'])).out.split('\0').filter((f) => BUILD_FILE.test(f) && !isSecret(f)).slice(0, 600);
   const sources = {};
   for (const f of list) { try { const real = realpathSync(join(root, f)); if (inside(root, real) && statSync(real).size < 200_000) sources[f] = readFileSync(real, 'utf8'); } catch { /* retiré du disque */ } }
-  if (!list.length) return { rows: [], files: 0 };
-  return { rows: compareTools(wantedTools(sources), installedTools(root, env)), files: list.length };
+  return { want: wantedTools(sources), have: installedTools(root, env), files: list.length };
+}
+/** JDK pour lancer Gradle : JAVA_HOME s'il convient, sinon le plus ancien de ceux qui conviennent. */
+export function jdkFor(want, have) {
+  const min = want.agp.some((v) => major(v) >= 8) ? 17 : 0;
+  const fits = have.jdks.filter((j) => major(j.version) >= (min || 11)).sort((a, b) => major(a.version) - major(b.version));
+  return have.jdks.find((j) => j.home === have.javaHome && major(j.version) >= min) || fits[0] || (min ? null : have.jdks[0]) || null;
+}
+async function check(req, env) {
+  const { want, have, files } = await inspect(await rootOf(req.dir), env);
+  return { rows: files ? compareTools(want, have) : [], files };
 }
 
 /** `shellEnv` : environnement d'un shell de connexion (agent ssh, JAVA_HOME, ANDROID_HOME…), que Chrome ne donne pas à l'hôte. */

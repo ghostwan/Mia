@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const { EXT, ID, FIX, tmp, shot, verify, same, waitFor } = require('../lib');
 const { execFileSync } = require('child_process');
+const { pathToFileURL } = require('url');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -20,6 +21,10 @@ const server = http.createServer((req, res) => {
     const call = (name, args) => sse(res, { tool_calls: [{ index: 0, id: `c${requests.length}`, function: { name, arguments: JSON.stringify(args) } }] });
     if (/ouvre/i.test(txt)) return call('code_open', { repo: 'app' });
     if (/propose/i.test(txt)) return call('code_propose', EDIT);
+    if (/teste/i.test(txt)) return call('code_run', { tasks: [':app:testDebugUnitTest'] });
+    if (/publie/i.test(txt)) return call('code_run', { tasks: ['publish'] });
+    if (/lent/i.test(txt)) return call('code_run', { tasks: [':app:compileLent'] });
+    if (/journaux/i.test(txt)) return call('code_logs', { source: 'app' });
     return sse(res, { content: 'ok' });
   });
 });
@@ -31,6 +36,8 @@ const server = http.createServer((req, res) => {
   fs.mkdirSync(path.join(app, path.dirname(FILE)), { recursive: true });
   const lines = ['package fr.exemple.panier.ui', '', '/** État du panier. */', 'class PanierViewModel(private val articles: List<Article>) : ViewModel() {', '', '    fun total(): Double {', '        return articles.sumOf { it.prix }', '    }', '}', ''];
   fs.writeFileSync(path.join(app, FILE), lines.join('\n')); fs.writeFileSync(path.join(app, 'app/Main.kt'), 'val total = 0\n');
+  const { fakeAndroid } = await import(pathToFileURL(path.join(FIX, 'fake-android.mjs')).href); const sdk = tmp('code-sdk');
+  fakeAndroid({ app, sdk, jdk: path.join(home, '.sdkman/candidates/java/17') });
   git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'Départ');
   const code = () => fs.readFileSync(path.join(app, FILE), 'utf8');
 
@@ -92,11 +99,32 @@ const server = http.createServer((req, res) => {
   await panel.getByRole('button', { name: 'Appliquer' }).click(); await answered(panel, 6);
   verify('appliqué', /quantite\.coerceAtLeast\(1\)/.test(code()) && /\/\/ à moi/.test(code()));
 
+  // Compiler et tester : une carte la première fois, puis l'accord de la conversation ; publier demande toujours.
+  const said = () => requests.at(-1).messages.at(-1).content;
+  await send(panel, 'Teste'); await panel.waitForSelector('.confirm');
+  same('commande montrée', await panel.locator('.confirm textarea').inputValue(), './gradlew :app:testDebugUnitTest');
+  await panel.screenshot({ path: shot('code-run-card.png') });
+  await panel.locator('.confirm .trust').click(); await answered(panel, 7);
+  verify('tests lancés', /RÉUSSI[\s\S]*2 lancé/.test(said()), '| autorisation rappelée', /Compiler et essayer app/.test(await panel.textContent('#trust')));
+  const code7 = code(); fs.writeFileSync(path.join(app, 'app/src/Main.kt'), '\n\nval x = ERREUR\n');
+  await send(panel, 'Teste encore'); await answered(panel, 8);
+  verify('sans seconde carte, erreur à sa ligne', /ÉCHEC[\s\S]*app\/src\/Main\.kt:3/.test(said()));
+  await panel.locator('.proposal-kept.run.failed summary').click(); await panel.locator('.proposal-kept.run.failed').scrollIntoViewIfNeeded();
+  await panel.setViewportSize({ width: 380, height: 900 }); await panel.screenshot({ path: shot('code-run.png') }); await panel.setViewportSize({ width: 470, height: 900 });
+  fs.rmSync(path.join(app, 'app/src/Main.kt'));
+  await send(panel, 'Journaux'); await answered(panel, 9);
+  verify('journaux : plantage lu, jeton masqué, autre application absente', /panier vide/.test(said()) && !/abc123secret|privé/.test(said()));
+  await send(panel, 'Publie'); await panel.waitForSelector('.confirm');
+  verify('publier : carte malgré l’accord, sans « pour cette conversation »', !(await panel.locator('.confirm .trust').count())); await panel.click('.confirm-bar button:first-child'); await answered(panel, 10);
+  await send(panel, 'Lent'); await panel.waitForFunction(() => /app:lent/.test(document.querySelector('.live-status')?.textContent || ''));
+  verify('avancement affiché', true); await panel.click('#btn-send'); await answered(panel, 11);
+  verify('arrêté pour de bon', await (async () => { for (let i = 0; i < 100; i++) { if (!execFileSync('sh', ['-c', `ps -eo args | grep "[g]radlew.*compileLent" | grep "${app}" || true`]).toString()) return true; await panel.waitForTimeout(50); } return false; })(), '| code intact', code() === code7);
+
   // Gardées sous les réponses, avec leur sort, après réouverture.
   const convId = await waitFor(sw, async () => (await chrome.storage.local.get('convIndex')).convIndex?.[0]);
   const again = await open(`sidepanel/sidepanel.html?conv=${convId}`); await again.setViewportSize({ width: 380, height: 900 });
   if (!await again.waitForSelector('.proposal-kept', { timeout: 4000 }).catch(() => null)) { await again.click('#btn-history'); await again.locator('#history-list .conv').first().click(); await again.waitForSelector('.proposal-kept'); }
-  same('états gardés', await again.locator('.proposal-kept summary small').allTextContents(), ['à discuter', 'refusée', 'non appliquée', 'appliquée']);
+  same('états gardés', (await again.locator('.proposal-kept small').allTextContents()).map((x) => x.replace(/ · .*/, '')), ['à discuter', 'refusée', 'non appliquée', 'appliquée', '2 tests OK', '1 erreur', 'arrêté']);
   await again.locator('.proposal-kept').first().locator('summary').click();
   verify('dépliée : remarque et différence', /Et si la quantité/.test(await again.locator('.proposal-kept').first().textContent()) && await again.locator('.proposal-kept').first().locator('.p-row.add').isVisible());
   await again.locator('.proposal-kept').first().scrollIntoViewIfNeeded(); await again.screenshot({ path: shot('code-kept.png') });
@@ -108,7 +136,7 @@ const server = http.createServer((req, res) => {
   await cli.click('#btn-new'); await send(cli, 'CODE_CLI');
   await cli.locator('.confirm .primary', { hasText: 'Ouvrir' }).click(); await cli.waitForSelector('.proposal .patch');
   await cli.getByRole('button', { name: 'Appliquer' }).click(); await answered(cli, 1);
-  verify('CLI : ouvert puis appliqué', /code_open: Dépôt « app »[\s\S]*code_propose: Appliqué/.test(await cli.locator('.msg.assistant .body').last().textContent()), '| écrit', fs.readFileSync(path.join(app, 'app/Main.kt'), 'utf8') === 'val total = 1\n');
+  verify('CLI : ouvert puis appliqué, outil long suivi', /code_open: Dépôt « app »[\s\S]*code_propose: Appliqué[\s\S]*code_app: patient/.test(await cli.locator('.msg.assistant .body').last().textContent()), '| écrit', fs.readFileSync(path.join(app, 'app/Main.kt'), 'utf8') === 'val total = 1\n');
   verify('aucune erreur de page', !errors.length, errors.join());
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

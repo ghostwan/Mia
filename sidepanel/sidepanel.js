@@ -4008,7 +4008,10 @@ async function cliTurn(client, { conv, msg, system, toolkit, signal, onText, pai
     const step = addStep(msg, `${await toolkit.label(name, finalArgs)}${msg.trustedRun ? ` (autorisé : ${msg.trustedRun})` : ''}`, { detail: `${name} ${asJson(finalArgs)}`, state: 'run' });
     delete msg.trustedRun;
     status(`${step.text}…`);
-    const out = await toolkit.run(name, finalArgs, { validated: true });
+    // Outil long (compilation…), que la CLI Copilot abandonnerait au bout de 3 min : elle patiente tant qu'il travaille.
+    const long = toolkit.isLong(name);
+    if (long) waiting?.(true);
+    let out; try { out = await toolkit.run(name, finalArgs, { validated: true }); } finally { if (long) waiting?.(false); }
     if (confirm && !/^Erreur/.test(out)) msgDone.get(msg)?.push(step.text);
     finishStep(step, { ok: !/^Erreur/.test(out), result: out });
     status(`${cli} lit le résultat…`);
@@ -4498,7 +4501,7 @@ async function showCard(conv, msg, confirm, args, signal) {
   // Site de confiance pour cette conversation : l'action passe sans carte, l'étape le signale.
   if (confirm.trust && trusts(conv, confirm.trust)) {
     if (!confirm.trustButton) msg.trustedRun = confirm.trust;
-    return Promise.resolve({ ...args });
+    return Promise.resolve({ ...args, ...confirm.pin });
   }
   // Onglet confié (mode auto) : lu maintenant, car l'action précédente a pu changer la page ou quitter le site.
   const at = confirm.pilot && await confirm.pilot().catch(() => null);
@@ -4557,7 +4560,7 @@ async function showCard(conv, msg, confirm, args, signal) {
         ? { chip: confirm.trustChip, title: confirm.trustHint }
         : { chip: `Clics sur ${confirm.trust}`, title: `Clics autorisés sans validation sur ${confirm.trust}, pour cette conversation` });
       renderTrust();
-      finish({ ...args });
+      finish({ ...args, ...confirm.pin });
     });
     pilot?.addEventListener('click', () => { startPilot(conv, at); finish({ ...args }); });
     signal.addEventListener('abort', onAbort);

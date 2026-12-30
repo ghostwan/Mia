@@ -964,7 +964,7 @@ main.doc-view { padding-bottom: 0; }
 
 /* Changements de code proposés (sidepanel/codeview.js) */
 .p-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.p-head svg, .proposal-kept summary svg { width: 15px; height: 15px; flex: none; color: var(--icon); }
+.p-head svg, .proposal-kept :is(summary, .p-line) svg { width: 15px; height: 15px; flex: none; color: var(--icon); }
 .p-head strong, .proposal-kept .p-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; } /* chemin long : la fin reste visible */
 .p-repo { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-counts { flex: none; font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -983,11 +983,14 @@ main.doc-view { padding-bottom: 0; }
 .p-reply { display: flex; flex-direction: column; gap: 4px; }
 .confirm.proposal .p-reply textarea { font: inherit; }
 .proposal-kept { margin: 6px 0 0; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; overflow: hidden; }
-.proposal-kept > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 7px; padding: 6px 9px; min-width: 0; }
+.proposal-kept > summary { cursor: pointer; list-style: none; }
+.proposal-kept > summary, .proposal-kept .p-line { display: flex; align-items: center; gap: 7px; padding: 6px 9px; min-width: 0; }
 .proposal-kept > summary::-webkit-details-marker { display: none; }
-.proposal-kept > summary small { flex: none; font-size: 12px; color: var(--muted); }
-.proposal-kept.applied > summary small { color: var(--hl-s); }
+.proposal-kept :is(summary, .p-line) small { flex: none; font-size: 12px; color: var(--muted); }
+.proposal-kept:is(.applied, .done) :is(summary, .p-line) small { color: var(--hl-s); }
 .proposal-kept.failed > summary small { color: var(--danger); }
 .proposal-kept .p-body { border-top: 1px solid var(--line); padding: 8px 9px; display: flex; flex-direction: column; gap: 6px; }
 .proposal-kept .p-body p { margin: 0; overflow-wrap: anywhere; }
 .proposal-kept .p-comment { color: var(--muted); }
+.proposal-kept.run .p-name { direction: ltr; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.proposal-kept .p-body pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 320px; overflow: auto; }

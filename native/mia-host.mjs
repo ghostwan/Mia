@@ -23,6 +23,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { withPath, codespaceEnv, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec, termTakesInput, askpassScript, askpassEnv } from './platform.mjs';
 import { signalOp, stopSignal } from './signal.mjs';
 import { codeOp } from './code.mjs';
+import { gradleOp, stopCode } from './gradle.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
 const relPath = (from, to) => relative(from, to).split(sep).join('/');
@@ -213,6 +214,7 @@ function shutdown() {
   stopping = true;
   for (const resolve of pendingCalls.values()) resolve({ text: 'Session interrompue.', isError: true });
   for (const id of terms.keys()) termStop(id);
+  stopCode();
   agent?.kill();
   worker?.kill();
   speaker?.kill();
@@ -1551,8 +1553,14 @@ function onExtensionMessage(msg) {
     signalOp(msg.signal, send).then((r) => send({ signalResult: { ok: true, ...r } }), (e) => send({ signalResult: { ok: false, error: e.message } }));
   }
   else if (msg.code) {
-    codeOp(msg.code, loginShellEnv).then((r) => send({ codeResult: { ok: true, ...r } }), (e) => send({ codeResult: { ok: false, error: e.message } }));
+    send({ codeStarted: true }); // avant toute lecture : l'extension sait que cet hôte connaît la fonction
+    // Au plus un message toutes les 400 ms ; le dernier arrive toujours (c'est lui qui reste affiché pendant une étape longue).
+    let told = ''; let timer = null;
+    const progress = (text) => { told = text.slice(0, 200); timer ||= setTimeout(() => { timer = null; send({ codeProgress: told }); }, 400); };
+    const over = (r) => { clearTimeout(timer); send({ codeResult: r }); };
+    Promise.resolve().then(() => gradleOp(msg.code, loginShellEnv, progress) ?? codeOp(msg.code, loginShellEnv)).then((r) => over({ ok: true, ...r }), (e) => over({ ok: false, error: e.message }));
   }
+  else if (msg.codeStop) stopCode();
   else if (msg.diag) {
     try { send({ diagResult: { ok: true, ...diagOp() } }); } catch (e) { send({ diagResult: { ok: false, error: e.message } }); }
   }

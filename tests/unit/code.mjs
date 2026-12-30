@@ -157,7 +157,7 @@ assert.match(filesText(Array.from({ length: 900 }, (_, i) => `m${i % 3}/src/f${i
 // ---------- Message de l'hôte natif ----------
 const reply = await new Promise((resolve, reject) => {
   const p = spawn(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), '../../native/mia-host.mjs')], { stdio: ['pipe', 'pipe', 'inherit'] }); let buf = Buffer.alloc(0);
-  p.stdout.on('data', (d) => { buf = Buffer.concat([buf, d]); if (buf.length >= 4 && buf.length >= 4 + buf.readUInt32LE(0)) { p.stdin.end(); resolve(JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)).toString())); } });
+  p.stdout.on('data', (d) => { buf = Buffer.concat([buf, d]); while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32LE(0)) { const n = buf.readUInt32LE(0); const m = JSON.parse(buf.subarray(4, 4 + n).toString()); buf = buf.subarray(4 + n); if (m.codeResult) { p.stdin.end(); resolve(m); } } });
   p.on('error', reject);
   const body = Buffer.from(JSON.stringify({ code: { op: 'open', dir } })); const head = Buffer.alloc(4); head.writeUInt32LE(body.length); p.stdin.write(Buffer.concat([head, body]));
 });
