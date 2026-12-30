@@ -98,7 +98,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'play', art: 'host', tint: '#6d3df5',
         title: 'Animer une réunion d’un clic',
-        text: '« Animer » ouvre l’appel et, dans un nouvel onglet, la page de la réunion : board du sprint, rétro, document. Collez son lien une fois, il revient à chaque séance.',
+        text: '« Animer » ouvre l’appel et, dans sa propre fenêtre, la page de la réunion : board du sprint, rétro, document. Collez son lien une fois, il revient à chaque séance.',
         settings: 'functions/exp-dashboard',
       },
       {

@@ -48,11 +48,12 @@ function row(card, page) {
   // Toujours là, même sans page ni appel connus : il ouvre ce qu'il a, et demande la page s'il n'a rien.
   const what = [join && 'l’appel', page && `« ${page.name} »`].filter(Boolean).join(' et ');
   const go = live(card.ctx) && button('kit-go', what ? `Ouvrir ${what}` : 'Indiquer la page à ouvrir', card.lead && join && !page ? 'Rejoindre' : 'Animer');
-  // La page d'abord, en arrière-plan s'il y a un appel, puis l'appel au premier plan : on le rejoint avant de partager.
+  // L'appel dans un onglet d'ici, au premier plan ; la page dans sa propre fenêtre, à partager sans montrer le reste. L'appel
+  // d'abord : ouvert après, il pourrait se loger dans la fenêtre de la page (chat détaché, sans onglets).
   if (go) go.addEventListener('click', async () => {
     if (!what) { card.draft = ''; paint(card, { focus: true }); return; }
-    if (page) await chrome.tabs.create({ url: page.url, active: !join });
     if (join) await chrome.tabs.create({ url: join });
+    if (page) await chrome.windows.create({ url: page.url, focused: !join });
   });
   const title = card.lead && button('kit-page kit-title', `${card.ctx.title}\n${card.lead.hint}`, icon('calendar'), el('span', { className: 't', textContent: card.ctx.title }), el('small', { className: 'kit-when', textContent: card.lead.when }));
   if (title) title.addEventListener('click', () => card.lead.open());

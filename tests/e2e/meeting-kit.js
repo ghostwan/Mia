@@ -1,5 +1,5 @@
-// Animer une réunion (expérimental) : rien par défaut ; page collée une fois puis reprise, « Animer » ouvre la page et l'appel
-// dans de nouveaux onglets (même avec l'écran partagé), board de l'invitation, même ligne dans la conversation.
+// Animer une réunion (expérimental) : rien par défaut ; page collée une fois puis reprise, « Animer » ouvre l'appel dans un
+// nouvel onglet et la page dans sa propre fenêtre (même avec l'écran partagé), board de l'invitation, même ligne dans la conversation.
 const http = require('node:http');
 const https = require('node:https');
 const { chromium } = require('playwright');
@@ -33,14 +33,16 @@ const outlook = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'cont
     const save = (patch) => p.evaluate(async (x) => { await (await import('/lib/storage.js')).saveSettings(x); }, patch);
     const kit = p.locator('#m-kit');
     const fits = (pg, sel) => pg.evaluate((s) => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(`${s}, ${s} *`)].every((x) => x.getBoundingClientRect().right <= innerWidth + 1), sel);
-    /** Clique sur « Animer » et rend les onglets ouverts [adresse, au premier plan, scindé], puis les ferme. */
+    /** Clique sur « Animer » et rend les onglets ouverts [adresse, dans la fenêtre de Mia, au premier plan, scindé], page d'abord, puis les ferme. */
     const launch = async (pg, box) => {
       await box.locator('.kit-go').click();
       return waitFor(pg, async () => {
+        const here = (await chrome.tabs.getCurrent()).windowId;
         const all = (await chrome.tabs.query({})).filter((t) => /(jira|meet)\.test/.test(t.pendingUrl || t.url));
         if (all.length < 2) return null;
+        all.sort((a, b) => (a.windowId === here) - (b.windowId === here));
         await chrome.tabs.remove(all.map((t) => t.id));
-        return all.map((t) => [t.pendingUrl || t.url, t.active, (t.splitViewId ?? -1) !== -1]);
+        return all.map((t) => [t.pendingUrl || t.url, t.windowId === here, t.active, (t.splitViewId ?? -1) !== -1]);
       });
     };
     const BOARD = 'https://jira.test/boards/12';
@@ -52,12 +54,14 @@ const outlook = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'cont
     await p.setViewportSize({ width: 380, height: 900 }); verify('saisie 380 px : rien ne déborde :', await fits(p, '#m-kit')); await p.setViewportSize({ width: 1000, height: 900 });
     await kit.locator('input').fill(BOARD); await kit.locator('.kit-save').click(); await kit.locator('.kit-go').waitFor();
     same('page gardée', await kit.locator('.kit-page .t').innerText(), 'Board Jira');
-    same('Animer : page en arrière-plan, appel devant', await launch(p, kit), [[BOARD, false, false], ['https://meet.test/d1', true, false]]);
+    same('Animer : page dans sa fenêtre, appel devant ici', await launch(p, kit), [[BOARD, false, true, false], ['https://meet.test/d1', true, true, false]]);
     await sheet('d2'); await kit.locator('.kit-go').waitFor(); same('séance suivante : même page', await kit.locator('.kit-page').getAttribute('title'), BOARD);
     for (const width of [1000, 380]) { await p.setViewportSize({ width, height: 900 }); verify(`fiche ${width} px : rien ne déborde :`, await fits(p, '#m-kit')); await p.screenshot({ path: shot(`meeting-kit-fiche-${width}.png`) }); }
 
     await sheet('s1'); await kit.locator('.kit-go').click(); await kit.locator('input').waitFor(); verify('ni page ni appel : la page est demandée :', true);
     await kit.locator('input').fill(BOARD); await kit.locator('.kit-save').click(); await kit.locator('.kit-page .t').waitFor(); same('   page sans appel : Animer l’ouvre', await kit.locator('.kit-go').getAttribute('title'), 'Ouvrir « Board Jira »');
+    const [alone] = await Promise.all([ctx.waitForEvent('page'), kit.locator('.kit-go').click()]);
+    same('   dans sa propre fenêtre, seule', await waitFor(p, async () => { const t = (await chrome.tabs.query({})).find((x) => /jira\.test/.test(x.pendingUrl || x.url)); return t && [t.windowId === (await chrome.tabs.getCurrent()).windowId, (await chrome.tabs.query({ windowId: t.windowId })).length]; }), [false, 1]); await alone.close();
     await sheet('r1'); await kit.locator('.kit-go').waitFor(); same('board de l’invitation', await kit.locator('.kit-page').innerText().then((t) => t.replace(/\s+/g, ' ')), 'Miro dans l’invitation');
     await kit.locator('.kit-icon').click(); same('changer : adresse à corriger', await kit.locator('input').inputValue(), 'https://miro.com/app/board/r49=/');
     await kit.locator('input').fill('notes.test/retro'); await kit.locator('.kit-save').click(); await p.waitForFunction(() => document.querySelector('.kit-page .t')?.textContent === 'notes.test');
@@ -68,7 +72,7 @@ const outlook = https.createServer(certs(), (q, r) => { r.writeHead(200, { 'cont
     const [c] = await Promise.all([ctx.waitForEvent('page'), line.locator('.lrow', { hasText: 'Daily Mobile' }).first().click()]); watch(c);
     await c.setViewportSize({ width: 380, height: 860 }); await c.waitForSelector('.msg.assistant:not(.live) .actions'); await c.locator('#kit .kit-go').waitFor();
     for (const width of [470, 380]) { await c.setViewportSize({ width, height: 860 }); verify(`conversation ${width} px : rien ne déborde :`, await fits(c, '#kit')); await c.screenshot({ path: shot(`meeting-kit-conv-${width}.png`) }); }
-    same('conversation : nouveaux onglets, même avec l’écran partagé', await launch(c, c.locator('#kit')), [[BOARD, false, false], ['https://meet.test/d1', true, false]]);
+    same('conversation : même chose, même avec l’écran partagé', await launch(c, c.locator('#kit')), [[BOARD, false, true, false], ['https://meet.test/d1', true, true, false]]);
     same('une seule ligne : réunion, page, bouton', [await c.locator('#kit .kit-title .t').innerText(), await c.locator('#context').isVisible(), await c.locator('#kit .kit-go').innerText()], ['Daily Mobile', false, 'Animer']);
     // Le nom de la réunion mène à l'événement : sa page si l'agenda l'a donnée (identifiant changé par une relecture compris).
     const opened = async (act) => { const [t] = await Promise.all([ctx.waitForEvent('page'), act()]); await t.waitForURL(/outlook/, { waitUntil: 'commit' }); return t; };

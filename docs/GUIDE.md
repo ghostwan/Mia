@@ -1111,8 +1111,8 @@ fiche que vous avez déjà consultée vous-même ne s'ouvre plus d'elle-même (l
 Dans la conversation d'une réunion, un clic sur son nom, en haut, ouvre l'événement dans votre agenda : sa page si l'agenda en a donné
 l'adresse (Microsoft 365, Work IQ, Google) ; sinon Mia ouvre le calendrier d'Outlook et y clique la réunion, ou la journée dans Google Agenda.
 
-**Animer une réunion** (avec le tableau de bord des réunions). Dans la fiche de la réunion, et en haut de sa conversation dans « Tout en conversation », **Animer** ouvre la page qui
-vous sert à la mener dans un nouvel onglet, puis l'appel, au premier plan. Collez le lien de cette page une fois (board Jira, Miro,
+**Animer une réunion** (avec le tableau de bord des réunions). Dans la fiche de la réunion, et en haut de sa conversation dans « Tout en conversation », **Animer** ouvre l'appel
+dans un onglet, au premier plan, et la page qui vous sert à mener la réunion dans sa propre fenêtre, à partager sans montrer le reste. Collez le lien de cette page une fois (board Jira, Miro,
 Klaxoon, document…) : elle revient à chaque séance de la même réunion, reconnue à son titre sans la date ni le numéro de sprint. Le
 crayon la change ou la retire. Sans page gardée, un board écrit dans l'invitation est repris ; sans rien, le bouton ouvre l'appel seul
 (dans la conversation, il s'appelle alors « Rejoindre » et remplace celui du même nom).

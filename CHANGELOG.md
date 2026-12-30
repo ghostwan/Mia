@@ -3,6 +3,7 @@
 ## Prochaine version
 - Cliquer sur une nouveauté pour en parler avec Mia.
 - Sur le téléphone, les boutons de la to-do qui ouvrent Mia fonctionnent.
+- « Animer » ouvre la page de la réunion dans sa propre fenêtre.
 - Enregistreur : la raison des options Mia grisées est affichée.
 
 ## 2.5.0 — 29/12/2026
