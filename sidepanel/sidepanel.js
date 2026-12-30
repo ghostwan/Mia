@@ -1150,7 +1150,9 @@ function adoptEdits({ oldValue = [], newValue = [] }) {
       const mine = conv.messages[i];
       const prev = was.messages[i];
       const doc = JSON.stringify(m.doc);
-      if (m.role === 'assistant' && prev?.role === 'assistant' && mine?.text === prev.text && (prev.text !== m.text || (JSON.stringify(prev.doc) !== doc && JSON.stringify(mine.doc) !== doc))) {
+      // Retouché ici depuis (suppression annulée aussitôt) : l'annonce en retard d'une de nos écritures la referait.
+      const late = m.editedAt && mine?.editedAt > m.editedAt;
+      if (!late && m.role === 'assistant' && prev?.role === 'assistant' && mine?.text === prev.text && (prev.text !== m.text || (JSON.stringify(prev.doc) !== doc && JSON.stringify(mine.doc) !== doc))) {
         Object.assign(mine, { text: m.text, ...(m.filled ? { filled: m.filled } : {}), ...(m.editedAt ? { editedAt: m.editedAt, origin: m.origin } : {}) });
         if (m.doc) mine.doc = m.doc; else delete mine.doc;
         if (m.api === undefined) delete mine.api;
