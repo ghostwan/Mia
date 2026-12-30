@@ -3,7 +3,7 @@
 import { icon } from './icons.js';
 import {
   parseChoices, choicesSrc, choicesAnswer, parseActions, actionsSrc, actionTodo, actionTicket, dayLabel,
-  parseDraft, draftSrc, draftType, draftText, draftAsk, draftMailto, parseSlots, slotDay, slotHours, slotAsk, slotLinks,
+  parseDraft, draftSrc, draftType, draftText, draftAsk, draftMailto, parseSlots, slotDay, slotHours, slotAsk, sessionAsk, slotLinks,
   parseTicket, ticketSrc, ticketName, ticketAsk, parseMap, placeName,
   parseTriage, triageSrc, triageTodo, triageAsk, ageLabel, DECISIONS,
   parseTimes, timesSrc, timesTotal, timesDay,
@@ -164,6 +164,12 @@ function slots(fig, src, ctx) {
       el('b', { textContent: slotDay(s) }), el('span', { textContent: slotHours(s) }), s.note && el('small', { textContent: s.note, title: s.note }));
     b.addEventListener('click', () => {
       for (const o of buttons) o.setAttribute('aria-pressed', String(o === b));
+      if (w.work) {
+        const book = ctx.active && el('button', { type: 'button', className: 'w-main' }, icon('calendar'), 'Réserver avec Mia');
+        if (book) book.addEventListener('click', () => ctx.send(sessionAsk(w, s)));
+        bar.replaceChildren(...(book ? [book] : [])); bar.hidden = !book;
+        return;
+      }
       const links = slotLinks(w, s);
       const create = w.create && ctx.active && ctx.last && el('button', { type: 'button', className: 'w-main' }, icon('calendar'), 'Créer la réunion');
       if (create) create.addEventListener('click', () => ctx.send(slotAsk(w, s)));
@@ -172,7 +178,7 @@ function slots(fig, src, ctx) {
     });
     return b;
   });
-  const about = [`${w.minutes} min`, w.people.length && `avec ${w.people.join(', ')}`].filter(Boolean).join(' · ');
+  const about = [w.work ? `${w.minutes} min avec Mia` : `${w.minutes} min`, w.people.length && `avec ${w.people.join(', ')}`].filter(Boolean).join(' · ');
   fig.append(head('calendar', w.title || 'Créneaux', el('span', { className: 'w-count', textContent: about, title: about })), el('div', { className: 'w-slots' }, ...buttons), bar);
 }
 

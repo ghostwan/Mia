@@ -4,7 +4,7 @@ import { IS_FIREFOX } from './lib/firefox.js'; // en premier : adapte les API de
 import { exclusive } from './lib/lock.js';
 import { datadogApi } from './lib/analytics.js';
 import { chatStream } from './lib/providers.js';
-import { getSettings, saveSettings, feature } from './lib/storage.js';
+import { getSettings, saveSettings, feature, getConversation } from './lib/storage.js';
 import { highlightsFor, baseVersion } from './whatsnew/highlights.js';
 import { ensureCombos } from './lib/asrcombos.js';
 import { buildSystemPrompt, splitMemories } from './lib/prompt.js';
@@ -26,7 +26,8 @@ import { refreshDue } from './lib/topics.js';
 import { watchTabMarks } from './lib/tabmarks.js';
 import { answerCrAsk, parseCrAskId } from './lib/publish.js';
 import { translateTab, DEFAULT_LANG } from './lib/pagetranslate.js';
-import { convFirst, openContext, linkContext, meetingContext, eventContext } from './lib/convcontext.js';
+import { sessionOf, SESSION_NOTE } from './lib/worksession.js';
+import { convFirst, openConversation, openContext, linkContext, meetingContext, eventContext } from './lib/convcontext.js';
 
 initSwitcher(); // sélecteur d'onglets : ordre récent et miniatures
 
@@ -421,6 +422,16 @@ chrome.notifications.onClicked.addListener(async (id) => {
   const m = recMeetings.find((x) => x.id === id.slice(5));
   if (m) openContext(meetingContext(m)).catch(() => {});
 });
+
+// ---------- Séances de travail avec Mia (lib/worksession.js) : à l'heure dite, leur conversation est à un clic ----------
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  const id = sessionOf(alarm.name);
+  const conv = id && await getConversation(id).catch(() => null);
+  if (!conv || conv.archived) return;
+  const late = Date.now() - alarm.scheduledTime > 30 * 60000; // ordinateur éteint à l'heure dite
+  chrome.notifications.create(SESSION_NOTE + id, { type: 'basic', iconUrl: chrome.runtime.getURL('icons/icon128.png'), requireInteraction: !late, title: (late ? `Séance passée : ${conv.title}` : `C’est l’heure : ${conv.title}`).slice(0, 100), message: 'Mia a préparé le sujet. Cliquez pour commencer.' });
+});
+chrome.notifications.onClicked.addListener((id) => { if (id.startsWith(SESSION_NOTE)) { chrome.notifications.clear(id); openConversation(id.slice(SESSION_NOTE.length)).catch(() => {}); } });
 
 // ---------- Traduction de la page en place (lib/pagetranslate.js) ----------
 // Lancée par le bouton du panneau (message mia:translate-page) ou le clic droit ; elle se poursuit ici, panneau

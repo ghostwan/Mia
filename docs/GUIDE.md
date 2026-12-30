@@ -1361,8 +1361,8 @@ carte des lieux, écran partagé…) n'ont pas d'onglet : demandez à Mia (« d�
 **« Modifiés par moi »**, sous la recherche, liste tout ce que vous avez changé par rapport au départ, avec « Rétablir ».
 
 **Fonctions à l'essai** (*Réglages → Fonctions → Avancé*, *Expérimental*, désactivé au départ) : un seul interrupteur pour les
-fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia, l'avancement d'une transcription sur l'icône de l'onglet, et le
-Codespace gardé allumé pendant l'usage de Mia sur le téléphone.
+fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia, l'avancement d'une transcription sur l'icône de
+l'onglet, le Codespace gardé allumé pendant l'usage de Mia sur le téléphone, et les séances de travail avec Mia.
 
 ### Changer un réglage depuis le chat
 
@@ -1989,6 +1989,21 @@ Le code que Mia lit part à votre modèle. Elle n'ouvre ni les fichiers de secre
 ceux que git ignore, ni rien hors du dépôt. Les changements proposés, donc des extraits de code, sont gardés dans la conversation : avec la
 synchronisation, ils vont dans votre dépôt privé. Les journaux lus partent aussi au modèle, jetons et mots de passe
 reconnus masqués.
+
+### Séances de travail avec Mia
+
+*Expérimental*, avec les « Fonctions à l'essai » (Réglages → Fonctions).
+
+« Trouve-moi du temps pour avancer » : Mia regarde le temps libre de votre agenda (9 h – 18 h, hors déjeuner), les tâches de votre to-do qui
+pressent et ce que vous avez dit prendre en réunion, puis propose une à trois séances, chacune avec quelques créneaux.
+
+- **Réserver avec Mia** : elle prépare le sujet, puis vous montre l'objet, l'heure et sa préparation, à corriger. Une fois validée, la
+  séance a sa conversation, et le formulaire de votre agenda s'ouvre, rempli : enregistrez-le pour bloquer le temps.
+- **À l'heure dite**, une notification sur cet ordinateur ouvre la conversation ; le lien est aussi dans l'événement. Si vous déplacez
+  l'événement dans votre agenda, la notification ne suit pas.
+- **Chaque jour, tout seul** : activez les routines, puis ajoutez le modèle « Créneaux avec Mia » (10 h par défaut, après le daily).
+
+L'agenda ne reçoit que l'objet et le lien, jamais la préparation. Un agenda illisible n'est pas pris pour un agenda libre.
 
 ### Écrire un document avec Mia
 
