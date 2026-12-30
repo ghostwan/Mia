@@ -1952,13 +1952,21 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
 - **Autoriser pour cette conversation** couvre tout cela pour un dépôt : compiler, tester, installer, lancer, lire les journaux. Restent validés
   à chaque fois : modifier un fichier, publier, construire une version de production (`build` et `assemble` seuls compris), installer un paquet
   du SDK, et les tests « connected », qui désinstallent l'application de l'appareil et effacent ses données.
+- **Committer** : la carte montre la branche, l'auteur, chaque fichier et sa différence. Corrigez le message au besoin, puis **Committer**,
+  **Discuter** ou **Refuser**. Le commit est à votre nom (celui que git connaît), sans mention de Mia, et seuls les fichiers montrés y entrent.
+  Mia prévient si vous êtes sur la branche principale (elle peut créer une branche) ou si une clé semble écrite dans le code.
+- **Envoyer** : l'adresse et les commits sont montrés avant. Jamais d'envoi forcé ; si la branche a avancé entre-temps, Mia le dit.
+- **Merge request** (ou pull request GitHub) : Mia suit le modèle de votre équipe, section par section, et ne coche que ce qui a été vérifié.
+  Les modèles viennent du dépôt et, si GitLab est activé dans *Réglages → Services*, du groupe et du projet. Relisez titre, cible et
+  description : la page de création s'ouvre remplie, vous y choisissez les relecteurs et cliquez « Créer ». Mia n'a donc pas besoin d'un jeton
+  qui écrit.
 - **Relire** : chaque proposition, et chaque commande avec son résultat, reste sous la réponse, et suit la conversation sur vos autres appareils.
   Ailleurs que sur cet ordinateur, elle se lit seulement.
 
 Le code que Mia lit part à votre modèle. Elle n'ouvre ni les fichiers de secrets (`.env`, `local.properties`, clés, magasins de clés), ni
 ceux que git ignore, ni rien hors du dépôt. Les changements proposés, donc des extraits de code, sont gardés dans la conversation : avec la
 synchronisation, ils vont dans votre dépôt privé. Les journaux lus partent aussi au modèle, jetons et mots de passe
-reconnus masqués. Mia ne committe pas encore.
+reconnus masqués.
 
 ### Écrire un document avec Mia
 

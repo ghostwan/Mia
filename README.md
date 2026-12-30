@@ -163,7 +163,8 @@ ouvre sa conversation pour tout le reste. Au travail ou dans un profil personnel
 - **Traduire la page** en place, selon le contexte plutôt que mot à mot.
 - **Applications locales** (à activer), plus riches que les pages.
 - **Développer avec Mia** (expérimental) : ouvrez un dépôt git dans une conversation ; Mia vérifie votre poste, cherche le problème et
-  propose un changement à la fois, montré en couleurs, que vous appliquez, discutez ou refusez ; elle compile, teste et lit les journaux.
+  propose un changement à la fois, montré en couleurs, que vous appliquez, discutez ou refusez ; elle compile, teste, lit les journaux,
+  puis prépare commit, envoi et merge request.
 - **Expérimental** (à activer) : routines planifiées, surveillance d'une page.
 
 ### Mia sur le téléphone

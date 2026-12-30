@@ -29,7 +29,7 @@ export const sameRemote = (a, b) => {
   return !!a && !!b && key(a) === key(b);
 };
 
-function git(cwd, args, { env = process.env, timeout = 0 } = {}) {
+export function git(cwd, args, { env = process.env, timeout = 0 } = {}) {
   return new Promise((done) => {
     const p = spawn('git', [...(cwd ? ['-C', cwd] : []), ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], ...(timeout ? { timeout } : {}), env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat', LC_ALL: 'C' } });
     const chunks = []; let size = 0; let err = '';
@@ -39,9 +39,9 @@ function git(cwd, args, { env = process.env, timeout = 0 } = {}) {
     p.on('close', (code, signal) => done({ code: signal ? -1 : code, out: Buffer.concat(chunks).toString('utf8'), err: signal ? 'pas de réponse à temps.' : err.trim() }));
   });
 }
-const line = async (dir, args) => { const r = await git(dir, args); return r.code === 0 ? r.out.trim() : ''; };
+export const line = async (dir, args) => { const r = await git(dir, args); return r.code === 0 ? r.out.trim() : ''; };
 /** Message d'erreur de git, sans identifiants. */
-const why = (r) => (r.err || r.out || 'raison inconnue').replace(/(https?:\/\/)[^/@\s]*@/g, '$1').trim().slice(-500);
+export const why = (r) => (r.err || r.out || 'raison inconnue').replace(/(https?:\/\/)[^/@\s]*@/g, '$1').trim().slice(-500);
 
 /** Racine d'un dépôt (dossier donné, ou un de ses sous-dossiers). */
 export async function rootOf(dir) {
@@ -64,7 +64,7 @@ export const isSecret = (path) => {
 const inside = (root, full) => { const r = relative(root, full); return r === '' || (r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r)); };
 
 /** Chemin réel d'un fichier du dépôt, liens symboliques suivis ; lève si l'on en sort ou si le fichier n'est pas à montrer. */
-async function fileIn(root, path) {
+export async function fileIn(root, path) {
   const rel = String(path || '').replace(/^\.\//, '');
   if (!rel || isAbsolute(rel) || /[\0\n]/.test(rel)) throw new Error('Donne le chemin du fichier dans le dépôt.');
   const full = resolve(root, rel);
@@ -107,6 +107,13 @@ function findRepos({ root, query = '' }) {
   const hit = found.filter((d) => basename(d).toLowerCase().includes(q));
   const exact = hit.filter((d) => basename(d).toLowerCase() === q);
   return { repos: (exact.length ? exact : hit).slice(0, 40).map((dir) => ({ dir, name: basename(dir) })), total: found.length };
+}
+
+/** Branche principale, d'après le dépôt distant, sinon main ou master ; '' si inconnue. */
+export async function mainOf(dir) {
+  const known = (await line(dir, ['symbolic-ref', '--short', '-q', 'refs/remotes/origin/HEAD'])).replace(/^origin\//, ''); if (known) return known;
+  for (const b of ['main', 'master', 'develop']) if (await line(dir, ['rev-parse', '-q', '--verify', `refs/remotes/origin/${b}`]) || await line(dir, ['rev-parse', '-q', '--verify', `refs/heads/${b}`])) return b;
+  return '';
 }
 
 /** Où en est le dépôt, sans rien demander au réseau. */

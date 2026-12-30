@@ -73,7 +73,7 @@ if (-not $Transcription -and -not $NoPrompt) {
 
 # ---------- Hôte natif ----------
 Say "Copie de l'hôte natif dans $Dest\host…"
-foreach ($f in 'mia-host.mjs', 'platform.mjs', 'signal.mjs', 'code.mjs', 'gradle.mjs', 'mia-transcribe.py', 'mia-speak.py', 'install.ps1') { Copy-Item (Join-Path $Src $f) (Join-Path $Dest "host\$f") -Force }
+foreach ($f in 'mia-host.mjs', 'platform.mjs', 'signal.mjs', 'code.mjs', 'gradle.mjs', 'commit.mjs', 'mia-transcribe.py', 'mia-speak.py', 'install.ps1') { Copy-Item (Join-Path $Src $f) (Join-Path $Dest "host\$f") -Force }
 New-Item -ItemType Directory -Force (Join-Path $Dest 'host\remote') | Out-Null
 Copy-Item (Join-Path $Src 'remote\qr.mjs') (Join-Path $Dest 'host\remote\qr.mjs') -Force
 

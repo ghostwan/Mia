@@ -68,7 +68,7 @@ import { enableLiveTables } from './livetable.js';
 import { mountFocus } from './focus.js';
 import { mountDocs } from './docview.js';
 import { codeOn, codePrompt, codeNote, openRepos, addRepo } from '../lib/code.js';
-import { proposalCard, proposalNodes } from './codeview.js';
+import { proposalCard, commitCard, proposalNodes } from './codeview.js';
 import { docBlock, docPointer, withDoc } from '../lib/doc.js';
 import { headItems, refreshSprint } from '../lib/headinfo.js';
 import { startFocus, focusName, focusMinutes, durationText } from '../lib/focus.js';
@@ -4470,6 +4470,8 @@ function codeOf(conv, msg) {
       conv.tempRepos = [...(conv.tempRepos || []).filter((r) => r.dir !== s.dir), { name: s.name, dir: s.dir, url: s.url }];
       return s.name;
     },
+    // Page de la forge, remplie ; `copy` : texte trop long pour l'adresse, mis dans le presse-papiers.
+    openPage: async (url, copy = '') => { const copied = !!copy && await navigator.clipboard.writeText(copy).then(() => true, () => false); await openBeside(url); return copied; },
     record: (proposal) => {
       const kept = { ...proposal };
       msg.code = [...(msg.code || []), kept];
@@ -4518,7 +4520,7 @@ async function showCard(conv, msg, confirm, args, signal) {
     const inputs = confirm.fields.map((f) => {
       const field = f.long ? el('textarea', { rows: f.rows || 10 }) : el('input', { type: 'text' });
       // Champ calculé (show) : aperçu en lecture seule, non renvoyé dans les arguments.
-      field.value = f.show ? f.show(args) : args[f.key] ?? '';
+      field.value = f.show ? f.show(args) : args[f.key] ?? confirm.defaults?.[f.key] ?? '';
       if (f.show) field.readOnly = true;
       return [f, field];
     });
@@ -4534,7 +4536,8 @@ async function showCard(conv, msg, confirm, args, signal) {
     const pilot = !canPilot ? null : el('button', { className: 'trust pilot', textContent: `${confirm.action} et piloter cet onglet`,
       title: `Mode auto : Mia clique, écrit et navigue sans validation dans cet onglet, tant qu’il reste sur ${at.host}, pour cette conversation. Envoyer, publier, supprimer ou payer reste à valider.` });
     // Changement de code : la différence, et trois réponses (appliquer, discuter, refuser).
-    const card = confirm.proposal ? proposalCard(confirm.proposal, () => finish({ ...args, ...confirm.pin })) : studio ? el('div', { className: 'confirm' }, el('strong', { textContent: confirm.title }), studio.node) : el('div', { className: 'confirm' },
+    const decided = () => finish({ ...args, ...confirm.pin });
+    const card = confirm.proposal ? proposalCard(confirm.proposal, decided) : confirm.commit ? commitCard(confirm.commit, decided) : studio ? el('div', { className: 'confirm' }, el('strong', { textContent: confirm.title }), studio.node) : el('div', { className: 'confirm' },
       el('strong', { textContent: confirm.title }),
       ...(confirm.why ? [el('p', { textContent: confirm.why })] : []), // raison donnée par le modèle, en entier
       el('p', { className: 'note', textContent: confirm.note || 'Rien n’est créé tant que vous n’avez pas validé. Vous pouvez corriger le brouillon.' }),

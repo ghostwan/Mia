@@ -38,6 +38,7 @@ Source: "..\..\..\native\platform.mjs"; DestDir: "{app}\native"; Flags: ignoreve
 Source: "..\..\..\native\signal.mjs"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "..\..\..\native\code.mjs"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "..\..\..\native\gradle.mjs"; DestDir: "{app}\native"; Flags: ignoreversion
+Source: "..\..\..\native\commit.mjs"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "..\..\..\native\remote\qr.mjs"; DestDir: "{app}\native\remote"; Flags: ignoreversion
 Source: "..\..\..\native\mia-transcribe.py"; DestDir: "{app}\native"; Flags: ignoreversion
 Source: "..\..\..\native\mia-speak.py"; DestDir: "{app}\native"; Flags: ignoreversion

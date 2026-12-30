@@ -30,7 +30,7 @@ export function stopCode() {
     try { if (WIN) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else process.kill(-p.pid, 'SIGTERM'); } catch { /* déjà fini */ }
   }
 }
-function run(command, args, { cwd, env, input = '', timeout = 60_000, onLine } = {}) {
+export function run(command, args, { cwd, env, input = '', timeout = 60_000, onLine } = {}) {
   return new Promise((done) => {
     const spec = launchSpec(command, args, { dirs: withPath(env).dirs, env });
     let p; try { p = spawn(spec.command, spec.args, { cwd, env, shell: spec.shell, detached: !WIN, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { done({ code: -1, out: e.message }); return; }
