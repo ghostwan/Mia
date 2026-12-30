@@ -269,6 +269,7 @@ Chrome, sans appel au modèle. <kbd>Entrée</kbd> continue d'envoyer à Mia.
 - **Mon adresse** : « Ouvrir une adresse à moi » cherche ailleurs (Jira, Confluence…). Collez l'adresse d'une page de résultats en
   remplaçant vos mots par `%s` : `https://exemple.com/search?q=%s`. Elle se saisit à la main dans les réglages, pas depuis le chat.
 - Une adresse seule (`github.com`) s'ouvre directement ; une suggestion choisie aux flèches s'ouvre aussi.
+- Marche aussi dans « Tout en conversation » : <kbd>Entrée</kbd> parle d'un lien avec Mia, le raccourci l'ouvre vraiment.
 - En pleine page, la recherche s'ouvre dans l'onglet même, ou dans un nouvel onglet si la conversation est commencée.
 
 ### Favoris rapides

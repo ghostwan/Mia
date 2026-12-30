@@ -78,6 +78,20 @@ const server = http.createServer((req, res) => {
   p = await open(chat); await p.waitForSelector('#model option', { state: 'attached' });
   await p.fill('#input', 'congés & RTT'); await p.press('#input', 'Control+Enter'); await p.waitForURL('**/wiki?*');
   verify('adresse à moi: texte inséré', p.url() === `${base}/wiki?q=cong%C3%A9s%20%26%20RTT&l=fr`, '| aucun appel', calls.length === 2);
+
+  // Mode « Tout en conversation » : accueil, puis conversation commencée ; un lien s'ouvre vraiment, Entrée en parle avec Mia.
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, experimental: { ...settings.experimental, convFirst: true }, convFirst: { on: true, links: true }, ctrlEnter: { to: 'google', url: '' } } }); });
+  const n = calls.length;
+  p = await open(chat); await p.waitForFunction(() => document.querySelector('.empty h2')?.textContent === 'De quoi parle-t-on ?');
+  await p.fill('#input', 'mode conv vide'); await p.press('#input', 'Control+Enter');
+  verify('tout en conversation: recherche', await opened('https://www.google.com/search?q=mode%20conv%20vide'), '| aucun appel', calls.length === n);
+  p = await open(chat); await p.waitForSelector('#model option', { state: 'attached' });
+  await p.fill('#input', `${base}/spec`); await p.press('#input', 'Enter'); await answered(p, 1);
+  verify('   lien + Entrée: conversation', calls.length === n + 1);
+  await p.fill('#input', 'mode conv suite'); await p.press('#input', 'Meta+Enter');
+  verify('   conversation commencée: recherche à côté', await opened('https://www.google.com/search?q=mode%20conv%20suite'), '| aucun appel', calls.length === n + 1, '| conversation en place', p.url().startsWith(chat));
+  await p.bringToFront(); await p.fill('#input', `${base}/lien`); await p.press('#input', 'Control+Enter');
+  verify('   lien: ouvert vraiment', await opened(`${base}/lien`), '| aucun appel', calls.length === n + 1);
   verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });
