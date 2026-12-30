@@ -1003,3 +1003,12 @@ main.doc-view { padding-bottom: 0; }
 .p-files { max-height: min(46vh, 480px); overflow: auto; }
 .p-files .proposal-kept:first-child { margin-top: 0; }
 .p-files .patch { max-height: none; }
+.proposal-kept.ask .p-name { direction: ltr; }
+.proposal-kept.ask .p-line { padding-bottom: 5px; }
+.proposal-kept.ask .p-warn { display: flex; gap: 7px; color: var(--danger); }
+.proposal-kept.ask .confirm-bar button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; }
+.proposal-kept.ask .confirm-bar .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.proposal-kept.ask .confirm-bar { margin-top: 0; }
+.proposal-kept.ask .confirm-bar svg { width: 14px; height: 14px; }
+.p-prompt summary { cursor: pointer; color: var(--accent); }
+.proposal-kept .p-prompt pre { margin-top: 6px; padding: 8px; border-radius: 8px; background: var(--code); }

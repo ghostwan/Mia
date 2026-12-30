@@ -12,6 +12,7 @@
 - Crédits Copilot presque épuisés : demander une extension sur le portail de votre organisation.
 - Corrigé : une ligne de tableau supprimée puis aussitôt remise pouvait disparaître de nouveau.
 - Expérimental : coder avec Mia, sur Android et iOS, du bug à la merge request (mettez à jour les outils de Mia).
+- Expérimental : Mia demande les outils qui lui manquent pour coder, prompt à copier.
 - Expérimental : sur le téléphone, le Codespace reste allumé tant que vous utilisez Mia.
 
 ## 2.5.0 — 29/12/2026
