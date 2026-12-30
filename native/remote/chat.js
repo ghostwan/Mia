@@ -197,44 +197,44 @@
     input.value = '';
   }
   // Dictée : la reconnaissance vocale du téléphone écrit dans la saisie (le micro est ici, pas sur le serveur).
-  let speech = null; let speechFailed = false; let sendAfter = 0;
-  // Arrêt du micro. Sur téléphone, le navigateur n'annonce pas toujours la fin de l'écoute : sans elle au bout d'une seconde,
-  // on fait comme si (sinon la flèche d'envoi, qui l'attend, restait sans effet).
-  const STOP_WAIT = 1000;
-  function stopSpeech() {
-    const s = speech;
-    try { s.stop(); } catch { /* déjà arrêtée */ }
-    setTimeout(() => { if (speech === s) s.onend(); }, STOP_WAIT);
+  // Le texte s'écrit pendant la parole : lib/speech.js. La langue vient des réglages de Mia, pas du téléphone.
+  let speech = null; let speechFailed = false; let sendAfter = 0; let tools = null;
+  if (window.SpeechRecognition || window.webkitSpeechRecognition) {
+    Promise.all([import('/lib/speech.js'), import('/lib/dictation.js')]).then(([a, b]) => { tools = { ...a, ...b }; }).catch((e) => console.warn('Mia à distance : dictée indisponible', e));
   }
   function dictate(button) {
-    const Speech = !speechFailed && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    const input = document.getElementById('input');
-    if (!Speech || !input) return false;
-    if (speech) { stopSpeech(); return true; }
-    const s = new Speech();
-    s.lang = navigator.language || 'fr-FR'; s.continuous = true; s.interimResults = false;
-    s.onresult = (e) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const text = e.results[i].isFinal ? e.results[i][0].transcript.trim() : '';
-        if (!text) continue;
-        input.value += (input.value && !/\s$/.test(input.value) ? ' ' : '') + text;
-        send({ t: 'input', id: input.miaId, value: input.value });
-      }
-    };
-    s.onerror = (e) => {
-      if (e.error === 'no-speech' || e.error === 'aborted') return;
-      if (e.error !== 'not-allowed') speechFailed = true;
-      note(e.error === 'not-allowed' ? 'Micro refusé : autorisez-le pour ce site, puis réessayez.' : 'Dictée du navigateur indisponible ici : utilisez la touche micro du clavier.');
-      setTimeout(() => note(''), 5000);
-    };
-    s.onend = () => {
-      if (speech !== s) return; // fin déjà traitée (annonce tardive du navigateur)
-      speech = null; button.classList.remove('on');
-      // Envoi demandé pendant la dictée : il part une fois les derniers mots écrits.
-      if (sendAfter) { const id = sendAfter; sendAfter = 0; send({ t: 'click', id }); }
-    };
-    try { s.start(); } catch { speechFailed = true; return false; }
-    speech = s; button.classList.add('on');
+    const Speech = !speechFailed && tools && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!Speech || !document.getElementById('input')) return false;
+    if (speech) { speech.stop(); return true; }
+    let said = '';
+    try {
+      speech = tools.listen(Speech, {
+        lang: tools.speechLang(button.dataset.speech || 'fr'),
+        write(text, live) {
+          const input = document.getElementById('input'); // la page a pu être redessinée
+          const placed = tools.placeDictation(input.value, live, text, input.selectionStart);
+          if (!placed) return null;
+          input.value = placed.value;
+          input.selectionStart = input.selectionEnd = placed.caret;
+          said = placed.live.text.trim();
+          send({ t: 'input', id: input.miaId, value: input.value });
+          return placed.live;
+        },
+        onError(code) {
+          if (code !== 'not-allowed') speechFailed = true;
+          note(code === 'not-allowed' ? 'Micro refusé : autorisez-le pour ce site, puis réessayez.' : 'Dictée du navigateur indisponible ici : utilisez la touche micro du clavier.');
+          setTimeout(() => note(''), 5000);
+        },
+        onEnd() {
+          speech = null; document.getElementById('btn-dictate')?.classList.remove('on');
+          const input = document.getElementById('input');
+          if (said && input) send({ t: 'spoken', id: input.miaId, text: said });
+          // Envoi demandé pendant la dictée : il part une fois les derniers mots écrits.
+          if (sendAfter) { const id = sendAfter; sendAfter = 0; send({ t: 'click', id }); }
+        },
+      });
+    } catch { speechFailed = true; return false; }
+    button.classList.add('on');
     return true;
   }
 
@@ -254,7 +254,7 @@
     }
     // Envoyer pendant la dictée : un seul appui arrête le micro et envoie ce qui a été dit.
     const go = el.closest('#btn-send');
-    if (go && speech) { e.preventDefault(); sendAfter = go.miaId; stopSpeech(); return; }
+    if (go && speech) { e.preventDefault(); sendAfter = go.miaId; speech.stop(); return; }
     const dict = el.closest('#btn-dictate');
     if (dict && dictate(dict)) { e.preventDefault(); return; }
     // Champs : leur état part par « input » et « change » ; un appui sur un libellé produit de lui-même celui de son champ.

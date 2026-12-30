@@ -184,7 +184,7 @@ réouverture, « Relancer » la reprend. Une réponse interrompue garde ce qui �
 
 **Dicter** : le micro de la barre de saisie transcrit ce que vous dites avec le moteur de transcription de Mia
 (local par défaut : le son ne quitte pas l'ordinateur, voir [Transcription locale](#transcription-locale)). Le texte s'insère au fil
-de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez. Votre lexique de transcription s'y applique.
+de vos pauses et se précise en route : Mia réécoute la phrase entière à chaque pause, une hésitation ne la coupe donc plus. Un texte que vous corrigez pendant la dictée n'est plus touché. Le modèle sait que le message a été dicté et tolère un mot mal entendu. Une vaguelette montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez. Votre lexique de transcription s'y applique.
 La dictée a son propre modèle et sa propre langue (Réglages → Transcription, « Dictée dans le chat ») : sans choix, elle suit la combinaison par défaut des réunions, donc le dernier choix fait dans l'enregistreur.
 Le moteur se prépare dès le survol du micro et reste prêt entre deux dictées. La première fois, un onglet demande l'accès au micro.
 
@@ -1892,7 +1892,9 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
 - **Installer comme une application** : dans le menu du navigateur du téléphone, « Installer l'application » (ou « Ajouter à
   l'écran d'accueil ») : Mia s'ouvre alors en plein écran, sans barre d'adresse, avec son icône.
 - **Dicter une question** : le micro de la saisie utilise la reconnaissance vocale du navigateur du téléphone (Chrome) : le
-  texte s'écrit au fil de la parole, sans moteur de transcription ni reconnaissance des voix. Le son passe alors par le service
+  texte s'écrit pendant que vous parlez, sans moteur de transcription ni reconnaissance des voix. Mia écoute du français, même sur un
+  téléphone réglé en anglais ; pour une autre langue, choisissez pour « Dictée dans le chat » une combinaison qui l'impose. Après un
+  silence, l'écoute reprend ; elle s'arrête si vous ne dites plus rien. Le lexique s'applique à la fin de la dictée. Le son passe alors par le service
   vocal du navigateur. Brave coupe ce service : utilisez la touche micro du clavier, qui fait la même chose.
 - **Taille du texte** : Réglages → Personnalisation → « Texte de cet appareil » (A− / A+, de 100 à 150 %). Le choix reste sur
   l'appareil : il ne change ni les autres téléphones ni Mia sur l'ordinateur. Sur un ordinateur, utilisez le zoom du navigateur.
