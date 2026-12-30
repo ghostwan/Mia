@@ -14,6 +14,7 @@
 - Corrigé : une ligne de tableau supprimée puis aussitôt remise pouvait disparaître de nouveau.
 - Expérimental : coder avec Mia, sur Android et iOS, du bug à la merge request (mettez à jour les outils de Mia).
 - Expérimental : en pleine page, le code et les journaux en direct à droite de la conversation, et une fiche par dépôt.
+- Expérimental : skills du dépôt utilisés, ceux de vos catalogues ou de la communauté suggérés.
 - Expérimental : Mia demande les outils qui lui manquent pour coder, prompt à copier.
 - Expérimental : code repris sur un autre ordinateur, Mia dit d'abord ce qui diffère (mettez à jour les outils de Mia).
 - « Mia s'améliore elle-même » : elle committe au nom de « Mia », et propose une pull request sans droit sur `master`.

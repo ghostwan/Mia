@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { codeOp, rootOf } from './code.mjs';
@@ -232,6 +232,19 @@ async function installSimulator(req, shellEnv, progress) {
   return { sims: (await devices(env)).sims.slice(0, 8).map((s) => `${s.name}, iOS ${s.os}`) };
 }
 
+/** Skills d'Apple, livrés avec Xcode 27 et exportés par Xcode lui-même : [{ name, text, extra }]. Avant Xcode 27 : aucun, et la version. */
+async function appleSkills(shellEnv) {
+  const { env, version } = await xcodeEnv(shellEnv); if (newer('27', version)) return { version, skills: [] };
+  const dir = mkdtempSync(join(tmpdir(), 'mia-skills-'));
+  try {
+    // Dossier à créer par Xcode, puis dossier déjà là : la documentation ne dit pas lequel il attend.
+    const out = join(dir, 'skills'); const ask = () => run('xcrun', ['agent', 'skills', 'export', '--output-dir', out], { env, timeout: 60_000 });
+    let r = await ask(); if (r.code !== 0) { mkdirSync(out, { recursive: true }); r = await ask(); } const skills = []; let size = 0;
+    const walk = (d, depth) => { for (const e of readdirSync(d, { withFileTypes: true })) { const f = join(d, e.name); if (e.isDirectory()) { if (depth < 4) walk(f, depth + 1); } else if (e.name === 'SKILL.md') { const text = readFileSync(f, 'utf8'); if (text.length > 100_000 || size + text.length > 600_000) continue; size += text.length; skills.push({ name: basename(d), text, extra: readdirSync(d, { recursive: true }).map(String).filter((n) => n !== 'SKILL.md' && /\.\w+$/.test(n)).slice(0, 30) }); } } };
+    walk(dir, 0); if (!skills.length && r.code !== 0) throw new Error(`Xcode n'a pas exporté ses skills : ${r.out.trim().slice(-300)}`); return { version, skills };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 // ---------- Vérifier le poste ----------
 
 export async function checkXcode(root, shellEnv) {
@@ -346,7 +359,7 @@ export function xcodeOp(req, shellEnv, progress, emit = () => {}) {
   const env = () => ({ ...process.env, ...shellEnv() }); const ios = req.platform === 'ios';
   if (req.op === 'platform') return rootOf(req.dir).then((root) => ({ android: existsSync(join(root, 'gradlew')) || existsSync(join(root, 'gradlew.bat')), ios: isIos(root) }));
   if (req.op === 'check') return codeOp(req, shellEnv).then(async (r) => { const root = await rootOf(req.dir); return isIos(root) ? { files: r.files + 1, rows: [...r.rows, ...await checkXcode(root, env())] } : r; });
-  if (req.op === 'xcode') return ({ info: () => info(req, env()), prepare: () => prepare(req, env(), progress), simulator: () => installSimulator(req, env(), progress), build: () => build(req, env(), progress), test: () => build(req, env(), progress) }[req.action] || (() => Promise.reject(new Error(`Action inconnue : ${req.action}`))))();
+  if (req.op === 'xcode') return ({ skills: () => appleSkills(env()), info: () => info(req, env()), prepare: () => prepare(req, env(), progress), simulator: () => installSimulator(req, env(), progress), build: () => build(req, env(), progress), test: () => build(req, env(), progress) }[req.action] || (() => Promise.reject(new Error(`Action inconnue : ${req.action}`))))();
   if (req.op !== 'device' || !ios) return null;
   if (req.action === 'tail') return tail(req, env(), emit);
   if (req.action === 'list') return list(req, env()); if (req.action === 'logs') return logs(req, env(), progress); if (req.action === 'start') return start(req, env(), progress);

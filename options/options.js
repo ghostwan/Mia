@@ -32,6 +32,7 @@ import { initSettingsSearch } from './search.js';
 import { pickVoice, localVoices } from '../lib/meetask.js';
 import { GRAMMAR_LANGUAGES } from '../lib/grammar.js';
 import { signalStatus, signalLink } from '../lib/signal.js';
+import { SKILL_LEVELS, skillLevel, parseSources } from '../lib/codeskills.js';
 import { getRoutines, upsertRoutine, removeRoutine, addTemplate, scheduleLabel, ROUTINE_TEMPLATES, TEMPO_ROUTINE, isTempo, getTempoRoutine } from '../lib/routines.js';
 import { appsDir, listApps, openApp, stopApp, approvalPatch, shortcutPatch, chooseApp } from '../lib/apps.js';
 import { isDevMode, detectSelfDir, selfRepo, chosenSelfDir, chooseSelfDir } from '../lib/selfimprove.js';
@@ -103,6 +104,7 @@ const FIELDS = [
   ['rooms-sites', (s) => s.rooms.sites, (v) => ({ rooms: { sites: v.trim() } })],
   ['share-role', (s) => s.share.role, (v) => ({ share: { role: v.trim() } })],
   ['apps-dir', (s) => s.apps.dir, (v) => ({ apps: { dir: v.trim() } })],
+  ['code-sources', (s) => s.code?.skillSources, (v) => ({ code: { skillSources: parseSources(v).join('\n') } })],
   ['code-dir', (s) => s.code?.dir, (v) => ({ code: { dir: v.trim() } })],
   ['dash-lead', (s) => s.dashboard.lead, (v) => ({ dashboard: { lead: Math.min(120, Math.max(1, Math.round(Number(v) || 15))) } })],
   ['dash-min', (s) => s.dashboard.minAttendees, (v) => ({ dashboard: { minAttendees: Math.max(0, Math.round(Number(v) || 0)) } })],
@@ -901,6 +903,7 @@ function paintLabs() {
   $('exp-terminal').checked = !!settings.experimental?.terminal;
   $('exp-code').checked = !!settings.experimental?.code;
   $('code-detail').hidden = !settings.experimental?.code;
+  $('code-skills').value = skillLevel(settings); $('code-sources-row').hidden = skillLevel(settings) !== 'community';
   $('exp-split-view').checked = !!settings.experimental?.splitView;
   $('exp-mcp-suggest').checked = !!settings.experimental?.mcpSuggest;
   $('mcp-suggest-detail').hidden = !settings.experimental?.mcpSuggest || !settings.mcpSuggestHidden?.length;
@@ -988,6 +991,8 @@ for (const name of SERVICES) {
 }
 $('topics-cadre').addEventListener('change', async (e) => { settings = await saveSettings({ topicsCadre: e.target.value }); });
 $('dash-weekdays').addEventListener('change', async (e) => { settings = await saveSettings({ dashboard: { weekDays: e.target.value } }); });
+$('code-skills').replaceChildren(...SKILL_LEVELS.map(([value, textContent]) => el('option', { value, textContent })));
+$('code-skills').addEventListener('change', async (e) => { settings = await saveSettings({ code: { skills: e.target.value } }); paintLabs(); });
 $('dash-ready').addEventListener('change', async (e) => { settings = await saveSettings(findSetting('dashboard.ready').patch(e.target.value)); });
 // Repères dans l'en-tête (lib/headinfo.js) : ce que Mia a trouvé pour le sprint est dit sous les cases.
 let foundTeams = { url: '', list: [] }; // équipes lues dans Jira pour cette adresse, une fois par ouverture des réglages

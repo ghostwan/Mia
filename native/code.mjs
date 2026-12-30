@@ -152,10 +152,18 @@ function rulesOf(dir) {
   }
   return out;
 }
+/** Skills rangés dans le dépôt : chemin et en-tête. Ce que git ignore n'en est pas. */
+async function skillsOf(dir) {
+  const r = await git(dir, ['ls-files', '-co', '--exclude-standard', '-z', '--', '.github/skills', '.claude/skills', '.agents/skills']); const out = [];
+  for (const path of [...new Set(r.out.split('\0'))].filter((p) => /^\.(github|claude|agents)\/skills\/[^/]+\/SKILL\.md$/i.test(p)).sort().slice(0, 40)) {
+    try { const real = realpathSync(join(dir, path)); if (inside(dir, real)) out.push({ path, head: readFileSync(real, 'utf8').slice(0, 2500) }); } catch { /* retiré du disque */ }
+  }
+  return out;
+}
 async function open(req, env) {
   const dir = await rootOf(req.dir);
   const remote = await fetchRemote(dir, env);
-  return { ...await stateOf(dir), remote, rules: rulesOf(dir) };
+  return { ...await stateOf(dir), remote, rules: rulesOf(dir), skills: await skillsOf(dir) };
 }
 
 /**

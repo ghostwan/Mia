@@ -62,6 +62,13 @@ const server = http.createServer((req, res) => {
   const opt = await open('options/options.html#functions'); await opt.waitForSelector('#exp-code');
   verify('réglages : décoché, détail masqué', !(await opt.isChecked('#exp-code')) && await opt.isHidden('#code-detail'));
   await opt.check('#exp-code'); await opt.fill('#code-dir', projects); await opt.press('#code-dir', 'Tab');
+  // Skills : catalogues au départ, sources publiques visibles seulement au troisième choix, adresses nettoyées.
+  same('skills : réglage de départ', [await opt.inputValue('#code-skills'), await opt.isVisible('#code-sources')], ['catalogs', false]);
+  await opt.selectOption('#code-skills', 'community'); await opt.waitForSelector('#code-sources', { state: 'visible' }); same('source de départ : Google', await opt.inputValue('#code-sources'), 'android/skills');
+  await opt.fill('#code-sources', 'android/skills\nhttps://github.com/moi/skills.git\nhttps://ailleurs.test/x/y'); await opt.press('#code-sources', 'Tab');
+  await opt.waitForFunction(async () => (await chrome.storage.local.get('settings')).settings?.code?.skillSources === 'android/skills\nmoi/skills'); verify('sources enregistrées, adresse hors GitHub écartée', true);
+  await opt.setViewportSize({ width: 380, height: 900 }); verify('carte : rien ne déborde à 380 px', await opt.evaluate(() => { const c = document.querySelector('#code-detail'); return c.scrollWidth <= c.clientWidth + 1; })); await opt.locator('#code-detail').screenshot({ path: shot('code-skills.png') }); await opt.setViewportSize({ width: 1280, height: 900 });
+  await opt.selectOption('#code-skills', 'catalogs');
   await waitFor(sw, async (d) => { const s = (await chrome.storage.local.get('settings')).settings; return s.experimental.code === true && s.code.dir === d; }, projects);
 
   // Ouverture : rien n'est lu avant l'accord.

@@ -1991,6 +1991,12 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
 - **Fiche du dépôt** : ce qui a coûté du temps à trouver (script, version, adresse, piège). Mia la complète, le dit sous sa réponse, et la
   relit à chaque ouverture, même si le dépôt a changé de serveur. Dans le volet, onglet **Fiche** : ajoutez, corrigez, retirez. Dans le
   panneau : « montre la fiche », « note que… ». Synchronisée ; les secrets reconnus y sont refusés.
+- **Skills** (réglage « Skills utilisés ou suggérés », dans la carte *Développer avec Mia*) : Mia suit ceux que l'équipe a rangés dans le dépôt
+  (`.github/skills`, `.claude/skills`, `.agents/skills`) et en suggère un au plus par session dans vos catalogues. Avec « Tous, avec Internet », elle
+  cherche aussi chez **Apple** (skills livrés avec Xcode 27, lus dans votre Xcode quand un dépôt iOS est ouvert), chez **Google** (`android/skills`) et dans les
+  autres dépôts GitHub que vous ajoutez à la liste. Vous lisez le texte entier et
+  sa provenance avant de l'installer ; ses fichiers joints ne sont pas importés, et un texte aux caractères invisibles est refusé. Installé,
+  c'est un de vos skills : modifiable ou supprimable dans *Mémoire & skills*, sans mise à jour automatique.
 - **Un outil lui manque** : Mia vous le demande, elle ne le développe pas (sauf si « Mia s'améliore elle-même » est activé et que vous le voulez). Sous sa réponse : ce qu'elle n'a pas pu faire et **Copier le
   prompt**, à donner à l'agent qui développe Mia (Claude Code…). **Écarter** : elle ne le redemandera pas. « Montre tes demandes d'outils » les
   retrouve toutes. Les noms de vos dépôts et services sont retirés du prompt ; relisez-le quand même, le dépôt de Mia est public.

@@ -381,6 +381,11 @@
           <label>Dossier de mes projets <span class="badge local-only"></span>
             <input id="code-dir" spellcheck="false" placeholder="~/projets">
             <span class="hint">Mia y cherche vos dépôts par leur nom (jusqu'à 4 niveaux de sous-dossiers) et y clone ceux qui manquent. Vide : le dossier de travail de la CLI, s'il est réglé. Un dépôt rangé ailleurs s'ouvre par son chemin complet.</span></label>
+          <label>Skills utilisés ou suggérés
+            <select id="code-skills"></select>
+            <span class="hint">Un skill est une consigne que Mia suit. Ceux que l'équipe a rangés dans le dépôt (.github/skills, .claude/skills) sont lus quand la tâche y correspond. Dans vos catalogues, Mia en suggère un au plus par session. « Tous, avec Internet » : elle cherche aussi chez Apple (skills livrés avec Xcode 27, lus dans votre Xcode) et dans les dépôts publics ci-dessous, et eux seuls : vous lisez le texte entier et sa provenance avant de l'installer, et les fichiers joints (scripts) ne sont pas importés.</span></label>
+          <label id="code-sources-row">Dépôts de skills approuvés <textarea id="code-sources" rows="3" spellcheck="false" placeholder="Un dépôt GitHub par ligne, ex. android/skills"></textarea>
+            <span class="hint">N'ajoutez que des auteurs en qui vous avez confiance : un skill piégé donnerait des ordres à Mia dans une session qui voit votre code. android/skills est le dépôt officiel de Google.</span></label>
         </div>
       </div>
       <div class="svc">

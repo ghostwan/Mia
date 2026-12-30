@@ -1,0 +1,31 @@
+// Développer avec Mia, skills (lib/codeskills.js) : dépôt, catalogues, communauté approuvée ; rien d'installé sans l'accord, texte entier montré.
+import assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+const store = {}; globalThis.chrome = { runtime: { id: 'x' }, storage: { onChanged: { addListener() {} }, local: { get: async (k) => structuredClone(Object.fromEntries([].concat(typeof k === 'string' || Array.isArray(k) ? k : Object.keys(k || store)).filter((x) => x in store).map((x) => [x, store[x]]))), set: async (o) => { Object.assign(store, structuredClone(o)); } } } };
+const { parseSources, readSkill, skillsText, rankSkills, hiddenText, skillTools, skillLevel } = await import('../../lib/codeskills.js'); const { getCustomSkills } = await import('../../lib/storage.js'); const { codeOp } = await import('../../native/code.mjs');
+
+assert.deepStrictEqual(parseSources('android/skills\nhttps://github.com/moi/Mes.Skills.git\nhttps://mal.test/a/b\n../..\nandroid/skills'), ['android/skills', 'moi/Mes.Skills']);
+const s = readSkill('---\nname: "compose-tests"\ndescription: >-\n  Tests Compose\n  sans attente\nautre: x\n---\n# Règles\nFais ceci.', 'd'); assert.deepStrictEqual(s, { name: 'compose-tests', description: 'Tests Compose sans attente', prompt: '# Règles\nFais ceci.' }); assert.strictEqual(readSkill('sans en-tête', 'dossier').name, 'dossier');
+assert.ok(hiddenText('a\u202Eb') && hiddenText('x\u{E0041}') && !hiddenText('Émoji 👩‍💻 et ❤️ normaux')); assert.strictEqual(skillLevel({}), 'catalogs');
+const items = [{ name: 'compose-testing', path: 'a/SKILL.md', description: 'Write UI tests' }, { name: 'r8', path: 'b/SKILL.md', description: 'shrink, with testing notes' }, { name: 'xr', path: 'c/SKILL.md', description: 'glasses' }]; assert.deepStrictEqual(rankSkills(items, 'Compose testing').map((x) => x.name), ['compose-testing', 'r8']);
+
+// Skills du dépôt : suivis par git seulement, un même nom une fois.
+const dir = mkdtempSync(join(tmpdir(), 'mia-skills-')); const put = (f, t) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), t); }; put('.github/skills/flags/SKILL.md', '---\nname: flags\ndescription: Ajouter un drapeau\n---\nx'); put('.claude/skills/flags/SKILL.md', '---\nname: flags\n---\nx'); put('.claude/skills/perso/SKILL.md', '---\nname: perso\n---\nx'); put('.gitignore', '.claude/skills/perso\n'); execFileSync('git', ['-C', dir, 'init', '-q']);
+const opened = await codeOp({ op: 'open', dir }); assert.deepStrictEqual(opened.skills.map((x) => x.path), ['.claude/skills/flags/SKILL.md', '.github/skills/flags/SKILL.md']); const told = skillsText({ code: { skills: 'repo' } }, opened.skills); assert.ok(told.match(/^- flags/gm).length === 1 && !/perso/.test(told) && !/suggérer/.test(told)); assert.match(skillsText({ code: { skills: 'community' } }), /code_skill_search[\s\S]*Une seule suggestion/); assert.strictEqual(skillsText({ code: { skills: 'catalogs' } }), '', 'sans catalogue : rien');
+
+// Communauté : seules les sources approuvées, la recherche ne sort pas, texte figé au commit.
+const urls = []; const sha = 'c'.repeat(40); let body = '---\nname: Compose Testing\ndescription: UI tests\n---\nUtilise createComposeRule.';
+globalThis.fetch = async (u) => { urls.push(u); const out = (v) => ({ ok: true, status: 200, json: async () => v, text: async () => v }); if (/\/commits\/HEAD$/.test(u)) return out({ sha }); if (/\/git\/trees\//.test(u)) return out({ tree: [{ type: 'blob', path: 'ui/compose/SKILL.md', size: 100 }, { type: 'blob', path: 'ui/compose/run.sh', size: 9 }] }); return out(body); };
+const ctx = { settings: { code: { skills: 'community', skillSources: 'android/skills' } }, code: { list: async () => [{ name: 'ios', dir: '/ios' }] } }; let xcode = { version: '26.6', skills: [] }; const { code_skill_search: find, code_skill_add: add } = skillTools((n) => n, { host: async (o) => (o.op === 'platform' ? { ios: true } : xcode) });
+const found = await find.run({ query: 'compose testing secret-projet' }, ctx); assert.match(found, /Compose Testing \| source android\/skills \| path ui\/compose\/SKILL\.md \| 1 fichier/); assert.match(found, /avec Xcode 27 ; ici, Xcode 26\.6/); assert.ok(urls.every((u) => /^https:\/\/(api\.github|raw\.githubusercontent)\.com\//.test(u) && !/secret/.test(u)));
+await assert.rejects(add.check({ source: 'autre/depot', path: 'x' }, ctx), /non approuvée/); await assert.rejects(add.check({ source: 'android/skills', path: 'x/SKILL.md' }, ctx), /inconnu/);
+const a = { source: 'android/skills', path: 'ui/compose/SKILL.md', why: 'w' }; await add.check(a, ctx); await assert.rejects(add.run(a, ctx), /non validé/); body += '\u202Ecaché'; assert.ok((await add.confirm(a, ctx)).failed); body = body.replace('\u202Ecaché', '');
+const card = await add.confirm(a, ctx); assert.ok(card.fields[0].show().includes(sha) && card.fields[1].show() === 'Utilise createComposeRule.' && /run\.sh/.test(card.note)); assert.match(await add.run({ ...a, ...card.pin }, ctx), /createComposeRule/);
+const [mine] = await getCustomSkills(); assert.ok(mine.id === 'compose-testing' && /android\/skills/.test(mine.description) && mine.prompt.includes(sha)); assert.strictEqual((await add.confirm(a, ctx)).pin[Object.getOwnPropertySymbols(card.pin)[0]].id, 'compose-testing-android', 'ne remplace pas un skill présent');
+// Apple : pris dans le Xcode de l'ordinateur.
+delete store.skillIndex['Xcode (Apple)']; xcode = { version: '27.3', skills: [{ name: 'swiftui-specialist', text: '---\nname: swiftui-specialist\ndescription: SwiftUI best practices\n---\nPréfère @Observable.', extra: [] }] };
+assert.match(await find.run({ query: 'swiftui' }, ctx), /swiftui-specialist \| source Xcode \(Apple\)/); const b = { source: 'Xcode (Apple)', path: 'swiftui-specialist', why: 'w' }; await add.check(b, ctx); const c2 = await add.confirm(b, ctx); assert.match(c2.fields[0].show(), /Xcode 27\.3, livré par Apple/); assert.match(await add.run({ ...b, ...c2.pin }, ctx), /@Observable/);
+console.log('Skills de développement : OK'); process.exit(0);
