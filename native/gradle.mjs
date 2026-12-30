@@ -3,7 +3,7 @@
 // Gradle, option de la liste, paquet du SDK, application du projet), et rien ne passe par un shell.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, relative, sep } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
@@ -27,6 +27,7 @@ const running = new Set();
 export function stopCode() {
   for (const p of running) {
     p.miaStopped = true;
+    if (!p.pid) continue; // simple attente (stoppable) : aucun processus, et kill(0) viserait l'hôte lui-même
     try { if (WIN) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else process.kill(-p.pid, 'SIGTERM'); } catch { /* déjà fini */ }
   }
 }
@@ -116,9 +117,16 @@ function builtFiles(root, sub, match, since = 0) {
 
 const logFile = (root) => join(homedir(), '.mia', 'code', `${createHash('sha256').update(root).digest('hex').slice(0, 16)}.log`);
 
-/** Garde la sortie de la dernière compilation d'un dépôt, pour code_logs. */
-export function keepLog(root, out) {
-  try { mkdirSync(join(homedir(), '.mia', 'code'), { recursive: true, mode: 0o700 }); writeFileSync(logFile(root), out, { mode: 0o600 }); } catch { /* journal non gardé : le résumé suffit */ }
+const LOG_MAX = 20_000_000;
+/**
+ * Journal de la compilation, écrit au fil de l'eau dans un fichier : l'onglet « Journaux » le suit depuis un autre processus de l'hôte, et
+ * code_logs le relit. `end()` à la fin.
+ */
+export function liveLog(root) {
+  const file = logFile(root); let buf = ''; let timer = null; let size = 0;
+  const flush = () => { clearTimeout(timer); timer = null; const t = buf; buf = ''; if (!t || size > LOG_MAX) return; size += t.length; try { appendFileSync(file, t); } catch { /* journal non gardé : le résumé suffit */ } };
+  try { mkdirSync(join(homedir(), '.mia', 'code'), { recursive: true, mode: 0o700 }); writeFileSync(file, `# ${new Date().toISOString()}\n`, { mode: 0o600 }); } catch { /* de même */ }
+  const live = (l) => { buf += `${maskSecrets(l)}\n`; timer ||= setTimeout(flush, 200); }; live.end = flush; return live;
 }
 
 /** Environnement de Gradle et d'adb : JDK et SDK retrouvés sur le disque quand l'ordinateur ne les donne pas à Mia. */
@@ -142,15 +150,16 @@ async function build(req, shellEnv, progress) {
   if (!jdk) throw new Error('Aucun JDK utilisable sur cet ordinateur : lance code_check pour savoir lequel installer.');
   if (req.device) { if (!SERIAL.test(req.device)) throw new Error('Appareil invalide.'); env.ANDROID_SERIAL = req.device; }
   const args = [...tasks, ...tests.flatMap((t) => ['--tests', t]), ...options, '--console=plain'];
-  const start = Date.now(); let count = 0;
+  const start = Date.now(); let count = 0; const live = liveLog(root); live(`$ ./gradlew ${args.join(' ')}`);
   const onLine = (l) => {
+    live(l);
     const t = /^> Task (\S+)(?: (\S+))?/.exec(l);
     if (t) { count++; progress(`${count} tâche${count > 1 ? 's' : ''}, ${t[1]}`); } else if (/^Downloading https?:/.test(l)) progress('téléchargement de Gradle'); else if (/^> Configure project/.test(l)) progress('préparation du projet');
   };
   progress('démarrage de Gradle');
   // Par « sh » : gradlew n'est pas toujours exécutable, et le chemin n'est jamais interprété.
   const r = await run(WIN ? wrapper : 'sh', WIN ? args : [wrapper, ...args], { cwd: root, env, timeout: BUILD_MS, onLine });
-  const out = maskSecrets(r.out); keepLog(root, out);
+  live.end(); const out = maskSecrets(r.out);
   const asked = tasks.some((t) => /test|check|^:?(\w+:)*build$/i.test(t));
   const results = asked ? builtFiles(root, ['test-results', 'outputs/androidTest-results'], /^TEST-.*\.xml$/, start - 20).slice(0, 2000) : [];
   const t = parseTests(results.map((f) => readFileSync(f.file, 'utf8')));
@@ -191,14 +200,48 @@ async function installSdk(req, shellEnv, progress) {
   return { sdk: have.sdk };
 }
 
+// ---------- Suivre un journal en direct (onglet « Journaux ») ----------
+
+/** Attente qui s'arrête avec le bouton d'arrêt ou la liaison : { stopped }. */
+export function stoppable() { const m = { stopped: false, pid: 0, set miaStopped(v) { this.stopped = v; }, end() { running.delete(m); } }; running.add(m); return m; }
+/** Ajouts d'un fichier au fil de l'eau ; `onReset` quand il recommence (nouvelle compilation, nouveau lancement). Finit à l'arrêt. */
+export async function follow(file, onLine, { onReset = () => {}, until = () => false } = {}) {
+  const mark = stoppable(); let at = 0; let rest = ''; let head = Buffer.alloc(0); const dec = { now: new StringDecoder('utf8') };
+  try {
+    while (!mark.stopped && !until()) {
+      let s = null; try { s = statSync(file); } catch { /* pas encore là */ }
+      if (s) {
+        const slice = (from, size) => { const buf = Buffer.alloc(size); const fd = openSync(file, 'r'); try { return buf.subarray(0, readSync(fd, buf, 0, size, from)); } finally { closeSync(fd); } };
+        // Recommencé : plus court, ou un autre début (réécrit plus long entre deux passages).
+        if (at && (s.size < at || !slice(0, head.length).equals(head))) { at = 0; rest = ''; head = Buffer.alloc(0); dec.now = new StringDecoder('utf8'); onReset(); }
+        if (s.size > at && head.length < 200) head = slice(0, Math.min(200, s.size));
+        while (s.size > at) {
+          const buf = slice(at, Math.min(1_000_000, s.size - at));
+          if (!buf.length) break; at += buf.length; const lines = (rest + dec.now.write(buf)).split(/\r?\n/); rest = lines.pop(); lines.forEach(onLine);
+        }
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  } finally { mark.end(); }
+}
+const buildLevel = (l) => (/^e: |\berror: |^FAILURE|FAILED\b|^✘|^\* What went wrong/.test(l) ? 'E' : /^w: |\bwarning: /.test(l) ? 'W' : 'I');
+async function tailBuild(req, emit) {
+  const file = logFile(await rootOf(req.dir)); emit({ source: existsSync(file) ? 'Dernière compilation' : 'En attente d’une compilation lancée par Mia' });
+  await follow(file, (l) => emit({ level: buildLevel(l), text: l }), { onReset: () => emit({ reset: true }) }); return { ended: true };
+}
+
 // ---------- Appareil, application, journaux ----------
 
 /** Lignes de logcat (« threadtime ») écrites par l'application, d'après les processus qu'elle a eus. */
+const parseLogcat = (l) => /^\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+(?:\S+\s+)??(\d+)\s+\d+ ([VDIWEF]) (.*?)\s*: ?(.*)$/.exec(l);
+/** Processus de l'application annoncé par cette ligne (démarrage, plantage), '' sinon. */
+function pidFinder(app) {
+  const esc = app.replace(/\./g, '\\.'); const start = new RegExp(`Start proc (\\d+):${esc}[/:]`); const crash = new RegExp(`^Process: ${esc}(?::\\S+)?, PID: (\\d+)`);
+  return (m) => (m && (start.exec(m[4])?.[1] || crash.exec(m[4])?.[1])) || '';
+}
 export function appLog(text, app) {
-  const lines = text.split(/\r?\n/); const esc = app.replace(/\./g, '\\.');
-  const parse = (l) => /^\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+(?:\S+\s+)??(\d+)\s+\d+ ([VDIWEF]) (.*?)\s*: ?(.*)$/.exec(l);
-  const pids = new Set(); const start = new RegExp(`Start proc (\\d+):${esc}[/:]`); const crash = new RegExp(`^Process: ${esc}(?::\\S+)?, PID: (\\d+)`);
-  for (const l of lines) { const m = parse(l); const p = m && (start.exec(m[4])?.[1] || crash.exec(m[4])?.[1]); if (p) pids.add(p); }
+  const lines = text.split(/\r?\n/); const parse = parseLogcat; const pids = new Set(); const pidIn = pidFinder(app);
+  for (const l of lines) { const p = pidIn(parse(l)); if (p) pids.add(p); }
   return { pids, rows: (extra = []) => { for (const p of extra) pids.add(String(p)); return lines.map((l) => [l, parse(l)]).filter(([, m]) => m && pids.has(m[1])).map(([l, m]) => ({ text: l, pid: m[1], level: m[2], tag: m[3], message: m[4] })); } };
 }
 /** Dernier plantage (exception Java ou Kotlin) des lignes d'une application, '' sinon. */
@@ -207,7 +250,7 @@ export function lastCrash(rows) {
   return rows.slice(at).filter((r) => r.tag === 'AndroidRuntime' && r.pid === rows[at].pid).map((r) => r.message).slice(0, 60).join('\n');
 }
 
-async function device(req, shellEnv, progress) {
+async function device(req, shellEnv, progress, emit) {
   const root = await rootOf(req.dir); const { env, have } = await toolEnv(root, shellEnv);
   const exe = (n) => (WIN ? `${n}.exe` : n);
   const adbPath = have.adb ? join(have.sdk, 'platform-tools', exe('adb')) : findExe('adb', withPath(env).dirs);
@@ -262,6 +305,18 @@ async function device(req, shellEnv, progress) {
     const fresh = rows.filter((x) => !pids.includes(x.pid) && !known.has(x.pid)); const last = fresh.at(-1)?.pid;
     return { app, serial, alive: pids.length > 0, crash: pids.length ? '' : maskSecrets(lastCrash(fresh.filter((x) => x.pid === last)), true) };
   }
+  if (req.action === 'tail') {
+    const pids = new Set(await alive()); const pidIn = pidFinder(app); let fatal = ''; let held = null; emit({ source: `${app} sur ${devices.find((d) => d.serial === serial)?.model || serial}` });
+    const show = (l, m) => { if (m[3] === 'AndroidRuntime' && /^FATAL EXCEPTION/.test(m[4])) fatal = m[1]; const crash = fatal === m[1] && m[3] === 'AndroidRuntime'; if (!crash && fatal === m[1]) fatal = ''; emit({ level: m[2], at: l.slice(6, 14), text: maskSecrets(`${m[3]}: ${m[4]}`, true), ...(crash ? { crash: true } : {}) }); };
+    const onLine = (l) => {
+      const m = parseLogcat(l); if (!m) return; const p = pidIn(m); if (p) pids.add(p);
+      // « FATAL EXCEPTION » précède la ligne qui nomme l'application : gardée le temps de savoir si c'est la nôtre.
+      if (held) { if (pids.has(held.m[1])) show(held.l, held.m); held = null; }
+      if (pids.has(m[1])) show(l, m); else if (m[3] === 'AndroidRuntime' && /^FATAL EXCEPTION/.test(m[4])) held = { l, m };
+    };
+    const r = await run(adbPath, ['-s', serial, 'logcat', '-v', 'threadtime', '-b', 'main,system,crash', '-T', '2000'], { env, timeout: 12 * 3600_000, onLine });
+    return { ended: true, reason: r.stopped ? '' : 'L’appareil a coupé le flux (débranché, ou adb relancé).' };
+  }
   if (req.action === 'logs') {
     const pids = await alive(); const rows = appLog(await journal(), app).rows(pids);
     const rank = 'VDIWEF'; const min = Math.max(0, rank.indexOf(String(req.level || 'V')[0].toUpperCase()));
@@ -272,13 +327,14 @@ async function device(req, shellEnv, progress) {
 }
 
 /** Opérations longues : `progress(texte)` au fil de l'eau. null : pas une opération d'ici. */
-export function gradleOp(req, shellEnv, progress) {
+export function gradleOp(req, shellEnv, progress, emit = () => {}) {
   const env = () => ({ ...process.env, ...shellEnv() });
   switch (req.op) {
     case 'build': return build(req, env(), progress);
     case 'log': return buildLog(req);
     case 'sdk': return installSdk(req, env(), progress);
-    case 'device': return device(req, env(), progress);
+    case 'device': return device(req, env(), progress, emit);
+    case 'tailBuild': return tailBuild(req, emit);
     default: return null;
   }
 }

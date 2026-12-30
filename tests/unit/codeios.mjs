@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'mia-codeios-'))); const home = join(root, 'home'); mkdirSync(home); process.env.HOME = home;
-const { parseXcode, readCrash, simulators, phones, xcodeProjects, prepareSteps, xcodeOp } = await import('../../native/xcode.mjs');
+const { parseXcode, readCrash, simulators, phones, xcodeProjects, prepareSteps, schemesOnDisk, swiftPackages, whyPackages, xcodeOp } = await import('../../native/xcode.mjs');
 const { runTools, xcodeText } = await import('../../lib/coderun.js');
 const put = (dir, f, t, mode) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), t); if (mode) chmodSync(join(dir, f), mode); };
 
@@ -42,12 +42,20 @@ assert.deepStrictEqual([xcodeProjects(app).workspaces, xcodeProjects(app).projec
 assert.deepStrictEqual(prepareSteps(app), [{ dir: '.', cmd: ['bundle', 'install'] }, { dir: 'ios', cmd: ['bundle', 'exec', 'pod', 'install'] }]);
 if (process.platform === 'win32') { console.log('iOS : lecture OK (faux Xcode en sh, ignoré)'); process.exit(0); }
 
+// Vu sur un vrai Mac (30/12/2026) : paquets Swift absents et VPN coupé, « xcodebuild -list » échoue. Les schémas se lisent sur le disque.
+const spm = join(root, 'spm'); put(spm, 'App.xcworkspace/contents.xcworkspacedata', '<FileRef location = "group:App/App.xcodeproj"></FileRef><FileRef location = "group:Pods/Pods.xcodeproj"></FileRef>'); put(spm, 'App/App.xcodeproj/project.pbxproj', 'repositoryURL = "https://git.corp.invalid/ios/kit.git";'); put(spm, 'App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme', ''); put(spm, 'App/App.xcodeproj/xcshareddata/xcschemes/App Dev.xcscheme', ''); put(spm, 'App.xcworkspace/xcshareddata/swiftpm/Package.resolved', '{"pins":[{"location" : "git@git.corp.invalid:ios/log.git"}]}'); execFileSync('git', ['-C', spm, 'init', '-q']);
+assert.deepStrictEqual(schemesOnDisk(spm, 'App.xcworkspace'), ['App', 'App Dev']); assert.deepStrictEqual(swiftPackages(spm), ['https://git.corp.invalid/ios/kit.git', 'git@git.corp.invalid:ios/log.git']);
+assert.deepStrictEqual(prepareSteps(spm), [{ dir: '.', cmd: ['xcodebuild', '-resolvePackageDependencies', '-workspace', 'App.xcworkspace', '-scheme', 'App'] }]);
+const stale = "fatal: cannot change to '/Users/x/Library/Caches/org.swift.swiftpm/repositories/kit-1a2b': No such file or directory";
+assert.match(whyPackages('ssh: Could not resolve hostname git.corp'), /VPN/); assert.match(whyPackages(stale), /prepare/); assert.match(parseXcode(`xcodebuild: error: Could not resolve package dependencies:\n  ${stale}`).wrong, /repositories[\s\S]*prepare/);
 // ---------- Faux Xcode ----------
 const bin = join(root, 'bin'); const log = join(root, 'appels.log'); const built = join(root, 'built/App.app'); mkdirSync(built, { recursive: true });
 put(bin, 'xcodebuild', `#!/bin/sh
 echo "xcodebuild $*" >> "${log}"
 case "$*" in
   -version) echo "Xcode 16.2"; echo "Build version X";;
+  *-resolvePackageDependencies*) case "$*" in *-disablePackageRepositoryCache*) echo "Fetching kit";; *) echo "${stale}"; exit 74;; esac;;
+  *-downloadPlatform*) echo "Downloading iOS 26.2 Simulator: 42.5%"; sleep 1;;
   *-list*) echo "Resolve Package Graph"; echo '{"workspace":{"name":"App","schemes":["App","AppTests","Pods-App"]}}';;
   *-showBuildSettings*) echo '[{"buildSettings":{"WRAPPER_EXTENSION":"app","PRODUCT_BUNDLE_IDENTIFIER":"fr.exemple.App","TARGET_BUILD_DIR":"${dirname(built)}","WRAPPER_NAME":"App.app","EXECUTABLE_NAME":"App"}}]';;
   *" build "*) echo "SwiftCompile normal arm64 /p/A.swift (in target 'App' from project 'App')"; [ -f "${root}/casse" ] && { echo "${app}/ios/A.swift:3:9: error: raté"; exit 65; }; echo "** BUILD SUCCEEDED **";;
@@ -79,6 +87,9 @@ writeFileSync(join(root, 'plante'), ips); s = await op({ op: 'device', platform:
 await op({ op: 'xcode', action: 'build', device: '00008110-0001' }); s = await op({ op: 'device', platform: 'ios', action: 'start', device: '00008110-0001' }); assert.ok(!s.alive && /sur le téléphone/.test(s.crash)); assert.match(calls(), /devicectl device install app --device CORE-00001/);
 writeFileSync(join(root, 'casse'), ''); r = await op({ op: 'xcode', action: 'build' }); assert.deepStrictEqual([r.done, r.errors[0].file, r.errors[0].line], [false, 'ios/A.swift', 3]);
 
+const inSpm = (o) => xcodeOp({ dir: spm, ...o }, () => ({}), (t) => said.push(t)); const look = await inSpm({ op: 'xcode', action: 'info' }); assert.deepStrictEqual([look.schemes, look.steps.length, look.note], [['App', 'App Dev'], 1, '']);
+assert.ok((await inSpm({ op: 'check' })).rows.some((x) => x.name === 'Paquets Swift' && x.ok === false && /git\.corp\.invalid/.test(x.found) && /VPN/.test(x.fix))); assert.ok((await inSpm({ op: 'xcode', action: 'prepare', steps: look.steps })).ran.length === 1); assert.match(calls(), /-scheme App -disablePackageRepositoryCache/, 'cache incomplet : refait sans lui');
+assert.ok((await inSpm({ op: 'xcode', action: 'simulator' })).sims.length && said.includes('42.5 %'));
 // ---------- Cartes ----------
 const GRANT = Symbol('x'); const kept = []; const tools = runTools((n) => n, { GRANT, repoOf: async () => ({ name: 'app', dir: app }), host: op }); const ctx = { code: { record: (x) => { kept.push(x); return (y) => Object.assign(x, y); } } };
 const run = await tools.code_xcode.confirm({ action: 'run' }, ctx); assert.ok(run.trust && !(await tools.code_xcode.confirm({ action: 'build', configuration: 'Release' }, ctx)).trust);

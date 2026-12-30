@@ -68,6 +68,11 @@ await assert.rejects(op({ op: 'device', action: 'logs', app: 'com.banque.perso' 
 d = await op({ op: 'device', action: 'start' }); assert.ok(!d.alive && /panier vide/.test(d.crash));
 writeFileSync(join(sdk, 'vivante'), ''); assert.ok((await op({ op: 'device', action: 'start', restart: true })).alive); assert.match(calls(), /force-stop fr\.exemple\.panier/);
 d = await op({ op: 'device', action: 'logs', filter: 'total calculé' }); assert.ok(d.total === 1 && !JSON.stringify(d).includes('abc123secret') && !JSON.stringify(d).includes('privé'));
+// En direct : seulement l'application, jetons masqués, plantage repéré ; arrêté, plus rien ne tourne. Et la compilation, suivie pendant qu'elle s'écrit.
+const flow = []; const tail = gradleOp({ dir: app, op: 'device', action: 'tail' }, () => ({}), () => {}, (x) => flow.push(x)); for (let i = 0; i < 80 && !flow.some((x) => /total calculé/.test(x.text)); i++) await new Promise((x) => setTimeout(x, 50));
+writeFileSync(join(sdk, 'plante'), ''); for (let i = 0; i < 80 && flow.filter((x) => x.crash).length < 4; i++) await new Promise((x) => setTimeout(x, 50)); stopCode(); const ended = await tail;
+assert.ok(ended.ended && !ended.reason && /Pixel 8/.test(flow[0].source) && flow.filter((x) => x.crash).length === 4 && !JSON.stringify(flow).includes('privé') && !JSON.stringify(flow).includes('abc123secret'), JSON.stringify(flow.slice(-6))); assert.deepStrictEqual([flow.find((x) => /total calculé/.test(x.text)).level, flow.find((x) => /total calculé/.test(x.text)).at], ['D', '10:00:00']);
+code('val a = ERREUR\n'); const made = []; const seen = gradleOp({ dir: app, op: 'tailBuild' }, () => ({}), () => {}, (x) => made.push(x)); await op({ op: 'build', tasks: ['compileDebugKotlin'] }); for (let i = 0; i < 80 && !made.some((x) => x.level === 'E'); i++) await new Promise((x) => setTimeout(x, 50)); stopCode(); await seen; assert.ok(made.some((x) => x.level === 'E' && /ERREUR/.test(x.text)) && made.some((x) => /^\$ \.\/gradlew compileDebugKotlin/.test(x.text))); code('val a = 1\n');
 await assert.rejects(op({ op: 'sdk', packages: ['extras;x'] }), /invalide/); await op({ op: 'sdk', packages: ['platforms;android-36'] }); assert.ok(existsSync(join(sdk, 'platforms/android-36')));
 assert.strictEqual(statSync(join(home, '.mia/code')).mode & 0o77, 0); assert.strictEqual(op({ op: 'read' }), null);
 

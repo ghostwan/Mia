@@ -3,11 +3,12 @@
 // (iPhone) = adb, « log show » et la console de l'application = logcat, rapports .ips = trace du plantage.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { codeOp, rootOf } from './code.mjs';
-import { run, pick, maskSecrets, keepLog } from './gradle.mjs';
+import { run, pick, maskSecrets, liveLog, follow, stoppable } from './gradle.mjs';
 import { findExe, withPath } from './platform.mjs';
 
 const BUILD_MS = 60 * 60_000;
@@ -68,10 +69,34 @@ async function xcodeEnv(shellEnv) {
 }
 const target = (project) => [project.endsWith('.xcworkspace') ? '-workspace' : '-project', project];
 
+/** Schémas partagés ou personnels, lus sur le disque : ceux du projet, et des projets que cite l'espace de travail (sans les dépendances). */
+export function schemesOnDisk(root, project) {
+  const owners = [project]; const here = dirname(project);
+  if (project.endsWith('.xcworkspace')) try { for (const m of readFileSync(join(root, project, 'contents.xcworkspacedata'), 'utf8').matchAll(/location\s*=\s*"(?:group|container):([^"]+\.xcodeproj)"/g)) if (!/(^|\/)Pods\//.test(m[1])) owners.push(join(here, m[1])); } catch { /* illisible */ }
+  const out = new Set(); const take = (dir) => { try { for (const n of readdirSync(dir)) if (n.endsWith('.xcscheme')) out.add(n.slice(0, -9)); } catch { /* aucun */ } };
+  for (const o of owners) { take(join(root, o, 'xcshareddata/xcschemes')); try { for (const u of readdirSync(join(root, o, 'xcuserdata'))) take(join(root, o, 'xcuserdata', u, 'xcschemes')); } catch { /* aucun */ } }
+  return [...out].filter((n) => NAME.test(n) && !/^Pods-/.test(n)).sort();
+}
+/** Paquets Swift distants du projet : adresses, d'après le projet et les versions retenues. */
+export function swiftPackages(root) {
+  const urls = new Set(); const read = (p) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return ''; } }; const f = xcodeProjects(root);
+  for (const p of f.projects) for (const m of read(`${p}/project.pbxproj`).matchAll(/repositoryURL = "([^"]+)"/g)) urls.add(m[1]);
+  for (const p of [...f.workspaces.map((w) => `${w}/xcshareddata/swiftpm/Package.resolved`), ...f.projects.map((x) => `${x}/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`)]) for (const m of read(p).matchAll(/"(?:location|repositoryURL)"\s*:\s*"([^"]+)"/g)) urls.add(m[1]);
+  return [...urls].filter((u) => /^(https?:|ssh:|git@|[\w.-]+@)/.test(u));
+}
+const hostOf = (u) => /^(?:[a-z+]+:\/\/)?(?:[^@/]*@)?([^/:]+)/i.exec(u)?.[1] || '';
+const STALE = /org\.swift\.swiftpm\/repositories[^\n]*No such file/i;
+/** Cause probable d'un échec de dépendances, en clair ; '' sinon. */
+export const whyPackages = (out) => (/could not resolve host|name or service not known|network is unreachable|connection timed out|operation timed out/i.test(out) ? '\nUn serveur de dépendances est injoignable : VPN coupé, serveur déplacé (migration), ou les deux. Le VPN d’abord : sans lui, impossible de savoir. Si le serveur a été déplacé, les adresses des paquets sont dans le projet : la version à jour de la branche principale les a peut-être déjà.'
+  : /permission denied \(publickey|could not read username|authentication failed|host key verification failed/i.test(out) ? '\nLe serveur de dépendances refuse l’accès : clé SSH ou identifiants git de cet ordinateur.'
+    : STALE.test(out) ? '\nLes paquets Swift ne sont pas récupérés (cache incomplet, souvent après un téléchargement coupé, sans VPN ou depuis un serveur déplacé) : lance code_xcode, action prepare.' : '');
+
 async function schemesOf(root, project, env) {
+  // Le disque d'abord : « xcodebuild -list » récupère toutes les dépendances avant de répondre, et échoue sans elles.
+  const disk = schemesOnDisk(root, project); if (disk.length) return disk;
   const r = await run('xcodebuild', ['-list', '-json', ...target(project)], { cwd: root, env, timeout: 15 * 60_000 });
   const j = json(r.out); const s = j?.workspace?.schemes || j?.project?.schemes;
-  if (!s) throw new Error(`Schémas illisibles : ${r.out.trim().split('\n').slice(-6).join('\n').slice(-800)}`);
+  if (!s) throw new Error(`Schémas illisibles : ${r.out.trim().split('\n').slice(-6).join('\n').slice(-800)}${whyPackages(r.out)}`);
   return s.filter((n) => !/^Pods-/.test(n));
 }
 async function chooseScheme(root, project, wanted, env) {
@@ -115,7 +140,7 @@ async function chooseDevice(wanted, env) {
     throw new Error("Appareil introuvable : voir code_app, action list.");
   }
   const s = all.sims.find((x) => x.booted && /iPhone/.test(x.name)) || all.sims.find((x) => /iPhone/.test(x.name)) || all.sims[0];
-  if (!s) throw new Error("Aucun simulateur iOS installé : l'utilisateur doit lancer « xcodebuild -downloadPlatform iOS » dans un terminal (plusieurs Go).");
+  if (!s) throw new Error("Aucun simulateur iOS installé : propose de l'installer (code_xcode, action simulator, plusieurs Go), ou de brancher un iPhone.");
   return s;
 }
 async function boot(sim, env, progress) {
@@ -144,7 +169,8 @@ export function parseXcode(out, root = '') {
     if (/^\/.+: warning: /.test(l)) { warned.add(l); continue; }
     if (/^(?:error: |xcodebuild: error: |ld: |clang: error: |Undefined symbols)|^\S.*\.(?:xcodeproj|xcworkspace): error: /.test(l) && !wrong.includes(l)) wrong.push(l);
   }
-  const text = wrong.join('\n');
+  const at = out.search(/Could not resolve package dependencies/); if (at >= 0) wrong.push(...out.slice(at).split('\n').slice(0, 8).map((l) => l.trim()).filter((l) => l && !wrong.includes(l)));
+  const text = wrong.join('\n') + whyPackages(out);
   const sign = /requires a (?:provisioning profile|development team)|No profiles for|No Accounts|Signing for|code signing|No signing certificate/i.test(out) ? '\nSignature : une application ne va sur un vrai iPhone que signée par une équipe Apple. Première fois : ouvrir le projet dans Xcode, Réglages → Comptes, puis choisir l’équipe. Le simulateur n’en a pas besoin.' : '';
   return { errors: errors.slice(0, 40), errorCount: errors.length, warnings: warned.size, failed: [], wrong: (text + sign).slice(0, 3000), tests: { total: tests.size, skipped: [...tests.values()].filter((v) => v === 'skipped').length, failures: failures.slice(0, 20), failed: Math.max([...tests.values()].filter((v) => v === 'failed').length, new Set(failures.map((f) => f.test)).size) } };
 }
@@ -158,13 +184,14 @@ async function build(req, shellEnv, progress) {
   const project = chooseProject(root, req.project); progress('lecture du projet'); const scheme = await chooseScheme(root, project, req.scheme, env);
   const device = await chooseDevice(req.device, env); if (test && !device.real) await boot(device, env, progress);
   const common = [...target(project), '-scheme', scheme, ...(req.configuration ? ['-configuration', req.configuration] : []), '-destination', `id=${device.serial}`];
-  const start = Date.now(); progress('démarrage de Xcode');
+  const start = Date.now(); progress('démarrage de Xcode'); const live = liveLog(root); live(`$ xcodebuild ${common.join(' ')} ${test ? 'test' : 'build'}`);
   const onLine = (l) => {
+    live(l);
     const f = /^(?:SwiftCompile|CompileSwift|CompileC|SwiftEmitModule)\b.* (\/\S+\.(?:swift|m|mm|c|cpp))(?: |$)/.exec(l)?.[1]; const t = /in target '([^']+)'/.exec(l)?.[1]; const c = /^Test [Cc]ase '(.+?)' started/.exec(l)?.[1];
     if (c) progress(`test ${c}`); else if (f) progress(`compilation de ${basename(f)}`); else if (/^(Resolve Package Graph|Fetching|Cloning|Checking out)/.test(l)) progress('récupération des dépendances'); else if (t) progress(`construction de ${t}`);
   };
   const r = await run('xcodebuild', [...common, ...tests.map((t) => `-only-testing:${t}`), test ? 'test' : 'build', 'COMPILER_INDEX_STORE_ENABLE=NO'], { cwd: root, env, timeout: BUILD_MS, onLine });
-  const out = maskSecrets(r.out); keepLog(root, out); const parsed = parseXcode(out, root); if (!test) delete parsed.tests;
+  live.end(); const out = maskSecrets(r.out); const parsed = parseXcode(out, root); if (!test) delete parsed.tests;
   const done = r.code === 0;
   if (done && !test) {
     const j = json((await run('xcodebuild', ['-showBuildSettings', '-json', ...common], { cwd: root, env, timeout: 10 * 60_000 })).out) || [];
@@ -180,16 +207,29 @@ export function prepareSteps(root) {
   for (const d of f.xcodegen) steps.push({ dir: d, cmd: ['xcodegen', 'generate'] });
   if (f.tuist.length) { const d = f.tuist.sort((a, b) => a.length - b.length)[0]; steps.push({ dir: d, cmd: ['tuist', 'install'] }, { dir: d, cmd: ['tuist', 'generate', '--no-open'] }); }
   for (const d of f.pods) { const up = [d, '.'].find((x) => { try { return /cocoapods/i.test(readFileSync(join(root, x, 'Gemfile'), 'utf8')); } catch { return false; } }); if (up) steps.push({ dir: up, cmd: ['bundle', 'install'] }); steps.push({ dir: d, cmd: up ? ['bundle', 'exec', 'pod', 'install'] : ['pod', 'install'] }); }
+  // Paquets Swift : récupérés par Xcode, sans compiler. Seulement si le projet est déjà là (pas à générer d'abord).
+  if (swiftPackages(root).length) try { const project = chooseProject(root, ''); const scheme = schemesOnDisk(root, project); const name = basename(project).replace(/\.xc\w+$/, ''); const s = scheme.includes(name) ? name : scheme[0]; steps.push({ dir: '.', cmd: ['xcodebuild', '-resolvePackageDependencies', ...target(project), ...(s ? ['-scheme', s] : [])] }); } catch { /* projet à préciser */ }
   return steps;
 }
 async function prepare(req, shellEnv, progress) {
   const root = await rootOf(req.dir); const { env } = await xcodeEnv(shellEnv); const steps = prepareSteps(root); env.LANG ||= 'fr_FR.UTF-8'; // CocoaPods refuse un terminal sans UTF-8
   if (JSON.stringify(steps.map((s) => s.cmd)) !== JSON.stringify(req.steps)) throw new Error('la préparation a changé depuis la carte : recommence.');
   for (const s of steps) {
-    progress(s.cmd.join(' ')); const r = await run(s.cmd[0], s.cmd.slice(1), { cwd: join(root, s.dir), env, timeout: BUILD_MS });
-    if (r.stopped) return { stopped: true }; if (r.code !== 0) throw new Error(`« ${s.cmd.join(' ')} » a échoué : ${maskSecrets(r.out).trim().split('\n').slice(-12).join('\n').slice(-1500)}`);
+    progress(s.cmd.join(' ')); const go = (more = []) => run(s.cmd[0], [...s.cmd.slice(1), ...more], { cwd: join(root, s.dir), env, timeout: BUILD_MS, onLine: (l) => { const m = /^(Fetching|Cloning|Checking out|Installing) (.{1,120})/.exec(l.trim()); if (m) progress(`${m[1]} ${m[2]}`); } });
+    let r = await go();
+    // Cache commun de SwiftPM incomplet : récupérés une fois sans lui, plutôt que de le vider.
+    if (r.code !== 0 && !r.stopped && s.cmd[0] === 'xcodebuild' && STALE.test(r.out)) r = await go(['-disablePackageRepositoryCache']);
+    if (r.stopped) return { stopped: true }; if (r.code !== 0) throw new Error(`« ${s.cmd.join(' ')} » a échoué : ${maskSecrets(r.out).trim().split('\n').slice(-12).join('\n').slice(-1500)}${whyPackages(r.out)}`);
   }
   return { ran: steps.map((s) => s.cmd.join(' ')) };
+}
+
+/** Installe le simulateur iOS qui va avec ce Xcode (plusieurs Go). */
+async function installSimulator(req, shellEnv, progress) {
+  await rootOf(req.dir); const { env } = await xcodeEnv(shellEnv); progress('demande à Apple');
+  const r = await run('xcodebuild', ['-downloadPlatform', 'iOS'], { env, timeout: 6 * 3600_000, onLine: (l) => { const m = /([\d.,]+) ?%/.exec(l); if (m) progress(`${m[1]} %`); else if (l.trim()) progress(l.trim().slice(0, 120)); } });
+  if (r.stopped) return { stopped: true }; if (r.code !== 0) throw new Error(`Installation impossible : ${r.out.trim().split(/[\r\n]+/).slice(-6).join('\n').slice(-800)}${whyPackages(r.out)}`);
+  return { sims: (await devices(env)).sims.slice(0, 8).map((s) => `${s.name}, iOS ${s.os}`) };
 }
 
 // ---------- Vérifier le poste ----------
@@ -202,7 +242,13 @@ export async function checkXcode(root, shellEnv) {
   if ((await run('xcodebuild', ['-checkFirstLaunchStatus'], { env: x.env })).code !== 0) add('Composants de Xcode', 'installés', 'incomplets', null, 'dans un terminal : sudo xcodebuild -runFirstLaunch');
   const { sims, phones: list } = await devices(x.env); const versions = [...new Set(sims.map((s) => s.os))];
   const mins = f.projects.flatMap((p) => [...read(`${p}/project.pbxproj`).matchAll(/IPHONEOS_DEPLOYMENT_TARGET = ([\d.]+)/g)].map((m) => m[1])).sort((a, b) => (newer(a, b) ? -1 : 1)); const min = mins[0] || '';
-  const fits = versions.some((v) => !min || !newer(min, v)); add('Simulateur iOS', min ? `iOS ${min} ou plus` : 'un simulateur', versions.length ? `iOS ${versions.join(', ')}` : 'aucun', fits, fits ? '' : 'dans un terminal : xcodebuild -downloadPlatform iOS (plusieurs Go)');
+  const fits = versions.some((v) => !min || !newer(min, v)); add('Simulateur iOS', min ? `iOS ${min} ou plus` : 'un simulateur', versions.length ? `iOS ${versions.join(', ')}` : 'aucun', fits, fits ? '' : 'code_xcode, action simulator (plusieurs Go)');
+  const packages = swiftPackages(root);
+  if (packages.length) {
+    const hosts = [...new Set(packages.map(hostOf))].filter(Boolean).slice(0, 12); const down = [];
+    await Promise.all(hosts.map((h) => Promise.race([lookup(h), wait(4000).then(() => { throw new Error('délai'); })]).catch(() => { down.push(h); })));
+    add('Paquets Swift', `${packages.length} dépôt(s) distant(s)`, down.length ? `serveur introuvable : ${down.join(', ')}` : 'serveurs trouvés', down.length ? false : null, down.length ? 'connecter le VPN ; si le serveur a été déplacé, mettre le dépôt à jour (nouvelles adresses des paquets) ; puis code_xcode, action prepare' : 's’ils ne sont pas encore récupérés : code_xcode, action prepare');
+  }
   if (list.length) add('iPhone', 'facultatif', list.map((p) => `${p.name} (${p.model}, iOS ${p.os})${p.state === 'device' ? '' : ` : ${p.state}`}`).join(' ; '), null);
   const { dirs } = withPath(x.env); const tool = (n, why) => { const there = !!findExe(n, dirs); add(n, why, there ? 'installé' : 'absent', there, there ? '' : `installer ${n} (voir la documentation du dépôt)`); };
   for (const d of f.pods) { const [a, b] = [read(`${d}/Podfile.lock`), read(`${d}/Pods/Manifest.lock`)]; const same = !!a && a === b; add('Dépendances CocoaPods', 'à jour', same ? 'à jour' : b ? 'en retard' : 'pas installées', same, same ? '' : 'code_xcode, action prepare'); if (!same && !/cocoapods/i.test(read(`${d}/Gemfile`) + read('Gemfile'))) tool('pod', 'pour installer les dépendances'); }
@@ -258,15 +304,30 @@ async function logs(req, shellEnv, progress) {
   const high = /^[WE]/i.test(req.level || ''); const mid = /^I/i.test(req.level || '');
   if (!last.real) {
     progress('lecture du journal système');
-    const minutes = Math.min(120, Math.ceil((Date.now() - last.since) / 60_000) + 1); const q = last.exec.replace(/["\\]/g, '');
-    // Ce qu'écrit l'application (os_log, Logger, NSLog), sans le bavardage des bibliothèques d'Apple.
-    const predicate = `process == "${q}" AND ((subsystem != "" AND NOT subsystem BEGINSWITH "com.apple.") OR sender BEGINSWITH "${q}" OR sender == "Foundation")`;
-    const r = await run('xcrun', ['simctl', 'spawn', last.serial, 'log', 'show', '--style', 'compact', '--last', `${minutes}m`, ...(high ? [] : ['--info', ...(mid ? [] : ['--debug'])]), '--predicate', predicate], { env, timeout: 3 * 60_000 });
+    const minutes = Math.min(120, Math.ceil((Date.now() - last.since) / 60_000) + 1);
+    const r = await run('xcrun', ['simctl', 'spawn', last.serial, 'log', 'show', '--style', 'compact', '--last', `${minutes}m`, ...(high ? [] : ['--info', ...(mid ? [] : ['--debug'])]), '--predicate', ownLines(last.exec)], { env, timeout: 3 * 60_000 });
     if (r.stopped) return { stopped: true }; system = r.out.split(/\r?\n/).filter((l) => /^\d{4}-\d\d-\d\d /.test(l) && (!high || /^\S+ \S+ +[EF] /.test(l)));
   }
   const lines = [...(high && system.length ? [] : [...(out.length ? ['--- Console (print, erreurs Swift) ---'] : []), ...out]), ...(system.length ? ['--- Journal système ---', ...system] : [])].map((l) => maskSecrets(l, true));
   const app = { id: last.id, exec: last.exec }; const live = alive(last.real ? last.helper : last.pid);
   return { app: last.id, serial: last.name, alive: live, crash: maskSecrets((last.real ? '' : crashSince(app, last.since - 2000)) || (live ? '' : consoleCrash(out.join('\n'))), true), ...pick(lines, req) };
+}
+
+/** Ce qu'écrit l'application, sans le bavardage des bibliothèques d'Apple (os_log, Logger, NSLog). */
+const ownLines = (exec) => { const q = exec.replace(/["\\]/g, ''); return `process == "${q}" AND ((subsystem != "" AND NOT subsystem BEGINSWITH "com.apple.") OR sender BEGINSWITH "${q}" OR sender == "Foundation")`; };
+/** Console et journal système en direct ; finit à l'arrêt, ou quand Mia relance l'application ailleurs (`again`). */
+async function tail(req, shellEnv, emit) {
+  const root = await rootOf(req.dir); const last = saved(root).last; if (!last) throw new Error("L'application n'a pas encore été lancée par Mia : demandez-lui de la lancer.");
+  const { env } = await xcodeEnv(shellEnv); emit({ source: `${last.id} sur ${last.name}${last.real ? ' (console seulement)' : ''}` });
+  const mark = stoppable(); let moved = false; const watch = setInterval(() => { const now = saved(root).last; if (now && (now.serial !== last.serial || now.id !== last.id)) moved = true; }, 1000);
+  const done = () => mark.stopped || moved; let fatal = 0;
+  const files = follow(own(root, 'console'), (l) => { if (!l.trim()) return; if (/Fatal error: |\*\*\* Terminating app due to/.test(l)) fatal = 12; const crash = fatal > 0; if (crash) fatal--; emit({ level: crash ? 'F' : 'I', text: maskSecrets(l, true), ...(crash ? { crash: true } : {}) }); }, { until: done, onReset: () => { fatal = 0; emit({ reset: true }); } });
+  let stream = Promise.resolve();
+  if (!last.real) {
+    const LEVEL = { Db: 'D', I: 'I', Df: 'I', E: 'E', F: 'F' };
+    stream = run('xcrun', ['simctl', 'spawn', last.serial, 'log', 'stream', '--style', 'compact', '--level', 'debug', '--predicate', ownLines(last.exec)], { env, timeout: 12 * 3600_000, onLine: (l) => { const m = /^\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)\.\d+ +(\w+) +(.*)$/.exec(l); if (m) emit({ level: LEVEL[m[2]] || 'I', at: m[1], text: maskSecrets(m[3], true) }); } });
+  }
+  await files; clearInterval(watch); mark.end(); if (moved) return { ended: true, again: true }; await stream; return { ended: true };
 }
 
 async function list(req, shellEnv) {
@@ -281,12 +342,13 @@ async function info(req, shellEnv) {
 }
 
 /** null : pas une opération d'ici. `platform: 'ios'` pour celles qui existent aussi côté Android. */
-export function xcodeOp(req, shellEnv, progress) {
+export function xcodeOp(req, shellEnv, progress, emit = () => {}) {
   const env = () => ({ ...process.env, ...shellEnv() }); const ios = req.platform === 'ios';
   if (req.op === 'platform') return rootOf(req.dir).then((root) => ({ android: existsSync(join(root, 'gradlew')) || existsSync(join(root, 'gradlew.bat')), ios: isIos(root) }));
   if (req.op === 'check') return codeOp(req, shellEnv).then(async (r) => { const root = await rootOf(req.dir); return isIos(root) ? { files: r.files + 1, rows: [...r.rows, ...await checkXcode(root, env())] } : r; });
-  if (req.op === 'xcode') return ({ info: () => info(req, env()), prepare: () => prepare(req, env(), progress), build: () => build(req, env(), progress), test: () => build(req, env(), progress) }[req.action] || (() => Promise.reject(new Error(`Action inconnue : ${req.action}`))))();
+  if (req.op === 'xcode') return ({ info: () => info(req, env()), prepare: () => prepare(req, env(), progress), simulator: () => installSimulator(req, env(), progress), build: () => build(req, env(), progress), test: () => build(req, env(), progress) }[req.action] || (() => Promise.reject(new Error(`Action inconnue : ${req.action}`))))();
   if (req.op !== 'device' || !ios) return null;
+  if (req.action === 'tail') return tail(req, env(), emit);
   if (req.action === 'list') return list(req, env()); if (req.action === 'logs') return logs(req, env(), progress); if (req.action === 'start') return start(req, env(), progress);
   if (req.action === 'emulator') return (async () => { const { env: e } = await xcodeEnv(env()); const all = (await devices(e)).sims; const sim = req.name ? all.find((x) => x.serial === req.name || x.name === req.name) : all[0]; if (!sim) throw new Error('Simulateur introuvable : voir code_app, action list.'); await boot(sim, e, progress); return { started: `${sim.name}, iOS ${sim.os}`, serial: sim.serial }; })();
   return Promise.reject(new Error(`Action inconnue : ${req.action}`));

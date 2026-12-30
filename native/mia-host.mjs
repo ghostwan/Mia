@@ -1559,8 +1559,12 @@ function onExtensionMessage(msg) {
     // Au plus un message toutes les 400 ms ; le dernier arrive toujours (c'est lui qui reste affiché pendant une étape longue).
     let told = ''; let timer = null;
     const progress = (text) => { told = text.slice(0, 200); timer ||= setTimeout(() => { timer = null; send({ codeProgress: told }); }, 400); };
-    const over = (r) => { clearTimeout(timer); send({ codeResult: r }); };
-    Promise.resolve().then(() => xcodeOp(msg.code, loginShellEnv, progress) ?? gradleOp(msg.code, loginShellEnv, progress) ?? commitOp(msg.code, loginShellEnv, progress) ?? codeOp(msg.code, loginShellEnv)).then((r) => over({ ok: true, ...r }), (e) => over({ ok: false, error: e.message }));
+    // Lignes d'un journal suivi en direct : par paquets, les plus anciennes sautées si l'application écrit trop vite.
+    let rows = []; let flush = null; let lost = 0;
+    const out = () => { clearTimeout(flush); flush = null; if (!rows.length) return; send({ codeLog: { rows, ...(lost ? { lost } : {}) } }); rows = []; lost = 0; };
+    const emit = (row) => { if (row.reset) rows = []; rows.push(row.text ? { ...row, text: row.text.slice(0, 800) } : row); if (rows.length > 800) { lost += rows.length - 800; rows = rows.slice(-800); } flush ||= setTimeout(out, 200); };
+    const over = (r) => { out(); clearTimeout(timer); send({ codeResult: r }); };
+    Promise.resolve().then(() => xcodeOp(msg.code, loginShellEnv, progress, emit) ?? gradleOp(msg.code, loginShellEnv, progress, emit) ?? commitOp(msg.code, loginShellEnv, progress) ?? codeOp(msg.code, loginShellEnv)).then((r) => over({ ok: true, ...r }), (e) => over({ ok: false, error: e.message }));
   }
   else if (msg.codeStop) stopCode();
   else if (msg.diag) {

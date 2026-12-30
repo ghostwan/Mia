@@ -2235,8 +2235,14 @@ function rereadList(conv) {
 const heldTurns = new Map();
 
 /** `stay` : redessine sans bouger la lecture. */
+/** Lignes de journal envoyées à Mia, d'un clic ; ce qui est écrit dans la saisie devient la question. Pendant une réponse, elles la précisent. */
+function askAboutLogs(question, { name, text }) {
+  const mine = input.value.trim(); const asked = mine && !/^[!/]/.test(mine) ? mine : question; if (asked === mine) { input.value = ''; autosize(); }
+  if (state.conv.abort) return send(`${asked}\n\n${name} :\n\`\`\`\n${text.replaceAll('```', "'''")}\n\`\`\``);
+  state.attachments.push({ kind: 'text', name, text }); return send(asked);
+}
 /** Volet du code, en page large (sidepanel/codepane.js). */
-const codePane = mountCodePane({ el, pane: $('code-pane'), button: $('btn-code'), full: () => state.fullPage, settings: () => state.settings, conv: () => state.conv, banner: (t) => showBanner(t), redraw: () => renderConversation({ stay: true }),
+const codePane = mountCodePane({ el, pane: $('code-pane'), button: $('btn-code'), full: () => state.fullPage, settings: () => state.settings, conv: () => state.conv, banner: (t) => showBanner(t), ask: askAboutLogs, redraw: () => renderConversation({ stay: true }),
   nodes: () => ({ settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null }) });
 function renderConversation({ stay = false } = {}) {
   codePane.paint();

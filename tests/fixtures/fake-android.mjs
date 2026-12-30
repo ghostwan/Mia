@@ -61,6 +61,7 @@ case "$*" in
   devices*) printf 'List of devices attached\\nABC123\\tdevice product:x model:Pixel_8 device:y\\n';;
   *pidof*) [ -f "${sdk}/vivante" ] && echo 4242;;
   *monkey*) echo "Events injected: 1";;
+  *'logcat -v'*) grep -v FATAL "${sdk}/logcat.txt" | head -4; while :; do [ -f "${sdk}/plante" ] && { cat "${sdk}/logcat.txt"; rm "${sdk}/plante"; }; sleep 0.2; done;;
   *logcat*) cat "${sdk}/logcat.txt";;
 esac
 exit 0
