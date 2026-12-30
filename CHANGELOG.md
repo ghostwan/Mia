@@ -1,7 +1,8 @@
 # Nouveautés de Mia
 
 ## Prochaine version
-- Expérimental : cliquer sur une nouveauté pour en parler avec Mia.
+- Cliquer sur une nouveauté pour en parler avec Mia.
+- Sur le téléphone, les boutons de la to-do qui ouvrent Mia fonctionnent.
 
 ## 2.5.0 — 29/12/2026
 - Mes sujets refait : une ligne par sujet, le détail en conversation, étapes propres à chacun.

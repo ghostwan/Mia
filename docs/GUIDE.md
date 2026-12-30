@@ -1340,8 +1340,7 @@ carte des lieux, écran partagé…) n'ont pas d'onglet : demandez à Mia (« d�
 **« Modifiés par moi »**, sous la recherche, liste tout ce que vous avez changé par rapport au départ, avec « Rétablir ».
 
 **Fonctions à l'essai** (*Réglages → Fonctions → Avancé*, *Expérimental*, désactivé au départ) : un seul interrupteur pour les
-fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia, l'avancement d'une transcription
-sur l'icône de l'onglet, et la conversation sur une nouveauté.
+fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia, et l'avancement d'une transcription sur l'icône de l'onglet.
 
 ### Changer un réglage depuis le chat
 
@@ -1398,8 +1397,8 @@ ni texte de vos pages. À joindre quand vous signalez un problème.
 Un clic sur le numéro de version (en haut des réglages, de l'enregistreur, ou de l'onglet Mia en pleine page quand il y a la place) ouvre la liste des nouveautés de
 chaque version, tirée de `CHANGELOG.md`, la version installée mise en avant.
 
-**En savoir plus sur une nouveauté** : avec les « Fonctions à l'essai » (Réglages → Fonctions), un clic sur une ligne de cette liste
-ouvre une conversation où ce changement est accroché, rappelé en haut du fil. Mia l'explique en quelques phrases, d'après les
+**En savoir plus sur une nouveauté** : un clic sur une ligne de cette liste ouvre une conversation
+où ce changement est accroché, rappelé en haut du fil. Mia l'explique en quelques phrases, d'après les
 passages de ce guide qui en parlent, puis vous laisse la main. Recliquer sur la même ligne reprend la conversation.
 
 **Quoi de neuf** : après le passage à une nouvelle version (pas à un simple build), Mia ouvre une fois une page qui

@@ -324,7 +324,6 @@ function startServer() {
     // Nouveauté touchée sur le téléphone : sa conversation s'ouvre dans le chat distant ; retouchée, elle est reprise.
     {
       const back = await second.evaluate(async () => { const s = await chrome.storage.local.get(null); return [s.settings || {}, (s.conversations || s.convIndex.map((i) => s['conv:' + i])).find((c) => c.messages?.some((m) => m.text === 'Et du thé ?')).id]; });
-      await second.evaluate((s) => chrome.storage.local.set({ settings: { ...s, experimental: { ...s.experimental, trial: true } } }), back[0]);
       const news = await open('/changelog/changelog.html');
       const line = news.locator('.askable', { hasText: 'Minuteur pour mesurer' }).first();
       for (const label of ['nouveauté touchée : conversation où elle est accrochée', 'retouchée : même conversation']) {
@@ -335,6 +334,24 @@ function startServer() {
         await talk.close();
       }
       await news.close();
+      // Boutons de la to-do : la demande va au chat distant, dans une conversation neuve, et le téléphone s'y rend.
+      await second.evaluate(async (convId) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, todoSources: { ids: ['chats'] }, features: { ...settings?.features, todo: true } }, todos: [{ id: 't1', title: 'Relire le contrat', source: 'chat', createdAt: Date.now(), updatedAt: Date.now(), convId }] }); }, back[1]);
+      const list = await open('/todo/todo.html');
+      const inChat = async (button, label, ready, arg) => {
+        await list.locator(button).first().tap();
+        await list.waitForURL(/sidepanel\/sidepanel\.html/);
+        await list.waitForFunction(ready, arg, { timeout: 20000 }).catch(async (e) => { console.log(await list.evaluate(() => [location.href, document.body.innerText.slice(0, 1500)])); throw e; });
+        verify(`to-do, ${label}`, true);
+        await list.screenshot({ path: shot(`remote-todo-${button.replace(/\W/g, '')}.png`) });
+        await list.goBack();
+        await list.waitForSelector('.fix');
+      };
+      const answered = (text) => { const u = [...document.querySelectorAll('.msg.user')]; return u.length === 1 && u[0].textContent.includes(text) && !!document.querySelector('.msg.assistant:not(.live) .body'); };
+      await inChat('#refresh', '« Actualiser » : demande envoyée', answered, '/todo');
+      await inChat('.treat', '« Traiter » : demande envoyée', answered, 'Relire le contrat');
+      await inChat('.fix', '« Corriger » : tâche citée au-dessus de la saisie', () => !document.querySelector('.msg.user') && document.getElementById('chips')?.textContent.includes('Relire le contrat'));
+      await inChat('.conv-link', '« Ouvrir la conversation » : conversation d’origine', () => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Et du thé ?')));
+      await list.close();
       await second.evaluate((s) => chrome.storage.local.set({ settings: s }), back[0]);
       await chat.goto(`${base}/sidepanel/sidepanel.html?conv=${back[1]}`);
       await chat.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Et du thé ?')));

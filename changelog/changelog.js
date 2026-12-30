@@ -3,7 +3,6 @@
 import { renderMarkdown } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
 import { updateState, pendingOf } from '../lib/selfupdate.js';
-import { getSettings } from '../lib/storage.js';
 import { openContext, changeContext } from '../lib/convcontext.js';
 import { icon } from '../sidepanel/icons.js';
 
@@ -31,12 +30,10 @@ const covers = (title, v) => {
   return n(pad(a)) <= n(v) && n(v) <= n(pad(b));
 };
 
-// ---------- « En savoir plus » : un clic sur une nouveauté ouvre une conversation avec Mia où il est accroché (à l'essai, lib/changeask.js) ----------
-const canAsk = getSettings().then((s) => !!s.experimental?.changeAsk, () => false);
+// ---------- « En savoir plus » : un clic sur une nouveauté ouvre une conversation avec Mia où il est accroché (lib/changeask.js) ----------
 
 /** Rend cliquables les nouveautés d'une section (puces de premier niveau). */
-async function askable(box) {
-  if (!await canAsk) return;
+function askable(box) {
   for (const li of box.querySelectorAll(':scope > ul > li')) {
     const change = li.textContent.trim();
     const ask = () => openContext(changeContext(change));

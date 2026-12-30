@@ -5471,6 +5471,9 @@ const OWN_TAB = Number(new URLSearchParams(location.search).get('tab')) || null;
 
 async function consumePending(pending) {
   if (!pending || pending.id === state.lastPending) return;
+  // Demande faite depuis le téléphone (askPanel) : seul le chat en pleine page du Chrome distant la prend, ni un panneau ni
+  // une page qui tourne sur le téléphone (?direct=1).
+  if (pending.remote && (!state.fullPage || globalThis.__MIA_REMOTE)) return;
   // Demande adressée au panneau d'une fenêtre : ni un autre panneau, ni un onglet Mia en pleine page ne la prend.
   if (pending.windowId != null && pending.windowId !== state.windowId) return;
   // Panneau propre à un onglet : seul celui de l'onglet visé la prend (un autre peut rester chargé en arrière-plan).
@@ -5574,7 +5577,7 @@ function crValidateCard(conv) {
 let providerRefresh;
 chrome.storage.onChanged.addListener((changes, area) => {
   // Un onglet Mia déjà ouvert en pleine page (nouvel onglet) laisse les demandes au panneau latéral.
-  if (area === 'session' && changes.pending?.newValue && state.started && !state.fullPage) consumePending(changes.pending.newValue);
+  if (area === 'session' && changes.pending?.newValue && state.started && (!state.fullPage || changes.pending.newValue.remote)) consumePending(changes.pending.newValue);
   if (((area === 'session' && changes.acpModels) || (area === 'local' && changes.cliModels)) && state.settings?.provider === 'copilot-cli') refreshProvider();
   if (area === 'local') {
     if (changes.customSkills || changes.repoSkills || changes.settings) getAllSkills() /* réglages : une option cochée apporte sa commande */.then((s) => { state.skills = s; });

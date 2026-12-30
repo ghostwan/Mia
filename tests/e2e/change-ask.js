@@ -1,5 +1,5 @@
-// Question sur une nouveauté (à l'essai) : clic sur une ligne → conversation où elle est accrochée, passages du guide
-// envoyés au modèle ; second clic → la même ; sélection de texte et interrupteur coupé : rien.
+// Question sur une nouveauté : clic sur une ligne → conversation où elle est accrochée, passages du guide
+// envoyés au modèle ; second clic → la même ; sélection de texte : rien.
 const { chromium } = require('playwright'); const http = require('http');
 const { EXT, ID, tmp, shot, verify, same } = require('../lib');
 const asked = [];
@@ -18,19 +18,14 @@ const srv = http.createServer((req, res) => {
   const ctx = await chromium.launchPersistentContext(tmp('change-ask'), { channel: 'chromium', headless: true, viewport: { width: 900, height: 800 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const errors = [];
-  const open = async (trial) => {
-    await sw.evaluate(([port, on]) => chrome.storage.local.set({ settings: { experimental: { trial: on }, provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${port}/v1` }, model: { custom: 'm' } } }), [srv.address().port, trial]);
+  const open = async () => {
+    await sw.evaluate((port) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${port}/v1` }, model: { custom: 'm' } } }), srv.address().port);
     const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(`chrome-extension://${ID}/changelog/changelog.html`);
     await p.waitForSelector('.release li');
     return p;
   };
-  const off = await open(false);
-  await off.waitForTimeout(300);
-  verify('coupé : lignes ordinaires', await off.locator('.askable').count() === 0);
-  await off.close();
-
-  const p = await open(true);
+  const p = await open();
   await p.waitForSelector('.askable .ask');
   // Sélectionner un passage à la souris n'envoie rien.
   const box = await p.locator('.askable', { hasText: 'Conversation temporaire' }).first().boundingBox();
