@@ -1947,8 +1947,12 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
   modifié entre-temps n'est jamais écrasé.
 - **Compiler et tester** : « compile », « lance les tests du panier ». La commande `./gradlew` exacte est montrée, l'avancement s'affiche, et
   les erreurs reviennent avec leur fichier et leur ligne. Le bouton d'arrêt l'interrompt. Si `JAVA_HOME` manque ou ne convient pas, Mia
-  prend un JDK qui convient sur l'ordinateur (celui d'Android Studio compris) et le dit. Projets Gradle seulement.
-- **Essayer sur un appareil** : téléphone branché (débogage USB) ou émulateur, que Mia peut démarrer. Elle installe l'application, la lance,
+  prend un JDK qui convient sur l'ordinateur (celui d'Android Studio compris) et le dit.
+- **iOS** : mêmes demandes, sur un Mac où **Xcode complet** est installé ; vous n'avez pas à l'ouvrir. Mia prépare le projet (CocoaPods,
+  XcodeGen ou Tuist, commandes montrées), compile, teste et lance sur un simulateur. Sur un **iPhone**, branchez-le, faites « Se fier », activez
+  le mode développeur ; la première fois, l'équipe de signature se règle dans Xcode. L'équivalent de `logcat` : la console de l'application
+  (`print`) et le journal système, plus un rapport à chaque plantage. Sur un iPhone, seule la console est lue.
+- **Essayer sur un appareil** : téléphone branché (débogage USB sur Android), émulateur ou simulateur, que Mia peut démarrer. Elle installe l'application, la lance,
   dit si elle plante et lit ses **journaux**. Seules les applications construites par le dépôt sont concernées. Faites les gestes à l'écran
   vous-même.
 - **Autoriser pour cette conversation** couvre tout cela pour un dépôt : compiler, tester, installer, lancer, lire les journaux. Restent validés
