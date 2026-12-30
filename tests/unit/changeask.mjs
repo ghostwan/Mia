@@ -1,7 +1,7 @@
-// Question sur une nouveauté : découpage du guide, passages choisis, demande envoyée au chat ; essai sur le vrai guide.
+// Question sur une nouveauté : découpage du guide, passages choisis, version retrouvée, fichiers joints ; essai sur le vrai guide.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { words, guideParts, guideFor, changeRequest } from '../../lib/changeask.js';
+import { words, guideParts, guideFor, versionOf, changeFiles } from '../../lib/changeask.js';
 
 assert.deepEqual(words('Expérimental : les réunions de Mia, avec un CSV'), ['reunion', 'csv']);
 const md = '# Guide\n\nIntro.\n\n## Chat\n\n### Tableaux\n\nTri, filtre et export CSV.\n\nAutre chose.\n\n## Agenda\nVos rendez-vous du jour.\n';
@@ -10,11 +10,14 @@ assert.match(guideFor('Tableaux des réponses : tri, filtre et export CSV.', md)
 assert.ok(!guideFor('Export CSV', md).includes('rendez-vous'));
 assert.equal(guideFor('Zygomatique', md), '');
 
-const known = changeRequest({ change: 'Export  CSV', version: '2.5.0', guide: md });
-assert.ok(known.fresh && known.autoSend && known.newConv.id && known.newConv.title === 'Nouveauté : Export CSV');
-assert.ok(known.text.includes('« Export CSV »') && known.text.includes('2.5.0') && known.attachments[0].text.includes('export CSV') && !known.text.includes('pas encore installée'));
-const unknown = changeRequest({ change: 'Zygomatique', version: '9', guide: '', coming: true });
-assert.ok(!unknown.attachments.length && unknown.text.includes('n\'en parle pas') && unknown.text.includes('pas encore installée'));
+const changelog = '# T\n\n## Prochaine version\n- Neuf : un\n  essai de `code`.\n\n## 2.5.0 — 29/12/2026\n- Export CSV\n';
+assert.equal(versionOf('Export CSV', changelog), '2.5.0 — 29/12/2026');
+assert.equal(versionOf('Neuf : un essai de code.', changelog), 'Prochaine version');
+assert.equal(versionOf('Export', changelog), '');
+const known = changeFiles('Export CSV', { guide: md, changelog });
+assert.ok(known.length === 2 && known[0].text.includes('2.5.0') && known[1].text.includes('export CSV'));
+const unknown = changeFiles('Zygomatique', { guide: md, changelog });
+assert.ok(unknown.length === 1 && unknown[0].text.includes('mise à jour à venir'));
 
 // Vrai guide : le bon passage est joint, et l'extrait reste court.
 const guide = fs.readFileSync(new URL('../../docs/GUIDE.md', import.meta.url), 'utf8');

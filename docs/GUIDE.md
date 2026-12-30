@@ -1341,7 +1341,7 @@ carte des lieux, écran partagé…) n'ont pas d'onglet : demandez à Mia (« d�
 
 **Fonctions à l'essai** (*Réglages → Fonctions → Avancé*, *Expérimental*, désactivé au départ) : un seul interrupteur pour les
 fonctions pas encore éprouvées en usage réel. Aujourd'hui : écrire un document avec Mia, l'avancement d'une transcription
-sur l'icône de l'onglet, et la question à Mia sur une nouveauté.
+sur l'icône de l'onglet, et la conversation sur une nouveauté.
 
 ### Changer un réglage depuis le chat
 
@@ -1399,8 +1399,8 @@ Un clic sur le numéro de version (en haut des réglages, de l'enregistreur, ou 
 chaque version, tirée de `CHANGELOG.md`, la version installée mise en avant.
 
 **En savoir plus sur une nouveauté** : avec les « Fonctions à l'essai » (Réglages → Fonctions), un clic sur une ligne de cette liste
-ouvre une conversation où Mia explique ce changement, comment s'en servir et où l'activer. Elle s'appuie sur les passages de ce
-guide qui en parlent, et vous pouvez continuer à la questionner.
+ouvre une conversation où ce changement est accroché, rappelé en haut du fil. Mia l'explique en quelques phrases, d'après les
+passages de ce guide qui en parlent, puis vous laisse la main. Recliquer sur la même ligne reprend la conversation.
 
 **Quoi de neuf** : après le passage à une nouvelle version (pas à un simple build), Mia ouvre une fois une page qui
 présente en grand les points forts de tout ce qui est arrivé depuis votre version : une section par version (navigation

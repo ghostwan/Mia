@@ -321,6 +321,24 @@ function startServer() {
       pushSite.close();
     }
     same('chat distant : saisie vidée après l’envoi', await chat.inputValue('#input'), '');
+    // Nouveauté touchée sur le téléphone : sa conversation s'ouvre dans le chat distant ; retouchée, elle est reprise.
+    {
+      const back = await second.evaluate(async () => { const s = await chrome.storage.local.get(null); return [s.settings || {}, (s.conversations || s.convIndex.map((i) => s['conv:' + i])).find((c) => c.messages?.some((m) => m.text === 'Et du thé ?')).id]; });
+      await second.evaluate((s) => chrome.storage.local.set({ settings: { ...s, experimental: { ...s.experimental, trial: true } } }), back[0]);
+      const news = await open('/changelog/changelog.html');
+      const line = news.locator('.askable', { hasText: 'Minuteur pour mesurer' }).first();
+      for (const label of ['nouveauté touchée : conversation où elle est accrochée', 'retouchée : même conversation']) {
+        const [talk] = await Promise.all([ctx.waitForEvent('page'), line.tap()]);
+        await talk.waitForFunction(() => document.querySelector('#context .t')?.textContent.includes('Minuteur pour mesurer') && document.querySelector('.msg.assistant:not(.live) .body'), null, { timeout: 20000 });
+        same(label, await talk.locator('.msg.user').count(), 1);
+        await talk.screenshot({ path: shot('remote-nouveaute.png') });
+        await talk.close();
+      }
+      await news.close();
+      await second.evaluate((s) => chrome.storage.local.set({ settings: s }), back[0]);
+      await chat.goto(`${base}/sidepanel/sidepanel.html?conv=${back[1]}`);
+      await chat.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Et du thé ?')));
+    }
     // Place dans la conversation gardée sur l'appareil : retrouvée quand la page est rechargée (retour sur le téléphone).
     await chat.setViewportSize({ width: 412, height: 420 });
     await chat.waitForFunction(() => { const l = document.getElementById('messages'); return l.scrollHeight - l.clientHeight > 300; });

@@ -1,7 +1,7 @@
-// Question sur une nouveauté (à l'essai) : clic sur une ligne → panneau ouvert, conversation neuve, question envoyée au modèle
-// avec les passages du guide ; sélection de texte et interrupteur coupé : rien.
+// Question sur une nouveauté (à l'essai) : clic sur une ligne → conversation où elle est accrochée, passages du guide
+// envoyés au modèle ; second clic → la même ; sélection de texte et interrupteur coupé : rien.
 const { chromium } = require('playwright'); const http = require('http');
-const { EXT, ID, tmp, shot, verify } = require('../lib');
+const { EXT, ID, tmp, shot, verify, same } = require('../lib');
 const asked = [];
 const srv = http.createServer((req, res) => {
   let body = ''; req.on('data', (d) => { body += d; });
@@ -39,16 +39,23 @@ const srv = http.createServer((req, res) => {
   await p.waitForTimeout(500);
   verify('passage sélectionné : rien n’est envoyé', selected.length > 3, '|', !asked.length);
   await p.evaluate(() => getSelection().removeAllRanges());
-  const convs = () => sw.evaluate(async () => Object.values(await chrome.storage.local.get(null)).flat().filter((c) => /^Nouveauté : /.test(c?.title || '')));
-  const until = async (fn) => { for (let i = 0; i < 200; i++) { if (await fn()) return; await p.waitForTimeout(75); } throw new Error(`Délai dépassé : ${fn}`); };
   const second = p.locator('.askable', { hasText: 'Minuteur pour mesurer' }).first();
-  await second.click({ position: { x: 60, y: 10 } });
-  await until(() => asked.some((b) => b.includes('Minuteur pour mesurer')));
-  const sent = asked.find((b) => b.includes('Minuteur pour mesurer'));
-  verify('question envoyée au modèle', sent.includes('quoi correspond ce changement'), '| avec le guide', sent.includes('Guide de Mia (extraits)'));
-  await until(async () => (await convs()).some((c) => c.title.includes('Minuteur') && c.messages.length > 1));
-  const conv = (await convs()).find((c) => c.title.includes('Minuteur'));
-  verify('conversation à part', conv.messages[0].text.startsWith('À quoi correspond ce changement ?'), '| réponse', conv.messages.at(-1).text.includes('Voici ce que'));
+  const [chat] = await Promise.all([ctx.waitForEvent('page'), second.click({ position: { x: 60, y: 10 } })]);
+  chat.on('pageerror', (e) => errors.push(e.message));
+  await chat.waitForFunction(() => document.querySelector('.msg.assistant:not(.live) .body')?.textContent.includes('Voici ce que'), null, { timeout: 20000 });
+  const sent = asked.find((b) => b.includes('Minuteur pour mesurer')) || '';
+  verify('le modèle reçoit la nouveauté', sent.includes('2.5.0'), '| et le guide', sent.includes('Guide de Mia (extraits'));
+  same('question affichée', await chat.locator('.msg.user').count(), 1);
+  same('sujet accroché en haut du fil', await chat.locator('#context .t').innerText(), 'Minuteur pour mesurer le temps passé sur un ticket.');
+  await chat.setViewportSize({ width: 380, height: 700 });
+  await chat.screenshot({ path: shot('change-ask-chat.png') });
+  // Même ligne : la conversation déjà ouverte, sans nouvelle question.
+  const tabs = ctx.pages().length; const questions = asked.length;
+  await p.bringToFront(); await second.click({ position: { x: 60, y: 10 } });
+  await chat.waitForFunction(() => document.visibilityState === 'visible');
+  await p.waitForTimeout(500);
+  verify('second clic : conversation reprise', ctx.pages().length === tabs, '| sans nouvelle question', asked.length === questions);
+  await p.bringToFront();
   await p.mouse.move(0, 0); await second.hover();
   await p.screenshot({ path: shot('change-ask.png') });
   for (const width of [470, 380]) {
