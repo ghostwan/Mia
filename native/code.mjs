@@ -12,6 +12,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 const FILE_MAX = 400_000;   // un message vers l'extension fait 1 Mo au plus
 const OUT_MAX = 60_000;
 const NET_MS = 60_000;
+const PLACE_MS = 15_000; // état des lieux : l'utilisateur attend sa réponse
 const CLONE_MS = 15 * 60_000;
 const SEP = '\x1f';
 const REMOTE = /^(https?:\/\/|ssh:\/\/|git@[\w.-]+:|file:\/\/)[^\s]+$/;
@@ -134,9 +135,9 @@ async function stateOf(dir) {
     commits: (await line(dir, ['log', '-8', '--format=%h %ad %an : %s', '--date=short'])).split('\n').filter(Boolean),
   };
 }
-async function fetchRemote(dir, env) {
+async function fetchRemote(dir, env, timeout = NET_MS) {
   if (!await line(dir, ['remote'])) return { ok: true, none: true };
-  const r = await git(dir, ['fetch', '-q', 'origin'], { env, timeout: NET_MS });
+  const r = await git(dir, ['fetch', '-q', 'origin'], { env, timeout });
   return r.code === 0 ? { ok: true } : { ok: false, error: why(r) };
 }
 /** Consignes du dépôt pour les agents (AGENTS.md…), sans doublon : l'un est souvent un lien vers l'autre. */
@@ -155,6 +156,20 @@ async function open(req, env) {
   const dir = await rootOf(req.dir);
   const remote = await fetchRemote(dir, env);
   return { ...await stateOf(dir), remote, rules: rulesOf(dir) };
+}
+
+/**
+ * Où en est un dépôt, pour comparer deux ordinateurs (lib/codeplace.js). `head`, `branch` : ce qu'avait l'autre ; `seen` : ce qui
+ * s'en trouve ici. Avec `fetch`, l'état distant est récupéré d'abord ; les fichiers ne bougent jamais.
+ */
+async function place(req, env) {
+  const dir = await rootOf(req.dir);
+  const remote = req.fetch ? await fetchRemote(dir, env, PLACE_MS) : undefined;
+  const has = async (ref) => !!await line(dir, ['rev-parse', '-q', '--verify', `${ref}^{commit}`]);
+  const head = /^[0-9a-f]{7,64}$/.test(req.head || '') ? req.head : ''; const branch = String(req.branch || '');
+  const commit = !!head && await has(head);
+  return { ...await stateOf(dir), full: await line(dir, ['rev-parse', 'HEAD']), ...(remote ? { remote } : {}),
+    seen: { commit, inHead: commit && (await git(dir, ['merge-base', '--is-ancestor', head, 'HEAD'])).code === 0, local: !!branch && await has(`refs/heads/${branch}`), distant: !!branch && await has(`refs/remotes/origin/${branch}`) } };
 }
 
 async function update(req, env) {
@@ -373,6 +388,7 @@ export async function codeOp(req = {}, shellEnv = () => ({})) {
     case 'find': return findRepos(req);
     case 'root': return { dir: await rootOf(req.dir) };
     case 'open': return open(req, env());
+    case 'place': return place(req, req.fetch ? env() : process.env);
     case 'update': return update(req, env());
     case 'clone': return clone(req, env());
     case 'remote': return setRemote(req, env());

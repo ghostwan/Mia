@@ -15,6 +15,7 @@
 - Expérimental : coder avec Mia, sur Android et iOS, du bug à la merge request (mettez à jour les outils de Mia).
 - Expérimental : en pleine page, le code et les journaux en direct à droite de la conversation, et une fiche par dépôt.
 - Expérimental : Mia demande les outils qui lui manquent pour coder, prompt à copier.
+- Expérimental : code repris sur un autre ordinateur, Mia dit d'abord ce qui diffère (mettez à jour les outils de Mia).
 - « Mia s'améliore elle-même » : elle committe au nom de « Mia », et propose une pull request sans droit sur `master`.
 - Expérimental : créneaux de travail avec Mia, d'après votre agenda libre et ce qui presse.
 - Expérimental : sur le téléphone, le Codespace reste allumé tant que vous utilisez Mia.

@@ -1996,6 +1996,11 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
   retrouve toutes. Les noms de vos dépôts et services sont retirés du prompt ; relisez-le quand même, le dépôt de Mia est public.
 - **Relire** : chaque proposition, et chaque commande avec son résultat, reste sous la réponse, et suit la conversation sur vos autres appareils.
   Ailleurs que sur cet ordinateur, elle se lit seulement.
+- **Reprendre sur un autre ordinateur** : avant sa première réponse, Mia compare chaque dépôt à ce qu'il était au dernier échange, et dit sous
+  sa réponse ce qui diffère : branche absente, commits de retard, travail jamais committé ou envoyé, outil manquant sur ce poste. Rien si
+  tout concorde. Vos fichiers ne bougent pas : elle récupère l'état distant (`git fetch`) et ne peut pas rapatrier ce qui est resté
+  sur l'autre machine. Les deux ordinateurs doivent avoir « Développer avec Mia », leur dossier des projets, les outils de Mia à jour et la
+  synchronisation GitHub. Ne concerne que les dépôts ouverts ainsi, pas ce que la CLI fait seule dans son dossier de travail.
 
 Le code que Mia lit part à votre modèle. Elle n'ouvre ni les fichiers de secrets (`.env`, `local.properties`, clés, magasins de clés), ni
 ceux que git ignore, ni rien hors du dépôt. Les changements proposés, donc des extraits de code, sont gardés dans la conversation : avec la

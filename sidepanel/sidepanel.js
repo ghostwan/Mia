@@ -69,6 +69,7 @@ import { enableLiveTables } from './livetable.js';
 import { mountFocus } from './focus.js';
 import { mountDocs } from './docview.js';
 import { codeOn, codePrompt, codeNote, openRepos, addRepo } from '../lib/code.js';
+import { notePlaces, placeReport, withPlace } from '../lib/codeplace.js';
 import { buildRequest } from '../lib/codeask.js';
 import { proposalCard, commitCard, proposalNodes } from './codeview.js';
 import { mountCodePane } from './codepane.js';
@@ -2144,7 +2145,7 @@ function compactNode(msg) {
 // Les échanges sont remplacés par un seul message, daté : { role: 'assistant', text, cleared }, jamais envoyé au modèle. La
 // conversation garde ainsi sa place partout (historique, onglet, réunion et son enregistrement). Ce dont elle parle
 // (`contexts`) reste attaché, et sera relu à la prochaine question (`conv.reread`).
-const CLEAR_FIELDS = ['title', 'contexts', 'reread', 'untrusted', 'ticks', 'acpSessionId', 'acpCwd', 'cliContext', 'cliModel', 'ctxParts', 'crApproved'];
+const CLEAR_FIELDS = ['title', 'codeAt', 'contexts', 'reread', 'untrusted', 'ticks', 'acpSessionId', 'acpCwd', 'cliContext', 'cliModel', 'ctxParts', 'crApproved'];
 const clearedAt = (conv) => conv?.messages[0]?.cleared || 0;
 const clearUndo = new Map(); // id de conversation → { at, messages, fields } d'avant ; en mémoire seulement
 const pickFields = (conv) => Object.fromEntries(CLEAR_FIELDS.filter((k) => conv[k] !== undefined).map((k) => [k, conv[k]]));
@@ -3684,6 +3685,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     const settings = conv.private || conv.temp ? { ...state.settings, memoryEnabled: false } : state.settings;
     const selfDir = selfRepoDir = await selfImproveDir(settings, await devMode);
     const code = codeOf(conv, msg, selfDir);
+    if (!resume) await comparePlaces(conv, msg, settings, selfDir, signal);
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, temp: !!conv.temp, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
       show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
       doc: { text: () => docs.docOf(conv)?.text ?? null, edit: (args) => docs.edit(conv, args, msg) },
@@ -3860,6 +3862,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     msg.reqId = crypto.randomUUID();
     await saveRequestLog(msg.reqId, { ...sent, steps: (msg.steps || []).filter((st) => typeof st === 'object' && !st.tech).map((st) => ({ text: st.text, detail: clipLog(st.detail || '') })) }).catch(() => { delete msg.reqId; });
   }
+  if (!conv.temp && codeOn(state.settings)) await recordPlaces(conv, msg);
   conv.messages.push(msg);
   // Écriture refusée (disque plein) : la réponse s'affiche quand même, et l'utilisateur sait qu'elle n'est pas gardée.
   if (!state.deletedConvs.has(conv.id)) await saveConversation(conv).catch((e) => showBanner(`Réponse non enregistrée : ${e.message}`));
@@ -4506,6 +4509,33 @@ function codeOf(conv, msg, self = '') {
       return (patch) => { Object.assign(kept, patch); renderLive(conv); };
     },
   };
+}
+
+/** Conversation de code reprise sur un autre ordinateur : ce qui diffère ici, avant la première réponse (lib/codeplace.js). */
+async function comparePlaces(conv, msg, settings, self, signal) {
+  let step;
+  const progress = (name) => {
+    const text = `État des lieux de cet ordinateur : ${name}`;
+    if (step) step.text = text; else step = addStep(msg, text, { state: 'run' });
+    msg.status = `${text}…`; renderLive(conv);
+  };
+  try {
+    const report = await orStop(placeReport(conv, settings, { self, progress }), signal);
+    const asked = report && conv.messages.findLast((m) => m.role === 'user');
+    if (!asked) return;
+    withPlace(asked, report.text); report.done();
+    if (report.note) msg.note = report.note;
+    if (step) step.text = 'État des lieux de cet ordinateur';
+    finishStep(step, { ok: !report.note, result: report.note || 'Rien ne diffère de l’autre ordinateur.' });
+  } catch (e) { if (signal.aborted) throw e; finishStep(step, { ok: false, result: e.message }); console.warn('État des lieux', e); }
+}
+/** Où en sont les dépôts de la conversation, pour la reprendre ailleurs ; celui de Mia, seulement si elle y a travaillé. */
+async function recordPlaces(conv, msg) {
+  const repos = await openRepos(conv.id).catch(() => []);
+  const own = selfRepoDir && [...conv.messages, msg].some((m) => m.code?.some((p) => p.repo === 'Mia')) ? [{ name: 'Mia', dir: selfRepoDir }] : [];
+  const all = [...repos.filter((r) => r.dir !== own[0]?.dir), ...own];
+  // Quelques instants au plus : la réponse, déjà là, ne doit pas attendre un disque lent.
+  await Promise.race([notePlaces(conv, all), new Promise((r) => { setTimeout(r, 3000); })]).catch(() => {});
 }
 
 /** Demande d'outil copiée, écartée ou reprise (lib/codeask.js) ; pendant la réponse, elle s'enregistre avec elle. */

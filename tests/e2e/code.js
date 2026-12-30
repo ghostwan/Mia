@@ -130,6 +130,24 @@ const server = http.createServer((req, res) => {
   await again.locator('.proposal-kept').first().scrollIntoViewIfNeeded(); await again.screenshot({ path: shot('code-kept.png') });
   await opt.bringToFront(); await opt.locator('#exp-code').scrollIntoViewIfNeeded(); await opt.screenshot({ path: shot('code-settings.png') });
 
+  // Reprise sur un autre ordinateur : ce qui diffère est dit une fois, à l'utilisateur et au modèle, sans rouvrir le dépôt.
+  const place = await sw.evaluate(async (id) => (await chrome.storage.local.get(`conv:${id}`))[`conv:${id}`].codeAt, convId);
+  same('relevé gardé avec la conversation', place.map((r) => [r.name, r.branch, r.head.length, r.dirty > 0]), [['app', 'main', 40, true]]);
+  await again.close(); await panel.goto('about:blank');
+  await sw.evaluate(async (id) => {
+    const k = `conv:${id}`; const { [k]: conv } = await chrome.storage.local.get(k);
+    await chrome.storage.local.set({ codeDevice: 'autre', [k]: { ...conv, codeAt: [{ ...conv.codeAt[0], branch: 'panier', head: 'a'.repeat(40), dirty: 2 }] } });
+  }, convId);
+  const moved = await open(`sidepanel/sidepanel.html?conv=${convId}`); await moved.setViewportSize({ width: 380, height: 900 }); await moved.waitForSelector('.proposal-kept');
+  const replies = await moved.locator('.msg.assistant .actions').count();
+  await send(moved, 'On continue ?'); await answered(moved, replies + 1);
+  const told = requests.at(-1).messages.findLast((m) => m.role === 'user').content;
+  verify('état des lieux : donné au modèle', /AUTRE ordinateur[\s\S]*- app, branche ouverte ici : main : 2 fichiers modifiés mais pas committés sur l’autre ordinateur ; dernier commit \(aaaaaaa\) introuvable ici, sans doute pas envoyé ; branche panier absente ici/.test(told), told, '| sans chemin ni nom de fichier', !told.includes(projects) && !told.includes('Main.kt'));
+  same('état des lieux : montré à l’utilisateur', await moved.locator('.msg.assistant .note').last().textContent(), /^Autre ordinateur\. app : 2 fichiers modifiés/);
+  await moved.locator('.msg.assistant .note').last().scrollIntoViewIfNeeded(); await moved.screenshot({ path: shot('code-place-380.png') });
+  await send(moved, 'Et ensuite ?'); await answered(moved, replies + 2);
+  verify('une seule fois', !/État des lieux/.test(requests.at(-1).messages.findLast((m) => m.role === 'user').content)); await moved.close();
+
   // Par la CLI Copilot : la carte s'affiche, l'accord ou la remarque reviennent à l'agent dans le même tour.
   await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, provider: 'copilot-cli' } }); });
   const cli = await open('sidepanel/sidepanel.html'); await cli.setViewportSize({ width: 470, height: 900 }); await cli.waitForSelector('#model option', { state: 'attached' });
