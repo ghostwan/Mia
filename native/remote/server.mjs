@@ -25,6 +25,7 @@ import { createScreens } from './screen.mjs';
 import { createMirror } from './mirror.mjs';
 import { createPush } from './push.mjs';
 import { createUpdater } from './update.mjs';
+import { createAsr } from './asr.mjs';
 import { spawn as spawnProcess } from 'node:child_process';
 import { qrTerminal } from './qr.mjs';
 import { device } from './device.mjs';
@@ -214,6 +215,8 @@ const screens = createScreens({ cdp, handlers: cdpHandlers, hidden: (id) => id =
 // Mise à jour depuis le téléphone : le dépôt avance, puis ce serveur laisse la place à un nouveau, lancé avec les
 // mêmes options (même port, même dossier, même journal).
 const updater = createUpdater({ dir: EXT, log });
+// Une fois la transcription installée, l'hôte natif passe par le lanceur de l'installateur, qui la connaît.
+const asr = createAsr({ dir: process.env.MIA_REMOTE_ASR || path.join(EXT, 'native'), log, onReady: () => installHost() });
 function restartServer() {
   log('Redémarrage du serveur…');
   chrome.removeAllListeners('exit'); chrome.kill();
@@ -502,6 +505,7 @@ const server = createServer(async (req, res) => {
       if (req.method === 'POST' && url.pathname === '/__mia/push/subscribe') {
         try { push.subscribe(JSON.parse(await readBody(req, 8192)).endpoint, deviceOf(req)); return send(res, 200, 'ok'); } catch (e) { return send(res, 400, e.message); }
       }
+      if (req.method === 'POST' && url.pathname === '/__mia/asr') return send(res, 200, JSON.stringify(asr.install()), { 'content-type': TYPES.json });
       if (req.method === 'POST' && url.pathname === '/__mia/mirror/input') {
         let body;
         try { body = JSON.parse(await readBody(req, 48 * 1024 * 1024)); } catch { return send(res, 400, 'Requête illisible'); }
@@ -526,6 +530,7 @@ const server = createServer(async (req, res) => {
     // Le chat : affichage de la page tenue par le Chromium distant (?direct=1 : l'ancienne page, qui tourne sur le téléphone).
     if (url.pathname === '/sidepanel/sidepanel.html' && url.searchParams.get('direct') !== '1') return sendText(req, res, TYPES.html, readFileSync(path.join(HERE, 'chat.html'), 'utf8'), { 'content-security-policy': `${PAGE_CSP}; base-uri 'none'`, 'cache-control': 'no-cache' });
     if (url.pathname === '/__mia/update') return send(res, 200, JSON.stringify(await updater.status(url.searchParams.get('now') === '1')), { 'content-type': TYPES.json, 'cache-control': 'no-store' });
+    if (url.pathname === '/__mia/asr') return send(res, 200, JSON.stringify(asr.status()), { 'content-type': TYPES.json, 'cache-control': 'no-store' });
     if (url.pathname === '/__mia/sw.js') return sendText(req, res, TYPES.js, workerSource(), { 'service-worker-allowed': '/' });
     if (url.pathname === '/__mia/ping') return send(res, 200, 'ok', { 'content-type': 'text/plain' });
     if (url.pathname === '/__mia/wake.html') return sendText(req, res, TYPES.html, wakePage(), { 'content-security-policy': WAKE_CSP });

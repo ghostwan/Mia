@@ -4993,6 +4993,8 @@ mountDictation($('btn-dictate'), {
     return placed.live;
   },
   onSpoken: spokenText,
+  onStatus: (text) => { input.placeholder = `À l’écoute…${text ? ` ${text}` : ''}`; },
+  onSend: () => $('btn-send').click(),
   onError: (message) => showBanner(`Dictée : ${message}`),
   // Vaguelette : chaque mesure entre à droite, les barres glissent vers la gauche.
   onLevel(level) {

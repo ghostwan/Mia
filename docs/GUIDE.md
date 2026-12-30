@@ -1896,6 +1896,13 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   téléphone réglé en anglais ; pour une autre langue, choisissez pour « Dictée dans le chat » une combinaison qui l'impose. Après un
   silence, l'écoute reprend ; elle s'arrête si vous ne dites plus rien. Le lexique s'applique à la fin de la dictée. Le son passe alors par le service
   vocal du navigateur. Brave coupe ce service : utilisez la touche micro du clavier, qui fait la même chose.
+- **Dictée plus précise** (expérimental) : après une dictée, Mia propose d'installer son moteur de transcription (Parakeet) sur la machine
+  distante : environ 1 Go, quelques minutes, Python 3.10 à 3.13. Le son du micro va alors du téléphone à votre machine, sans passer par le
+  service vocal du navigateur, et le texte s'écrit à chaque pause. Le premier chargement peut prendre une vingtaine de secondes : parlez
+  tout de suite, rien n'est perdu ; ensuite, le moteur se prépare à l'ouverture du chat et reste prêt 20 minutes. Il utilise Parakeet, ou la combinaison
+  choisie pour « Dictée dans le chat ». Le micro se coupe quand vous quittez le chat ou après 5 minutes. Si le moteur tombe en panne, Mia le dit et
+  l'appui suivant repasse au navigateur. Si vous avez répondu « Non merci » : `sh native/install.sh --transcription` dans le terminal de la machine.
+  Avec un serveur de transcription réglé (*Transcription*), le son passe par lui, sans installation.
 - **Taille du texte** : Réglages → Personnalisation → « Texte de cet appareil » (A− / A+, de 100 à 150 %). Le choix reste sur
   l'appareil : il ne change ni les autres téléphones ni Mia sur l'ordinateur. Sur un ordinateur, utilisez le zoom du navigateur.
 - **Repère** : une pastille verte au coin du logo de Mia, et de l'icône de l'onglet, rappelle que la session est à distance.
