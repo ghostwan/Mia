@@ -36,13 +36,13 @@ export function run(command, args, { cwd, env, input = '', timeout = 60_000, onL
     const spec = launchSpec(command, args, { dirs: withPath(env).dirs, env });
     let p; try { p = spawn(spec.command, spec.args, { cwd, env, shell: spec.shell, detached: !WIN, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { done({ code: -1, out: e.message }); return; }
     running.add(p);
-    let out = ''; let rest = ''; let ended = false; let late = false;
-    const finish = (code, error = '') => { if (ended) return; ended = true; clearTimeout(timer); running.delete(p); done({ code, out: out + error, stopped: !!p.miaStopped, late }); };
+    let out = ''; let std = ''; let rest = ''; let ended = false; let late = false;
+    const finish = (code, error = '') => { if (ended) return; ended = true; clearTimeout(timer); running.delete(p); done({ code, out: out + error, std, stopped: !!p.miaStopped, late }); };
     const timer = setTimeout(() => { late = true; try { if (WIN) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else process.kill(-p.pid, 'SIGKILL'); } catch { /* fini */ } }, timeout);
     for (const s of [p.stdout, p.stderr]) {
       const dec = new StringDecoder('utf8');
       s.on('data', (d) => {
-        const t = dec.write(d); out += t; if (out.length > KEEP * 1.5) out = out.slice(-KEEP);
+        const t = dec.write(d); if (s === p.stdout) { std += t; if (std.length > KEEP * 1.5) std = std.slice(-KEEP); } out += t; if (out.length > KEEP * 1.5) out = out.slice(-KEEP);
         if (!onLine) return;
         const lines = (rest + t).split(/\r?\n/); rest = lines.pop().slice(-2000); lines.forEach(onLine);
       });

@@ -1946,6 +1946,8 @@ fois par jour). Elle mène à sa page du registre MCP de GitHub ; « Ne plus pro
 
 Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. Indiquez d'abord le **dossier de vos projets**.
 
+#### Dépôts et changements
+
 - **Ouvrir un dépôt** : « ouvre le dépôt X » (nom, chemin ou adresse git). Après votre accord, Mia récupère son état et vous dit sa
   branche, son retard et le travail en cours, sans toucher aux fichiers. S'il n'est pas sur l'ordinateur, elle propose de le cloner.
   Plusieurs dépôts peuvent être ouverts dans une même conversation.
@@ -1958,19 +1960,29 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
 - **Changer le code** : Mia montre l'endroit, explique, puis propose **un changement à la fois**, en couleurs. **Appliquer** écrit le
   fichier ; **Discuter** lui envoie votre remarque, elle y répond aussitôt ; **Refuser** laisse tout en l'état. Un fichier que vous avez
   modifié entre-temps n'est jamais écrasé.
+
+#### Compiler, essayer, iOS
+
 - **Compiler et tester** : « compile », « lance les tests du panier ». La commande `./gradlew` exacte est montrée, l'avancement s'affiche, et
   les erreurs reviennent avec leur fichier et leur ligne. Le bouton d'arrêt l'interrompt. Si `JAVA_HOME` manque ou ne convient pas, Mia
   prend un JDK qui convient sur l'ordinateur (celui d'Android Studio compris) et le dit.
 - **iOS** : mêmes demandes, sur un Mac où **Xcode complet** est installé ; vous n'avez pas à l'ouvrir. Mia prépare le projet (paquets Swift, CocoaPods,
-  XcodeGen ou Tuist, commandes montrées), installe un simulateur s'il n'y en a pas (plusieurs Go), compile, teste et lance sur un simulateur. Sur un **iPhone**, branchez-le, faites « Se fier », activez
+  XcodeGen ou Tuist, commandes montrées), crée un iPhone simulé si iOS est déjà installé, sinon télécharge le simulateur (plusieurs Go), compile, teste et lance sur un simulateur. Sur un **iPhone**, branchez-le, faites « Se fier », activez
   le mode développeur ; la première fois, l'équipe de signature se règle dans Xcode. L'équivalent de `logcat` : la console de l'application
   (`print`) et le journal système, plus un rapport à chaque plantage. Sur un iPhone, seule la console est lue.
+  Si Xcode refuse les **macros** d'un paquet Swift, Mia les nomme et demande votre accord : il vaut pour ce dépôt, tant que les versions
+  des paquets ne changent pas.
+- **Serveur git joint en SSH pour la première fois** : Mia montre l'empreinte de sa clé et où la comparer ; elle ne l'enregistre que si vous
+  la confirmez. Une clé qui a changé n'est jamais acceptée ainsi.
 - **Essayer sur un appareil** : téléphone branché (débogage USB sur Android), émulateur ou simulateur, que Mia peut démarrer. Elle installe l'application, la lance,
   dit si elle plante et lit ses **journaux**. Seules les applications construites par le dépôt sont concernées. Faites les gestes à l'écran
   vous-même.
 - **Autoriser pour cette conversation** couvre tout cela pour un dépôt : compiler, tester, installer, lancer, lire les journaux. Restent validés
   à chaque fois : modifier un fichier, publier, construire une version de production (`build` et `assemble` seuls compris), installer un paquet
   du SDK, et les tests « connected », qui désinstallent l'application de l'appareil et effacent ses données.
+
+#### Committer et envoyer
+
 - **Committer** : la carte montre la branche, l'auteur, chaque fichier et sa différence. Corrigez le message au besoin, puis **Committer**,
   **Discuter** ou **Refuser**. Le commit est à votre nom (celui que git connaît), sans mention de Mia, et seuls les fichiers montrés y entrent.
   Mia prévient si vous êtes sur la branche principale (elle peut créer une branche) ou si une clé semble écrite dans le code.
@@ -1979,6 +1991,9 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
   Les modèles viennent du dépôt et, si GitLab est activé dans *Réglages → Services*, du groupe et du projet. Relisez titre, cible et
   description : la page de création s'ouvre remplie, vous y choisissez les relecteurs et cliquez « Créer ». Mia n'a donc pas besoin d'un jeton
   qui écrit.
+
+#### En pleine page
+
 - **En pleine page** (fenêtre d'au moins 1000 px) : la conversation à gauche, le code à droite. Le volet montre ce qui attend votre accord, les
   **modifications en cours** des dépôts ouverts (les vôtres comprises, relues quand vous revenez sur Mia, avec « Relire avec Mia » et
   « Préparer un commit »), puis tous les changements et commandes de la conversation. Son bord gauche se glisse pour changer sa largeur
@@ -1988,6 +2003,9 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
   niveau, filtre et pause. Un plantage est signalé, avec **Analyser** et la ligne de code quand elle est connue. **Demander à Mia** envoie les
   lignes sélectionnées à la souris (sinon les cent dernières), **30 dernières secondes** ce qui vient de se passer ; ce que vous avez écrit
   dans la saisie devient la question. Rien d'autre ne part au modèle, rien n'est enregistré, et le flux s'arrête quand l'onglet se cache.
+
+#### Mémoire, skills et suite
+
 - **Fiche du dépôt** : ce qui a coûté du temps à trouver (script, version, adresse, piège). Mia la complète, le dit sous sa réponse, et la
   relit à chaque ouverture, même si le dépôt a changé de serveur. Dans le volet, onglet **Fiche** : ajoutez, corrigez, retirez. Dans le
   panneau : « montre la fiche », « note que… ». Synchronisée ; les secrets reconnus y sont refusés.

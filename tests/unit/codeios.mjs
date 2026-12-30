@@ -2,13 +2,13 @@
 // xcodebuild et xcrun. Le vrai Xcode est essayé par tests/macos/ios.mjs (workflow « iOS »).
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'mia-codeios-'))); const home = join(root, 'home'); mkdirSync(home); process.env.HOME = home;
-const { parseXcode, readCrash, simulators, phones, xcodeProjects, prepareSteps, schemesOnDisk, swiftPackages, whyPackages, xcodeOp } = await import('../../native/xcode.mjs');
-const { runTools, xcodeText } = await import('../../lib/coderun.js');
+const { parseXcode, readCrash, simulators, phones, xcodeProjects, prepareSteps, schemesOnDisk, swiftPackages, whyPackages, missingSim, xcodeOp } = await import('../../native/xcode.mjs');
+const { runTools, xcodeText, buildText } = await import('../../lib/coderun.js');
 const put = (dir, f, t, mode) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), t); if (mode) chmodSync(join(dir, f), mode); };
 
 // ---------- Sorties ----------
@@ -57,17 +57,20 @@ case "$*" in
   *-resolvePackageDependencies*) case "$*" in *-disablePackageRepositoryCache*) echo "Fetching kit";; *) echo "${stale}"; exit 74;; esac;;
   *-downloadPlatform*) echo "Downloading iOS 26.2 Simulator: 42.5%"; sleep 1;;
   *-list*) echo "Resolve Package Graph"; echo '{"workspace":{"name":"App","schemes":["App","AppTests","Pods-App"]}}';;
-  *-showBuildSettings*) echo '[{"buildSettings":{"WRAPPER_EXTENSION":"app","PRODUCT_BUNDLE_IDENTIFIER":"fr.exemple.App","TARGET_BUILD_DIR":"${dirname(built)}","WRAPPER_NAME":"App.app","EXECUTABLE_NAME":"App"}}]';;
-  *" build "*) echo "SwiftCompile normal arm64 /p/A.swift (in target 'App' from project 'App')"; [ -f "${root}/casse" ] && { echo "${app}/ios/A.swift:3:9: error: raté"; exit 65; }; echo "** BUILD SUCCEEDED **";;
+  *-showBuildSettings*) echo '[{"buildSettings":{"WRAPPER_EXTENSION":"app","PRODUCT_BUNDLE_IDENTIFIER":"fr.exemple.App","TARGET_BUILD_DIR":"${dirname(built)}","WRAPPER_NAME":"App.app","EXECUTABLE_NAME":"App"}}]'; echo "xcodebuild[1:2] [MT] avertissement" >&2;;
+  *" build "*) if [ -f "${root}/macro" ]; then case "$*" in *-skipMacroValidation*) ;; *) echo 'error: Macro “Reducer” from package “kit” must be enabled before it can be used (in target)'; exit 65;; esac; fi; echo "SwiftCompile normal arm64 /p/A.swift (in target 'App' from project 'App')"; [ -f "${root}/casse" ] && { echo "${app}/ios/A.swift:3:9: error: raté"; exit 65; }; echo "** BUILD SUCCEEDED **";;
 esac
 exit 0
 `, 0o755);
 put(bin, 'xcrun', `#!/bin/sh
 echo "xcrun $*" >> "${log}"
 case "$*" in
-  "simctl list"*) echo '${JSON.stringify(sims)}';;
+  "simctl list -j") echo '${JSON.stringify({ runtimes: [{ identifier: 'com.apple.CoreSimulator.SimRuntime.iOS-26-2', isAvailable: true, supportedDeviceTypes: [{ name: 'iPhone 17', identifier: 'type.17' }, { name: 'iPhone 9', identifier: 'type.9' }, { name: 'iPad', identifier: 'type.ipad' }] }] })}';;
+  "simctl create"*) rm -f "${root}/vide"; echo NEUF-00001;;
+  "simctl list"*) [ -f "${root}/vide" ] && { echo '{"devices":{}}'; exit 0; }; echo "2026 avertissement" >&2; echo '${JSON.stringify(sims)}';;
   "devicectl list"*) while [ $# -gt 0 ]; do [ "$1" = --json-output ] && echo '${JSON.stringify({ result: { devices: [phone] } })}' > "$2"; shift; done;;
-  *"simctl launch"*) echo "fr.exemple.App: $$"; echo "bonjour token=abc123secret"; if [ -f "${root}/plante" ]; then mkdir -p "$HOME/Library/Logs/DiagnosticReports"; cp "${root}/plante" "$HOME/Library/Logs/DiagnosticReports/App-1.ips"; exit 0; fi; exec sleep 30;;
+  *"launchctl list"*) [ -f "${root}/processus" ] && cat "${root}/processus";;
+  *"simctl launch"*) [ -f "${root}/muet" ] && exit 0; echo "fr.exemple.App: $$"; echo "bonjour token=abc123secret"; if [ -f "${root}/plante" ]; then mkdir -p "$HOME/Library/Logs/DiagnosticReports"; cp "${root}/plante" "$HOME/Library/Logs/DiagnosticReports/App-1.ips"; exit 0; fi; exec sleep 30;;
   *"devicectl device process launch"*) echo "Launched application with fr.exemple.App bundle identifier."; echo "Fatal error: sur le téléphone"; exit 1;;
   *"log show"*) echo "Timestamp"; echo "2026-12-30 10:00:00.000 E  App[1:2] [fr.exemple.App:x] oups";;
 esac
@@ -90,6 +93,20 @@ writeFileSync(join(root, 'casse'), ''); r = await op({ op: 'xcode', action: 'bui
 const inSpm = (o) => xcodeOp({ dir: spm, ...o }, () => ({}), (t) => said.push(t)); const look = await inSpm({ op: 'xcode', action: 'info' }); assert.deepStrictEqual([look.schemes, look.steps.length, look.note], [['App', 'App Dev'], 1, '']);
 assert.ok((await inSpm({ op: 'check' })).rows.some((x) => x.name === 'Paquets Swift' && x.ok === false && /git\.corp\.invalid/.test(x.found) && /VPN/.test(x.fix))); assert.ok((await inSpm({ op: 'xcode', action: 'prepare', steps: look.steps })).ran.length === 1); assert.match(calls(), /-scheme App -disablePackageRepositoryCache/, 'cache incomplet : refait sans lui');
 assert.ok((await inSpm({ op: 'xcode', action: 'simulator' })).sims.length && said.includes('42.5 %'));
+// Vu sur un vrai Mac (31/12/2026) : système installé sans appareil, macros à accepter, numéro de l'application jamais lu.
+assert.strictEqual(missingSim({ runtimes: [] }, []), null); writeFileSync(join(root, 'vide'), '');
+{ const row = (await op({ op: 'check' })).rows.find((x) => x.name === 'Simulateur iOS'); assert.ok(row.ok === false && /26\.2 installé, aucun appareil/.test(row.found) && !/Go/.test(row.fix)); }
+await assert.rejects(op({ op: 'xcode', action: 'build' }), /aucun iPhone simulé n'est créé/);
+const simTools = runTools((n) => n, { GRANT: 'g', repoOf: async () => ({ name: 'app', dir: app }), host: op }); const simCtx = { code: { record: () => () => {} } };
+{ const c = await simTools.code_xcode.confirm({ action: 'simulator' }, simCtx); assert.ok(c.action === 'Créer' && /create "iPhone 17" type\.17/.test(c.fields[0].show())); assert.match(await simTools.code_xcode.run({ action: 'simulator', ...c.pin }, simCtx), /iPhone 16/); assert.match(calls(), /simctl create iPhone 17 type\.17 com\.apple\.CoreSimulator\.SimRuntime\.iOS-26-2/); }
+rmSync(join(root, 'casse')); writeFileSync(join(root, 'macro'), ''); r = await op({ op: 'xcode', action: 'build' }); assert.deepStrictEqual(r.macros, ['Reducer (paquet kit)']); assert.match(buildText(r, 'x'), /macros: true/);
+{ const c = await simTools.code_xcode.confirm({ action: 'build', macros: true }, simCtx); assert.ok(!c.trust && c.fields[0].show() === 'Reducer (paquet kit)'); assert.match(await simTools.code_xcode.run({ action: 'build', ...c.pin }, simCtx), /RÉUSSI/); }
+assert.ok(!(await op({ op: 'xcode', action: 'build' })).done, 'sans versions retenues : accord non gardé'); put(app, 'ios/App.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'v1'); await op({ op: 'xcode', action: 'build', macros: true }); assert.ok((await op({ op: 'xcode', action: 'build' })).done); put(app, 'ios/App.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'v2'); assert.ok(!(await op({ op: 'xcode', action: 'build' })).done, 'paquets changés : redemandé'); rmSync(join(root, 'macro'));
+await assert.rejects(simTools.code_xcode.confirm({ action: 'build', macros: true }, simCtx).then(async () => { await op({ op: 'xcode', action: 'build' }); return simTools.code_xcode.confirm({ action: 'build', macros: true }, simCtx); }), /refusé aucune macro/);
+writeFileSync(join(root, 'muet'), ''); const listed = (pid) => writeFileSync(join(root, 'processus'), `PID\tStatus\tLabel\n${pid}\t0\tUIKitApplication:fr.exemple.App[6a][rb-legacy]\n`);
+listed(4321); s = await op({ op: 'device', platform: 'ios', action: 'start', device: 'NEUF-00001' }); assert.ok(s.alive, 'le simulateur dit qu’elle tourne'); l = await op({ op: 'device', platform: 'ios', action: 'logs' }); assert.ok(l.alive && /console/.test(l.notes.join()));
+listed('-'); l = await op({ op: 'device', platform: 'ios', action: 'logs' }); assert.ok(!l.alive); 
+for (const f of readdirSync(join(home, 'Library/Logs/DiagnosticReports'))) rmSync(join(home, 'Library/Logs/DiagnosticReports', f)); listed('-'); s = await op({ op: 'device', platform: 'ios', action: 'start', device: 'NEUF-00001' }); assert.ok(!s.alive && !s.crash && s.said !== undefined); rmSync(join(root, 'muet')); rmSync(join(root, 'processus')); assert.ok(!(await op({ op: 'device', platform: 'ios', action: 'logs' })).alive, 'numéro jamais lu : pas « en cours »'); writeFileSync(join(root, 'casse'), '');
 // ---------- Cartes ----------
 const GRANT = Symbol('x'); const kept = []; const tools = runTools((n) => n, { GRANT, repoOf: async () => ({ name: 'app', dir: app }), host: op }); const ctx = { code: { record: (x) => { kept.push(x); return (y) => Object.assign(x, y); } } };
 const run = await tools.code_xcode.confirm({ action: 'run' }, ctx); assert.ok(run.trust && !(await tools.code_xcode.confirm({ action: 'build', configuration: 'Release' }, ctx)).trust);

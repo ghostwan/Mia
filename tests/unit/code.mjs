@@ -1,11 +1,11 @@
 // Développer avec Mia (lib/code.js, native/code.mjs) : différence, retouches, droits, et opérations sur de vrais dépôts git.
 import assert from 'node:assert';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, symlinkSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, symlinkSync, existsSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { codeOp, wantedTools, compareTools, isSecret, sameRemote, cleanUrl } from '../../native/code.mjs';
+import { codeOp, wantedTools, compareTools, isSecret, sameRemote, cleanUrl, why } from '../../native/code.mjs';
 
 const store = {};
 globalThis.chrome = { storage: { local: { get: async (k) => (k in store ? { [k]: structuredClone(store[k]) } : {}), set: async (o) => { Object.assign(store, structuredClone(o)); } } } };
@@ -105,6 +105,20 @@ assert.deepStrictEqual((await codeOp({ op: 'files', dir, path: 'config' })).file
 const log = (await codeOp({ op: 'history', dir })).commits; assert.deepStrictEqual(log.map((c) => c.subject), ['Neuf', 'Départ']);
 const first = (await codeOp({ op: 'history', dir, commit: log[1].id })).patch; assert.ok(/bonjour/.test(first) && !/secret-suivi/.test(first));
 await assert.rejects(codeOp({ op: 'history', dir, commit: '--output=/tmp/x' }), /numéro du commit/);
+
+// ---------- Clé d'un serveur SSH (faux ssh) ----------
+if (process.platform !== 'win32') {
+  const bin = join(root, 'ssh-bin'); mkdirSync(bin); const sh = (n, t) => { writeFileSync(join(bin, n), `#!/bin/sh\n${t}\n`); chmodSync(join(bin, n), 0o755); };
+  sh('ssh', 'echo "hostname git.corp.invalid"; echo "port 2222"'); sh('ssh-keyscan', `[ -f "${root}/coupe" ] && exit 1; echo "# bavardage" >&2; echo "[git.corp.invalid]:2222 ssh-ed25519 $(cat ${root}/cle)"`); sh('ssh-keygen', 'if [ "$1" = -F ]; then grep -qF "$2 " "$HOME/.ssh/known_hosts" 2>/dev/null; exit $?; fi; while read a b c; do echo "256 SHA256:$c no comment (ED25519)"; done');
+  writeFileSync(join(root, 'cle'), 'AAAA'); const env = () => ({ PATH: `${bin}:${process.env.PATH}`, HOME: home }); const url = 'git@alias:equipe/app.git'; const hosts = join(home, '.ssh/known_hosts');
+  const k = await codeOp({ op: 'hostKey', url }, env); assert.deepStrictEqual([k.host, k.port, k.keys], ['git.corp.invalid', '2222', ['ED25519 SHA256:AAAA']]); assert.ok(!existsSync(hosts), 'regarder n’enregistre rien');
+  writeFileSync(join(root, 'cle'), 'BBBB'); await assert.rejects(codeOp({ op: 'trustHost', url, keys: k.keys }, env), /plus les mêmes clés/); assert.ok(!existsSync(hosts)); writeFileSync(join(root, 'cle'), 'AAAA');
+  mkdirSync(dirname(hosts), { recursive: true }); writeFileSync(hosts, 'autre ssh-rsa X'); await codeOp({ op: 'trustHost', url, keys: k.keys }, env); assert.strictEqual(readFileSync(hosts, 'utf8'), 'autre ssh-rsa X\n[git.corp.invalid]:2222 ssh-ed25519 AAAA\n'); assert.ok((await codeOp({ op: 'hostKey', url }, env)).known);
+  rmSync(hosts); writeFileSync(join(root, 'coupe'), ''); await assert.rejects(codeOp({ op: 'hostKey', url }, env), /VPN/); await assert.rejects(codeOp({ op: 'hostKey', url: 'git@-oProxyCommand=x:a' }, env), /attendue/); await assert.rejects(codeOp({ op: 'hostKey', url: 'https://x.fr/a' }, env), /attendue/);
+}
+assert.match(why({ err: 'Host key verification failed.' }), /code_trust_host/); assert.ok(!/code_trust_host/.test(why({ err: '@ WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! @\nHost key verification failed.' })), 'clé changée : jamais proposée');
+// Sans dossier des projets : trouvé dans le dossier personnel, pas dans ceux que macOS protège.
+for (const d of ['Dev/equipe/mobile-ios', 'Documents/mobile-prive']) { mkdirSync(join(home, d), { recursive: true }); g(join(home, d), 'init', '-q'); } assert.deepStrictEqual((await codeOp({ op: 'find', query: 'mobile' })).repos.map((r) => r.name), ['mobile-ios']);
 
 // ---------- Poste ----------
 const want = wantedTools({

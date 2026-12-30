@@ -5,7 +5,7 @@
 // s'écrit pas, les fichiers de secrets et ceux que git ignore ne se lisent pas, et un fichier changé depuis sa lecture n'est pas écrasé.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -42,7 +42,10 @@ export function git(cwd, args, { env = process.env, timeout = 0 } = {}) {
 }
 export const line = async (dir, args) => { const r = await git(dir, args); return r.code === 0 ? r.out.trim() : ''; };
 /** Message d'erreur de git, sans identifiants. */
-export const why = (r) => (r.err || r.out || 'raison inconnue').replace(/(https?:\/\/)[^/@\s]*@/g, '$1').trim().slice(-500);
+export const why = (r) => (r.err || r.out || 'raison inconnue').replace(/(https?:\/\/)[^/@\s]*@/g, '$1').trim().slice(-500) + whyKey(r.err || r.out || '');
+/** Clé d'un serveur SSH refusée : inconnue (à vérifier, puis accepter) ou changée (jamais contournée). */
+export const whyKey = (out) => (/REMOTE HOST IDENTIFICATION HAS CHANGED/.test(out) ? "\nLa clé de ce serveur n'est plus celle que cet ordinateur connaît : serveur réinstallé, ou interception. Ne contourne pas : l'utilisateur doit demander à l'équipe qui gère ce serveur."
+  : /Host key verification failed/.test(out) ? "\nCet ordinateur n'a jamais accepté la clé SSH de ce serveur. Propose code_trust_host avec cette adresse : l'utilisateur compare l'empreinte, puis réessaie." : '');
 
 /** Racine d'un dépôt (dossier donné, ou un de ses sous-dossiers). */
 export async function rootOf(dir) {
@@ -95,16 +98,18 @@ const NO_SECRETS = [...['keystore', 'signing', 'secret', 'secrets', 'credentials
 /** Dépôts git sous un dossier, 4 niveaux au plus ; `query` : une partie du nom. */
 function findRepos({ root, query = '' }) {
   const top = expand(String(root || '').trim());
-  if (!top || !isAbsolute(top) || !existsSync(top)) throw new Error(`Dossier des projets introuvable : ${root || '(non réglé)'}.`);
-  const q = query.toLowerCase(); const found = [];
+  if (top && (!isAbsolute(top) || !existsSync(top))) throw new Error(`Dossier des projets introuvable : ${root}.`);
+  const q = query.toLowerCase(); const found = []; let seen = 0;
   const walk = (dir, depth) => {
-    if (found.length >= 400) return;
+    if (found.length >= 400 || ++seen > 15000) return;
     let entries; try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
     if (entries.some((e) => e.name === '.git')) { found.push(dir); return; }
     if (depth >= 4) return;
     for (const e of entries) if (e.isDirectory() && !e.name.startsWith('.') && !SKIP.has(e.name)) walk(join(dir, e.name), depth + 1);
   };
-  walk(realpathSync(top), 0);
+  if (top) walk(realpathSync(top), 0);
+  // Dossier des projets non réglé : le dossier personnel, sans ceux dont macOS protège l'accès (il afficherait une demande).
+  else { const home = realpathSync(homedir()); for (const e of readdirSync(home, { withFileTypes: true })) if (e.isDirectory() && !e.name.startsWith('.') && !SKIP.has(e.name) && !/^(Documents|Desktop|Downloads|Public)$|Drive|Dropbox/i.test(e.name)) walk(join(home, e.name), 1); }
   const hit = found.filter((d) => basename(d).toLowerCase().includes(q));
   const exact = hit.filter((d) => basename(d).toLowerCase() === q);
   return { repos: (exact.length ? exact : hit).slice(0, 40).map((dir) => ({ dir, name: basename(dir) })), total: found.length };
@@ -218,6 +223,36 @@ async function setRemote(req, env) {
   const r = await git(dir, ['remote', old ? 'set-url' : 'add', 'origin', url]);
   if (r.code !== 0) throw new Error(`Adresse non changée : ${why(r)}`);
   return { ...await open({ dir }, env), old: cleanUrl(old) };
+}
+
+// ---------- Clé d'un serveur SSH ----------
+
+const exec = (cmd, args, { env, input = '', timeout = 20_000 } = {}) => new Promise((done) => {
+  const p = spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], timeout, env: { ...env, LC_ALL: 'C' } }); let out = ''; let err = '';
+  p.stdout.setEncoding('utf8').on('data', (d) => { out += d; }); p.stderr.setEncoding('utf8').on('data', (d) => { err += d; }); p.stdin.on('error', () => {}); p.stdin.end(input);
+  p.on('error', (e) => done({ code: -1, out: '', err: e.message })); p.on('close', (code) => done({ code: code ?? -1, out, err }));
+});
+/** Empreintes que présente un serveur, sans rien enregistrer. `lines` : ce qui irait dans known_hosts. */
+async function hostKey(req, env) {
+  const m = /^(?:ssh:\/\/(?:[^@/]*@)?([^/:]+)(?::(\d+))?\/|[\w.-]+@([\w.-]+):)/.exec(String(req.url || '').trim()); const asked = m?.[1] || m?.[3] || '';
+  if (!/^[A-Za-z0-9][\w.-]*$/.test(asked)) throw new Error('Adresse SSH attendue (git@serveur:… ou ssh://…).');
+  const conf = (await exec('ssh', ['-G', ...(m[2] ? ['-p', m[2]] : []), asked], { env })).out; const read = (k) => new RegExp(`^${k} (.+)$`, 'm').exec(conf)?.[1]?.trim() || '';
+  const host = read('hostname') || asked; const port = read('port') || m[2] || '22'; const name = port === '22' ? host : `[${host}]:${port}`;
+  if (!/^[A-Za-z0-9][\w.-]*$/.test(host) || !/^\d+$/.test(port)) throw new Error('Configuration SSH de ce serveur illisible.');
+  if ((await exec('ssh-keygen', ['-F', name], { env })).code === 0) return { host, port, known: true, keys: [], lines: [] };
+  const scan = await exec('ssh-keyscan', ['-T', '10', '-p', port, '-t', 'ed25519,ecdsa,rsa', host], { env });
+  const lines = scan.out.split(/\r?\n/).filter((l) => /^\S+ (ssh-|ecdsa-)\S+ [A-Za-z0-9+/=]+$/.test(l)).sort();
+  if (!lines.length) throw new Error(`Le serveur ${host} ne présente pas de clé SSH${read('proxyjump') || read('proxycommand') ? ' (passerelle SSH configurée : à faire dans un terminal, « ssh -T git@' + asked + ' »)' : ' : VPN coupé, ou port fermé'}.${scan.err.trim() ? ` ${scan.err.trim().slice(-200)}` : ''}`);
+  const keys = (await exec('ssh-keygen', ['-lf', '-'], { env, input: `${lines.join('\n')}\n` })).out.split(/\r?\n/).map((l) => /^\d+ (SHA256:\S+) .*\((\w[\w-]*)\)$/.exec(l.trim())).filter(Boolean).map((x) => `${x[2]} ${x[1]}`);
+  if (keys.length !== lines.length) throw new Error('Empreintes illisibles.');
+  return { host, port, keys, lines };
+}
+/** Enregistre les clés que l'utilisateur a vérifiées : redemandées au serveur, et refusées si elles ont changé depuis la carte. */
+async function trustHost(req, env) {
+  const now = await hostKey(req, env); if (now.known) return now;
+  if (JSON.stringify(now.keys) !== JSON.stringify(req.keys)) throw new Error('le serveur ne présente plus les mêmes clés que sur la carte : rien n’a été enregistré.');
+  const file = join(homedir(), '.ssh', 'known_hosts'); mkdirSync(dirname(file), { recursive: true, mode: 0o700 }); let old = ''; try { old = readFileSync(file, 'utf8'); } catch { /* premier serveur */ }
+  appendFileSync(file, `${old && !old.endsWith('\n') ? '\n' : ''}${now.lines.join('\n')}\n`, { mode: 0o600 }); return now;
 }
 
 // ---------- Lire, chercher, historique ----------
@@ -400,6 +435,8 @@ export async function codeOp(req = {}, shellEnv = () => ({})) {
     case 'update': return update(req, env());
     case 'clone': return clone(req, env());
     case 'remote': return setRemote(req, env());
+    case 'hostKey': return hostKey(req, env());
+    case 'trustHost': return trustHost(req, env());
     case 'read': return read(req);
     case 'files': return files(req);
     case 'grep': return grep(req);
