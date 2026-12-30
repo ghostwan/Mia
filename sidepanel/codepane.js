@@ -14,6 +14,18 @@ export function mountCodePane(ctx) {
   let tab = 'changes'; let sig = ''; let shown = ''; let repos = []; let reposOf = ''; let editing = ''; let focusId = '';
 
   const logs = mountLogs({ el, repos: () => reposFor(ctx.conv()), ask: ctx.ask, banner: ctx.banner });
+  // Bord gauche à glisser : largeur gardée en part de la fenêtre, propre à cet ordinateur (elle dépend de l'écran). Double-clic : par défaut.
+  const RATIO = 'codePaneRatio'; const DEFAULT = 0.52; let ratio = DEFAULT; const CHAT_MIN = 380; const PANE_MIN = 380;
+  const edge = el('div', { className: 'cp-edge', role: 'separator', tabIndex: 0, title: 'Glisser pour changer la largeur (double-clic : par défaut)', ariaLabel: 'Largeur du volet du code', ariaOrientation: 'vertical' });
+  const size = (r) => { const w = innerWidth; ratio = Math.min((w - CHAT_MIN) / w, Math.max(PANE_MIN / w, r)); document.body.style.setProperty('--code-w', `${Math.round(ratio * w)}px`); edge.setAttribute('aria-valuenow', String(Math.round(ratio * 100))); };
+  const keep = () => chrome.storage.local.set({ [RATIO]: ratio }).catch(() => {});
+  let chosen = DEFAULT; chrome.storage.local.get(RATIO).then((s) => { chosen = Number(s[RATIO]) || DEFAULT; size(chosen); }, () => {}); size(DEFAULT); addEventListener('resize', () => size(chosen));
+  const set = (r) => { size(r); chosen = ratio; };
+  edge.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); edge.setPointerCapture(e.pointerId); edge.classList.add('on'); });
+  edge.addEventListener('pointermove', (e) => { if (edge.hasPointerCapture(e.pointerId)) set((innerWidth - e.clientX) / innerWidth); });
+  for (const end of ['pointerup', 'pointercancel']) edge.addEventListener(end, () => { if (edge.classList.contains('on')) { edge.classList.remove('on'); keep(); } });
+  edge.addEventListener('dblclick', () => { set(DEFAULT); keep(); });
+  edge.addEventListener('keydown', (e) => { const by = { ArrowLeft: 0.03, ArrowRight: -0.03 }[e.key]; if (by) { e.preventDefault(); set(ratio + by); keep(); } });
   const able = () => ctx.full() && wide.matches && codeOn(ctx.settings());
   const entries = (conv) => [...(conv?.messages || []), ...(conv?.live ? [conv.live] : [])].flatMap((m) => (m.code || []).map((p) => ({ p, m })));
   const pending = (conv) => { const n = conv?.live?.confirmNode; return n?.classList.contains('proposal') ? n : null; };
@@ -64,7 +76,7 @@ export function mountCodePane(ctx) {
       body.append(...nodes); if (!nodes.length && !card) body.append(el('p', { className: 'muted', textContent: 'Les changements proposés et les commandes lancées s’affichent ici.' }));
       if (focusId) queueMicrotask(() => wanted?.scrollIntoView({ block: 'nearest' }));
     }
-    pane.replaceChildren(head, body); if (tab === 'logs') logs.node.querySelector('.log-lines').scrollTop = 1e9;
+    pane.replaceChildren(edge, head, body); if (tab === 'logs') logs.node.querySelector('.log-lines').scrollTop = 1e9;
   }
   function toggle(on) { const id = ctx.conv()?.id; if (!id) return; (on ? closed : forced).delete(id); (on ? forced : closed).add(id); if (on && !entries(ctx.conv()).length && !pending(ctx.conv())) tab = 'sheet'; ctx.redraw(); }
   button.addEventListener('click', () => toggle(pane.hidden));

@@ -1014,7 +1014,11 @@ main.doc-view { padding-bottom: 0; }
 .proposal-kept .p-prompt pre { margin-top: 6px; padding: 8px; border-radius: 8px; background: var(--code); }
 
 /* Page large : la conversation à gauche, le code à droite (sidepanel/codepane.js) */
-body.with-code { --code-w: clamp(460px, 52vw, 1080px); padding-right: var(--code-w); }
+body.with-code { padding-right: var(--code-w); }
+.cp-edge { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; z-index: 1; }
+.cp-edge::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: var(--accent); opacity: 0; transition: opacity .12s; }
+.cp-edge:hover::after, .cp-edge.on::after, .cp-edge:focus-visible::after { opacity: 1; }
+.cp-edge:focus { outline: none; }
 #code-pane { position: fixed; top: 0; right: 0; bottom: 0; width: var(--code-w); display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); z-index: 5; }
 .cp-head { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .cp-tabs { flex: 1; display: flex; gap: 4px; }

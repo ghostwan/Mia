@@ -1980,7 +1980,8 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
   description : la page de création s'ouvre remplie, vous y choisissez les relecteurs et cliquez « Créer ». Mia n'a donc pas besoin d'un jeton
   qui écrit.
 - **En pleine page** (fenêtre d'au moins 1000 px) : la conversation à gauche, le code à droite. Le volet montre ce qui attend votre accord, puis
-  tous les changements et commandes de la conversation. L'icône de code de l'en-tête l'ouvre et le ferme ; un clic sur une ligne du fil y
+  tous les changements et commandes de la conversation. Son bord gauche se glisse pour changer sa largeur
+  (double-clic : par défaut), gardée sur cet ordinateur. L'icône de code de l'en-tête l'ouvre et le ferme ; un clic sur une ligne du fil y
   mène. Une carte déjà affichée dans le panneau ne passe pas en pleine page : ouvrez-la avant de demander un changement.
 - **Journaux en direct** (volet, onglet **Journaux**) : l'application (Android, simulateur, console d'un iPhone) ou la compilation en cours, avec
   niveau, filtre et pause. Un plantage est signalé, avec **Analyser** et la ligne de code quand elle est connue. **Demander à Mia** envoie les
