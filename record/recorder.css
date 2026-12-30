@@ -126,7 +126,7 @@ body.embed main { padding-top: 0; }
 /* Mia pendant la réunion : interrupteurs de cette transcription (avant et pendant), pistes à chercher, état */
 .mia-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 8px 0; }
 .card .mia-opts label.check { margin: 0; white-space: nowrap; }
-.mia-opts.off { opacity: .5; }
+.mia-opts.off label { opacity: .5; }
 .leads { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .lead { display: inline-flex; align-items: center; max-width: 100%; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 999px; background: var(--soft); }
 .lead button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--accent); font-size: 12.5px; padding: 4px 6px; min-width: 0; }

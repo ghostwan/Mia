@@ -54,8 +54,10 @@ const check = (label, ok) => { console.log(label, ok); if (ok !== true) { consol
     check('options : décochées au départ', !(await rec.isChecked('#opt-ask')) && !(await rec.isChecked('#opt-leads')));
     await rec.check('#opt-ask'); await rec.click('#opt-deferred');
     const greyed = await rec.waitForFunction(() => ['opt-ask', 'opt-leads'].every((id) => document.getElementById(id).disabled && !document.getElementById(id).checked)).then(() => true, () => false);
+    check('options grisées : raison affichée', await rec.isVisible('#mia-opts-why'));
     await rec.click('#opt-deferred'); await rec.waitForFunction(() => !document.getElementById('opt-ask').disabled);
     await rec.check('#opt-ask');
+    check('options actives : plus de raison', await rec.isHidden('#mia-opts-why'));
     check('options : grisées en différé, puis cochée pour cette transcription', greyed && await rec.isChecked('#opt-ask'));
     await rec.screenshot({ path: shot('meeting-ask-option.png') });
     const wid = await rec.evaluate(async () => (await chrome.windows.getCurrent()).id);

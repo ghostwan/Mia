@@ -1492,7 +1492,7 @@ cartes avant de valider.
 
 Deux options de l'enregistreur, **à cocher pour chaque transcription** : avant de la lancer, ou à tout moment pendant. Elles
 sont décochées au départ, et de nouveau à la transcription suivante. Elles demandent la transcription en direct (grisées en
-différé).
+différé, avec la raison à côté).
 
 **Proposer des recherches** : Mia suit la discussion et suggère au plus deux sujets à creuser (question sans réponse, chiffre
 incertain, document cité…). Un clic lance la recherche dans le chat ; la croix l'écarte, et elle ne revient pas. Rien n'est

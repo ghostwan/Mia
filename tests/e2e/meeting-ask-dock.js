@@ -55,6 +55,11 @@ const check = (label, ok) => { console.log(label, ok); if (ok !== true) { consol
     await f.waitForFunction(() => document.querySelector('.chips .chip'));
     check('bloc : options de Mia visibles sans ouvrir « Options »', await f.isVisible('#opt-ask') && await f.isVisible('#opt-leads') && await f.isHidden('#opt-tab'));
     await chat.waitForTimeout(200); await chat.screenshot({ path: shot('meeting-ask-bloc-avant.png') });
+    // En différé, la raison du grisé se lit sans ouvrir « Options », même dans le panneau étroit.
+    const deferred = (on) => f.evaluate((v) => { const b = document.getElementById('opt-deferred'); if (b.checked !== v) b.click(); }, on);
+    await deferred(true); await f.waitForSelector('#mia-opts-why:not([hidden])');
+    for (const w of [380, 470]) { await chat.setViewportSize({ width: w, height: 860 }); check(`bloc ${w} px : raison du grisé visible, rien ne déborde`, await f.isVisible('#mia-opts-why') && !(await f.evaluate(() => document.documentElement.scrollWidth > innerWidth))); await chat.screenshot({ path: shot(`meeting-ask-bloc-differe-${w}.png`) }); }
+    await deferred(false); await f.waitForFunction(() => !document.getElementById('opt-ask').disabled);
     await f.check('#opt-ask'); await f.check('#opt-leads');
     await chat.fill('#input', 'brouillon en cours');
     await f.click('#rec-start'); await f.waitForSelector('#rec-live:not([hidden])');

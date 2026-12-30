@@ -1912,11 +1912,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 for (const [id, key] of CHECKS) $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.checked }));
 // Mia pendant la réunion : choisi pour chaque transcription, donc jamais enregistré. Il lui faut la transcription en
-// direct : grisé en transcription différée.
+// direct : grisé en transcription différée, avec la raison à côté.
 const paintAsk = () => {
   const off = !!state.settings.deferred;
   for (const id of ['opt-ask', 'opt-leads']) { $(id).disabled = off; if (off) $(id).checked = false; }
   $('mia-opts').classList.toggle('off', off);
+  $('mia-opts-why').hidden = !off;
 };
 $('opt-deferred').addEventListener('change', () => setTimeout(paintAsk));
 for (const [id, key] of FIELDS) $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.type === 'number' ? Math.max(0, Number(e.target.value) || 0) : e.target.value }));
