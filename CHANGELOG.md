@@ -7,6 +7,7 @@
 - Enregistreur : la raison des options Mia grisées est affichée.
 - Terminal : répondre aux questions d'une commande en cours (mettez à jour les outils de Mia).
 - ⌘/Ctrl + Entrée peut lancer une recherche web plutôt que Mia, au choix.
+- Crédits Copilot presque épuisés : demander une extension sur le portail de votre organisation.
 - Corrigé : une ligne de tableau supprimée puis aussitôt remise pouvait disparaître de nouveau.
 - Expérimental : sur le téléphone, le Codespace reste allumé tant que vous utilisez Mia.
 

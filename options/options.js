@@ -24,6 +24,7 @@ import { mountPresets } from '../lib/endpoints.js';
 import { sourcePicker, sourcesPatch, todoSourceIds, seenSources } from '../lib/todosources.js';
 import { BUILTIN_SKILLS, slugify, getAllSkills, upsertCustomSkill, skillsFromFiles } from '../lib/skills.js';
 import { getFavorites, removeFavorite, renameFavorite, chromeFolders, SEARCH_ENGINES, searchEngine, searchTemplate, fold } from '../lib/favorites.js';
+import { extensionPortal } from '../lib/usage.js';
 import { icon } from '../sidepanel/icons.js';
 import { COLORS, DEFAULT_COLOR_LABEL, colorHex } from '../lib/colors.js';
 import { addRevealButtons } from '../lib/secretfield.js';
@@ -125,6 +126,7 @@ const FIELDS = [
   ['m365-scopes', (s) => s.services.m365.scopes, (v) => ({ services: { m365: { scopes: v.trim() || 'User.Read Mail.Read Chat.Read Calendars.Read' } } })],
   ['usage-token', (s) => s.usage.githubToken, (v) => ({ usage: { githubToken: v.trim() } })],
   ['usage-allowance', (s) => s.usage.copilotAllowance, (v) => ({ usage: { copilotAllowance: Math.max(1, Number(v) || 300) } })],
+  ['usage-extension', (s) => s.usage.extensionUrl, (v) => ({ usage: { extensionUrl: extensionPortal(v) || v.trim() } })],
   ['gh-repo', (s) => s.sync.github.repo, (v) => ({ sync: { github: { repo: v.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '') } } })],
   ['gh-branch', (s) => s.sync.github.branch, (v) => ({ sync: { github: { branch: v.trim() } } })],
   ['gh-token', (s) => s.sync.github.token, (v) => ({ sync: { github: { token: v.trim() } } })],

@@ -521,6 +521,9 @@ et le nombre de requêtes premium de votre forfait, le détail montre aussi les 
 (relue toutes les 10 minutes) : d'abord l'API de Copilot utilisée par les éditeurs, qui connaît aussi une licence
 Business ou Enterprise payée par l'entreprise (crédits du forfait, date de remise à zéro), sinon l'API de facturation
 personnelle (licence payée par vous). Le jeton de la connexion « GitHub Copilot » sert aussi s'il existe. Le jeton reste sur l'ordinateur, jamais synchronisé.
+Si votre organisation a un portail où demander plus de crédits, indiquez son adresse (réglages avancés : cherchez « extension »
+dans les réglages) : sous 1 000 crédits restants, le détail propose **Demander une extension**. Mia ouvre le portail et la
+demande ; vous la confirmez vous-même.
 Avec **Claude Code** connecté par un abonnement claude.ai, le détail montre le **forfait Claude** comme l'application
 Claude : limite de 5 heures et limites hebdomadaires, en pourcentage, avec l'heure de réinitialisation. Mia le lit par
 la commande `/usage` de Claude Code, dans une session à part (aucun appel au modèle, aucun jeton manipulé par Mia),

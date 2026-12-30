@@ -95,4 +95,22 @@ assert.ok(findSetting('experimental.trial') && !findSetting('experimental.docs')
   for (const k of changedSettings(await loadAll())) await resetSetting(k.s);
   assert.deepStrictEqual((await getSettings()).ctrlEnter, { to: 'mia', url: '' });
 }
+// Portail d'extension du budget Copilot : absent des anciens réglages, à la main seulement, crédits du forfait sous 1 000.
+{
+  const { extensionPortal, extensionUrl } = await import('../../lib/usage.js');
+  assert.strictEqual((await read({ usage: { copilotAllowance: 500 } })).usage.extensionUrl, '');
+  assert.strictEqual(extensionPortal('portail.test'), 'https://portail.test/');
+  for (const bad of ['', 'http://portail.test/', 'javascript:alert(1)', 'javascript://x/', 'pas une adresse']) assert.strictEqual(extensionPortal(bad), '', bad);
+  const s = { provider: 'copilot-cli', copilotCli: { engine: 'copilot' }, usage: { extensionUrl: 'portail.test' } };
+  const q = (left) => ({ used: 90000 - left, limit: 90000, plan: 'business' });
+  assert.strictEqual(extensionUrl(s, q(999)), 'https://portail.test/');
+  assert.strictEqual(extensionUrl(s, q(-20)), 'https://portail.test/', 'budget dépassé');
+  assert.strictEqual(extensionUrl(s, q(1000)), '');
+  assert.strictEqual(extensionUrl(s, { used: 210, limit: 300 }), '', 'requêtes premium, pas des crédits');
+  assert.strictEqual(extensionUrl(s, { error: 'x' }), ''); assert.strictEqual(extensionUrl(s, null), '');
+  assert.strictEqual(extensionUrl({ ...s, usage: {} }, q(10)), '');
+  assert.strictEqual(extensionUrl({ ...s, copilotCli: { engine: 'claude' } }, q(10)), ''); assert.strictEqual(extensionUrl({ ...s, provider: 'anthropic' }, q(10)), '');
+  const { settings_set: set } = settingsTools((name) => name);
+  await assert.rejects(set.check({ setting: 'usage.extensionUrl', value: 'https://x.test/' }), /ne se change pas depuis le chat/);
+}
 console.log('settings-simple : OK');

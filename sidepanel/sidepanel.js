@@ -5,7 +5,7 @@ import { logDay } from '../lib/tempoday.js';
 import { createGuard, cliReader } from '../lib/guard.js';
 import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput, asksSecret, answerEcho } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
-import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
+import { contextUsage, copilotQuota, estimateTokens, extensionUrl, requestExtension } from '../lib/usage.js';
 import {
   getSettings, saveSettings, addMemories, getConversations, getConversation, saveConversation, seenConversation, spliceConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
@@ -4355,11 +4355,15 @@ async function fillMeterPop({ refresh = false } = {}) {
   const r = Math.min(1, q.used / q.limit);
   const again = el('button', { textContent: 'Actualiser' });
   again.addEventListener('click', () => fillMeterPop({ refresh: true }));
+  // Crédits presque épuisés et portail indiqué : demander une extension (confirmée par l'utilisateur dans le portail).
+  const portal = extensionUrl(s, q);
+  const more = portal ? el('button', { className: 'primary', textContent: 'Demander une extension' }) : null;
+  more?.addEventListener('click', () => { pop.hidden = true; requestExtension(portal).catch(() => {}); });
   quotaBox.replaceChildren(el('h4', { textContent: `Forfait GitHub Copilot : ${pct(r)}` }), bar(r),
     el('div', { className: 'sub', textContent: q.reset
       ? `${fmtNb(q.used)} crédits premium sur ${fmtNb(q.limit)}${q.plan ? ` (Copilot ${q.plan.charAt(0).toUpperCase()}${q.plan.slice(1)})` : ''}, remis à zéro le ${new Date(q.reset).toLocaleDateString('fr-FR')} ; lu à ${new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' }).format(q.at)}.`
       : `${fmtNb(q.used)} requêtes premium sur ${fmtNb(q.limit)} ce mois-ci (à ${new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short' }).format(q.at)}).` }),
-    el('div', { className: 'row' }, again));
+    el('div', { className: 'row' }, ...(more ? [more] : []), again));
 }
 $('ctx-meter').addEventListener('click', (e) => {
   e.stopPropagation();
