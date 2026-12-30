@@ -25,6 +25,7 @@ import { pinnedMessages, pinTitle, taskProgress } from '../lib/pins.js';
 import { exchangeAt, blockChange } from '../lib/exchange.js';
 import { addRevealButtons } from '../lib/secretfield.js';
 import { mountDictation } from './dictate.js';
+import { placeDictation } from '../lib/dictation.js';
 import { migrateSkillsRepo } from '../lib/catalog.js';
 import { openSkillSheet, skillOrigin } from '../viewer/skillsheet.js';
 import { mcpSuggestion, mcpPage } from '../lib/mcpsuggest.js';
@@ -2907,6 +2908,8 @@ async function runCommand(conv, text, command, { typed = true } = {}) {
   if (!waiting && state.conv === conv) renderConversation();
 }
 
+let dictated = ''; // dernier passage dicté dans la saisie : s'il part dans le message, le modèle est prévenu
+const DICTATED = '(Message dicté : un mot incongru est sans doute un homophone ou un nom mal transcrit. Suis l’intention ; ne demande que si le doute change ce que tu ferais.)';
 async function send(raw, { onQueued, meta } = {}) {
   const conv = state.conv;
   // Passages cités (saisie de l'utilisateur seulement, pas une demande venue d'une autre page) : à la suite du texte.
@@ -2994,6 +2997,8 @@ async function send(raw, { onQueued, meta } = {}) {
 
   // La question s'affiche et la conversation est prise tout de suite : une seconde Entrée pendant la lecture des pages devient
   // une précision, pas un second envoi. Arrêtée pendant cette lecture, la question revient dans la saisie.
+  const spoken = typed && dictated && text.includes(dictated);
+  if (typed) dictated = '';
   const from = { conv, mentions: state.mentions, attachments: state.attachments, selection: state.selection };
   const asked = { role: 'user', text, ctx: [], images: from.attachments.filter((a) => a.kind === 'image').map((a) => a.dataUrl), ...meta };
   const reading = new AbortController();
@@ -3037,7 +3042,7 @@ async function send(raw, { onQueued, meta } = {}) {
   // Messages de la discussion Teams suivie dont Mia n'a pas encore tenu compte.
   const teams = pendingMessages(conv.discussion);
   for (const m of teams) m.sent = true;
-  const full = [ctx.blocks, teams.length && discussBlock(conv.discussion.name, teams), ticksNote(conv), report, request || 'Décris et analyse les éléments joints.'].filter(Boolean).join('\n\n');
+  const full = [ctx.blocks, teams.length && discussBlock(conv.discussion.name, teams), ticksNote(conv), report, request || 'Décris et analyse les éléments joints.', spoken && DICTATED].filter(Boolean).join('\n\n');
   const { images } = asked;
   // Tableau blanc Confluence : les auteurs des post-it ne se lisent que sur l'image.
   if (!images.length && tab?.active && boardCapture(state.settings, tab.url)) {
@@ -4964,13 +4969,15 @@ document.addEventListener('drop', (e) => { e.preventDefault(); attach([...(e.dat
 const placeholder = input.placeholder;
 mountDictation($('btn-dictate'), {
   getSettings: async () => state.settings || getSettings(),
-  onText(text) {
-    const { selectionStart: a, selectionEnd: b, value } = input;
-    const before = value.slice(0, a);
-    const piece = (before && !/\s$/.test(before) ? ' ' : '') + text;
-    input.value = before + piece + value.slice(b);
-    input.selectionStart = input.selectionEnd = a + piece.length;
+  onText(text, live) {
+    if (!live && input.selectionEnd > input.selectionStart) input.setRangeText('', input.selectionStart, input.selectionEnd, 'end');
+    const placed = placeDictation(input.value, live, text, input.selectionStart);
+    if (!placed) return null;
+    input.value = placed.value;
+    input.selectionStart = input.selectionEnd = placed.caret;
+    dictated = placed.live.text.trim();
     autosize();
+    return placed.live;
   },
   onError: (message) => showBanner(`Dictée : ${message}`),
   // Vaguelette : chaque mesure entre à droite, les barres glissent vers la gauche.

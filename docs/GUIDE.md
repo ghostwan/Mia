@@ -184,7 +184,7 @@ réouverture, « Relancer » la reprend. Une réponse interrompue garde ce qui �
 
 **Dicter** : le micro de la barre de saisie transcrit ce que vous dites avec le moteur de transcription de Mia
 (local par défaut : le son ne quitte pas l'ordinateur, voir [Transcription locale](#transcription-locale)). Le texte s'insère au fil
-de vos pauses, avec une vaguelette qui montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez. Votre lexique de transcription s'y applique.
+de vos pauses et se précise en route : Mia réécoute la phrase entière à chaque pause, une hésitation ne la coupe donc plus. Un texte que vous corrigez pendant la dictée n'est plus touché. Le modèle sait que le message a été dicté et tolère un mot mal entendu. Une vaguelette montre le niveau du micro ; recliquez pour arrêter, relisez, puis envoyez. Votre lexique de transcription s'y applique.
 La dictée a son propre modèle et sa propre langue (Réglages → Transcription, « Dictée dans le chat ») : sans choix, elle suit la combinaison par défaut des réunions, donc le dernier choix fait dans l'enregistreur.
 Le moteur se prépare dès le survol du micro et reste prêt entre deux dictées. La première fois, un onglet demande l'accès au micro.
 

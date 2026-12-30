@@ -1,6 +1,7 @@
 # Nouveautés de Mia
 
 ## Prochaine version
+- Dictée : phrases comprises en entier malgré les hésitations, et voix basse entendue.
 - Cliquer sur une nouveauté pour en parler avec Mia.
 - Sur le téléphone, les boutons de la to-do qui ouvrent Mia fonctionnent.
 - « Animer » ouvre la page de la réunion dans sa propre fenêtre.

@@ -1,7 +1,7 @@
 // Dictée dans le chat : le micro est transcrit par le moteur local (hôte natif factice) et le texte
 // s'insère dans la saisie, sans être envoyé.
 const { chromium } = require('playwright');
-const fs = require('fs'); const path = require('path');
+const fs = require('fs'); const path = require('path'); const http = require('http');
 const { EXT, ID, FIX, tmp, shot, verify } = require('../lib');
 
 (async () => {
@@ -14,8 +14,12 @@ const { EXT, ID, FIX, tmp, shot, verify } = require('../lib');
   fs.writeFileSync(path.join(dir, 'com.mia.host.json'), JSON.stringify({ name: 'com.mia.host', description: 'test', path: launcher, type: 'stdio', allowed_origins: [`chrome-extension://${ID}/`] }));
   const ctx = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, viewport: { width: 380, height: 700 },
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${path.join(FIX, 'daily.wav')}`] });
+  // Modèle factice : garde les requêtes reçues, répond « ok ».
+  const bodies = [];
+  const model = http.createServer((q, res) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => { if (b) bodies.push(JSON.parse(b)); res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`); }); });
+  await new Promise((done) => { model.listen(0, '127.0.0.1', done); });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
-  await sw.evaluate(() => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: 'http://127.0.0.1:9/v1' }, model: { custom: 'm' } } }));
+  await sw.evaluate((port) => chrome.storage.local.set({ settings: { provider: 'custom', custom: { baseUrl: `http://127.0.0.1:${port}/v1` }, model: { custom: 'm' } } }), model.address().port);
   const errors = [];
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`chrome-extension://${ID}/sidepanel/sidepanel.html`);
@@ -35,6 +39,9 @@ const { EXT, ID, FIX, tmp, shot, verify } = require('../lib');
   verify('2c. barre d\'outils sans débordement', await page.$eval('.toolbar', (t) => t.scrollWidth <= t.clientWidth + 1));
   await page.waitForFunction(() => /Parole/.test(document.getElementById('input').value), null, { timeout: 30000 });
   verify('3. texte inséré pendant la dictée', /^Note : Parole \d+\./.test(await page.inputValue('#input')));
+  // À la pause suivante, la phrase entière est retranscrite : le nouveau texte remplace le précédent, sans s'y ajouter.
+  await page.waitForFunction(() => /^Note : Parole ([2-9]|\d\d)\./.test(document.getElementById('input').value), null, { timeout: 30000 }).catch(() => {});
+  verify('3b. passage remplacé, pas répété', /^Note : Parole ([2-9]|\d\d)\./.test(await page.inputValue('#input')), await page.inputValue('#input'));
   await page.screenshot({ path: shot('dictation-380.png') });
   await page.setViewportSize({ width: 470, height: 700 }); await page.screenshot({ path: shot('dictation-470.png') });
   await page.click('#btn-dictate');
@@ -57,6 +64,16 @@ const { EXT, ID, FIX, tmp, shot, verify } = require('../lib');
   await page.waitForFunction(() => /Parole/.test(document.getElementById('input').value), null, { timeout: 30000 });
   verify('6. dictée avec sa propre combinaison (français), pas celle par défaut (anglais)', /^\(fr\) Parole/.test(await page.inputValue('#input')), await page.inputValue('#input'));
   await page.click('#btn-dictate'); await page.waitForSelector('#btn-dictate:not(.on):not(.busy)', { timeout: 30000 });
+  // Le modèle sait que le message a été dicté ; pas un message tapé.
+  const lastAsked = () => JSON.stringify(bodies.at(-1)?.messages.filter((m) => m.role === 'user').at(-1)?.content || '');
+  await page.press('#input', 'Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.msg.user').length === 1 && !document.getElementById('input').value);
+  for (let i = 0; i < 50 && !/Parole/.test(lastAsked()); i++) await page.waitForTimeout(100);
+  verify('7. message dicté : le modèle est prévenu', /Parole/.test(lastAsked()), /Message dicté/.test(lastAsked()), lastAsked());
+  verify('7b. mention absente du chat', !/Message dicté/.test(await page.textContent('#messages')));
+  await page.fill('#input', 'question tapée'); await page.press('#input', 'Enter');
+  for (let i = 0; i < 80 && !/question tapée/.test(lastAsked()); i++) await page.waitForTimeout(100);
+  verify('7c. message tapé : pas de mention', /question tapée/.test(lastAsked()), !/Message dicté/.test(lastAsked()), lastAsked());
   verify('aucune erreur de page', !errors.length, errors);
   await ctx.close(); process.exit(0);
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

@@ -1,11 +1,13 @@
 // Dictée dans la saisie du chat : le micro est transcrit par le moteur de transcription de Mia
-// (local par défaut : le son ne quitte pas la machine). Le texte s'insère au fil des pauses, sans envoyer.
+// (local par défaut : le son ne quitte pas la machine). Le texte s'insère au fil des pauses, sans envoyer, et se
+// précise à chaque pause : la phrase entière est retranscrite (lib/dictation.js).
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
 import { withCombo, dictationCombo } from '../lib/asrcombos.js';
 import { applyLexicon } from '../lib/lexicon.js';
+import { createSplitter, joinFrames } from '../lib/dictation.js';
 
-const RATE = 16000;     // trames de 100 ms (record/pcm-worklet.js)
-const MAX_FRAMES = 250; // 25 s : un morceau plus long est transcrit même sans pause
+const RATE = 16000;
+const TAIL_MS = 250; // après le clic d'arrêt, le micro écoute encore un instant : le dernier mot est souvent en route
 const LIMIT_MS = 5 * 60 * 1000;
 const IDLE_MS = 5 * 60 * 1000; // moteur gardé chargé entre deux dictées (le modèle local met plusieurs secondes à charger)
 
@@ -37,7 +39,8 @@ function drop(transcriber) {
 }
 
 /**
- * Branche la dictée sur un bouton. `onText(texte)` reçoit chaque morceau transcrit,
+ * Branche la dictée sur un bouton. `onText(texte, provisoire)` écrit un passage transcrit et renvoie de quoi le
+ * remplacer (`provisoire` au prochain appel), ou null si l'utilisateur a changé ce texte entre-temps ;
  * `onError(message)` les erreurs, `onState('off'|'listening'|'working')` l'état du bouton,
  * `onLevel(niveau)` le niveau du micro (0 à 1) toutes les 100 ms pendant l'écoute.
  */
@@ -103,7 +106,7 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
     }
     const transcriber = transcriberFor(forDictation(await getSettings()));
     const ctx = new AudioContext({ sampleRate: RATE });
-    const session = { stream, ctx, transcriber, frames: [], speech: 0, silence: 0, noise: 0.01, queue: Promise.resolve(), failed: false };
+    const session = { stream, ctx, transcriber, splitter: createSplitter(), queue: Promise.resolve(), failed: false };
     rec = session;
     transcriber.ready.catch((err) => fail(session, err));
     try {
@@ -118,32 +121,42 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
   }
 
   function frame(session, data) {
-    let sum = 0;
-    for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
-    const rms = Math.sqrt(sum / data.length);
-    onLevel(Math.min(1, Math.sqrt(rms / 0.3))); // voix normale ≈ mi-hauteur, voix forte = plein
-    const voiced = rms > Math.max(0.012, session.noise * 3);
-    if (!voiced) session.noise = session.noise * 0.95 + rms * 0.05;
-    session.frames.push(data);
-    if (voiced) { session.speech++; session.silence = 0; } else session.silence++;
-    // Avant la première parole, on ne garde qu'un court amorçage.
-    if (!session.speech) { if (session.frames.length > 5) session.frames.shift(); return; }
-    if ((session.speech >= 5 && session.silence >= 7 && session.frames.length >= 20) || session.frames.length >= MAX_FRAMES) flush(session);
+    const heard = session.splitter.push(data);
+    if (rec === session) onLevel(Math.min(1, Math.sqrt(heard.level / 0.3))); // voix normale ≈ mi-hauteur, voix forte = plein
+    if (heard.closed) write(session, heard.closed);
+    else if (heard.pause) write(session, session.splitter.passage);
   }
 
-  function flush(session) {
-    if (!session.speech || session.failed) { session.frames = []; session.speech = 0; return; }
-    const samples = new Float32Array(session.frames.length * 1600);
-    session.frames.forEach((f, i) => samples.set(f, i * 1600));
-    session.frames = []; session.speech = 0; session.silence = 0;
-    const wav = encodeWav(samples, RATE);
-    session.queue = session.queue
-      .then(() => (session.failed ? '' : session.transcriber.transcribe(wav)))
-      .then(async (text) => { if (text?.trim()) onText(applyLexicon(text.trim(), (await getSettings()).transcription?.lexicon)); })
-      .catch((err) => fail(session, err));
+  // Transcrit le passage tel qu'il est maintenant. Une demande déjà en attente pour lui prendra le son le plus récent.
+  function write(session, passage) {
+    passage.want = passage.frames.length;
+    if (passage.waiting) return;
+    passage.waiting = true;
+    session.queue = session.queue.then(async () => {
+      passage.waiting = false;
+      if (session.failed) return;
+      const to = passage.want;
+      if (passage.last <= (passage.done || 0)) return; // rien dit depuis la dernière fois
+      const read = async () => {
+        const text = (await session.transcriber.transcribe(encodeWav(joinFrames(passage.frames, passage.from || 0, to), RATE)))?.trim();
+        return text ? applyLexicon(text, (await getSettings()).transcription?.lexicon) : '';
+      };
+      let text = await read();
+      let live = text && onText(text, passage.live);
+      if (text && !live) {
+        // Texte corrigé, effacé ou envoyé pendant la dictée : il reste tel quel, seule la suite s'ajoute.
+        Object.assign(passage, { from: passage.done, live: null });
+        text = await read();
+        live = text && onText(text, null);
+      }
+      if (live) passage.live = live;
+      passage.done = to;
+    }).catch((err) => fail(session, err));
   }
 
   function release(session) {
+    if (session.released) return;
+    session.released = true;
     clearTimeout(session.timer);
     try { session.node?.disconnect(); } catch { /* déjà débranché */ }
     session.stream.getTracks().forEach((t) => t.stop());
@@ -154,7 +167,8 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
     if (session.failed) return;
     session.failed = true;
     onError(err?.message || String(err));
-    if (rec === session) { rec = null; release(session); }
+    if (rec === session) rec = null;
+    release(session);
     drop(session.transcriber);
     setState('off');
   }
@@ -164,9 +178,11 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
     if (!session) return;
     if (session.speech) { session.speech.stop(); return; } // la fin arrive par onend, après le dernier morceau
     rec = null;
-    release(session);
-    flush(session);
     setState('working');
+    await new Promise((resolve) => setTimeout(resolve, TAIL_MS));
+    release(session);
+    const last = session.splitter.end();
+    if (last) write(session, last);
     await session.queue;
     idle(session.transcriber);
     if (!rec) setState('off');
