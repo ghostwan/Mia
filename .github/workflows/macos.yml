@@ -1,0 +1,28 @@
+# Développer avec Mia sur iOS : l'hôte natif avec un vrai Xcode et un vrai simulateur, qu'un test sous Linux ne peut que simuler.
+# Lancé à la main ou quand ces fichiers changent sur master.
+name: iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, claude/optimistic-hypatia-eklhs9]
+    paths:
+      - 'native/xcode.mjs'
+      - 'native/gradle.mjs'
+      - 'tests/macos/**'
+      - '.github/workflows/macos.yml'
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versions, et options de devicectl (iPhone, non essayable ici)
+        run: |
+          xcodebuild -version
+          xcrun devicectl help device process launch || true
+          xcrun devicectl help device copy from || true
+          xcrun devicectl help device install app || true
+      - run: brew install xcodegen
+      - run: node tests/macos/ios.mjs

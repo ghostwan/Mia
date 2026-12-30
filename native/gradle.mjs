@@ -116,6 +116,11 @@ function builtFiles(root, sub, match, since = 0) {
 
 const logFile = (root) => join(homedir(), '.mia', 'code', `${createHash('sha256').update(root).digest('hex').slice(0, 16)}.log`);
 
+/** Garde la sortie de la dernière compilation d'un dépôt, pour code_logs. */
+export function keepLog(root, out) {
+  try { mkdirSync(join(homedir(), '.mia', 'code'), { recursive: true, mode: 0o700 }); writeFileSync(logFile(root), out, { mode: 0o600 }); } catch { /* journal non gardé : le résumé suffit */ }
+}
+
 /** Environnement de Gradle et d'adb : JDK et SDK retrouvés sur le disque quand l'ordinateur ne les donne pas à Mia. */
 async function toolEnv(root, shellEnv) {
   const { want, have } = await inspect(root, shellEnv);
@@ -145,8 +150,7 @@ async function build(req, shellEnv, progress) {
   progress('démarrage de Gradle');
   // Par « sh » : gradlew n'est pas toujours exécutable, et le chemin n'est jamais interprété.
   const r = await run(WIN ? wrapper : 'sh', WIN ? args : [wrapper, ...args], { cwd: root, env, timeout: BUILD_MS, onLine });
-  const out = maskSecrets(r.out); const file = logFile(root);
-  try { mkdirSync(join(homedir(), '.mia', 'code'), { recursive: true, mode: 0o700 }); writeFileSync(file, out, { mode: 0o600 }); } catch { /* journal non gardé : le résumé suffit */ }
+  const out = maskSecrets(r.out); keepLog(root, out);
   const asked = tasks.some((t) => /test|check|^:?(\w+:)*build$/i.test(t));
   const results = asked ? builtFiles(root, ['test-results', 'outputs/androidTest-results'], /^TEST-.*\.xml$/, start - 20).slice(0, 2000) : [];
   const t = parseTests(results.map((f) => readFileSync(f.file, 'utf8')));
@@ -164,7 +168,7 @@ async function buildLog(req) {
   return { ...pick(readFileSync(file, 'utf8').split('\n'), req), at: statSync(file).mtimeMs };
 }
 /** Dernières lignes, ou celles qui contiennent `filter` avec deux lignes autour. */
-function pick(lines, { filter = '', lines: max }) {
+export function pick(lines, { filter = '', lines: max }) {
   const n = Math.min(400, Math.max(10, Math.round(Number(max) || 150))); const f = String(filter).toLowerCase();
   if (!f) return { lines: lines.slice(-n).map((l) => l.slice(0, 1000)), total: lines.length };
   const keep = new Set(); let hits = 0;
