@@ -3,12 +3,16 @@
 import { renderMarkdown } from '../lib/markdown.js';
 import { versionLabel } from '../lib/config.js';
 import { updateState, pendingOf } from '../lib/selfupdate.js';
+import { getSettings } from '../lib/storage.js';
+import { askPanel } from '../lib/panel.js';
+import { changeRequest } from '../lib/changeask.js';
+import { icon } from '../sidepanel/icons.js';
 
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
 const current = chrome.runtime.getManifest().version;
 // Build entre deux releases (4ᵉ nombre) : ce qu'il apporte est dans « Prochaine version ».
 const build = current.split('.').length > 3;
-document.getElementById('current').textContent = `Version installée : ${versionLabel(current)}`;
+document.getElementById('current').append(el('span', { className: 'long', textContent: 'Version installée : ' }), versionLabel(current));
 
 /** Découpe le Markdown en versions : [{ title, body }]. */
 export function releases(md) {
@@ -28,6 +32,29 @@ const covers = (title, v) => {
   return n(pad(a)) <= n(v) && n(v) <= n(pad(b));
 };
 
+// ---------- « En savoir plus » : un clic sur une nouveauté ouvre une conversation avec Mia (à l'essai, lib/changeask.js) ----------
+let windowId = null;
+chrome.windows.getCurrent().then((w) => { windowId = w.id; }, () => {});
+const canAsk = getSettings().then((s) => !!s.experimental?.changeAsk, () => false);
+let guide = null; // lu une fois, au premier clic
+const readGuide = () => (guide ||= fetch(chrome.runtime.getURL('docs/GUIDE.md')).then((r) => r.text()).catch(() => ''));
+
+/** Rend cliquables les nouveautés d'une section (puces de premier niveau). */
+async function askable(box, version, coming = false) {
+  if (!await canAsk) return;
+  for (const li of box.querySelectorAll(':scope > ul > li')) {
+    const change = li.textContent.trim();
+    // Le panneau s'ouvre avant tout await, dans le geste de l'utilisateur ; la question le rejoint une fois le guide lu.
+    const ask = () => askPanel(windowId, readGuide().then((md) => changeRequest({ change, version, guide: md, coming })));
+    const button = el('button', { type: 'button', className: 'ask', title: 'Demander à Mia ce que ça change', ariaLabel: `Demander à Mia : ${change}` }, icon('chat'));
+    button.addEventListener('click', (e) => { e.stopPropagation(); ask(); });
+    li.classList.add('askable');
+    li.append(button);
+    // Toute la ligne se clique, sauf un lien ou un passage que l'on sélectionne.
+    li.addEventListener('click', (e) => { if (!e.target.closest('a') && getSelection().isCollapsed) ask(); });
+  }
+}
+
 const log = document.getElementById('log');
 try {
   const md = await (await fetch(chrome.runtime.getURL('CHANGELOG.md'))).text();
@@ -39,6 +66,7 @@ try {
     const card = el('section', { className: `release${now ? ' now' : ''}` },
       el('h2', { textContent: title }, ...(now ? [el('span', { className: 'pill', textContent: 'installée' })] : [])));
     card.insertAdjacentHTML('beforeend', renderMarkdown(body));
+    askable(card, title);
     return card;
   }));
 } catch (e) {
@@ -67,7 +95,7 @@ async function renderUpdate() {
     });
     parts.push(el('div', { className: 'row' }, go, el('span', { className: 'muted', textContent: 'Vos onglets de Mia se rouvriront au même endroit.' })));
   }
-  if (it.notes?.length) { const list = el('div', { className: 'notes' }); list.innerHTML = renderMarkdown(it.notes.map((n) => `- ${n}`).join('\n')); parts.push(list); }
+  if (it.notes?.length) { const list = el('div', { className: 'notes' }); list.innerHTML = renderMarkdown(it.notes.map((n) => `- ${n}`).join('\n')); askable(list, versionLabel(it.to), !!ready); parts.push(list); }
   if (it.commits?.length) {
     parts.push(el('details', { open: !it.notes?.length }, el('summary', { textContent: `${it.commits.length} commit${it.commits.length > 1 ? 's' : ''}` }), el('ul', {}, ...it.commits.map((c) => el('li', { textContent: c })))));
   }

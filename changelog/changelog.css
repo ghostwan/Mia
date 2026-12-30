@@ -21,6 +21,13 @@ main { max-width: 760px; margin: 0 auto; padding: 24px; display: flex; flex-dire
 .release h2 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .release ul { margin: 4px 0 0; padding-left: 20px; }
 .release li { margin: 2px 0; }
+/* Nouveauté cliquable : question à Mia (à l'essai) */
+.askable { position: relative; padding: 2px 30px 2px 4px; border-radius: 8px; cursor: pointer; }
+.askable:hover { background: var(--soft); }
+.ask { position: absolute; top: 1px; right: 2px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--accent); opacity: .35; cursor: pointer; }
+.ask svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.askable:hover .ask, .ask:focus-visible { opacity: 1; }
+.ask:focus-visible { outline: 2px solid var(--accent); }
 code { font-size: 13px; background: var(--soft); padding: 1px 5px; border-radius: 5px; }
 .whatsnew { font-size: 13.5px; font-weight: 600; color: var(--accent); text-decoration: none; }
 .whatsnew:hover { text-decoration: underline; }
@@ -37,3 +44,4 @@ code { font-size: 13px; background: var(--soft); padding: 1px 5px; border-radius
 .update summary { cursor: pointer; }
 @media (prefers-color-scheme: dark) { .update .go { color: #17132a; } }
 @media (max-width: 760px) { .update { margin: 16px 16px 0; }   .top { padding: 0 16px; white-space: nowrap; } .brand small { display: none; } main { padding: 16px; } }
+@media (max-width: 480px) { .pill .long { display: none; } }
