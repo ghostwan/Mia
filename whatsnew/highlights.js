@@ -16,6 +16,19 @@
 // Pas de DOM ici : le service worker importe ce fichier.
 export const HIGHLIGHTS = [
   {
+    version: 'next',
+    tagline: 'Mia vous aide à vous replonger dans le code.',
+    items: [
+      {
+        icon: 'code', art: 'pair', tint: '#6d3df5', size: 'hero',
+        title: 'Développer avec Mia',
+        text: 'Ouvrez un dépôt dans une conversation : Mia dit où il en est, vérifie votre poste, cherche le problème, puis propose un changement à la fois, en couleurs. Appliquez, discutez ou refusez.',
+        setting: { path: 'experimental.code', experimental: true },
+        settings: 'functions/exp-code',
+      },
+    ],
+  },
+  {
     version: '2.5.0',
     tagline: 'Mia se méfie des textes piégés, vous mène du ticket à la feuille de temps, et se réveille toute seule sur le téléphone.',
     items: [

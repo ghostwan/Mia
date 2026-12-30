@@ -1925,6 +1925,30 @@ saisie propose le connecteur MCP du service s'il n'est pas déjà installé dans
 fois par jour). Elle mène à sa page du registre MCP de GitHub ; « Ne plus proposer » l'écarte pour de bon
 (« Proposer à nouveau les connecteurs écartés » dans les réglages).
 
+### Développer avec Mia
+
+*Expérimental*, dans *Réglages → Fonctions → Avancé*, à activer sur chaque ordinateur. Demande les outils de Mia à jour.
+
+Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. Indiquez d'abord le **dossier de vos projets**.
+
+- **Ouvrir un dépôt** : « ouvre le dépôt X » (nom, chemin ou adresse git). Après votre accord, Mia récupère son état et vous dit sa
+  branche, son retard et le travail en cours, sans toucher aux fichiers. S'il n'est pas sur l'ordinateur, elle propose de le cloner.
+  Plusieurs dépôts peuvent être ouverts dans une même conversation.
+- **Mettre à jour** : Mia le propose. Avec du travail en cours ou des commits pas envoyés, elle ne touche à rien et le dit.
+- **Dépôt déplacé** : si son adresse ne répond plus, Mia peut chercher la nouvelle dans vos réunions, vos pages ou vos messages. Elle
+  l'essaie avant de vous proposer d'en changer.
+- **Vérifier le poste** : « vérifie mon poste » compare ce que demandent les fichiers de build (Gradle, JDK, SDK Android, build-tools, NDK)
+  à ce qui est installé, et donne quoi installer. Rien n'est lancé. Projets Gradle et Android seulement.
+- **Changer le code** : Mia montre l'endroit, explique, puis propose **un changement à la fois**, en couleurs. **Appliquer** écrit le
+  fichier ; **Discuter** lui envoie votre remarque, elle y répond aussitôt ; **Refuser** laisse tout en l'état. Un fichier que vous avez
+  modifié entre-temps n'est jamais écrasé.
+- **Relire** : chaque proposition reste sous la réponse, avec ce qu'elle est devenue, et suit la conversation sur vos autres appareils.
+  Ailleurs que sur cet ordinateur, elle se lit seulement.
+
+Le code que Mia lit part à votre modèle. Elle n'ouvre ni les fichiers de secrets (`.env`, `local.properties`, clés, magasins de clés), ni
+ceux que git ignore, ni rien hors du dépôt. Les changements proposés, donc des extraits de code, sont gardés dans la conversation : avec la
+synchronisation, ils vont dans votre dépôt privé. Mia ne compile pas, ne lance pas les tests et ne committe pas encore.
+
 ### Écrire un document avec Mia
 
 *Expérimental*, avec les « Fonctions à l'essai » (Réglages → Fonctions).

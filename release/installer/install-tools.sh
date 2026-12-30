@@ -57,7 +57,7 @@ fetch() { curl -fsSL --retry 3 "$1" -o "$2"; }
 
 # ---------- Hôte natif ----------
 say "Copie de l'hôte natif dans $DEST/host…"
-for f in mia-host.mjs platform.mjs signal.mjs mia-relay.mjs mia-transcribe.py mia-speak.py install.sh; do cp "$SRC/native/$f" "$DEST/host/$f"; done
+for f in mia-host.mjs platform.mjs signal.mjs code.mjs mia-relay.mjs mia-transcribe.py mia-speak.py install.sh; do cp "$SRC/native/$f" "$DEST/host/$f"; done
 mkdir -p "$DEST/host/remote" && cp "$SRC/native/remote/qr.mjs" "$DEST/host/remote/qr.mjs"
 
 # ---------- Node.js (22 ou plus récent, demandé par la CLI Copilot) ----------

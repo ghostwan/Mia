@@ -103,6 +103,7 @@ const FIELDS = [
   ['rooms-sites', (s) => s.rooms.sites, (v) => ({ rooms: { sites: v.trim() } })],
   ['share-role', (s) => s.share.role, (v) => ({ share: { role: v.trim() } })],
   ['apps-dir', (s) => s.apps.dir, (v) => ({ apps: { dir: v.trim() } })],
+  ['code-dir', (s) => s.code?.dir, (v) => ({ code: { dir: v.trim() } })],
   ['dash-lead', (s) => s.dashboard.lead, (v) => ({ dashboard: { lead: Math.min(120, Math.max(1, Math.round(Number(v) || 15))) } })],
   ['dash-min', (s) => s.dashboard.minAttendees, (v) => ({ dashboard: { minAttendees: Math.max(0, Math.round(Number(v) || 0)) } })],
   ['dash-skip', (s) => s.dashboard.skip, (v) => ({ dashboard: { skip: v.trim() } })],
@@ -898,6 +899,8 @@ function paintLabs() {
   for (const key of CONV_FIRST) $(`conv-${key}`).checked = !!settings.convFirst?.[key];
   $('exp-open-url').checked = !!settings.experimental?.openUrl;
   $('exp-terminal').checked = !!settings.experimental?.terminal;
+  $('exp-code').checked = !!settings.experimental?.code;
+  $('code-detail').hidden = !settings.experimental?.code;
   $('exp-split-view').checked = !!settings.experimental?.splitView;
   $('exp-mcp-suggest').checked = !!settings.experimental?.mcpSuggest;
   $('mcp-suggest-detail').hidden = !settings.experimental?.mcpSuggest || !settings.mcpSuggestHidden?.length;
@@ -1051,7 +1054,7 @@ for (const [id, key] of HEAD_INFO) {
 for (const key of CONV_FIRST) {
   $(`conv-${key}`).addEventListener('change', async (e) => { settings = await saveSettings({ convFirst: { [key]: e.target.checked } }); });
 }
-for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-terminal', 'terminal'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-trial', 'trial'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-focus-timer', 'focusTimer'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-signal', 'signal'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
+for (const [id, key] of [['exp-conv-first', 'convFirst'], ['exp-dashboard', 'dashboard'], ['exp-favorites', 'favorites'], ['exp-tab-switcher', 'tabSwitcher'], ['exp-open-url', 'openUrl'], ['exp-terminal', 'terminal'], ['exp-code', 'code'], ['exp-split-view', 'splitView'], ['exp-mcp-suggest', 'mcpSuggest'], ['exp-page-actions', 'pageActions'], ['exp-propose-access', 'proposeAccess'], ['exp-trial', 'trial'], ['exp-teams-speaker', 'teamsSpeaker'], ['exp-teams-discuss', 'teamsDiscuss'], ['exp-rooms', 'rooms'], ['exp-focus-timer', 'focusTimer'], ['exp-grammar', 'grammar'], ['exp-watch', 'watch'], ['exp-signal', 'signal'], ['exp-routines', 'routines'], ['exp-topics', 'topics'], ['exp-apps', 'apps']]) {
   $(id).addEventListener('change', async (e) => {
     // Tout en conversation : (re)coché, Mia part en mode Conversation, même si l'en-tête était resté sur Normal.
     settings = await saveSettings({ experimental: { [key]: e.target.checked }, ...(key === 'convFirst' ? { convFirst: { on: true } } : {}) });

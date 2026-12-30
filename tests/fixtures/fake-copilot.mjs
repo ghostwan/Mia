@@ -151,6 +151,11 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       say(`PATIENTE: ${r}. `);
       await new Promise((r2) => setTimeout(r2, 2500));
     }
+    // Développer avec Mia (lib/code.js) : ouvre un dépôt puis propose un changement ; la réponse de l'utilisateur revient dans le même tour.
+    if (/CODE_CLI/.test(asked)) for (const [name, args] of [['code_open', { repo: 'app' }], ['code_propose', { path: 'app/Main.kt', why: 'Par la CLI', edits: [{ find: 'val total = 0', replace: 'val total = 1' }] }]]) {
+      const r = await mcp('tools/call', { name, arguments: args });
+      say(`${name}: ${r.content[0].text.split('\n')[0].slice(0, 120)}. `);
+    }
     if (/CREER_TICKET/.test(asked)) { const r = await mcp('tools/call', { name: 'jira_create_issue', arguments: { project: 'MIA', issue_type: 'Task', summary: 'Depuis Copilot CLI', description: 'h2. Test' } }); say(`Jira: ${r.content[0].text} `); }
     // Connecteur MCP : la CLI annonce l'appel (kind « read » pour une lecture, « other » pour une écriture),
     // puis demande l'accord avec kind « other », sans fichier visé.

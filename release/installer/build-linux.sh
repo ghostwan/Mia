@@ -6,7 +6,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/native" dist
 cp release/installer/install-tools.sh "$WORK/"
-for f in mia-host.mjs platform.mjs signal.mjs mia-relay.mjs mia-transcribe.py mia-speak.py install.sh; do cp "native/$f" "$WORK/native/"; done
+for f in mia-host.mjs platform.mjs signal.mjs code.mjs mia-relay.mjs mia-transcribe.py mia-speak.py install.sh; do cp "native/$f" "$WORK/native/"; done
 mkdir -p "$WORK/native/remote" && cp native/remote/qr.mjs "$WORK/native/remote/"
 OUT=dist/mia-outils-linux.run
 cat release/installer/linux-header.sh > "$OUT"

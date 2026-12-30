@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
 import { withPath, codespaceEnv, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec, termTakesInput, askpassScript, askpassEnv } from './platform.mjs';
 import { signalOp, stopSignal } from './signal.mjs';
+import { codeOp } from './code.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
 const relPath = (from, to) => relative(from, to).split(sep).join('/');
@@ -1548,6 +1549,9 @@ function onExtensionMessage(msg) {
   }
   else if (msg.signal) {
     signalOp(msg.signal, send).then((r) => send({ signalResult: { ok: true, ...r } }), (e) => send({ signalResult: { ok: false, error: e.message } }));
+  }
+  else if (msg.code) {
+    codeOp(msg.code, loginShellEnv).then((r) => send({ codeResult: { ok: true, ...r } }), (e) => send({ codeResult: { ok: false, error: e.message } }));
   }
   else if (msg.diag) {
     try { send({ diagResult: { ok: true, ...diagOp() } }); } catch (e) { send({ diagResult: { ok: false, error: e.message } }); }

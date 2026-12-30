@@ -180,10 +180,10 @@ if (toFiles) {
   b = mergeState(lexB, a.remote, T + 21, { fieldsBase: base });
   same('39. même tableau des deux côtés : celui du plus récent, en entier', b.remote.settings.transcription.lexicon.entries.map((e) => e.term), ['Jira']);
   // Option « jetons et clés » : jeton d'ici envoyé, jamais le jeton GitHub ; chemins locaux jamais reportés.
-  const Bloc = { settings: { ...B.settings, copilotCli: { workdir: '/home/b' }, experimental: { terminal: true } }, syncStamps: { settings: T + 20 } };
+  const Bloc = { settings: { ...B.settings, copilotCli: { workdir: '/home/b' }, code: { dir: '/home/b/projets' }, experimental: { terminal: true, code: true } }, syncStamps: { settings: T + 20 } };
   b = mergeState(Bloc, a.remote, T + 21, { fieldsBase: base, extras: { secrets: true } });
   verify('40. option jetons : jeton de service envoyé, jamais le jeton GitHub:', b.remote.settings.services.gitlab.token === 'tok-local', b.remote.settings.sync.github.token === '', !JSON.stringify(b.remote).includes('ghp_local'), !JSON.stringify(b.fieldsBase).includes('tok-local'),
-    '| chemins locaux ni envoyés ni perdus:', !JSON.stringify(b.remote).includes('/home/b'), b.remote.settings.experimental.terminal === '', b.local.settings.copilotCli.workdir === '/home/b', b.local.settings.experimental.terminal === true);
+    '| chemins locaux ni envoyés ni perdus:', !JSON.stringify(b.remote).includes('/home/b'), b.remote.settings.experimental.terminal === '', b.remote.settings.experimental.code === '', b.local.settings.experimental.code === true, b.local.settings.code.dir === '/home/b/projets', b.local.settings.copilotCli.workdir === '/home/b', b.local.settings.experimental.terminal === true);
   a2 = mergeState({ settings: { ...A.settings, copilotCli: { workdir: '/home/a' } }, syncStamps: a.local.syncStamps }, b.remote, T + 30, { fieldsBase: a.fieldsBase });
   verify('    reçu ailleurs : dossier et jeton d\'ici gardés:', a2.local.settings.copilotCli.workdir === '/home/a', a2.local.settings.services.gitlab.token === 'tok-local', a2.local.settings.model.anthropic === 'sonnet');
   // Autorisations de l'agent et apps approuvées : ni envoyées ni reçues, même déposées par une version d'avant ; gardées ici.

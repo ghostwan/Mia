@@ -172,6 +172,11 @@ Object.assign(ART, {
   health: rowsArt('État de Mia', [['Outils de Mia', 'ok', 'en ordre'], ['Modèle', 'ok', 'en ordre'], ['Micro', 'ko', 'à autoriser']]),
 });
 
+// ---- Vignettes de la prochaine version.
+Object.assign(ART, {
+  pair: fieldsArt('PanierViewModel.kt', [['7 −', 'articles.sumOf { it.prix }'], ['7 +', 'it.prix * it.quantite', true]], 'Appliquer'),
+});
+
 // ---- Vignettes de la 2.5.
 Object.assign(ART, {
   temp: chatArt('Une idée de cadeau pour Léa ?', 'Un atelier de poterie.', 'Rien n’est gardé'),

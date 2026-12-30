@@ -67,6 +67,8 @@ import { showVisuals, slug as fileSlug } from './visuals.js';
 import { enableLiveTables } from './livetable.js';
 import { mountFocus } from './focus.js';
 import { mountDocs } from './docview.js';
+import { codeOn, codePrompt, codeNote, openRepos, addRepo } from '../lib/code.js';
+import { proposalCard, proposalNodes } from './codeview.js';
 import { docBlock, docPointer, withDoc } from '../lib/doc.js';
 import { headItems, refreshSprint } from '../lib/headinfo.js';
 import { startFocus, focusName, focusMinutes, durationText } from '../lib/focus.js';
@@ -997,7 +999,7 @@ const docs = mountDocs({
 /** Échanges envoyés au modèle ; le document y est remplacé par un repère, son texte à jour accompagne le dernier message. */
 function turnHistory(conv) {
   const doc = docs.docOf(conv);
-  return modelMessages(conv).map((m) => ({ role: m.role, content: m === doc ? docPointer(docs.title(conv)) : m.api ?? m.text }));
+  return modelMessages(conv).map((m) => ({ role: m.role, content: m === doc ? docPointer(docs.title(conv)) : m.code?.length ? `${m.api ?? m.text}${codeNote(m)}` : m.api ?? m.text }));
 }
 
 // ---------- Réponses épinglées ----------
@@ -1243,6 +1245,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   node.append(...consultedNodes(msg));
   if (streaming) { const line = el('div', { className: 'live-status' }); if (paintLiveStatus(line, msg)) node.append(line); }
   node.append(body);
+  node.append(...proposalNodes(msg, streaming));
   // Le même nœud est réattaché à chaque rendu pour ne pas perdre les corrections en cours.
   if (msg.termNode) node.append(msg.termNode);
   if (msg.confirmNode) { body.classList.remove('cursor'); node.append(msg.confirmNode); }
@@ -3659,13 +3662,14 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, temp: !!conv.temp, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
       show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
       doc: { text: () => docs.docOf(conv)?.text ?? null, edit: (args) => docs.edit(conv, args, msg) },
-      discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
+      code: codeOf(conv, msg), discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
       consulted: (read) => { msg.consulted = addConsulted(msg.consulted, read); renderLive(conv); },
       // Outil long : son avancement remplace le libellé de l'étape en cours.
       progress: (text) => { const step = msg.steps?.findLast((s) => typeof s === 'object' && s.state === 'run' && !s.tech); if (step && step.text !== text) { step.text = text; renderLive(conv); } } });
     const selfDir = await selfImproveDir(settings, await devMode);
     const system = await buildSystemPrompt(settings, {
       selfImprove: selfImprovePrompt(selfDir),
+      code: codeOn(settings) ? codePrompt(settings, await codeOf(conv, msg).list()) : '',
       global: conv.mode === 'global',
       tabs: await chrome.tabs.query({}), // la liste complète n'est donnée au modèle qu'en chat global
       activeTabId: state.activeTab?.id,
@@ -4451,6 +4455,26 @@ function guardOf(conv, settings = state.settings) {
   });
 }
 
+/**
+ * Dépôts ouverts dans une conversation et propositions de la réponse en cours, pour les outils de code (lib/code.js). Conversation
+ * temporaire : rien n'est noté, ses dépôts ne vivent que dans cette page.
+ */
+function codeOf(conv, msg) {
+  return {
+    list: async () => (conv.temp ? conv.tempRepos || [] : openRepos(conv.id)),
+    add: async (s) => {
+      if (!conv.temp) return addRepo(conv.id, s);
+      conv.tempRepos = [...(conv.tempRepos || []).filter((r) => r.dir !== s.dir), { name: s.name, dir: s.dir, url: s.url }];
+      return s.name;
+    },
+    record: (proposal) => {
+      const kept = { ...proposal };
+      msg.code = [...(msg.code || []), kept];
+      return (patch) => { Object.assign(kept, patch); renderLive(conv); };
+    },
+  };
+}
+
 /** Une carte à la fois par conversation : la suivante attend la réponse à la précédente, au lieu de la remplacer. */
 const askQueue = new WeakMap();
 function askConfirmation(conv, msg, confirm, args, signal) {
@@ -4506,7 +4530,8 @@ async function showCard(conv, msg, confirm, args, signal) {
     // « Piloter cet onglet » : fait cette action, puis les suivantes sans carte dans cet onglet, sur ce site.
     const pilot = !canPilot ? null : el('button', { className: 'trust pilot', textContent: `${confirm.action} et piloter cet onglet`,
       title: `Mode auto : Mia clique, écrit et navigue sans validation dans cet onglet, tant qu’il reste sur ${at.host}, pour cette conversation. Envoyer, publier, supprimer ou payer reste à valider.` });
-    const card = studio ? el('div', { className: 'confirm' }, el('strong', { textContent: confirm.title }), studio.node) : el('div', { className: 'confirm' },
+    // Changement de code : la différence, et trois réponses (appliquer, discuter, refuser).
+    const card = confirm.proposal ? proposalCard(confirm.proposal, () => finish({ ...args, ...confirm.pin })) : studio ? el('div', { className: 'confirm' }, el('strong', { textContent: confirm.title }), studio.node) : el('div', { className: 'confirm' },
       el('strong', { textContent: confirm.title }),
       ...(confirm.why ? [el('p', { textContent: confirm.why })] : []), // raison donnée par le modèle, en entier
       el('p', { className: 'note', textContent: confirm.note || 'Rien n’est créé tant que vous n’avez pas validé. Vous pouvez corriger le brouillon.' }),
@@ -4522,7 +4547,7 @@ async function showCard(conv, msg, confirm, args, signal) {
       resolve(value);
     };
     const onAbort = () => finish(null);
-    ok.addEventListener('click', () => finish({ ...args, ...Object.fromEntries(inputs.filter(([f]) => !f.show).map(([f, field]) => [f.key, field.value])) }));
+    ok.addEventListener('click', () => finish({ ...args, ...Object.fromEntries(inputs.filter(([f]) => !f.show).map(([f, field]) => [f.key, field.value])), ...confirm.pin }));
     cancel.addEventListener('click', () => finish(null));
     trust?.addEventListener('click', async () => {
       // Site de confiance durable (lib/guard.js) : gardé dans les réglages, pas dans la conversation.
@@ -4840,6 +4865,8 @@ async function keepTemp(conv) {
   delete conv.temp;
   await closeTempSessions(conv, { keep: true });
   delete conv.tempSessions;
+  for (const r of conv.tempRepos || []) addRepo(conv.id, r).catch((e) => console.warn('Dépôt ouvert non gardé', e.message));
+  delete conv.tempRepos;
   if (state.conv === conv) renderConversation({ stay: true });
   if (conv.messages.length) await saveConversation(conv).catch((e) => showBanner(`Conversation non enregistrée : ${e.message || e}`));
   if (conv.mode !== 'global') await bindConvToTab(conv, state.activeTab);
