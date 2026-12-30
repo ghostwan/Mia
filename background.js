@@ -767,7 +767,7 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
       await chrome.storage.local.set({ syncStamps });
     });
   }
-  if (edited.length || convEdited(changes) || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.tabMarks || changes.focus || changes.meetingKits || changes.voices
+  if (edited.length || convEdited(changes) || changes.pages || changes.todos || changes.sprints || changes.meetings || changes.recMeetings || changes.crDocs || changes.topics || changes.favorites || changes.tabMarks || changes.focus || changes.meetingKits || changes.repoNotes || changes.voices
     // Agenda et fiches du tableau de bord : seulement si l'option de synchronisation est cochée.
     || ((changes.dashboardAgenda || changes.dashboardAgendaDays || changes.dashboardPreps) && (await getSettings()).sync?.github?.agenda)) chrome.alarms.create(SYNC_SOON, { delayInMinutes: 0.5 });
 });

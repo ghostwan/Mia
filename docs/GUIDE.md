@@ -1979,6 +1979,12 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
   Les modèles viennent du dépôt et, si GitLab est activé dans *Réglages → Services*, du groupe et du projet. Relisez titre, cible et
   description : la page de création s'ouvre remplie, vous y choisissez les relecteurs et cliquez « Créer ». Mia n'a donc pas besoin d'un jeton
   qui écrit.
+- **En pleine page** (fenêtre d'au moins 1000 px) : la conversation à gauche, le code à droite. Le volet montre ce qui attend votre accord, puis
+  tous les changements et commandes de la conversation. L'icône de code de l'en-tête l'ouvre et le ferme ; un clic sur une ligne du fil y
+  mène. Une carte déjà affichée dans le panneau ne passe pas en pleine page : ouvrez-la avant de demander un changement.
+- **Fiche du dépôt** : ce qui a coûté du temps à trouver (script, version, adresse, piège). Mia la complète, le dit sous sa réponse, et la
+  relit à chaque ouverture, même si le dépôt a changé de serveur. Dans le volet, onglet **Fiche** : ajoutez, corrigez, retirez. Dans le
+  panneau : « montre la fiche », « note que… ». Synchronisée ; les secrets reconnus y sont refusés.
 - **Un outil lui manque** : Mia vous le demande, elle ne le développe pas (sauf si « Mia s'améliore elle-même » est activé et que vous le voulez). Sous sa réponse : ce qu'elle n'a pas pu faire et **Copier le
   prompt**, à donner à l'agent qui développe Mia (Claude Code…). **Écarter** : elle ne le redemandera pas. « Montre tes demandes d'outils » les
   retrouve toutes. Les noms de vos dépôts et services sont retirés du prompt ; relisez-le quand même, le dépôt de Mia est public.

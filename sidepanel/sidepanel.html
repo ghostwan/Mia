@@ -30,6 +30,7 @@
     <button id="btn-record" class="icon" title="Enregistrer une réunion (transcription à coller dans le chat)" aria-label="Enregistrer une réunion"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></button>
     <button id="btn-todo" class="icon" title="Ma to-do list" aria-label="To-do list"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></button>
     <button id="btn-pages" class="icon" title="Mes pages : les pages web générées par Mia" aria-label="Mes pages" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></button>
+    <button id="btn-code" class="icon" title="Code de la conversation" aria-label="Code de la conversation" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></button>
     <button id="btn-full" class="icon" title="Ouvrir cette conversation en pleine page" aria-label="Pleine page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3.5h5.5V9M9 20.5H3.5V15M20.5 3.5 14 10M3.5 20.5 10 14"/></svg></button>
     <button id="btn-new" class="icon" title="Nouvelle conversation" aria-label="Nouvelle conversation"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5a2 2 0 0 1-2 2H8l-4.5 4v-14a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"/><path d="M12 7.5v6M9 10.5h6"/></svg></button>
     <button id="btn-temp" class="icon" title="Conversation temporaire : rien n'est gardé" aria-label="Conversation temporaire" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a7 7 0 0 0-7 7v9.5l2.4-1.9 2.3 1.9 2.3-1.9 2.3 1.9 2.3-1.9L19 20v-9.5a7 7 0 0 0-7-7Z"/><path d="M9.5 10.5v.8M14.5 10.5v.8"/></svg></button>
@@ -61,6 +62,8 @@
   <div id="discuss" class="pins" role="region" aria-label="Discussion Teams suivie" hidden></div>
 
   <main id="messages"></main>
+
+  <aside id="code-pane" aria-label="Code de la conversation" hidden></aside>
 
   <section id="history" class="overlay" hidden>
     <div class="overlay-head"><strong id="history-title">Conversations</strong><button id="history-close" class="icon" title="Fermer" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>

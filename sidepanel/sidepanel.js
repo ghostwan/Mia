@@ -71,6 +71,7 @@ import { mountDocs } from './docview.js';
 import { codeOn, codePrompt, codeNote, openRepos, addRepo } from '../lib/code.js';
 import { buildRequest } from '../lib/codeask.js';
 import { proposalCard, commitCard, proposalNodes } from './codeview.js';
+import { mountCodePane } from './codepane.js';
 import { docBlock, docPointer, withDoc } from '../lib/doc.js';
 import { headItems, refreshSprint } from '../lib/headinfo.js';
 import { startFocus, focusName, focusMinutes, durationText } from '../lib/focus.js';
@@ -1249,10 +1250,13 @@ function assistantNode(msg, { streaming = false } = {}) {
   node.append(...consultedNodes(msg));
   if (streaming) { const line = el('div', { className: 'live-status' }); if (paintLiveStatus(line, msg)) node.append(line); }
   node.append(body);
-  node.append(...proposalNodes(msg, streaming, { settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null }));
+  node.append(...proposalNodes(msg, streaming, { settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null, show: (id) => codePane.focus(id), aside: codePane.able() }));
   // Le même nœud est réattaché à chaque rendu pour ne pas perdre les corrections en cours.
   if (msg.termNode) node.append(msg.termNode);
-  if (msg.confirmNode) { body.classList.remove('cursor'); node.append(msg.confirmNode); }
+  if (msg.confirmNode) {
+    body.classList.remove('cursor');
+    node.append(codePane.takes(state.conv, msg.confirmNode) ? el('div', { className: 'card-aside' }, icon('code'), el('span', { textContent: 'À valider dans le volet du code' })) : msg.confirmNode);
+  }
   if (msg.note) node.append(el('div', { className: 'note', textContent: msg.note }));
   if (!streaming) {
     const copy = el('button', { className: 'copy', title: 'Copier', ariaLabel: 'Copier' }, icon('copy'));
@@ -2231,7 +2235,11 @@ function rereadList(conv) {
 const heldTurns = new Map();
 
 /** `stay` : redessine sans bouger la lecture. */
+/** Volet du code, en page large (sidepanel/codepane.js). */
+const codePane = mountCodePane({ el, pane: $('code-pane'), button: $('btn-code'), full: () => state.fullPage, settings: () => state.settings, conv: () => state.conv, banner: (t) => showBanner(t), redraw: () => renderConversation({ stay: true }),
+  nodes: () => ({ settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null }) });
 function renderConversation({ stay = false } = {}) {
+  codePane.paint();
   const cell = suspendCell();
   const editing = cell || suspendText();
   const resume = cell ? resumeCell : resumeText;
@@ -2320,6 +2328,7 @@ function renderLive(conv) {
     scrollToEnd();
     return;
   }
+  codePane.paint();
   const node = assistantNode(conv.live, { streaming: true });
   const [top, atEnd] = current ? [current.scrollTop, current.scrollHeight - current.scrollTop - current.clientHeight < 40] : [0, true];
   if (current) current.replaceWith(node); else messagesEl.querySelector('.msg.queued')?.before(node) ?? messagesEl.append(node);

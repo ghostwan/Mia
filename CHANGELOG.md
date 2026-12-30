@@ -13,6 +13,7 @@
 - Crédits Copilot presque épuisés : demander une extension sur le portail de votre organisation.
 - Corrigé : une ligne de tableau supprimée puis aussitôt remise pouvait disparaître de nouveau.
 - Expérimental : coder avec Mia, sur Android et iOS, du bug à la merge request (mettez à jour les outils de Mia).
+- Expérimental : en pleine page, le code à droite de la conversation, et une fiche par dépôt.
 - Expérimental : Mia demande les outils qui lui manquent pour coder, prompt à copier.
 - « Mia s'améliore elle-même » : elle committe au nom de « Mia », et propose une pull request sans droit sur `master`.
 - Expérimental : créneaux de travail avec Mia, d'après votre agenda libre et ce qui presse.

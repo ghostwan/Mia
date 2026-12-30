@@ -1012,3 +1012,33 @@ main.doc-view { padding-bottom: 0; }
 .proposal-kept.ask .confirm-bar svg { width: 14px; height: 14px; }
 .p-prompt summary { cursor: pointer; color: var(--accent); }
 .proposal-kept .p-prompt pre { margin-top: 6px; padding: 8px; border-radius: 8px; background: var(--code); }
+
+/* Page large : la conversation à gauche, le code à droite (sidepanel/codepane.js) */
+body.with-code { --code-w: clamp(460px, 52vw, 1080px); padding-right: var(--code-w); }
+#code-pane { position: fixed; top: 0; right: 0; bottom: 0; width: var(--code-w); display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); z-index: 5; }
+.cp-head { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.cp-tabs { flex: 1; display: flex; gap: 4px; }
+.cp-tabs button { border: 0; background: none; border-radius: 8px; padding: 6px 10px; color: var(--muted); }
+.cp-tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.cp-body { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.cp-body > * { flex: none; }
+.cp-body .patch, .cp-body .p-files { max-height: none; }
+.cp-body .proposal-kept { margin: 0; }
+.cp-body .patch { font-size: 12.5px; }
+.cp-body .confirm-bar { position: sticky; bottom: -12px; background: var(--panel); padding: 8px 0; }
+.cp-body .muted { color: var(--muted); margin: 0; }
+.card-aside { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--accent); }
+.card-aside svg { width: 15px; height: 15px; }
+#btn-code[aria-pressed="true"] { color: var(--accent); }
+.repo-sheet h3 { margin: 4px 0 6px; font-size: 14px; }
+.repo-sheet ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.repo-sheet li { display: flex; align-items: flex-start; gap: 4px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.repo-sheet li > span { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.repo-sheet li .icon { flex: none; }
+.repo-sheet li .icon svg { width: 14px; height: 14px; }
+.note-form { flex: 1; }
+.note-form textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; padding: 6px 8px; resize: vertical; max-height: none; }
+.cp-body .note-form .confirm-bar { position: static; padding: 0; }
+.note-form .confirm-bar button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; }
+.note-form .confirm-bar .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.note-form .primary:disabled, .confirm-bar .primary:disabled { opacity: .45; }

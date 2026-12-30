@@ -114,12 +114,20 @@ function runNode(p) {
   return box;
 }
 /** Propositions d'une réponse ; pendant qu'elle s'écrit, celle qui attend est déjà dans sa carte. */
-export const proposalNodes = (msg, streaming, { settle, develop } = {}) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
+export const proposalNodes = (msg, streaming, { settle, develop, show, aside = false } = {}) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
+  // Page large : une ligne du fil ouvre son détail dans le volet du code au lieu de se déplier.
+  const node = keptNode(p, settle, develop); const line = show && node.querySelector(':scope > summary, :scope > .p-line');
+  line?.addEventListener('click', (e) => { if (show(p.id)) e.preventDefault(); });
+  if (aside && node.tagName === 'DETAILS') node.open = false; // déplié dans le volet, pas ici
+  return node;
+});
+function keptNode(p, settle, develop) {
   if (p.kind === 'run') return runNode(p);
+  if (p.kind === 'note') return el('div', { className: 'proposal-kept run note', title: `${p.repo} : ${p.text}` }, el('div', { className: 'p-line' }, icon('book'), el('span', { className: 'p-name', textContent: p.text }), el('small', { textContent: p.title })));
   if (p.kind === 'ask') return askNode(p, settle, develop);
   const box = el('details', { className: `proposal-kept ${p.status}`, open: opened.has(p) },
     el('summary', { title: `${p.repo}/${p.path}` }, icon('code'), el('span', { className: 'p-name' }, fileName(p.path)), counts(p.patch), el('small', { textContent: statusText(p) })),
     el('div', { className: 'p-body' }, el('p', { textContent: p.why }), ...(p.comment ? [el('p', { className: 'p-comment', textContent: p.status === 'failed' ? p.comment : `Vous : ${p.comment}` })] : []), patchNode(p.patch, p.path)));
   box.addEventListener('toggle', () => { if (box.open) opened.add(p); else opened.delete(p); });
   return box;
-});
+}

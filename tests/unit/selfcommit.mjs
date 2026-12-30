@@ -29,7 +29,7 @@ const args = { files: ['a.kt'], message: 'Une chose\n\nCo-authored-by: Claude <n
 await tools.code_commit.check(args, ctx); assert.ok(!git(bare, 'branch').includes('verification'), 'envoi à blanc : rien de créé');
 let c = await tools.code_commit.confirm(args, ctx); assert.deepStrictEqual([c.commit.self, c.commit.author, c.commit.authors, c.commit.message], [true, 'Mia', ['Mia', 'Alice Martin <alice@exemple.fr>'], 'Une chose']);
 await assert.rejects(commit(''), /auteur manquant/); await assert.rejects(commit('Copilot <a@b.fr>'), /modèle/); await assert.rejects(commit('Claude'), /modèle/); assert.strictEqual(git(app, 'log', '--format=%s', '-1'), 'Départ');
-await commit('Mia'); assert.strictEqual(git(app, 'log', '-1', '--format=%an <%ae>|%cn'), 'Mia <mia@mia.invalid>|Mia'); put('val a = 21\n');
+await commit('Mia'); assert.strictEqual(git(app, 'log', '-1', '--format=%an <%ae>|%cn'), 'Mia <mia@dev.com>|Mia'); put('val a = 21\n');
 await commit('Alice M <alice@perso.fr>'); assert.strictEqual(git(app, 'log', '-1', '--format=%an <%ae>|%cn <%ce>|%B'), 'Alice M <alice@perso.fr>|Alice M <alice@perso.fr>|Une chose'); assert.strictEqual(store.selfAuthor, 'Alice M <alice@perso.fr>');
 put('val a = 3\n'); c = await tools.code_commit.confirm(args, ctx); assert.strictEqual(c.commit.author, 'Alice M <alice@perso.fr>', 'retenu sur cet ordinateur');
 

@@ -20,8 +20,8 @@ const LEAK = /-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[pousr]_\w{30,}|github_pat_\w
 /** Auteur qui est un modèle ou son outil, jamais une personne : « Claude Martin » passe, « Claude » non. */
 export const isModel = (author) => /^\s*(claude|claude code|(github )?copilot( cli)?|codex|chatgpt|gpt[\w.-]*|gemini|cursor( agent)?|devin)\s*(\[bot\])?\s*(<|·|$)/i.test(author) || /noreply@anthropic\.com|(^|[<+\s])copilot@|@openai\.com|cursoragent@/i.test(author);
 const AUTHOR = /^([^<>\n\0]{1,80}?) <([^<>\s@]{1,80}@[^<>\s@]{1,120})>$/;
-// git veut une adresse. Pour un nom donné seul (« Mia ») : une adresse qui n'existe pas (« .invalid » est réservé), donc rattachée à aucun compte.
-const NO_MAIL = 'mia@mia.invalid';
+// git veut une adresse. Pour un nom donné seul (« Mia ») : celle-ci, choisie par l'utilisateur.
+const NO_MAIL = 'mia@dev.com';
 const fullAuthor = (a) => { const s = String(a || '').trim(); return s && !/[<>@]/.test(s) ? `${s} <${NO_MAIL}>` : s; };
 /** Auteurs à proposer pour le dépôt de Mia : celui réglé pour ce dépôt seulement, puis les personnes de l'historique. L'identité générale de l'ordinateur, souvent professionnelle, n'est pas proposée. */
 async function knownAuthors(root) {
