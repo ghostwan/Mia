@@ -22,7 +22,7 @@ export function patchNode(patch, path) {
   }));
 }
 
-function counts(patch) {
+export function counts(patch) {
   const { added, removed } = patchCounts(patch);
   return el('span', { className: 'p-counts' }, el('span', { className: 'add', textContent: `+${added}` }), ' ', el('span', { className: 'del', textContent: `−${removed}` }));
 }
@@ -62,7 +62,11 @@ export function proposalCard(p, done) {
 /** Un nom seul (« Mia ») ou « Nom <adresse> », jamais un modèle. L'hôte natif refait ce contrôle. */
 export const authorOk = (a) => /^[^<>@\n]{1,80}( <[^<>\s@]+@[^<>\s@]+>)?$/.test(a.trim()) && !/^\s*(claude|claude code|(github )?copilot( cli)?|codex|chatgpt|gpt[\w.-]*|gemini|cursor)\s*(\[bot\])?\s*(<|$)/i.test(a) && !/noreply@anthropic\.com|[<+]copilot@/i.test(a);
 
-const STATES = { A: 'nouveau', D: 'supprimé' };
+const STATES = { A: 'nouveau', D: 'supprimé', U: 'conflit' };
+/** Un fichier modifié, dépliable : sa différence. */
+export const fileNode = (f, open = false) => el('details', { className: 'proposal-kept', open },
+  el('summary', { title: f.path }, icon('code'), el('span', { className: 'p-name' }, fileName(f.path)), counts(f.patch), ...(STATES[f.state] ? [el('small', { textContent: STATES[f.state] })] : [])),
+  el('div', { className: 'p-body' }, patchNode(f.patch, f.path)));
 /** Carte d'un commit : branche, auteur, message à corriger au besoin, et chaque fichier avec sa différence. */
 export function commitCard(c, done) {
   const message = el('textarea', { value: c.message, rows: Math.min(8, c.message.split('\n').length + 1), ariaLabel: 'Message du commit' });
@@ -73,9 +77,7 @@ export function commitCard(c, done) {
   const { ok, nodes } = choices('Committer', (decision, comment) => { c.decide(decision, { comment, message: message.value, author: author?.value || '' }); done(); });
   const ready = () => { ok.disabled = !message.value.trim() || (!!author && !authorOk(author.value)); };
   message.addEventListener('input', ready); author?.addEventListener('input', ready); ready();
-  const files = c.files.map((f) => el('details', { className: 'proposal-kept', open: c.files.length === 1 },
-    el('summary', { title: f.path }, icon('code'), el('span', { className: 'p-name' }, fileName(f.path)), counts(f.patch), ...(STATES[f.state] ? [el('small', { textContent: STATES[f.state] })] : [])),
-    el('div', { className: 'p-body' }, patchNode(f.patch, f.path))));
+  const files = c.files.map((f) => fileNode(f, c.files.length === 1));
   const fact = (name, value) => el('div', { className: 'p-fact', title: value }, el('span', { textContent: name }), el('b', { textContent: value }));
   const warn = [c.onMain && `« ${c.branch} » est la branche principale : pour une merge request, demandez d’abord une branche.`, c.leaks?.length && `Une clé ou un jeton semble écrit dans ${c.leaks.join(', ')} : à retirer avant de committer.`].filter(Boolean);
   return el('div', { className: 'confirm proposal commit' },

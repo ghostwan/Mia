@@ -3,6 +3,7 @@
 // mis de côté pour un autre commit y reste. Jamais de --force, d'amend ni de crochet sauté ; l'auteur est celui que git connaît.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { rootOf, fileIn, git, line, why, cleanUrl, mainOf } from './code.mjs';
 import { run } from './gradle.mjs';
 
@@ -64,6 +65,28 @@ async function branch(req, env) {
 
 // ---------- Commit ----------
 
+/** Différence d'un fichier avec le dernier commit ; `known` : il y figure déjà. */
+async function diffOf(root, rel, known) {
+  const r = known ? await git(root, ['diff', 'HEAD', '--no-color', '--no-ext-diff', '--no-textconv', '--', `:(literal)${rel}`])
+    : await git(root, ['diff', '--no-index', '--no-color', '--no-ext-diff', '--no-textconv', '--', '/dev/null', join(root, rel)]);
+  if (r.code !== 0 && (known || r.code !== 1)) throw new Error(`Différence illisible : ${why(r)}`);
+  const start = r.out.indexOf('\n@@ '); const patch = start < 0 ? '…fichier binaire, vide, ou droits changés' : r.out.slice(start + 1).trimEnd();
+  return { out: r.out, patch: patch.length > PATCH_MAX ? `${patch.slice(0, patch.lastIndexOf('\n', PATCH_MAX))}\n… différence trop longue pour être affichée en entier` : patch };
+}
+/** Modifications en cours, celles de l'utilisateur comme celles de Mia : fichiers et différences avec le dernier commit. */
+async function changes(req) {
+  const root = await rootOf(req.dir); const head = await has(root, 'HEAD');
+  const st = await git(root, ['status', '--porcelain', '-z', '--no-renames', '-uall']); if (st.code !== 0) throw new Error(why(st));
+  const all = st.out.split('\0').filter(Boolean).map((l) => ({ code: l.slice(0, 2), path: l.slice(3) })); const files = []; let size = 0;
+  for (const { code, path } of all.slice(0, 200)) {
+    const gone = !existsSync(join(root, path)); const known = head && (await git(root, ['cat-file', '-e', `HEAD:${path}`])).code === 0; if (gone && !known) continue; // ajouté puis retiré : rien à montrer
+    const f = { path, state: /U|AA|DD/.test(code) ? 'U' : gone ? 'D' : known ? 'M' : 'A' }; files.push(f);
+    try { if (!gone) await fileIn(root, path); f.patch = files.length > FILES_MAX || size > 300_000 ? '…différence non affichée : trop de modifications' : (await diffOf(root, path, known)).patch; } catch (e) { f.patch = `…${e.message.replace(/\s+/g, ' ')}`; }
+    size += f.patch.length;
+  }
+  return { branch: await line(root, ['symbolic-ref', '--short', '-q', 'HEAD']), files, total: all.length };
+}
+
 async function commitPlan(req) {
   const root = await rootOf(req.dir); const at = await current(root);
   const wanted = [...new Set((Array.isArray(req.files) ? req.files : []).map(String))];
@@ -78,13 +101,10 @@ async function commitPlan(req) {
     if (there && statSync(full).isDirectory()) throw new Error(`${rel} est un dossier : donne ses fichiers.`);
     const known = at.head ? (await git(root, ['cat-file', '-e', `HEAD:${rel}`])).code === 0 : false;
     if (!there && !known) throw new Error(`${rel} n'existe pas.`);
-    const r = known ? await git(root, ['diff', 'HEAD', '--no-color', '--no-ext-diff', '--no-textconv', '--', `:(literal)${rel}`])
-      : await git(root, ['diff', '--no-index', '--no-color', '--no-ext-diff', '--no-textconv', '--', '/dev/null', full]);
-    if (r.code !== 0 && (known || r.code !== 1)) throw new Error(`Différence illisible : ${why(r)}`);
-    if (known && !r.out) throw new Error(`${rel} n'a pas changé depuis le dernier commit.`);
-    if (r.out.split('\n').some((l) => l.startsWith('+') && LEAK.test(l))) leaks.push(rel);
-    const start = r.out.indexOf('\n@@ '); const patch = start < 0 ? '…fichier binaire, vide, ou droits changés' : r.out.slice(start + 1).trimEnd();
-    files.push({ path: rel, state: known ? (there ? 'M' : 'D') : 'A', patch: patch.length > PATCH_MAX ? `${patch.slice(0, patch.lastIndexOf('\n', PATCH_MAX))}\n… différence trop longue pour être affichée en entier` : patch });
+    const { out, patch } = await diffOf(root, rel, known);
+    if (known && !out) throw new Error(`${rel} n'a pas changé depuis le dernier commit.`);
+    if (out.split('\n').some((l) => l.startsWith('+') && LEAK.test(l))) leaks.push(rel);
+    files.push({ path: rel, state: known ? (there ? 'M' : 'D') : 'A', patch });
     print.update(`${rel}\0${there ? `${statSync(full).mode & 0o111 ? 'x' : '-'}${createHash('sha256').update(readFileSync(full)).digest('hex')}` : 'absent'}\n`);
   }
   // Un message vers l'extension fait 1 Mo au plus.
@@ -198,6 +218,7 @@ export function commitOp(req, shellEnv, progress) {
   switch (req.op) {
     case 'branchPlan': return branchPlan(req);
     case 'branch': return branch(req, env());
+    case 'changes': return changes(req);
     case 'commitPlan': return commitPlan(req);
     case 'commit': return commit(req, env(), progress);
     case 'mrPlan': return mrPlan(req, env());

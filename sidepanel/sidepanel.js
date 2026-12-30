@@ -2242,7 +2242,7 @@ function askAboutLogs(question, { name, text }) {
   state.attachments.push({ kind: 'text', name, text }); return send(asked);
 }
 /** Volet du code, en page large (sidepanel/codepane.js). */
-const codePane = mountCodePane({ el, pane: $('code-pane'), button: $('btn-code'), full: () => state.fullPage, settings: () => state.settings, conv: () => state.conv, banner: (t) => showBanner(t), ask: askAboutLogs, redraw: () => renderConversation({ stay: true }),
+const codePane = mountCodePane({ el, pane: $('code-pane'), button: $('btn-code'), full: () => state.fullPage, settings: () => state.settings, conv: () => state.conv, banner: (t) => showBanner(t), ask: askAboutLogs, send: (text) => send(text), redraw: () => renderConversation({ stay: true }),
   nodes: () => ({ settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null }) });
 function renderConversation({ stay = false } = {}) {
   codePane.paint();

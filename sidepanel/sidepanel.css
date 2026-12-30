@@ -1074,3 +1074,14 @@ body.with-code { padding-right: var(--code-w); }
 .log-code .patch { max-height: 300px; margin-top: 6px; }
 .p-row.here { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .cp-body .logs .confirm-bar { position: static; padding: 0; margin: 0; }
+
+/* Modifications en cours (sidepanel/codepane.js) */
+.work { display: flex; flex-direction: column; gap: 6px; }
+.work-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.work-head .muted { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-head .icon { flex: none; }
+.work-head .icon svg { width: 14px; height: 14px; }
+.work-bar { display: flex; justify-content: flex-end; gap: 6px; }
+.work-bar button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; }
+.work-bar button:hover { border-color: var(--accent); }
+.work-title { margin-top: 8px; }

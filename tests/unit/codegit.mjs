@@ -49,6 +49,8 @@ put('cle.kt', `val k = "glpat-${'a'.repeat(20)}"\n`); assert.deepStrictEqual((aw
 git(app, 'config', '--unset', 'user.email'); await assert.rejects(op({ op: 'commitPlan', files: ['b.kt'] }), /auteur/); git(app, 'config', 'user.email', 'alice@exemple.fr');
 writeFileSync(join(app, '.git/MERGE_HEAD'), head); await assert.rejects(op({ op: 'commitPlan', files: ['b.kt'] }), /fusion est en cours/); unlinkSync(join(app, '.git/MERGE_HEAD'));
 
+// Modifications en cours : les siennes, un nouveau fichier, un supprimé ; un secret est nommé, jamais montré.
+{ const keep = git(app, 'stash', 'create'); put('a.kt', 'val a = 33\n'); put('neuf.txt', 'x\n'); put('.env', 'CLE=tres-secret\n'); const w = await op({ op: 'changes' }); const by = Object.fromEntries(w.files.map((f) => [f.path, f])); assert.ok(w.branch === 'PROJ-1/panier' && by['a.kt'].state === 'M' && /\+val a = 33/.test(by['a.kt'].patch) && by['neuf.txt'].state === 'A' && /secrets/.test(by['.env'].patch) && !JSON.stringify(w).includes('tres-secret'), JSON.stringify(w)); git(app, 'checkout', '-q', '--', 'a.kt'); unlinkSync(join(app, 'neuf.txt')); unlinkSync(join(app, '.env')); assert.ok(keep !== undefined); }
 // ---------- Envoi ----------
 let q = await op({ op: 'mrPlan' }); assert.ok(!q.pushed && q.target === 'main' && q.templates[0].name === 'Default' && q.hint === 'gitlab' && /a\.kt/.test(q.stat));
 let s = await op({ op: 'pushPlan' }); assert.ok(s.isNew && !s.onMain && s.commits.length === 1 && s.url === URL_SSH);
