@@ -6,7 +6,7 @@ const fs = require('fs'); const http = require('http'); const path = require('pa
 
 const requests = []; const sse = (res, delta) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.end(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\ndata: [DONE]\n\n`); };
 const DESCRIPTION = '## Pourquoi\nLe total ignorait la quantité.\n\n## Tests\n- [ ] Testé sur un appareil\n\n/label ~mobile';
-const CALLS = { Ouvre: ['code_open', { repo: 'app' }], Branche: ['code_branch', { name: 'PROJ-12/total-panier' }], Commit: ['code_commit', { files: ['a.kt', 'neuf.kt'], message: 'PROJ-12 : Total avec quantité' }], Envoie: ['code_push', {}], Bancale: ['code_merge_request', { title: 'PROJ-12', description: 'fait' }], Demande: ['code_merge_request', { title: 'PROJ-12 : Total avec quantité', description: DESCRIPTION }] };
+const CALLS = { Outil: ['code_ask_tool', { title: 'Voir l’écran de l’appareil', need: 'Voir ce que montre l’application après un geste.', situation: 'Un bug d’affichage que les journaux ne disent pas.', proposal: 'Une capture de l’écran, rendue dans le chat.' }], Ouvre: ['code_open', { repo: 'app' }], Branche: ['code_branch', { name: 'PROJ-12/total-panier' }], Commit: ['code_commit', { files: ['a.kt', 'neuf.kt'], message: 'PROJ-12 : Total avec quantité' }], Envoie: ['code_push', {}], Bancale: ['code_merge_request', { title: 'PROJ-12', description: 'fait' }], Demande: ['code_merge_request', { title: 'PROJ-12 : Total avec quantité', description: DESCRIPTION }] };
 const server = http.createServer((req, res) => { let body = ''; req.on('data', (c) => { body += c; }); req.on('end', () => {
   if (req.url === '/v1/models') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ data: [{ id: 'mock' }] })); }
   const j = JSON.parse(body); requests.push(j); const last = j.messages.at(-1); if (last.role === 'tool') return sse(res, { content: `Résultat : ${last.content.split('\n')[0]}` });
@@ -43,5 +43,12 @@ const server = http.createServer((req, res) => { let body = ''; req.on('data', (
   await ask('Demande'); await card(); same('cible proposée', await p.locator('.confirm input').nth(1).inputValue(), 'main'); await p.screenshot({ path: shot('code-mr.png') });
   await p.locator('.confirm input').first().fill('Draft: PROJ-12'); const opened = ctx.waitForEvent('page'); await ok(); const page = await opened; await page.waitForURL(/merge_requests\/new/); const q = new URL(page.url()).searchParams;
   same('page de GitLab remplie', ['source_branch', 'target_branch', 'title', 'description'].map((k) => q.get(`merge_request[${k}]`)), ['PROJ-12/total-panier', 'main', 'Draft: PROJ-12', DESCRIPTION]);
+  // Demande d'outil : sans carte bloquante, prompt à copier, suite gardée.
+  await p.bringToFront(); await ctx.grantPermissions(['clipboard-read', 'clipboard-write']); await ask('Outil'); await answered(); const box = p.locator('.proposal-kept.ask');
+  await box.locator('.p-prompt summary').click(); await box.scrollIntoViewIfNeeded(); await p.screenshot({ path: shot('code-ask.png') });
+  verify('380 px : la demande tient dans le panneau', await p.evaluate(() => { const c = document.querySelector('.ask').getBoundingClientRect(); return [...document.querySelectorAll('.ask button')].every((b) => b.getBoundingClientRect().right <= c.right) && document.documentElement.scrollWidth <= innerWidth; }));
+  await box.getByRole('button', { name: 'Copier le prompt' }).click(); await p.waitForFunction(() => /prompt copié/.test(document.querySelector('.ask').textContent)); verify('prompt copié', /^# Demande d'outil pour Mia : Voir l’écran/.test(await p.evaluate(() => navigator.clipboard.readText())));
+  await box.getByRole('button', { name: 'Écarter' }).click(); const kept = () => sw.evaluate(async () => { const s = await chrome.storage.local.get(null); return s.convIndex.flatMap((i) => s[`conv:${i}`].messages).flatMap((m) => m.code || []).find((x) => x.kind === 'ask')?.status; });
+  for (let i = 0; i < 100 && await kept() !== 'dropped'; i++) await p.waitForTimeout(40); same('écartée, enregistrée', await kept(), 'dropped');
   verify('aucune erreur de page', !errors.length, errors.join()); await ctx.close(); server.close();
 })().catch((e) => { console.error('ECHEC', e); process.exit(1); });

@@ -7,7 +7,7 @@ import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, li
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens, extensionUrl, requestExtension } from '../lib/usage.js';
 import {
-  getSettings, saveSettings, addMemories, getConversations, getConversation, saveConversation, seenConversation, spliceConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, feature,
+  getSettings, saveSettings, addMemories, getConversations, getConversation, saveConversation, seenConversation, spliceConversation, deleteConversation, archiveConversation, renameConversation, markConversation, tickConversation, pinReply, settleAsk, feature,
   saveMcpSeen, mcpSeenAt, MCP_TTL, taskModel, defaultModel, serviceOn, cliConnector,
 } from '../lib/storage.js';
 import { allConversations, getOldConversations, readOldConversation, recallConversation, keepHere } from '../lib/oldchats.js';
@@ -1246,7 +1246,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   node.append(...consultedNodes(msg));
   if (streaming) { const line = el('div', { className: 'live-status' }); if (paintLiveStatus(line, msg)) node.append(line); }
   node.append(body);
-  node.append(...proposalNodes(msg, streaming));
+  node.append(...proposalNodes(msg, streaming, { settle: (p, status) => settleToolAsk(state.conv, p, status) }));
   // Le même nœud est réattaché à chaque rendu pour ne pas perdre les corrections en cours.
   if (msg.termNode) node.append(msg.termNode);
   if (msg.confirmNode) { body.classList.remove('cursor'); node.append(msg.confirmNode); }
@@ -4475,6 +4475,7 @@ function codeOf(conv, msg) {
       conv.tempRepos = [...(conv.tempRepos || []).filter((r) => r.dir !== s.dir), { name: s.name, dir: s.dir, url: s.url }];
       return s.name;
     },
+    asked: () => conv.messages.concat(msg).flatMap((m) => (m.code || []).filter((p) => p.kind === 'ask')),
     // Page de la forge, remplie ; `copy` : texte trop long pour l'adresse, mis dans le presse-papiers.
     openPage: async (url, copy = '') => { const copied = !!copy && await navigator.clipboard.writeText(copy).then(() => true, () => false); await openBeside(url); return copied; },
     record: (proposal) => {
@@ -4483,6 +4484,14 @@ function codeOf(conv, msg) {
       return (patch) => { Object.assign(kept, patch); renderLive(conv); };
     },
   };
+}
+
+/** Demande d'outil copiée, écartée ou reprise (lib/codeask.js) ; pendant la réponse, elle s'enregistre avec elle. */
+function settleToolAsk(conv, p, status) {
+  p.status = status;
+  if (conv.live?.code?.includes(p)) { renderLive(conv); return; }
+  if (state.conv === conv) renderConversation({ stay: true });
+  if (!conv.temp) settleAsk(conv.id, { ask: p.id, status }).catch((e) => showBanner(`Demande d’outil non enregistrée : ${e.message || e}`));
 }
 
 /** Une carte à la fois par conversation : la suivante attend la réponse à la précédente, au lieu de la remplacer. */

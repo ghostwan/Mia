@@ -2,6 +2,7 @@
 // gardées sous la réponse, repliées, avec ce qu'elles sont devenues.
 import { highlightCode } from '../lib/highlight.js';
 import { readPatch, patchCounts, statusText } from '../lib/code.js';
+import { askStatus } from '../lib/codeask.js';
 import { icon } from './icons.js';
 
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
@@ -76,6 +77,23 @@ export function commitCard(c, done) {
 }
 
 const opened = new WeakSet();
+/** Outil que Mia demande : ce qui lui manque, et le prompt à copier pour l'agent qui la développe. `settle(p, état)` l'enregistre. */
+function askNode(p, settle) {
+  const copy = el('button', { type: 'button', className: 'primary' }, icon('copy'), el('span', { textContent: 'Copier le prompt' }));
+  const drop = el('button', { type: 'button', textContent: p.status === 'dropped' ? 'Reprendre' : 'Écarter' });
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(p.prompt); } catch { copy.querySelector('span').textContent = 'Copie impossible : ouvrez le prompt'; return; }
+    if (p.status !== 'copied') settle?.(p, 'copied');
+    copy.querySelector('span').textContent = 'Copié'; setTimeout(() => { copy.querySelector('span').textContent = 'Copier le prompt'; }, 1500);
+  });
+  drop.addEventListener('click', () => settle?.(p, p.status === 'dropped' ? 'asked' : 'dropped'));
+  const text = el('details', { className: 'p-prompt', open: opened.has(p) }, el('summary', { textContent: 'Voir le prompt' }), el('pre', { textContent: p.prompt }));
+  text.addEventListener('toggle', () => { if (text.open) opened.add(p); else opened.delete(p); });
+  return el('div', { className: `proposal-kept ask ${p.status}` },
+    el('div', { className: 'p-line', title: p.title }, icon('bulb'), el('span', { className: 'p-name', textContent: `Outil demandé : ${p.title}` }), el('small', { textContent: askStatus(p) })),
+    ...(p.status === 'dropped' ? [el('div', { className: 'p-body' }, el('div', { className: 'confirm-bar' }, drop))] : [el('div', { className: 'p-body' }, el('p', { textContent: p.need }),
+      ...(p.warn ? [el('p', { className: 'p-warn' }, icon('alert'), el('span', { textContent: `À relire avant de transmettre, le dépôt de Mia est public. ${p.warn}` }))] : []), text, el('div', { className: 'confirm-bar' }, drop, copy))]));
+}
 /** Commande lancée : son résultat, et ses erreurs dépliables. */
 function runNode(p) {
   const head = [icon(p.status === 'done' ? 'check' : 'terminal'), el('span', { className: 'p-name' }, fileName(p.title)), el('small', { textContent: statusText(p) })];
@@ -86,8 +104,9 @@ function runNode(p) {
   return box;
 }
 /** Propositions d'une réponse ; pendant qu'elle s'écrit, celle qui attend est déjà dans sa carte. */
-export const proposalNodes = (msg, streaming) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
+export const proposalNodes = (msg, streaming, { settle } = {}) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
   if (p.kind === 'run') return runNode(p);
+  if (p.kind === 'ask') return askNode(p, settle);
   const box = el('details', { className: `proposal-kept ${p.status}`, open: opened.has(p) },
     el('summary', { title: `${p.repo}/${p.path}` }, icon('code'), el('span', { className: 'p-name' }, fileName(p.path)), counts(p.patch), el('small', { textContent: statusText(p) })),
     el('div', { className: 'p-body' }, el('p', { textContent: p.why }), ...(p.comment ? [el('p', { className: 'p-comment', textContent: p.status === 'failed' ? p.comment : `Vous : ${p.comment}` })] : []), patchNode(p.patch, p.path)));
