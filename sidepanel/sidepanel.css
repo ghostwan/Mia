@@ -482,6 +482,11 @@ body:not(.full) #talk-mode button.on { background: var(--accent-soft); box-shado
 .live-status .ls-time { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .live-status .ls-time::before { content: "· "; }
 .live-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; animation: mia-pulse 1.2s ease-in-out infinite; }
+.term-answer { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.term-answer input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; }
+.term-answer input:focus { border-color: var(--accent); }
+.term-answer button { flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+.term-answer :disabled { opacity: .5; cursor: default; }
 @keyframes mia-pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
 .consulted { margin: 0 0 6px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; overflow: hidden; }
 .consulted > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 7px; padding: 6px 9px; color: var(--muted); min-width: 0; }

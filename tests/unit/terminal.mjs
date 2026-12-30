@@ -1,8 +1,8 @@
 // Terminal du chat (expérimental) : reconnaissance de « !commande », sortie nettoyée et bornée, message gardé dans
 // la conversation, lancement selon le système, échanges avec l'hôte (arrêt, hôte trop ancien), non synchronisé.
 import assert from 'node:assert';
-import { isShellLang, blockCommand, bangCommand, cleanOutput, clipOutput, fenced, shortDir, outcome, terminalMessage, liveOutput, runTerminal } from '../../lib/terminal.js';
-import { termSpec } from '../../native/platform.mjs';
+import { isShellLang, blockCommand, bangCommand, cleanOutput, clipOutput, fenced, shortDir, outcome, terminalMessage, liveOutput, runTerminal, asksSecret, answerEcho } from '../../lib/terminal.js';
+import { termSpec, termTakesInput } from '../../native/platform.mjs';
 import { renderMarkdown } from '../../lib/markdown.js';
 import { mergeState } from '../../lib/sync.js';
 
@@ -94,6 +94,29 @@ port = fakePort((msg, p) => {
 });
 r = await runTerminal({ command: 'sleep 9', signal: ctl.signal, connect: () => port });
 assert.ok(r.stopped && r.signal === 'SIGTERM' && port.posted.some((x) => x.termStop));
+
+// Réponses : envoyées à l'hôte ; pas de champ avec un hôte qui n'en reçoit pas.
+let write;
+port = fakePort((msg, p) => {
+  if (msg.term) setTimeout(() => p.emit({ termStarted: { id: msg.term.id, cwd: '/a', input: true } }));
+  if (msg.termInput) setTimeout(() => p.emit({ termResult: { ok: true, id: msg.termInput.id, code: 0, cwd: '/a' } }));
+});
+await runTerminal({ command: 'x', connect: () => port, onStart: (s) => s.write({ text: 'oui' }) });
+assert.strictEqual(port.posted.find((x) => x.termInput).termInput.text, 'oui');
+port = fakePort((msg, p) => { if (msg.term) setTimeout(() => { p.emit({ termStarted: { id: msg.term.id } }); p.emit({ termResult: { ok: true, id: msg.term.id, code: 0 } }); }); });
+await runTerminal({ command: 'x', connect: () => port, onStart: (s) => { write = s.write; } });
+assert.strictEqual(write, null, 'hôte plus ancien : pas de réponse possible');
+
+// Réponse gardée en clair seulement après une question visible sans secret.
+assert.strictEqual(answerEcho('Nom ? ', 'Zoé'), 'Zoé\n');
+assert.strictEqual(answerEcho('Votre nom ?\n', 'Zoé'), 'Zoé\n');
+assert.strictEqual(answerEcho('', 'x'), '•••\n', 'question invisible : masquée');
+assert.strictEqual(answerEcho('Préparation…\n', 'x'), '•••\n', 'question invisible après une sortie : masquée');
+assert.strictEqual(answerEcho('Password: ', 'x'), '•••\n');
+assert.strictEqual(answerEcho('Nom ? ', ''), '\n', 'Entrée seule');
+assert.ok(asksSecret('ok\nMot de passe : ') && asksSecret("Clé d'API : ") && !asksSecret('Password: \nNom ? '));
+assert.ok(asksSecret('Confirm: ', true) && !asksSecret('Confirm: '), 'confirmation après un secret');
+assert.ok(termTakesInput('./install.sh') && termTakesInput('cat drag') && !termTakesInput('rg motif') && !termTakesInput('cd a && rg x'));
 
 // Hôte d'avant cette fonction (aucune réponse), hôte absent, liaison coupée, refus.
 await assert.rejects(runTerminal({ command: 'ls', connect: () => fakePort(), startMs: 30 }), /mettez-les à jour/);

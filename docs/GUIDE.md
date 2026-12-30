@@ -1693,7 +1693,12 @@ dans la conversation au fil de l'eau ; le bouton d'arrêt l'interrompt.
 - `cd` est suivi d'une commande à l'autre dans la conversation (macOS et Linux), jusqu'à la fermeture du panneau. Le
   dossier de départ est le dossier de travail de la CLI s'il est réglé, sinon votre dossier personnel ; il est
   rappelé sous chaque sortie.
-- Pas de saisie au clavier pendant la commande : éditeur ou question interactive ne marchent pas.
+- **Répondre à une question** : quand la commande dure, un champ s'affiche sous sa sortie. <kbd>Entrée</kbd> envoie la ligne
+  (vide : la réponse par défaut), <kbd>Ctrl</kbd> + <kbd>D</kbd> termine la saisie. Si la question demande un mot de passe, un jeton
+  ou un code PIN, la saisie est masquée et la conversation ne garde que « ••• » ; de même quand la question n'est pas
+  visible (`read -p` de bash n'écrit pas la sienne ici). Un secret que le script affiche lui-même reste visible.
+  Le champ manque ? Mettez à jour les outils de Mia. Il n'apparaît pas avec `rg`, `ag` et `ack`, qui liraient la saisie au lieu des fichiers.
+- Éditeurs (`vim`), menus à flèches et programmes qui exigent un vrai terminal ne marchent pas.
 - **`sudo`** : sur Mac, activez Touch ID pour `sudo` (ligne `auth sufficient pam_tid.so` dans
   `/etc/pam.d/sudo_local`) ; la fenêtre d'empreinte s'affiche et la commande passe. Sans empreinte disponible (Mac
   fermé sur un écran externe, Touch ID non activé), une fenêtre du système demande le mot de passe en rappelant la

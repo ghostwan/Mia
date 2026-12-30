@@ -1,5 +1,5 @@
 // Hôte natif : commande de terminal (expérimental). Sortie au fil de l'eau, code de sortie, dossier suivi après
-// « cd », environnement sans entrée clavier, arrêt qui tue tout le groupe, commande refusée si vide.
+// « cd », réponses de l'utilisateur à la commande, arrêt qui tue tout le groupe, commande refusée si vide.
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, statSync } from 'node:fs';
@@ -30,12 +30,12 @@ function host() {
     }
   });
   let n = 0;
-  const run = (req, { stopAfter } = {}) => new Promise((resolve) => {
+  const run = (req, { stopAfter, answers = [] } = {}) => new Promise((resolve) => {
     const id = `t${++n}`;
     let out = ''; let started = null;
     const l = (m) => {
       if (m.termStarted?.id === id) started = m.termStarted;
-      if (m.termOut?.id === id) { out += m.termOut.text; if (stopAfter && out.includes(stopAfter)) { stopAfter = null; post({ termStop: { id } }); } }
+      if (m.termOut?.id === id) { out += m.termOut.text; if (answers.length && out.includes(answers[0][0])) post({ termInput: { id, ...answers.shift()[1] } }); if (stopAfter && out.includes(stopAfter)) { stopAfter = null; post({ termStop: { id } }); } }
       if (m.termResult?.id === id) { listeners.delete(l); resolve({ out, started, result: m.termResult }); }
     };
     listeners.add(l);
@@ -65,8 +65,13 @@ assert.strictEqual(r.out.trim(), join(home, 'projet'), '« ~ » accepté');
 r = await h.run({ command: 'pwd', cwd: join(home, 'absent') });
 assert.strictEqual(r.out.trim(), home, 'dossier disparu : dossier personnel');
 
-r = await h.run({ command: 'cat; echo fin; printf "%s" "$TERM"' });
-assert.ok(/fin\s*dumb$/.test(r.out), 'pas d’entrée clavier : une commande qui lit le clavier se termine');
+r = await h.run({ command: `printf 'Nom ? '; read n; printf 'Ville ? '; read v; echo "$n de $v"; cat; echo fin; printf "%s" "$TERM"` },
+  { answers: [['Nom ?', { text: 'Zoé' }], ['Ville ?', { text: 'Brest' }], ['Zoé de Brest', { end: true }]] });
+assert.ok(r.started.input && /Zoé de Brest\s*fin\s*dumb$/.test(r.out), `réponses reçues par la commande, puis fin de saisie (${r.out})`);
+r = await h.run({ command: 'exec 0<&-; echo ferme; sleep 0.3; echo apres' }, { answers: [['ferme', { text: 'x' }]] });
+assert.ok(r.result.code === 0 && r.out.includes('apres'), 'réponse à une commande qui n’écoute plus : sans effet');
+r = await h.run({ command: 'cat; : rg motif' });
+assert.ok(r.result.code === 0 && r.started.input === false, 'rg : entrée fermée, il cherche dans le dossier');
 
 r = await h.run({ command: "printf 'é'; echo 'une `ligne`'; commande_inconnue_xyz" });
 assert.ok(r.out.startsWith('éune `ligne`') && r.result.code === 127, 'accents et commande introuvable');

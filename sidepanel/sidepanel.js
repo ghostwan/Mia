@@ -3,7 +3,7 @@ import { chatTurn, listModels } from '../lib/providers.js';
 import { getToolkit, splitSide, toolArgs, logTempo, tempoOn } from '../lib/tools.js';
 import { logDay } from '../lib/tempoday.js';
 import { createGuard, cliReader } from '../lib/guard.js';
-import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput } from '../lib/terminal.js';
+import { bangCommand, blockCommand, terminalOn, runTerminal, terminalMessage, liveOutput, asksSecret, answerEcho } from '../lib/terminal.js';
 import { widthGuard, UPDATE_PAGE, pageIdOf } from '../lib/confluencewidth.js';
 import { contextUsage, copilotQuota, estimateTokens } from '../lib/usage.js';
 import {
@@ -1242,6 +1242,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   if (streaming) { const line = el('div', { className: 'live-status' }); if (paintLiveStatus(line, msg)) node.append(line); }
   node.append(body);
   // Le même nœud est réattaché à chaque rendu pour ne pas perdre les corrections en cours.
+  if (msg.termNode) node.append(msg.termNode);
   if (msg.confirmNode) { body.classList.remove('cursor'); node.append(msg.confirmNode); }
   if (msg.note) node.append(el('div', { className: 'note', textContent: msg.note }));
   if (!streaming) {
@@ -1474,7 +1475,7 @@ function syncAddress() {
 onBeforeReload(async () => {
   for (const conv of new Set([state.conv, ...state.liveConvs.values()])) {
     if (!conv?.live || !conv.messages.length || state.deletedConvs.has(conv.id)) continue;
-    const { confirmNode, status, statusSeen, statusAt, waited, cliSent, ...msg } = conv.live;
+    const { confirmNode, termNode, status, statusSeen, statusAt, waited, cliSent, ...msg } = conv.live;
     const steps = (msg.steps || []).map((st) => (st?.state === 'run' ? { ...st, state: 'ok' } : st));
     // Compactage en cours : son résumé partiel n'est pas une réponse.
     const partial = msg.compacting ? [] : [{ ...msg, steps, note: 'Réponse interrompue par le rechargement de Mia.' }];
@@ -2302,8 +2303,15 @@ let shownConv = null; // conversation dessinée dans le fil
 
 function renderLive(conv) {
   if (state.conv !== conv || !conv.live) return;
-  const node = assistantNode(conv.live, { streaming: true });
   const current = messagesEl.querySelector('.msg.live');
+  // Commande de terminal : le champ de réponse reste en place (focus, saisie en cours), seule la sortie change.
+  if (conv.live.termNode && current?.contains(conv.live.termNode)) {
+    const body = assistantNode({ ...conv.live, termNode: null }, { streaming: true }).querySelector(':scope > .body');
+    current.querySelector(':scope > .body').replaceWith(body);
+    scrollToEnd();
+    return;
+  }
+  const node = assistantNode(conv.live, { streaming: true });
   const [top, atEnd] = current ? [current.scrollTop, current.scrollHeight - current.scrollTop - current.clientHeight < 40] : [0, true];
   if (current) current.replaceWith(node); else messagesEl.querySelector('.msg.queued')?.before(node) ?? messagesEl.append(node);
   if (docs.inDoc(conv)) node.scrollTop = atEnd ? node.scrollHeight : top; // réponse en bas du document : elle défile sur place
@@ -2786,6 +2794,42 @@ function giveBack(conv, text) {
 const termDirs = new Map(); // id de conversation → dossier courant du terminal (« cd » suivi d'une commande à l'autre), jamais enregistré
 
 /**
+ * Champ de réponse à une commande en cours. `output()` : sa sortie jusqu'ici ; `onAnswer(écho)` : ce qui s'ajoute à la
+ * sortie affichée. `refresh()` masque la saisie quand la commande demande un secret.
+ */
+function termAnswer(write, { output, onAnswer }) {
+  let secret = false; // question en cours
+  let wasSecret = false; // réponse précédente
+  const field = el('input', { type: 'text', autocomplete: 'off', spellcheck: false, ariaLabel: 'Répondre à la commande' });
+  const go = el('button', { type: 'submit', title: 'Envoyer la réponse à la commande', ariaLabel: 'Envoyer la réponse' }, icon('send'));
+  const node = el('form', { className: 'term-answer' }, field, go);
+  const refresh = () => {
+    secret = asksSecret(output(), wasSecret);
+    field.type = secret ? 'password' : 'text';
+    field.placeholder = secret ? 'Réponse masquée…' : 'Répondre à la commande…';
+  };
+  node.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = field.value;
+    refresh();
+    write({ text });
+    field.value = '';
+    wasSecret = secret;
+    onAnswer(answerEcho(output(), text, secret));
+  });
+  // Ctrl+D, comme dans un terminal : fin de la saisie.
+  field.addEventListener('keydown', (e) => {
+    if (!e.ctrlKey || e.key.toLowerCase() !== 'd' || field.value) return;
+    e.preventDefault();
+    write({ end: true });
+    field.disabled = go.disabled = true;
+    field.placeholder = 'Saisie terminée';
+  });
+  refresh();
+  return { node, refresh: () => { if (!field.disabled) refresh(); } };
+}
+
+/**
  * Lance la commande par l'hôte natif : sortie affichée au fil de l'eau, bouton d'arrêt, résultat gardé dans la conversation.
  * `typed` faux : commande venue du bouton « Lancer » d'un bloc de code, la saisie en cours n'est pas touchée.
  */
@@ -2805,13 +2849,24 @@ async function runCommand(conv, text, command, { typed = true } = {}) {
   if (state.mode === 'page') await bindConvToTab(conv, state.activeTab);
   let raw = '';
   let scheduled = false;
-  const paint = () => { scheduled = false; if (conv.live === live) { live.text = liveOutput(raw); renderLive(conv); } };
+  let answer = null;
+  const paint = () => { scheduled = false; if (conv.live === live) { live.text = liveOutput(raw); answer?.refresh(); renderLive(conv); } };
+  const add = (t) => { raw += t; if (!scheduled) { scheduled = true; setTimeout(paint, 120); } };
   let done = null;
   let failure = '';
   try {
     const r = await runTerminal({
       command, signal, cwd: termDirs.get(conv.id) || state.settings?.copilotCli?.workdir || '',
-      onOutput: (t) => { raw += t; if (!scheduled) { scheduled = true; setTimeout(paint, 120); } },
+      onOutput: add,
+      // Commande qui dure : elle attend peut-être une réponse. Une commande brève n'affiche pas le champ.
+      onStart: ({ write }) => {
+        if (write) setTimeout(() => {
+          if (conv.live !== live) return;
+          answer = termAnswer(write, { output: () => raw, onAnswer: add });
+          live.termNode = answer.node;
+          paint();
+        }, 600);
+      },
     });
     termDirs.set(conv.id, r.cwd);
     done = terminalMessage({ command, output: raw, dir: r.cwd, home: r.home, code: r.code, signal: r.signal, stopped: r.stopped });

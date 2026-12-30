@@ -20,7 +20,7 @@ import { tmpdir, homedir } from 'node:os';
 import { join, dirname, relative, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
-import { withPath, codespaceEnv, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec, askpassScript, askpassEnv } from './platform.mjs';
+import { withPath, codespaceEnv, findExe, launchSpec, shellEnvCommand, parseShellEnv, agentEnv, termSpec, termTakesInput, askpassScript, askpassEnv } from './platform.mjs';
 import { signalOp, stopSignal } from './signal.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
@@ -1435,7 +1435,8 @@ function diagOp() {
 
 // ---------- Terminal ----------
 // Commande tapée par l'utilisateur dans le chat de Mia (jamais par le modèle) : lancée par son shell, avec
-// l'environnement de son terminal, sans entrée clavier. La sortie part au fil de l'eau ; l'arrêt tue tout le groupe.
+// l'environnement de son terminal. La sortie part au fil de l'eau ; ses réponses aux questions de la commande arrivent
+// par termInput (une ligne à la fois, pas de vrai terminal) ; l'arrêt tue tout le groupe.
 const terms = new Map(); // id -> processus
 const TERM_MAX = 2 * 1024 * 1024; // au-delà, la sortie n'est plus transmise (la commande continue)
 
@@ -1463,6 +1464,14 @@ function askpassPath() {
   } catch { return ''; }
 }
 
+/** Réponse de l'utilisateur à une commande en cours : une ligne, ou la fin de saisie (`end`). */
+function termInput({ id, text, end } = {}) {
+  const stdin = terms.get(id)?.stdin;
+  if (!stdin?.writable) return;
+  if (end) stdin.end();
+  else if (typeof text === 'string') stdin.write(`${text}${process.platform === 'win32' ? '\r\n' : '\n'}`);
+}
+
 function termRun({ id, command, cwd: wanted } = {}) {
   const fail = (error) => send({ termResult: { ok: false, id, error } });
   if (typeof command !== 'string' || !command.trim()) return fail('Commande vide.');
@@ -1475,12 +1484,14 @@ function termRun({ id, command, cwd: wanted } = {}) {
   // sudo sans terminal : la fenêtre de mot de passe du système en repli (un askpass déjà réglé par l'utilisateur est gardé).
   if (!env.SUDO_ASKPASS) Object.assign(env, askpassEnv(env, { file: askpassPath(), command }));
   const spec = termSpec(command, { env });
+  const input = termTakesInput(command);
   let child;
   try {
-    child = spawn(spec.command, spec.args, { cwd: dir, env, shell: spec.shell, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', spec.tracksDir ? 'pipe' : 'ignore'] });
+    child = spawn(spec.command, spec.args, { cwd: dir, env, shell: spec.shell, detached: process.platform !== 'win32', windowsHide: true, stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe', spec.tracksDir ? 'pipe' : 'ignore'] });
   } catch (e) { return fail(e.message); }
+  child.stdin?.on('error', () => { /* la commande a fermé son entrée ou s'est terminée */ });
   terms.set(id, child);
-  send({ termStarted: { id, cwd: dir, home: homedir() } });
+  send({ termStarted: { id, cwd: dir, home: homedir(), input } });
   let sent = 0; let after = '';
   const forward = (stream) => {
     const dec = new StringDecoder('utf8');
@@ -1511,6 +1522,7 @@ function onExtensionMessage(msg) {
   else if (msg.tools) tools = msg.tools;
   else if (msg.mcpWait) waits.get(msg.mcpWait.id)?.(!!msg.mcpWait.on);
   else if (msg.term) termRun(msg.term);
+  else if (msg.termInput) termInput(msg.termInput);
   else if (msg.termStop) termStop(msg.termStop.id);
   else if (msg.listSessions) send({ localSessions: engine === 'copilot' ? listLocalSessions() : [] });
   else if (msg.sessionForget) {

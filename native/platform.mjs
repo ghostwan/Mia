@@ -199,6 +199,12 @@ exit 1
 }
 
 /**
+ * Garder l'entrée d'une commande ouverte, pour que l'utilisateur puisse y répondre ? Non pour rg, ag et ack : sans
+ * terminal, une entrée ouverte leur fait chercher dans ce qu'on leur tape au lieu du dossier, et attendre sans fin.
+ */
+export const termTakesInput = (command) => !/(?:^|[\s;&|(`/])(?:rg|ag|ack)(?=\s|$)/.test(String(command));
+
+/**
  * Lancement d'une commande de terminal tapée par l'utilisateur dans Mia. macOS et Linux : par son shell (ou /bin/sh
  * si ce n'est pas un shell POSIX), le dossier courant à la fin étant écrit sur le descripteur 3 (« cd » suivi d'une
  * commande à l'autre). Windows : par cmd.exe, sans suivi du dossier.

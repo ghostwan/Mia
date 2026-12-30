@@ -5,6 +5,7 @@
 - Sur le téléphone, les boutons de la to-do qui ouvrent Mia fonctionnent.
 - « Animer » ouvre la page de la réunion dans sa propre fenêtre.
 - Enregistreur : la raison des options Mia grisées est affichée.
+- Terminal : répondre aux questions d'une commande en cours (mettez à jour les outils de Mia).
 
 ## 2.5.0 — 29/12/2026
 - Mes sujets refait : une ligne par sujet, le détail en conversation, étapes propres à chacun.

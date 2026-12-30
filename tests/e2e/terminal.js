@@ -95,6 +95,25 @@ const server = http.createServer((req, res) => {
   verify('   arrêt: commande tuée', reply.includes('DEBUT_LONG') && !reply.includes('JAMAIS'));
   await idle();
 
+  // Script qui pose des questions : champ sous la sortie, focus gardé quand la sortie change, secret masqué partout.
+  await type(`!printf 'Nom ? '; read n; for i in 1 2 3; do sleep 0.3; echo "tour $i"; done; printf 'Mot de passe : '; read p; echo "FINI $n \${#p}"`);
+  await panel.waitForSelector('.msg.live .term-answer input[type=text]');
+  await panel.fill('.term-answer input', 'Zoe');
+  await panel.press('.term-answer input', 'Enter');
+  await panel.keyboard.type('sui');
+  await panel.waitForSelector('.term-answer input[type=password]');
+  verify('questions: focus et saisie gardés pendant la sortie', await panel.evaluate(() => { const i = document.querySelector('.term-answer input'); return document.activeElement === i && i.value === 'sui'; }), '| réponse affichée', /Nom \? Zoe/.test(await panel.textContent('.msg.live pre')));
+  for (const w of [470, 380]) {
+    await panel.setViewportSize({ width: w, height: 760 });
+    verify(`   champ sans débordement à ${w} px`, await panel.evaluate(() => { const n = document.querySelector('.msg.live'); return n.scrollWidth <= n.clientWidth + 1; }));
+  }
+  await panel.screenshot({ path: shot('terminal-answer-380.png') });
+  await panel.fill('.term-answer input', 'motsecret');
+  await panel.click('.term-answer button');
+  await panel.waitForFunction(() => /FINI Zoe 9/.test([...document.querySelectorAll('.msg.assistant:not(.live)')].at(-1)?.innerText || ''));
+  verify('   secret: reçu par la commande, masqué dans la conversation', /Mot de passe : •••/.test(await lastReply()) && !(await panel.content()).includes('motsecret'), '| champ retiré', (await panel.locator('.term-answer').count()) === 0);
+  await idle();
+
   // « /terminal » seul : rien de lancé ni d'envoyé.
   await type('/terminal ');
   await panel.waitForFunction(() => /Écrivez la commande/.test(document.querySelector('.msg.assistant.error')?.innerText || ''));
@@ -122,7 +141,7 @@ const server = http.createServer((req, res) => {
   // Gardé dans la conversation enregistrée ; rien ne déborde à 380 et 470 px.
   const saved = await sw.evaluate(async () => (await chrome.storage.local.get(null).then((s) => ({ conversations: s.conversations || s.convIndex?.map((i) => s['conv:' + i]) }))).conversations || []);
   const conv = saved.find((c) => c.messages.some((m) => m.terminal));
-  verify('enregistré dans la conversation', !!conv && conv.messages.filter((m) => m.terminal).length === 6 && !conv.messages.some((m) => m.live));
+  verify('enregistré dans la conversation', !!conv && conv.messages.filter((m) => m.terminal).length === 7 && !conv.messages.some((m) => m.live));
   for (const w of [380, 470]) {
     await panel.setViewportSize({ width: w, height: 760 });
     const over = await panel.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth || [...document.querySelectorAll('#messages .msg')].some((n) => n.scrollWidth > n.clientWidth + 1));
