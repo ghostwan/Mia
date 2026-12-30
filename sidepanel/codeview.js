@@ -59,16 +59,16 @@ export function proposalCard(p, done) {
     el('p', { textContent: p.why }), patchNode(p.patch, p.path), ...nodes);
 }
 
-/** « Nom <adresse> » d'une personne. L'hôte natif refait ce contrôle. */
-export const authorOk = (a) => /^[^<>\n]{1,80} <[^<>\s@]+@[^<>\s@]+>$/.test(a.trim()) && !/^\s*(claude|claude code|(github )?copilot( cli)?|codex|chatgpt|gpt[\w.-]*|gemini|cursor|mia)\s*(\[bot\])?\s*</i.test(a) && !/noreply@anthropic\.com|[<+]copilot@/i.test(a);
+/** Un nom seul (« Mia ») ou « Nom <adresse> », jamais un modèle. L'hôte natif refait ce contrôle. */
+export const authorOk = (a) => /^[^<>@\n]{1,80}( <[^<>\s@]+@[^<>\s@]+>)?$/.test(a.trim()) && !/^\s*(claude|claude code|(github )?copilot( cli)?|codex|chatgpt|gpt[\w.-]*|gemini|cursor)\s*(\[bot\])?\s*(<|$)/i.test(a) && !/noreply@anthropic\.com|[<+]copilot@/i.test(a);
 
 const STATES = { A: 'nouveau', D: 'supprimé' };
 /** Carte d'un commit : branche, auteur, message à corriger au besoin, et chaque fichier avec sa différence. */
 export function commitCard(c, done) {
   const message = el('textarea', { value: c.message, rows: Math.min(8, c.message.split('\n').length + 1), ariaLabel: 'Message du commit' });
-  // Dépôt de Mia : l'auteur se choisit ici, retenu sur cet ordinateur ; jamais le nom d'un modèle.
+  // Dépôt de Mia : « Mia » par défaut, modifiable et retenu sur cet ordinateur ; jamais le nom d'un modèle.
   const names = `authors-${crypto.randomUUID().slice(0, 8)}`;
-  const author = c.self ? el('input', { type: 'text', value: c.author || '', placeholder: 'Nom <adresse@exemple.fr>', spellcheck: false, ariaLabel: 'Auteur du commit' }) : null;
+  const author = c.self ? el('input', { type: 'text', value: c.author || '', placeholder: 'Mia, ou Nom <adresse@exemple.fr>', spellcheck: false, ariaLabel: 'Auteur du commit' }) : null;
   author?.setAttribute('list', names);
   const { ok, nodes } = choices('Committer', (decision, comment) => { c.decide(decision, { comment, message: message.value, author: author?.value || '' }); done(); });
   const ready = () => { ok.disabled = !message.value.trim() || (!!author && !authorOk(author.value)); };
@@ -80,7 +80,7 @@ export function commitCard(c, done) {
   const warn = [c.onMain && `« ${c.branch} » est la branche principale : pour une merge request, demandez d’abord une branche.`, c.leaks?.length && `Une clé ou un jeton semble écrit dans ${c.leaks.join(', ')} : à retirer avant de committer.`].filter(Boolean);
   return el('div', { className: 'confirm proposal commit' },
     el('div', { className: 'p-head' }, icon('branch'), el('b', { className: 'p-title', textContent: `Commit dans ${c.repo}` })),
-    fact('Branche', c.branch), author ? el('label', {}, 'Sous quel nom faire ce commit ?', author, el('datalist', { id: names }, ...(c.authors || []).map((value) => el('option', { value })))) : fact('Auteur', c.author), ...warn.map((text) => el('p', { className: 'p-warn' }, icon('alert'), el('span', { textContent: text }))),
+    fact('Branche', c.branch), author ? el('label', {}, 'Au nom de', author, el('datalist', { id: names }, ...(c.authors || []).map((value) => el('option', { value })))) : fact('Auteur', c.author), ...warn.map((text) => el('p', { className: 'p-warn' }, icon('alert'), el('span', { textContent: text }))),
     el('label', {}, 'Message', message), el('div', { className: 'p-files' }, ...files), ...nodes);
 }
 

@@ -18,13 +18,16 @@ const has = async (root, ref) => (await git(root, ['rev-parse', '-q', '--verify'
 const LEAK = /-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:gh[pousr]_\w{30,}|github_pat_\w{30,}|glpat-[\w-]{15,}|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,}|AIza[\w-]{30,}|sk-[\w-]{30,})/;
 
 /** Auteur qui est un modèle ou son outil, jamais une personne : « Claude Martin » passe, « Claude » non. */
-export const isModel = (author) => /^\s*(claude|claude code|(github )?copilot( cli)?|codex|chatgpt|gpt[\w.-]*|gemini|cursor( agent)?|devin|mia)\s*(\[bot\])?\s*(<|·|$)/i.test(author) || /noreply@anthropic\.com|(^|[<+\s])copilot@|@openai\.com|cursoragent@/i.test(author);
+export const isModel = (author) => /^\s*(claude|claude code|(github )?copilot( cli)?|codex|chatgpt|gpt[\w.-]*|gemini|cursor( agent)?|devin)\s*(\[bot\])?\s*(<|·|$)/i.test(author) || /noreply@anthropic\.com|(^|[<+\s])copilot@|@openai\.com|cursoragent@/i.test(author);
 const AUTHOR = /^([^<>\n\0]{1,80}?) <([^<>\s@]{1,80}@[^<>\s@]{1,120})>$/;
+// git veut une adresse. Pour un nom donné seul (« Mia ») : une adresse qui n'existe pas (« .invalid » est réservé), donc rattachée à aucun compte.
+const NO_MAIL = 'mia@mia.invalid';
+const fullAuthor = (a) => { const s = String(a || '').trim(); return s && !/[<>@]/.test(s) ? `${s} <${NO_MAIL}>` : s; };
 /** Auteurs à proposer pour le dépôt de Mia : celui réglé pour ce dépôt seulement, puis les personnes de l'historique. L'identité générale de l'ordinateur, souvent professionnelle, n'est pas proposée. */
 async function knownAuthors(root) {
   const [name, mail] = [await line(root, ['config', '--local', 'user.name']), await line(root, ['config', '--local', 'user.email'])];
   const past = (await line(root, ['log', '-300', '--format=%an <%ae>'])).split('\n');
-  return [...new Set([name && mail ? `${name} <${mail}>` : '', ...past])].filter((a) => AUTHOR.test(a) && !isModel(a)).slice(0, 5);
+  return [...new Set(['Mia', name && mail ? `${name} <${mail}>` : '', ...past])].filter((a) => AUTHOR.test(fullAuthor(a)) && !a.includes(NO_MAIL) && !isModel(a)).slice(0, 5);
 }
 
 async function current(root) {
@@ -94,7 +97,7 @@ async function commit(req, env, progress) {
   const message = String(req.message || '').trim(); if (!message) throw new Error('message de commit vide.');
   if (/^\s*(co-authored-by|assisted-by|generated-by)\s*:.*(claude|copilot|anthropic|openai|gpt|gemini|cursor)/im.test(message)) throw new Error("le message nomme un modèle comme auteur : à retirer.");
   if (req.self) { // dépôt de Mia : le nom choisi dans la carte, pour l'auteur comme pour qui enregistre ; la configuration de git ne change pas
-    const m = AUTHOR.exec(String(req.author || '').trim()); if (!m) throw new Error('auteur manquant, sous la forme « Nom <adresse> ».'); if (isModel(req.author)) throw new Error('un commit ne porte jamais le nom d’un modèle.');
+    const m = AUTHOR.exec(fullAuthor(req.author)); if (!m) throw new Error('auteur manquant : un nom, ou « Nom <adresse> ».'); if (isModel(req.author)) throw new Error('un commit ne porte jamais le nom d’un modèle.');
     env = { ...env, GIT_AUTHOR_NAME: m[1], GIT_AUTHOR_EMAIL: m[2], GIT_COMMITTER_NAME: m[1], GIT_COMMITTER_EMAIL: m[2] };
   }
   const paths = p.files.map((f) => f.path);

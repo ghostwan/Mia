@@ -14,7 +14,7 @@
 - Corrigé : une ligne de tableau supprimée puis aussitôt remise pouvait disparaître de nouveau.
 - Expérimental : coder avec Mia, sur Android et iOS, du bug à la merge request (mettez à jour les outils de Mia).
 - Expérimental : Mia demande les outils qui lui manquent pour coder, prompt à copier.
-- « Mia s'améliore elle-même » : elle demande sous quel nom committer, et propose une pull request sans droit sur `master`.
+- « Mia s'améliore elle-même » : elle committe au nom de « Mia », et propose une pull request sans droit sur `master`.
 - Expérimental : créneaux de travail avec Mia, d'après votre agenda libre et ce qui presse.
 - Expérimental : sur le téléphone, le Codespace reste allumé tant que vous utilisez Mia.
 

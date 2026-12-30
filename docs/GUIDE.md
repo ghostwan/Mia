@@ -54,8 +54,8 @@ quelle conversation, « corrige ça sur Mia », « ajoute à Mia… » : l'agent
 fichiers, modifie le code selon les règles du projet, puis propose de recharger Mia. Chaque commande et chaque écriture vous sont
 soumises (sauf « tout autoriser »).
 
-- **Commits à votre nom** : une carte montre les fichiers et demande **sous quel nom** les faire (« Nom <adresse> », retenu sur cet ordinateur).
-  Jamais au nom d'un modèle, ni avec une mention « Co-authored-by ». L'identité générale de git, souvent professionnelle, n'est pas prise d'office.
+- **Commits au nom de « Mia »**, dans une carte qui montre les fichiers. Vous pouvez y mettre un autre nom (seul, ou « Nom <adresse> »), retenu
+  sur cet ordinateur. Jamais au nom d'un modèle, ni avec une mention « Co-authored-by ». L'identité générale de git, souvent professionnelle, n'est pas prise d'office.
 - **Pas le droit d'écrire sur le dépôt de Mia ?** Elle le vérifie avec votre compte git et propose une branche, l'envoi sur votre fork et une
   pull request, au lieu de committer sur `master`.
 - **Un outil qu'elle a demandé** (Développer avec Mia) porte alors aussi **Développer ici**.

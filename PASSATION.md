@@ -518,7 +518,7 @@ Chrome d'abord, Firefox au mieux (usage « au cas où ») : une fonction n'a pas
 
 - **Demandes d'outils** (30/12/2026, choix de l'utilisateur) : Mia demande et rédige un prompt, elle ne code pas l'outil. Il sépare le développement
   de Mia (Claude Code) de son usage au travail (jetons Copilot de l'entreprise). Si l'auto-amélioration est activée, elle peut
-  proposer de le développer. Ses commits demandent sous quel nom ils sont faits, jamais celui d'un modèle, et passent par la carte (`selfCommit`
+  proposer de le développer. Ses commits sont au nom de « Mia » (adresse `mia@mia.invalid`, rattachée à aucun compte), modifiable, jamais celui d'un modèle, et passent par la carte (`selfCommit`
   refuse ceux du terminal, sauf « tout autoriser », qui ne demande rien) ; sans droit d'écrire sur le dépôt : branche, fork, pull request.
 
 - **Développer avec Mia** (30/12/2026) : un binôme, pas un agent qui code seul (choix de l'utilisateur) : un changement à la fois, montré avant

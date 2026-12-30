@@ -10,11 +10,11 @@ import { fakeRemote, git } from '../fixtures/fake-remote.mjs';
 const store = {}; globalThis.chrome = { storage: { onChanged: { addListener() {} }, local: { get: async (k) => (k in store ? { [k]: store[k] } : {}), set: async (o) => { Object.assign(store, o); } } } };
 const { isModel, commitOp } = await import('../../native/commit.mjs'); const { gitTools, cleanMessage } = await import('../../lib/codegit.js'); const { mrTools } = await import('../../lib/codemr.js'); const { selfCommit, selfImprovePrompt } = await import('../../lib/selfimprove.js'); const { authorOk } = await import('../../sidepanel/codeview.js').catch(() => ({}));
 
-for (const a of ['Claude <x@y.fr>', 'Claude <noreply@anthropic.com>', 'Copilot <198982749+Copilot@users.noreply.github.com>', 'GitHub Copilot CLI <a@b.fr>', 'copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>', 'gpt-5 <a@b.c>', 'Mia <mia@x.fr>']) { assert.ok(isModel(a), a); if (authorOk) assert.ok(!authorOk(a), a); }
-for (const a of ['Claude Martin <claude.martin@exemple.fr>', 'Mia Dupont <mia@exemple.fr>', 'Alice <alice@users.noreply.github.com>']) { assert.ok(!isModel(a), a); if (authorOk) assert.ok(authorOk(a), a); }
+for (const a of ['Claude <x@y.fr>', 'Claude <noreply@anthropic.com>', 'Copilot <198982749+Copilot@users.noreply.github.com>', 'GitHub Copilot CLI <a@b.fr>', 'copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>', 'gpt-5 <a@b.c>']) { assert.ok(isModel(a), a); if (authorOk) assert.ok(!authorOk(a), a); }
+for (const a of ['Mia', 'Claude Martin <claude.martin@exemple.fr>', 'Alice <alice@users.noreply.github.com>']) { assert.ok(!isModel(a), a); if (authorOk) assert.ok(authorOk(a), a); }
 assert.strictEqual(cleanMessage('Titre\n\nCorps, par Claude Martin\n\nCo-authored-by: Copilot <x@y>\n🤖 Generated with [Claude Code](https://x)\nCo-authored-by: Alice <a@b.fr>'), 'Titre\n\nCorps, par Claude Martin\n\nCo-authored-by: Alice <a@b.fr>');
 assert.ok(selfCommit('/d/Mia', { command: 'cd /d/Mia && git commit -m x' }) && selfCommit('/d/Mia', { command: 'git -C /d/Mia push' }) && !selfCommit('/d/Mia', { command: 'cd /d/Mia && git status' }) && !selfCommit('/d/Mia', { command: 'cd /d/autre && git commit' }) && !selfCommit('', { command: 'git commit' }));
-assert.match(selfImprovePrompt('/d/Mia'), /sous quel nom[\s\S]*Contributeur/);
+assert.match(selfImprovePrompt('/d/Mia'), /au nom de « Mia »[\s\S]*Contributeur/);
 
 if (process.platform === 'win32') { console.log('Commits de Mia : lecture OK (faux ssh en sh, ignoré)'); process.exit(0); }
 const root = mkdtempSync(join(tmpdir(), 'mia-selfcommit-')); const home = join(root, 'home'); mkdirSync(home); Object.assign(process.env, { HOME: home, GIT_CONFIG_NOSYSTEM: '1' });
@@ -27,8 +27,9 @@ const args = { files: ['a.kt'], message: 'Une chose\n\nCo-authored-by: Claude <n
 
 // Mainteneur : commit sur la branche principale permis, au nom demandé.
 await tools.code_commit.check(args, ctx); assert.ok(!git(bare, 'branch').includes('verification'), 'envoi à blanc : rien de créé');
-let c = await tools.code_commit.confirm(args, ctx); assert.deepStrictEqual([c.commit.self, c.commit.author, c.commit.authors, c.commit.message], [true, '', ['Alice Martin <alice@exemple.fr>'], 'Une chose']);
-await assert.rejects(commit(''), /auteur manquant/); await assert.rejects(commit('Copilot <a@b.fr>'), /modèle/); assert.strictEqual(git(app, 'log', '--format=%s', '-1'), 'Départ');
+let c = await tools.code_commit.confirm(args, ctx); assert.deepStrictEqual([c.commit.self, c.commit.author, c.commit.authors, c.commit.message], [true, 'Mia', ['Mia', 'Alice Martin <alice@exemple.fr>'], 'Une chose']);
+await assert.rejects(commit(''), /auteur manquant/); await assert.rejects(commit('Copilot <a@b.fr>'), /modèle/); await assert.rejects(commit('Claude'), /modèle/); assert.strictEqual(git(app, 'log', '--format=%s', '-1'), 'Départ');
+await commit('Mia'); assert.strictEqual(git(app, 'log', '-1', '--format=%an <%ae>|%cn'), 'Mia <mia@mia.invalid>|Mia'); put('val a = 21\n');
 await commit('Alice M <alice@perso.fr>'); assert.strictEqual(git(app, 'log', '-1', '--format=%an <%ae>|%cn <%ce>|%B'), 'Alice M <alice@perso.fr>|Alice M <alice@perso.fr>|Une chose'); assert.strictEqual(store.selfAuthor, 'Alice M <alice@perso.fr>');
 put('val a = 3\n'); c = await tools.code_commit.confirm(args, ctx); assert.strictEqual(c.commit.author, 'Alice M <alice@perso.fr>', 'retenu sur cet ordinateur');
 
