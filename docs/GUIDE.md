@@ -1892,7 +1892,9 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
 - **Installer comme une application** : dans le menu du navigateur du téléphone, « Installer l'application » (ou « Ajouter à
   l'écran d'accueil ») : Mia s'ouvre alors en plein écran, sans barre d'adresse, avec son icône.
 - **Dicter une question** : le micro de la saisie utilise la reconnaissance vocale du navigateur du téléphone (Chrome) : le
-  texte s'écrit au fil de la parole, sans moteur de transcription ni reconnaissance des voix. Le son passe alors par le service
+  texte s'écrit pendant que vous parlez, sans moteur de transcription ni reconnaissance des voix. Mia écoute du français, même sur un
+  téléphone réglé en anglais ; pour une autre langue, choisissez pour « Dictée dans le chat » une combinaison qui l'impose. Après un
+  silence, l'écoute reprend ; elle s'arrête si vous ne dites plus rien. Le lexique s'applique à la fin de la dictée. Le son passe alors par le service
   vocal du navigateur. Brave coupe ce service : utilisez la touche micro du clavier, qui fait la même chose.
 - **Taille du texte** : Réglages → Personnalisation → « Texte de cet appareil » (A− / A+, de 100 à 150 %). Le choix reste sur
   l'appareil : il ne change ni les autres téléphones ni Mia sur l'ordinateur. Sur un ordinateur, utilisez le zoom du navigateur.

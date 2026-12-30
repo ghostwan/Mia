@@ -2,8 +2,9 @@
 // (local par défaut : le son ne quitte pas la machine). Le texte s'insère au fil des pauses, sans envoyer, et se
 // précise à chaque pause : la phrase entière est retranscrite (lib/dictation.js).
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
-import { withCombo, dictationCombo } from '../lib/asrcombos.js';
+import { withCombo, dictationCombo, dictationLang } from '../lib/asrcombos.js';
 import { applyLexicon } from '../lib/lexicon.js';
+import { listen, speechLang } from '../lib/speech.js';
 import { createSplitter, joinFrames } from '../lib/dictation.js';
 
 const RATE = 16000;
@@ -42,9 +43,10 @@ function drop(transcriber) {
  * Branche la dictée sur un bouton. `onText(texte, provisoire)` écrit un passage transcrit et renvoie de quoi le
  * remplacer (`provisoire` au prochain appel), ou null si l'utilisateur a changé ce texte entre-temps ;
  * `onError(message)` les erreurs, `onState('off'|'listening'|'working')` l'état du bouton,
- * `onLevel(niveau)` le niveau du micro (0 à 1) toutes les 100 ms pendant l'écoute.
+ * `onLevel(niveau)` le niveau du micro (0 à 1) toutes les 100 ms pendant l'écoute, `onSpoken(texte)` la fin d'une
+ * dictée par le navigateur (lexique à appliquer).
  */
-export function mountDictation(button, { getSettings, onText, onError, onState = () => {}, onLevel = () => {} }) {
+export function mountDictation(button, { getSettings, onText, onError, onState = () => {}, onLevel = () => {}, onSpoken = () => {} }) {
   let rec = null;
   const setState = (s) => {
     button.classList.toggle('on', s === 'listening');
@@ -53,6 +55,11 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
     onState(s);
   };
   setState('off');
+  // Langue de la dictée, lue aussi par le téléphone (native/remote/chat.js), qui n'a pas les réglages.
+  let lang = 'fr';
+  const readLang = async (s) => { lang = dictationLang(s || await getSettings()); button.dataset.speech = lang; };
+  readLang();
+  chrome.storage.onChanged.addListener((c) => { if (c.settings?.newValue?.transcription) readLang(c.settings.newValue); });
   button.addEventListener('click', () => (rec ? stop() : start()));
   // Préchargement : le survol (ou le focus clavier) du micro lance le moteur, prêt quand on clique.
   const prewarm = async () => { if (!rec) idle(transcriberFor(forDictation(await getSettings()))); };
@@ -63,28 +70,22 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
   // la parole, sans moteur à charger. Le son passe alors par le service vocal du navigateur, pas par Mia.
   let speechFailed = false;
   function startSpeech(Speech) {
-    const speech = new Speech();
-    const session = { speech };
-    speech.lang = navigator.language || 'fr-FR';
-    speech.continuous = true;
-    speech.interimResults = false;
-    speech.onresult = async (e) => {
-      const lexicon = (await getSettings()).transcription?.lexicon;
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const text = e.results[i].isFinal ? e.results[i][0].transcript.trim() : '';
-        if (text) onText(applyLexicon(text, lexicon));
-      }
-    };
-    speech.onerror = (e) => {
-      if (e.error === 'no-speech' || e.error === 'aborted') return;
-      if (e.error === 'not-allowed') { onError('Micro refusé : autorisez-le pour ce site dans le navigateur, puis réessayez.'); return; }
-      // Service vocal absent (Brave le coupe) : les essais suivants passent par le moteur de transcription.
-      speechFailed = true;
-      onError('La dictée du navigateur n’est pas disponible ici : utilisez la touche micro du clavier, ou ouvrez Mia dans Chrome.');
-    };
-    speech.onend = () => { if (rec === session) { rec = null; setState('off'); } };
+    const session = {};
+    let said = '';
+    try {
+      session.speech = listen(Speech, {
+        lang: speechLang(lang),
+        write(text, live) { const next = onText(text, live); if (next) said = next.text.trim(); return next; },
+        onError(code) {
+          if (code === 'not-allowed') { onError('Micro refusé : autorisez-le pour ce site dans le navigateur, puis réessayez.'); return; }
+          // Service vocal absent (Brave le coupe) : les essais suivants passent par le moteur de transcription.
+          speechFailed = true;
+          onError('La dictée du navigateur n’est pas disponible ici : utilisez la touche micro du clavier, ou ouvrez Mia dans Chrome.');
+        },
+        onEnd() { onSpoken(said); if (rec === session) { rec = null; setState('off'); } },
+      });
+    } catch (err) { speechFailed = true; onError(err?.message || String(err)); return; }
     rec = session;
-    try { speech.start(); } catch (err) { rec = null; speechFailed = true; onError(err?.message || String(err)); return; }
     setState('listening');
   }
 

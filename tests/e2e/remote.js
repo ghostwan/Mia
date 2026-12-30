@@ -193,7 +193,7 @@ function startServer() {
     await talk.waitForFunction(() => window.heard && document.getElementById('btn-dictate').classList.contains('on'));
     await talk.evaluate(() => window.heard.say(' quelles sont mes réunions demain '));
     await talk.waitForFunction(() => document.getElementById('input').value.length > 5);
-    same('dictée par la reconnaissance vocale du téléphone', await talk.evaluate(() => [document.getElementById('input').value, window.heard.lang.slice(0, 2), window.heard.continuous]), ['quelles sont mes réunions demain', 'en', true]);
+    same('dictée par la reconnaissance vocale du téléphone', await talk.evaluate(() => [document.getElementById('input').value, window.heard.lang.slice(0, 2), window.heard.continuous]), ['quelles sont mes réunions demain', 'fr', true]);
     await talk.click('#btn-dictate');
     await talk.waitForFunction(() => !document.getElementById('btn-dictate').classList.contains('on'));
     await talk.close();
@@ -269,12 +269,21 @@ function startServer() {
     verify('chat distant : pastille et onglets distants', await chat.evaluate(() => document.documentElement.classList.contains('mia-remote') && !!document.getElementById('btn-remote')));
     await chat.click('#btn-dictate');
     await chat.waitForFunction(() => window.heard);
-    await chat.evaluate(() => window.heard.say('Question dictée'));
+    const store = await ctx.newPage(); await store.goto(base + DIRECT); // accès au stockage de Mia
+    await store.waitForSelector('#model option', { state: 'attached' });
+    await store.evaluate(async () => { const { settings = {} } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, transcription: { ...settings.transcription, lexicon: { enabled: true, entries: [{ term: 'ZHA', variants: ['zed hache a'] }] } } } }); });
+    // Android redonne la phrase à chaque mot : écrite une seule fois.
+    await chat.evaluate(() => { const r = ['Question', 'Question dictée'].map((transcript) => [{ transcript }]); window.heard.onresult({ results: r }); });
+    same('chat distant : langue de Mia, pas celle du téléphone', await chat.evaluate(() => window.heard.lang), 'fr-FR');
     same('chat distant : dictée dans la saisie', await chat.inputValue('#input'), 'Question dictée');
     // Envoyer pendant la dictée : un seul appui arrête le micro et envoie.
+    await chat.evaluate(() => window.heard.onresult({ results: [[{ transcript: 'Question dictée' }], [{ transcript: 'sur zed hache a' }]] }));
     await chat.click('#btn-send');
     await chat.waitForFunction(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Question dictée')) && !document.getElementById('btn-dictate').classList.contains('on'));
     verify('chat distant : envoi direct pendant la dictée', true);
+    verify('chat distant : lexique appliqué à la dictée', await chat.evaluate(() => [...document.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('Question dictée sur ZHA'))));
+    verify('chat distant : le modèle sait que c\'est dicté', await waitFor(store, async () => JSON.stringify(await chrome.storage.local.get(null)).includes('Message dicté')));
+    await store.close();
     await chat.waitForFunction(() => document.querySelector('.msg.assistant:not(.live) .body') && !document.querySelector('.msg.assistant.live'), null, { timeout: 20000 });
     // Le navigateur du téléphone n'annonce pas la fin de l'écoute : la flèche envoie quand même, et le micro s'éteint.
     await chat.click('#btn-dictate');

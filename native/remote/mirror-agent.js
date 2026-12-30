@@ -128,6 +128,8 @@
       if ('checked' in e) setNative(el, 'checked', e.checked); else setNative(el, 'value', e.value);
       el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
       if (e.change) el.dispatchEvent(new Event('change', { bubbles: true }));
+    } else if (e.t === 'spoken' && el) { // fin d'une dictée sur le téléphone : lexique et mention « dicté » (sidepanel.js)
+      el.dispatchEvent(new CustomEvent('mia:spoken', { detail: String(e.text || '') }));
     } else if (e.t === 'text' && el) { // zone modifiable (titre d'une conversation…)
       el.textContent = e.value; el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
     } else if (e.t === 'key' && el) {

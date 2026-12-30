@@ -4967,6 +4967,16 @@ document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => { e.preventDefault(); attach([...(e.dataTransfer?.files || [])]); });
 // Dictée : le texte transcrit s'insère au curseur ; l'utilisateur relit avant d'envoyer.
 const placeholder = input.placeholder;
+// Dictée par le navigateur du téléphone : le lexique s'applique à la fin, et le modèle saura que c'est dicté.
+function spokenText(text) {
+  const at = text ? input.value.lastIndexOf(text) : -1;
+  if (at < 0) return;
+  dictated = applyLexicon(text, state.settings?.transcription?.lexicon);
+  if (dictated === text) return;
+  input.value = input.value.slice(0, at) + dictated + input.value.slice(at + text.length);
+  autosize();
+}
+input.addEventListener('mia:spoken', (e) => spokenText(e.detail)); // native/remote/mirror-agent.js
 mountDictation($('btn-dictate'), {
   getSettings: async () => state.settings || getSettings(),
   onText(text, live) {
@@ -4979,6 +4989,7 @@ mountDictation($('btn-dictate'), {
     autosize();
     return placed.live;
   },
+  onSpoken: spokenText,
   onError: (message) => showBanner(`Dictée : ${message}`),
   // Vaguelette : chaque mesure entre à droite, les barres glissent vers la gauche.
   onLevel(level) {
