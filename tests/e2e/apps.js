@@ -14,7 +14,7 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   fs.mkdirSync(path.join(apps, 'demo'));
   const appJson = { name: 'Démo', description: 'Serveur de test', start: ['node', 'server.mjs'], url: `http://localhost:${port}` };
   fs.writeFileSync(path.join(apps, 'demo/app.json'), JSON.stringify(appJson));
-  fs.writeFileSync(path.join(apps, 'demo/server.mjs'), `import { createServer } from 'node:http'; createServer((q, r) => r.end('<title>DEMO_OK</title>DEMO_OK')).listen(${port}, '127.0.0.1');`);
+  fs.writeFileSync(path.join(apps, 'demo/server.mjs'), `import { createServer } from 'node:http'; createServer((q, r) => setTimeout(() => r.end('<title>DEMO_OK</title>DEMO_OK'), q.headers['sec-fetch-mode'] === 'navigate' ? 1000 : 0)).listen(${port}, '127.0.0.1');`); // page lente à s'ouvrir, serveur qui répond aussitôt à l'hôte
 
   const profile = tmp('apps-profile');
   const launcher = path.join(tmp('apps-launcher'), 'launcher.sh');
@@ -24,6 +24,10 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   const ctx = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--no-proxy-server'], viewport: { width: 1100, height: 800 } });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const errors = [];
+  // Page d'une app, repérée par son adresse : le panneau latéral, qui s'affiche avec l'onglet, est aussi une « page » nouvelle.
+  const appPage = async (url) => { for (let i = 0; i < 150; i++) { const p = ctx.pages().find((x) => url.test(x.url())); if (p) return p; await new Promise((r) => setTimeout(r, 100)); } throw new Error(`Aucun onglet ${url}`); };
+  const demoUrl = new RegExp(`^http://localhost:${port}/$`);
+  const demoTabs = () => sw.evaluate(async (u) => (await chrome.tabs.query({})).filter((t) => (t.pendingUrl || t.url).startsWith(u)).length, `http://localhost:${port}/`);
   const setSettings = (patch) => sw.evaluate(async (p) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...(settings || {}), ...p } }); }, patch);
 
   // Désactivée par défaut : pas de section dans « Mes pages ».
@@ -55,8 +59,8 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   await pages.click('#apps-grid .app button[aria-label="Retoucher avec Mia"]');
   const pend = await sw.evaluate(() => new Promise((r) => { const t = Date.now(); (function poll() { chrome.storage.session.get('pending').then(({ pending }) => (pending || Date.now() - t > 3000 ? r(pending) : setTimeout(poll, 100))); })(); }));
   verify('   retoucher avec Mia: demande pré-remplie, non envoyée', /Retouche mon app « Démo » \(id demo\)/.test(pend?.text || '') && pend.autoSend === false);
-  const [tab] = await Promise.all([ctx.waitForEvent('page'), pages.click('#apps-grid .app button:has-text("Ouvrir")')]);
-  await tab.waitForLoadState();
+  await pages.click('#apps-grid .app button:has-text("Ouvrir")');
+  const tab = await appPage(demoUrl);
   verify('   ouvrir: serveur lancé et onglet ouvert', tab.url() === `http://localhost:${port}/`, '| contenu', (await tab.textContent('body')).includes('DEMO_OK'));
   await tab.close();
   await pages.waitForFunction(() => /En marche/.test(document.querySelector('#apps-grid .app .state')?.textContent || ''));
@@ -79,14 +83,17 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
   await opt.check('#apps .app-pin input');
   await home2.waitForSelector(pin);
   verify('   coché: bouton au nom de l’app', await home2.textContent(pin) === 'Démo');
-  const [viaPin] = await Promise.all([ctx.waitForEvent('page'), home2.click(pin)]);
-  await viaPin.waitForLoadState();
-  verify('   clic: serveur démarré et app ouverte', (await viaPin.textContent('body')).includes('DEMO_OK'));
-  await home2.waitForFunction((s) => !document.querySelector(s).disabled, pin);
-  const count = ctx.pages().length;
   await home2.click(pin);
   await home2.waitForFunction((s) => !document.querySelector(s).disabled, pin);
-  verify('   second clic: même onglet', ctx.pages().length === count);
+  verify('   premier clic: un onglet', await demoTabs() === 1);
+  await home2.click(pin);
+  await home2.waitForFunction((s) => !document.querySelector(s).disabled, pin);
+  verify('   second clic, page encore en train de s’ouvrir: même onglet', await demoTabs() === 1);
+  const viaPin = await appPage(demoUrl);
+  verify('   clic: serveur démarré et app ouverte', (await viaPin.textContent('body')).includes('DEMO_OK'));
+  await home2.click(pin);
+  await home2.waitForFunction((s) => !document.querySelector(s).disabled, pin);
+  verify('   page ouverte: toujours le même onglet', await demoTabs() === 1);
   await viaPin.close();
   // Plusieurs raccourcis, nom très long : rien ne déborde à 380 px.
   await opt.evaluate(async () => {
@@ -134,7 +141,8 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
     return { has: kit.names.includes(n), title: card?.title || '', fields: (card?.fields || []).map((f) => (f.show ? f.show(a) : a[f.key])).join(' / '), out: await kit.run(n, a) };
   }, [name, args]);
   const index = '<!doctype html><title>Suivi</title><h1 id="h">SUIVI_V1</h1><script src="js/app.js"></script>';
-  const [gen, created] = await Promise.all([ctx.waitForEvent('page'), tk('create_app', { id: 'suivi', name: 'Suivi équipe', description: 'Qui fait quoi', files: [{ path: 'index.html', content: index }, { path: 'js/app.js', content: "document.title += ' OK'" }] })]);
+  const created = await tk('create_app', { id: 'suivi', name: 'Suivi équipe', description: 'Qui fait quoi', files: [{ path: 'index.html', content: index }, { path: 'js/app.js', content: "document.title += ' OK'" }] });
+  const gen = await appPage(/^http:\/\/localhost:4[89]\d\d\/$/);
   await gen.waitForLoadState();
   verify('create_app: carte', created.title === 'Créer l’application « Suivi équipe » ?'.replace('’', "'"), '| aperçu des fichiers et du serveur', /index\.html/.test(created.fields) && /servis par Mia/.test(created.fields),
     '| onglet ouvert', /^http:\/\/localhost:\d+\/$/.test(gen.url()) && (await gen.textContent('#h')) === 'SUIVI_V1', '| script de l’app', (await gen.title()) === 'Suivi OK',
