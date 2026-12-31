@@ -165,7 +165,7 @@ async function boot(sim, env, progress) {
   progress(`démarrage du simulateur ${sim.name}`);
   await run('xcrun', ['simctl', 'boot', sim.serial], { env });
   await run('open', ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', sim.serial], { env }); // sans écran : le simulateur marche quand même
-  const r = await run('xcrun', ['simctl', 'bootstatus', sim.serial, '-b'], { env, timeout: 6 * 60_000 });
+  const r = await run('xcrun', ['simctl', 'bootstatus', sim.serial, '-b'], { env, timeout: 12 * 60_000 });
   if (r.stopped) throw new Error("Arrêté par l'utilisateur."); if (r.code !== 0) throw new Error(`Le simulateur ${sim.name} ne démarre pas : ${r.out.trim().slice(-300)}`);
 }
 

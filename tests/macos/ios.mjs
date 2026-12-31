@@ -46,7 +46,7 @@ final class TotalTests: XCTestCase {
 `;
 put('PanierTests/TotalTests.swift', tests(3)); execFileSync('git', ['-C', dir, 'init', '-q']);
 
-const steps = []; const op = (o) => xcodeOp({ dir, ...o }, () => ({}), (t) => { if (steps.at(-1) !== t) { steps.push(t); console.log('  …', t); } }); const time = Date.now(); const mark = (t) => console.log(`\n== ${t} (${Math.round((Date.now() - time) / 1000)} s)`);
+let since = 0; const steps = []; const op = (o) => xcodeOp({ dir, ...o }, () => ({}), (t) => { if (steps.at(-1) !== t) { steps.push(t); since = Date.now(); console.log('  …', t); } }); const time = Date.now(); const mark = (t) => console.log(`\n== ${t} (${Math.round((Date.now() - time) / 1000)} s)`);
 mark('préparation'); let i = await op({ op: 'xcode', action: 'info' }); assert.deepStrictEqual(i.steps, [['xcodegen', 'generate']]); await op({ op: 'xcode', action: 'prepare', steps: i.steps });
 i = await op({ op: 'xcode', action: 'info' }); assert.deepStrictEqual(i.schemes, ['Panier'], i.note);
 assert.deepStrictEqual(await op({ op: 'platform' }), { android: false, ios: true });
@@ -57,7 +57,7 @@ const look = await op({ op: 'xcode', action: 'simulators' }); console.log(look);
 mark('clé SSH'); const key = await codeOp({ op: 'hostKey', url: 'git@github.com:ghostwan/Mia.git' }).catch((e) => ({ error: e.message })); console.log(key);
 assert.ok(key.known || key.keys?.some((x) => x.includes('SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU')), 'empreinte publiée par GitHub');
 mark('compilation'); let r = await op({ op: 'xcode', action: 'build', macros: true }); assert.ok(r.done && !r.note, r.note || r.tail); r = await op({ op: 'xcode', action: 'build' }); console.log(buildText(r, 'build')); assert.ok(r.done);
-mark('lancement'); const before = Date.now(); let s = await op({ op: 'device', platform: 'ios', action: 'start' }); console.log(s, readFileSync(join(homedir(), '.mia/code', execFileSync('ls', [join(homedir(), '.mia/code')]).toString().split('\n').find((n) => n.endsWith('.console'))), 'utf8')); console.log(execFileSync('sh', ['-c', 'xcrun simctl spawn booted launchctl list | grep -e PID -e exemple']).toString()); assert.ok(s.alive); assert.ok(Date.now() - before < 240_000);
+mark('lancement'); let s = await op({ op: 'device', platform: 'ios', action: 'start' }); const took = Date.now() - since; console.log(took, s, readFileSync(join(homedir(), '.mia/code', execFileSync('ls', [join(homedir(), '.mia/code')]).toString().split('\n').find((n) => n.endsWith('.console'))), 'utf8')); console.log(execFileSync('sh', ['-c', 'xcrun simctl spawn booted launchctl list | grep -e PID -e exemple']).toString()); assert.ok(s.alive); assert.ok(took < 60_000, `lancement en ${took} ms`);
 await new Promise((x) => setTimeout(x, 3000));
 let j = await op({ op: 'device', platform: 'ios', action: 'logs' }); console.log(j.lines.join('\n')); const text = j.lines.join('\n');
 assert.ok(j.alive && !j.crash); assert.match(text, /bonjour depuis print/); assert.match(text, /total calculé 3/); assert.match(text, /bonjour depuis NSLog/); assert.ok(!text.includes('abc123secret'));
