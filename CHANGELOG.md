@@ -4,6 +4,8 @@
 - Dictée : phrases comprises en entier malgré les hésitations, et voix basse entendue.
 - Dictée sur le téléphone : écoute en français, sans mots répétés ni arrêt au premier silence.
 - Expérimental : dictée du téléphone transcrite par le moteur de Mia sur la machine distante, proposé après une dictée.
+- Dictée sur le téléphone : moteur de Mia ou navigateur, au choix (Réglages → Transcription).
+- Corrigé : la transcription pouvait faire redémarrer Mia sur une machine à court de mémoire.
 - Cliquer sur une nouveauté pour en parler avec Mia.
 - Sur le téléphone, les boutons de la to-do qui ouvrent Mia fonctionnent.
 - « Animer » ouvre la page de la réunion dans sa propre fenêtre.

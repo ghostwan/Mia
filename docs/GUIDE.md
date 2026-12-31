@@ -1909,6 +1909,9 @@ node native/remote/server.mjs                    # affiche l'adresse à ouvrir e
   choisie pour « Dictée dans le chat ». Le micro se coupe quand vous quittez le chat ou après 5 minutes. Si le moteur tombe en panne, Mia le dit et
   l'appui suivant repasse au navigateur. Si vous avez répondu « Non merci » : `sh native/install.sh --transcription` dans le terminal de la machine.
   Avec un serveur de transcription réglé (*Transcription*), le son passe par lui, sans installation.
+  Le moteur occupe environ 1 Go de mémoire : s'il n'en reste pas assez sur la machine, Mia le dit et passe au navigateur.
+- **Choisir le moyen de dicter** : Réglages → Transcription → « Dictée sur le téléphone ». « Moteur de Mia » (par défaut, s'il est
+  installé) ou « Navigateur du téléphone » : rien ne se charge alors sur la machine, et l'installation n'est plus proposée.
 - **Taille du texte** : Réglages → Personnalisation → « Texte de cet appareil » (A− / A+, de 100 à 150 %). Le choix reste sur
   l'appareil : il ne change ni les autres téléphones ni Mia sur l'ordinateur. Sur un ordinateur, utilisez le zoom du navigateur.
 - **Repère** : une pastille verte au coin du logo de Mia, et de l'icône de l'onglet, rappelle que la session est à distance.

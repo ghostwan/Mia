@@ -2,7 +2,7 @@
 // morceaux, texte qui revient par l'affichage, envoi en un appui, repli sur la reconnaissance du navigateur en cas de panne.
 const { chromium, devices } = require('playwright');
 const { EXT, FIX, tmp, shot, verify, same } = require('../lib');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -87,6 +87,25 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
 
     // Retour sur le chat : le moteur gardé chargé est réutilisé ; machine relancée, il se prépare avant l'appui.
     same('4c. un seul chargement du moteur', fs.readFileSync(path.join(dir, 'lancements.txt'), 'utf8'), 'x');
+
+    // --- Navigateur choisi dans les réglages : le moteur s'arrête et l'appui suivant écoute par le navigateur.
+    const choose = async (v) => {
+      const page = await ctx.newPage(); await page.goto(`${base}/sidepanel/sidepanel.html?direct=1`); await page.waitForSelector('#model option', { state: 'attached' });
+      await page.evaluate(async (phone) => { const { settings } = await chrome.storage.local.get('settings'); settings.transcription.phoneDictation = phone; await chrome.storage.local.set({ settings }); }, v);
+      await page.close();
+    };
+    const engines = () => { try { return execFileSync('pgrep', ['-f', worker], { encoding: 'utf8' }).trim().split('\n').length; } catch { return 0; } };
+    verify('4d. moteur gardé chargé', engines() === 1);
+    await choose('browser');
+    await chat.waitForSelector('#btn-dictate[data-browser]', { timeout: 20000 });
+    for (let i = 0; i < 50 && engines(); i++) await new Promise((r) => setTimeout(r, 100));
+    same('4e. navigateur choisi : moteur arrêté', engines(), 0);
+    await chat.evaluate(() => { window.heard = null; });
+    await chat.click('#btn-dictate'); await chat.waitForFunction(() => window.heard);
+    await chat.click('#btn-dictate'); await chat.waitForSelector('#btn-dictate:not(.on)');
+    verify('4f. le navigateur écoute, sans relancer le moteur', engines() === 0);
+    await choose('machine');
+    await chat.waitForSelector('#btn-dictate:not([data-browser])', { timeout: 20000 });
 
     // --- Panne du moteur : le micro se coupe, l'erreur est dite, l'appui suivant repasse au navigateur.
     fs.writeFileSync(path.join(dir, 'panne'), '');

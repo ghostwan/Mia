@@ -2,7 +2,7 @@
 // (local par défaut : le son ne quitte pas la machine). Le texte s'insère au fil des pauses, sans envoyer, et se
 // précise à chaque pause : la phrase entière est retranscrite (lib/dictation.js).
 import { createTranscriber, encodeWav } from '../lib/transcribe.js';
-import { withCombo, dictationCombo, dictationLang, phoneCombo } from '../lib/asrcombos.js';
+import { withCombo, dictationCombo, dictationLang, phoneCombo, phoneDictation } from '../lib/asrcombos.js';
 import { applyLexicon } from '../lib/lexicon.js';
 import { listen, speechLang } from '../lib/speech.js';
 import { unpackPcm } from '../lib/phonemic.js';
@@ -67,6 +67,11 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
     button.dataset.speech = lang;
     // Serveur de transcription réglé : le son du téléphone peut passer par lui, sans moteur sur la machine.
     button.toggleAttribute('data-server', s.transcription.engine === 'api' && !!s.transcription.api?.baseUrl);
+    // Navigateur choisi pour le téléphone : rien ne se charge ici, et le moteur préparé pour lui libère sa mémoire.
+    const browser = phoneDictation(s) === 'browser';
+    if (browser !== button.hasAttribute('data-browser')) delete button.dataset.micFailed; // nouveau choix : nouvel essai
+    button.toggleAttribute('data-browser', browser);
+    if (browser && warm?.phone && !rec) drop(warm.transcriber);
   };
   readLang();
   chrome.storage.onChanged.addListener((c) => { if (c.settings?.newValue?.transcription) readLang(c.settings.newValue); });
@@ -109,14 +114,21 @@ export function mountDictation(button, { getSettings, onText, onError, onState =
     delete button.dataset.micFailed;
     session.queue = getSettings().then((s) => {
       session.transcriber = transcriberFor(withCombo(s, phoneCombo(s)), (text) => { if (rec === session) onStatus(text); });
+      if (warm) warm.phone = true;
       return session.transcriber.ready;
     }).then(() => { if (rec === session) onStatus(''); }).catch((err) => fail(session, err));
     session.timer = setTimeout(() => { if (rec === session) stop(); }, LIMIT_MS);
     session.lost = setTimeout(() => { if (rec === session) stop(); }, LOST_MS);
     setState('listening');
   }
+  // Préparation manquée (mémoire de la machine…) : dite une fois et pas retentée à chaque retour sur le chat.
+  function preparedForPhone() {
+    if (!warm || warm.phone) return;
+    warm.phone = true;
+    warm.transcriber.ready.catch((err) => { if (!rec) { button.dataset.micFailed = '1'; onError(`${err.message} La dictée passe par le navigateur du téléphone.`); } });
+  }
   button.addEventListener('mia:mic', async ({ detail }) => {
-    if (detail.warm) { if (!rec) { const s = await getSettings(); if (!rec) idle(transcriberFor(withCombo(s, phoneCombo(s))), PHONE_IDLE_MS); } return; }
+    if (detail.warm) { if (!rec) { const s = await getSettings(); if (!rec && phoneDictation(s) !== 'browser') { idle(transcriberFor(withCombo(s, phoneCombo(s))), PHONE_IDLE_MS); preparedForPhone(); } } return; }
     if (detail.on) { startPhone(detail.mic); return; }
     const session = rec;
     if (session?.mic !== detail.mic) return;

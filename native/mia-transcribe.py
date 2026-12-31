@@ -32,17 +32,52 @@ def out(message):
 try:
     import numpy as np
     import onnx_asr
+    import onnxruntime
 except ImportError:
     out({"fatal": "Transcription locale non installée : lancez « sh native/install.sh <identifiant> --transcription »."})
     sys.exit(1)
 
 
+# Linux à court de mémoire : que le système arrête ce moteur, relançable, plutôt que les pages de Mia. Chromium donne 300
+# aux siennes : sans cela, elles seraient choisies les premières.
+try:
+    with open("/proc/self/oom_score_adj", "w") as score:
+        score.write("1000")
+except OSError:
+    pass  # macOS, Windows
+
+NEEDED_MB = 1300  # Parakeet pendant un calcul : environ 1 Go, plus une marge
+
+
+def free_mb():
+    """Mémoire encore disponible sous Linux (échange compris), ou None si elle n'est pas connue."""
+    try:
+        with open(os.environ.get("MIA_MEMINFO", "/proc/meminfo")) as info:
+            sizes = {name: int(value.split()[0]) for name, value in (line.split(":", 1) for line in info)}
+        return (sizes["MemAvailable"] + sizes.get("SwapFree", 0)) // 1024
+    except (OSError, KeyError, ValueError, IndexError):
+        return None
+
+
+free = free_mb()
+if free is not None and free < NEEDED_MB and ("parakeet" in MODEL or "canary" in MODEL) and "--download-only" not in sys.argv:
+    out({"fatal": f"Pas assez de mémoire libre pour la transcription locale : {free} Mo, il en faut environ {NEEDED_MB}."})
+    sys.exit(1)
+
+# Sans réserve de mémoire : onnxruntime garde sinon la place du plus long passage déjà lu, et davantage à chaque longueur nouvelle.
+options = onnxruntime.SessionOptions()
+options.enable_cpu_mem_arena = False
+
+
 def load():
     try:
-        return onnx_asr.load_model(MODEL, quantization="int8")
+        return onnx_asr.load_model(MODEL, quantization="int8", sess_options=options)
     except Exception:
-        # Certains modèles n'existent pas en version quantifiée.
-        return onnx_asr.load_model(MODEL)
+        # Certains modèles n'existent pas en version quantifiée. Celle de Parakeet existe : la version complète, quatre fois
+        # plus lourde, ne la remplace pas après une panne de réseau.
+        if MODEL.startswith("nemo-parakeet"):
+            raise
+        return onnx_asr.load_model(MODEL, sess_options=options)
 
 
 try:
@@ -60,9 +95,8 @@ VOICE_REPO, VOICE_FILE = "Wespeaker/wespeaker-voxceleb-resnet34-LM", "voxceleb_r
 
 
 def load_voice():
-    import onnxruntime
     from huggingface_hub import hf_hub_download
-    session = onnxruntime.InferenceSession(hf_hub_download(VOICE_REPO, VOICE_FILE), providers=["CPUExecutionProvider"])
+    session = onnxruntime.InferenceSession(hf_hub_download(VOICE_REPO, VOICE_FILE), options, providers=["CPUExecutionProvider"])
     return session, session.get_inputs()[0].name
 
 
@@ -119,12 +153,12 @@ for line in sys.stdin:
     try:
         request = json.loads(line)
         audio, rate = samples(request["wav"])
-        options = {}
+        extra = {}
         # Parakeet détecte la langue lui-même, prise de parole par prise de parole (et se trompe parfois
         # sur une phrase courte) ; Whisper et Canary acceptent une langue imposée.
         if request.get("language") and ("whisper" in MODEL.lower() or "canary" in MODEL.lower()):
-            options["language"] = request["language"]
-        text = model.recognize(audio, sample_rate=rate, **options)
+            extra["language"] = request["language"]
+        text = model.recognize(audio, sample_rate=rate, **extra)
         reply = {"id": request.get("id"), "text": str(text).strip()}
         if request.get("voice"):
             reply["emb"] = voice_print(audio, rate)

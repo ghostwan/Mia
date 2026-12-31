@@ -48,6 +48,12 @@ const { EXT, ID, tmp, shot } = require('../lib');
   check('dictée : « comme les réunions » par défaut :', (await p.inputValue('#asr-dictation')) === '' && !(await stored()).dictationComboId);
   await p.selectOption('#asr-dictation', 'nemo-parakeet-tdt-0.6b-v3|');
   await p.waitForFunction(() => chrome.storage.local.get('settings').then((s) => s.settings.transcription.dictationComboId === 'nemo-parakeet-tdt-0.6b-v3|'));
+  // Dictée du téléphone : moteur de Mia par défaut, navigateur au choix, gardé après rechargement.
+  check('téléphone : moteur de Mia par défaut :', (await p.inputValue('#asr-phone')) === 'machine');
+  await p.selectOption('#asr-phone', 'browser');
+  await p.waitForFunction(() => chrome.storage.local.get('settings').then((s) => s.settings.transcription.phoneDictation === 'browser'));
+  await p.reload(); await p.click('button[data-tab="transcription"]'); await p.waitForSelector('#asr-combos .combo');
+  check('téléphone : choix gardé :', (await p.inputValue('#asr-phone')) === 'browser' && (await p.inputValue('#asr-dictation')) === 'nemo-parakeet-tdt-0.6b-v3|');
   await p.locator('#asr-dictation').scrollIntoViewIfNeeded();
   await p.screenshot({ path: shot('combos-dictee.png') });
   // Enregistreur 🎙 : la même liste ; le choix devient la combinaison par défaut.

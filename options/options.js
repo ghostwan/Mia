@@ -4,7 +4,7 @@ import { updateState, pendingOf, updatePage } from '../lib/selfupdate.js';
 import { checkShortcuts, forgetLostShortcuts } from '../lib/shortcuts.js';
 import { IS_FIREFOX } from '../lib/firefox.js';
 import { gitlabUser } from '../lib/gitlab.js';
-import { ensureCombos, mountComboManager, withCombo, combosOf, comboText } from '../lib/asrcombos.js';
+import { ensureCombos, mountComboManager, withCombo, combosOf, comboText, PHONE_DICTATION, phoneDictation } from '../lib/asrcombos.js';
 import { getVoices, forgetVoice, renameVoice } from '../lib/voices.js';
 import { nameParts, sameName } from '../lib/people.js';
 import { parseLexicon, formatLexicon } from '../lib/lexicon.js';
@@ -1659,7 +1659,9 @@ function paintDictationCombo() {
   const current = list.some((c) => c.id === settings.transcription.dictationComboId) ? settings.transcription.dictationComboId : '';
   const option = (value, textContent) => Object.assign(document.createElement('option'), { value, textContent, selected: value === current });
   $('asr-dictation').replaceChildren(option('', 'Comme les réunions (combinaison par défaut)'), ...list.map((c) => option(c.id, comboText(c))));
+  $('asr-phone').replaceChildren(...PHONE_DICTATION.map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent, selected: value === phoneDictation(settings) })));
 }
+$('asr-phone').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { phoneDictation: e.target.value } }); });
 $('asr-dictation').addEventListener('change', async (e) => { settings = await saveSettings({ transcription: { dictationComboId: e.target.value } }); });
 
 function showAsrEngine() {

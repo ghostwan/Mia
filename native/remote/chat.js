@@ -222,12 +222,12 @@
   const USED = 'mia-remote-dicte';
   function warmAsr() {
     const b = micButton();
-    try { if (asr.state === 'ready' && b && !document.hidden && localStorage.getItem(USED)) send({ t: 'mic', id: b.miaId, warm: true }); } catch { /* stockage refusé */ }
+    try { if (asr.state === 'ready' && b && !('browser' in b.dataset) && !b.dataset.micFailed && !document.hidden && localStorage.getItem(USED)) send({ t: 'mic', id: b.miaId, warm: true }); } catch { /* stockage refusé */ }
   }
   readAsr().then(() => { setTimeout(warmAsr, 1500); });
   /** Après une dictée par le navigateur, ou s'il n'en est pas capable (Brave) : proposer le moteur de la machine, plus jamais si la réponse est non. Rend vrai si affiché. */
   function offerAsr() {
-    if (asr.state !== 'absent' && asr.state !== 'failed') return false;
+    if ('browser' in (micButton()?.dataset || {}) || (asr.state !== 'absent' && asr.state !== 'failed')) return false;
     try { if (localStorage.getItem('mia-remote-asr') === 'non') return false; } catch { /* stockage refusé */ }
     note('Dictée plus précise : installer le moteur sur la machine (1 Go) ?', null, [
       { label: 'Installer', run: () => readAsr('POST') },
@@ -279,9 +279,10 @@
   }
   function dictate(button) {
     if (mic) { stopRecord(); return true; }
-    if (!speech && !button.dataset.micFailed && navigator.mediaDevices && window.AudioWorkletNode && (asr.state === 'ready' || 'server' in button.dataset)) { record(); return true; }
+    if (!speech && !('browser' in button.dataset) && !button.dataset.micFailed && navigator.mediaDevices && window.AudioWorkletNode && (asr.state === 'ready' || 'server' in button.dataset)) { record(); return true; }
     const Speech = !speechFailed && tools && (window.SpeechRecognition || window.webkitSpeechRecognition);
     if (!Speech && offerAsr()) return true;
+    if (!Speech && 'browser' in button.dataset) { note('Dictée du navigateur indisponible ici : utilisez la touche micro du clavier, ou choisissez le moteur de Mia (Réglages → Transcription).'); setTimeout(() => note(''), 7000); return true; }
     if (!Speech || !document.getElementById('input')) return false;
     if (speech) { speech.stop(); return true; }
     let said = '';
