@@ -4346,7 +4346,7 @@ async function fillMeterPop({ refresh = false } = {}) {
     el('h4', { textContent: `Contexte de la conversation : ${pct(u.ratio)}` }), parts.length ? seg(parts) : bar(u.ratio),
     el('div', { className: 'sub', textContent: u.exact ? `${fmtNb(u.used)} tokens sur ${fmtNb(u.window)}, annoncés par ${cliName(state.settings)}.` : `${u.estimated ? 'Environ ' : ''}${fmtNb(u.used)} tokens sur ${fmtNb(u.window)}${u.estimated ? ' (estimation : le fournisseur ne donne pas le compte exact)' : ''}. Fenêtre supposée du modèle.` }),
     ...(parts.length ? [legend(parts)] : []),
-    el('div', { className: 'row' }, ...(canCompact ? [compact, ...(codeOn(state.settings) && !conv.temp ? [move] : [])] : []), history));
+    el('div', { className: 'row' }, ...(canCompact ? [compact, ...(conv.temp ? [] : [move])] : []), history));
   // Tokens et requêtes premium de la conversation (rapportés par le fournisseur).
   const done = [...conv.messages, ...(conv.live ? [conv.live] : [])].filter((m) => m.role === 'assistant');
   const sum = (k) => done.reduce((n, m) => n + (m.tokens?.[k] || 0), 0);

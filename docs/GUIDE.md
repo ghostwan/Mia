@@ -210,9 +210,9 @@ grisés ; un séparateur « Conversation compactée » (avec sa date) marque l'e
 
 ### Continuer dans une nouvelle conversation
 
-Avec *Développer avec Mia*. « Ouvre une nouvelle conversation pour ce bug », ou **`/suite`** (avec le sujet, ex. : `/suite le bug de la
-permission`), ou **Nouvelle conversation…** dans le détail de la jauge de contexte : Mia écrit de quoi reprendre (symptôme, faits, pistes écartées,
-copie de travail, prochaine étape), vous corrigez, et la conversation s'ouvre avec les mêmes dépôts. Mia n'y sait que ce résumé. L'ancienne ne
+« Ouvre une nouvelle conversation pour ce sujet », ou **`/suite`** (avec le sujet, ex. : `/suite le budget du projet`), ou **Nouvelle conversation…** dans le détail de la jauge de contexte : Mia écrit de quoi reprendre (but, faits, décisions, pistes
+écartées, liens, prochaine étape), vous corrigez, et la conversation s'ouvre, avec les mêmes dépôts de code s'il y en a. Absent d'une
+conversation temporaire. Mia n'y sait que ce résumé. L'ancienne ne
 change pas ; un lien y ramène.
 
 ### Vider une conversation
