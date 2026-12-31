@@ -1989,8 +1989,14 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
 - **Essayer sur un appareil** : téléphone branché (débogage USB sur Android), émulateur ou simulateur, que Mia peut démarrer. Elle installe l'application, la lance,
   dit si elle plante et lit ses **journaux**. Seules les applications construites par le dépôt sont concernées. Faites les gestes à l'écran
   vous-même.
+- **Photo ou vidéo de l'écran** : « filme l'écran », « prends une photo de l'écran », pour montrer dans la merge request que ça marche. Téléphone Android
+  branché, émulateur ou simulateur iOS allumé ; pas un iPhone réel (QuickTime le fait). Validé à chaque fois : tout l'écran est pris, notifications
+  comprises. Faites vos gestes, puis **Terminer** (3 minutes au plus, sans le son ; le bouton d'arrêt du chat garde aussi la vidéo). L'aperçu s'affiche
+  sous la réponse, avec **Ouvrir le dossier** pour glisser le fichier dans la merge request, et **Copier** pour une photo. Mia prévoit l'emplacement dans
+  la description. Le fichier reste sur cet ordinateur (`~/.mia/captures`, à vider vous-même) et le modèle ne le voit pas, sauf si vous cliquez
+  **Joindre** sur une photo. Un écran que l'application protège (paiement, mot de passe) sort noir.
 - **Autoriser pour cette conversation** couvre tout cela pour un dépôt : compiler, tester, installer, lancer, lire les journaux. Restent validés
-  à chaque fois : modifier un fichier, publier, construire une version de production (`build` et `assemble` seuls compris), installer un paquet
+  à chaque fois : modifier un fichier, prendre une photo ou une vidéo de l'écran, publier, construire une version de production (`build` et `assemble` seuls compris), installer un paquet
   du SDK, et les tests « connected », qui désinstallent l'application de l'appareil et effacent ses données.
 
 #### Committer et envoyer

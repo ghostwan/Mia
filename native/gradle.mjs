@@ -28,14 +28,16 @@ export function stopCode() {
   for (const p of running) {
     p.miaStopped = true;
     if (!p.pid) continue; // simple attente (stoppable) : aucun processus, et kill(0) viserait l'hôte lui-même
-    try { if (WIN) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else process.kill(-p.pid, 'SIGTERM'); } catch { /* déjà fini */ }
+    try { if (WIN) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else process.kill(-p.pid, p.miaSoft || 'SIGTERM'); } catch { /* déjà fini */ }
   }
 }
-export function run(command, args, { cwd, env, input = '', timeout = 60_000, onLine } = {}) {
+/** `interrupt` : signal qui demande au programme de finir proprement (sa fin normale, pas « arrêté ») ; `soft` : signal envoyé alors, et à l'arrêt. */
+export function run(command, args, { cwd, env, input = '', timeout = 60_000, onLine, soft = '', interrupt } = {}) {
   return new Promise((done) => {
     const spec = launchSpec(command, args, { dirs: withPath(env).dirs, env });
     let p; try { p = spawn(spec.command, spec.args, { cwd, env, shell: spec.shell, detached: !WIN, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { done({ code: -1, out: e.message }); return; }
-    running.add(p);
+    running.add(p); p.miaSoft = soft;
+    interrupt?.addEventListener('abort', () => { try { process.kill(-p.pid, soft || 'SIGINT'); } catch { /* déjà fini */ } }, { once: true });
     let out = ''; let std = ''; let rest = ''; let ended = false; let late = false;
     const finish = (code, error = '') => { if (ended) return; ended = true; clearTimeout(timer); running.delete(p); done({ code, out: out + error, std, stopped: !!p.miaStopped, late }); };
     const timer = setTimeout(() => { late = true; try { if (WIN) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true }); else process.kill(-p.pid, 'SIGKILL'); } catch { /* fini */ } }, timeout);
@@ -250,7 +252,8 @@ export function lastCrash(rows) {
   return rows.slice(at).filter((r) => r.tag === 'AndroidRuntime' && r.pid === rows[at].pid).map((r) => r.message).slice(0, 60).join('\n');
 }
 
-async function device(req, shellEnv, progress, emit) {
+/** adb du projet, et appareils qu'il voit. */
+export async function adbDevices(req, shellEnv, progress) {
   const root = await rootOf(req.dir); const { env, have } = await toolEnv(root, shellEnv);
   const exe = (n) => (WIN ? `${n}.exe` : n);
   const adbPath = have.adb ? join(have.sdk, 'platform-tools', exe('adb')) : findExe('adb', withPath(env).dirs);
@@ -260,6 +263,18 @@ async function device(req, shellEnv, progress, emit) {
   const listed = await adb(['devices', '-l']); if (listed.code !== 0) throw new Error(`adb ne répond pas : ${listed.out.trim().slice(-300)}`);
   const devices = listed.out.split(/\r?\n/).map((l) => /^(\S+)\s+(device|offline|unauthorized|no permissions)\b(.*)$/.exec(l)).filter(Boolean)
     .map(([, serial, state, more]) => ({ serial, state, model: (/model:(\S+)/.exec(more)?.[1] || '').replace(/_/g, ' ') }));
+  return { root, env, have, exe, adbPath, adb, devices };
+}
+/** Appareil demandé, ou le seul prêt. */
+export function chooseSerial(devices, wanted) {
+  const ready = devices.filter((d) => d.state === 'device');
+  const serial = wanted ? ready.find((d) => d.serial === wanted)?.serial : ready.length === 1 ? ready[0].serial : '';
+  if (!serial) throw new Error(ready.length > 1 ? `Plusieurs appareils, précise device : ${ready.map((d) => `${d.serial} (${d.model})`).join(', ')}.` : devices.some((d) => d.state === 'unauthorized') ? "L'appareil est branché mais n'autorise pas cet ordinateur : accepter le débogage USB sur son écran." : 'Aucun appareil prêt. Brancher un téléphone (débogage USB) ou démarrer un émulateur.');
+  return serial;
+}
+
+async function device(req, shellEnv, progress, emit) {
+  const { root, env, have, exe, adbPath, adb, devices } = await adbDevices(req, shellEnv, progress);
   const emulator = have.sdk ? join(have.sdk, 'emulator', exe('emulator')) : '';
   const avds = async () => (emulator && existsSync(emulator) ? (await run(emulator, ['-list-avds'], { env })).out.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^[\w.-]+$/.test(l)) : []);
   // Seules les applications construites par ce projet : un téléphone personnel en contient d'autres.
@@ -285,9 +300,7 @@ async function device(req, shellEnv, progress, emit) {
     throw new Error(dead ? `L'émulateur ${name} s'est arrêté (${dead}).` : `L'émulateur ${name} n'est pas prêt au bout de 3 minutes.`);
   }
 
-  const ready = devices.filter((d) => d.state === 'device');
-  const serial = req.device ? ready.find((d) => d.serial === req.device)?.serial : ready.length === 1 ? ready[0].serial : '';
-  if (!serial) throw new Error(ready.length > 1 ? `Plusieurs appareils, précise device : ${ready.map((d) => `${d.serial} (${d.model})`).join(', ')}.` : devices.some((d) => d.state === 'unauthorized') ? "L'appareil est branché mais n'autorise pas cet ordinateur : accepter le débogage USB sur son écran." : 'Aucun appareil prêt. Brancher un téléphone (débogage USB) ou démarrer un émulateur.');
+  const serial = chooseSerial(devices, req.device);
   const app = req.app || (apps.length === 1 ? apps[0].id : '');
   if (!app || !apps.some((a) => a.id === app)) throw new Error(apps.length ? `Application à préciser parmi celles de ce projet : ${apps.map((a) => `${a.id} (${a.variant})`).join(', ')}.` : "Aucune application construite dans ce projet : compile et installe-la d'abord (tâche installDebug).");
   const on = (args, o) => adb(['-s', serial, ...args], o);

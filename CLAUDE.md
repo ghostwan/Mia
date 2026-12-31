@@ -20,7 +20,7 @@ Extension Chrome (Manifest V3) en JavaScript natif : pas de build, pas de dépen
 - **Toute fonctionnalité qui produit des données les synchronise** avec le dépôt de synchronisation (mia-data),
   dans le même commit : données de `chrome.storage` par `lib/sync.js` / `lib/githubsync.js` ; fichiers sur
   disque par l'hôte natif, sur le modèle des applications locales (`apps/` du dépôt). Pas de donnée qui reste
-  sur un seul ordinateur, sauf ce qui lui est propre (chemins locaux, caches) et les exceptions ci-dessus.
+  sur un seul ordinateur, sauf ce qui lui est propre (chemins locaux, caches, captures d'écran d'un appareil) et les exceptions ci-dessus.
 - Un seul service de synchronisation : le dépôt GitHub privé (Google Drive et Dropbox ont été retirés ; ne pas les réintroduire).
 - **Nouvelle fonctionnalité** (qui n'existe pas encore) : la classer selon la section « Réglages » ci-dessous et proposer
   ce classement à l'utilisateur avant de la coder.

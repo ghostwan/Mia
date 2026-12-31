@@ -3,6 +3,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+// Image d'un pixel, rendue par une photo de l'écran.
+export const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 export const APP = 'fr.exemple.panier';
 const put = (file, text, mode = 0o644) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text, { mode }); };
 export const LOGCAT = `--------- beginning of main
@@ -59,6 +61,11 @@ echo "BUILD SUCCESSFUL"
 echo "adb: $*" >> "${sdk}/appels.log"
 case "$*" in
   devices*) printf 'List of devices attached\\nABC123\\tdevice product:x model:Pixel_8 device:y\\n';;
+  *'pidof screenrecord'*) cat "${sdk}/filme" 2>/dev/null;;
+  *'shell screenrecord'*) [ -f "${sdk}/sans-video" ] && { echo "Unable to get output buffers"; exit 1; }; sleep 0.4; echo 5151 > "${sdk}/filme"; while [ -f "${sdk}/filme" ]; do sleep 0.1; done; printf 'ftypisom moov images' > "${sdk}/distant";;
+  *'kill -2 5151'*) rm -f "${sdk}/filme";;
+  *screencap*) printf '%s' '${PIXEL}' | base64 -d > "${sdk}/distant";;
+  *' pull '*) for f in "$@"; do :; done; cp "${sdk}/distant" "$f";;
   *pidof*) [ -f "${sdk}/vivante" ] && echo 4242;;
   *monkey*) echo "Events injected: 1";;
   *'logcat -v'*) grep -v FATAL "${sdk}/logcat.txt" | head -4; while :; do [ -f "${sdk}/plante" ] && { cat "${sdk}/logcat.txt"; rm "${sdk}/plante"; }; sleep 0.2; done;;

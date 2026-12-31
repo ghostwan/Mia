@@ -22,7 +22,7 @@ export const HIGHLIGHTS = [
       {
         icon: 'code', art: 'pair', tint: '#6d3df5', size: 'hero',
         title: 'Développer avec Mia',
-        text: 'Ouvrez un dépôt dans une conversation : Mia dit où il en est, vérifie votre poste, cherche le problème, puis propose un changement à la fois, en couleurs. Appliquez, discutez ou refusez ; elle compile, teste, lit les journaux, puis prépare commit et merge request.',
+        text: 'Ouvrez un dépôt dans une conversation : Mia dit où il en est, vérifie votre poste, cherche le problème, puis propose un changement à la fois, en couleurs. Appliquez, discutez ou refusez ; elle compile, teste, lit les journaux, filme l’écran de l’appareil pour montrer que ça marche, puis prépare commit et merge request.',
         setting: { path: 'experimental.code', experimental: true },
         settings: 'functions/exp-code',
       },

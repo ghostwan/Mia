@@ -994,6 +994,20 @@ main.doc-view { padding-bottom: 0; }
 .proposal-kept .p-comment { color: var(--muted); }
 .proposal-kept.run .p-name { direction: ltr; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .proposal-kept .p-body pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 320px; overflow: auto; }
+.proposal-kept.capture .p-name { direction: ltr; }
+.proposal-kept.capture.rec .p-line { padding: 8px 9px; }
+.proposal-kept.capture.rec .p-line small { font-variant-numeric: tabular-nums; }
+.proposal-kept.capture button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 10px; }
+.proposal-kept.capture .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.proposal-kept.capture .confirm-bar { position: static; margin: 0; padding: 0; justify-content: flex-start; }
+.proposal-kept.capture .confirm-bar svg { width: 14px; height: 14px; }
+.proposal-kept.capture .p-warn { color: var(--danger); }
+.capture-view:empty { display: none; }
+.capture-view { display: flex; justify-content: center; border-radius: 8px; background: var(--code); }
+.capture-view :is(img, video) { display: block; max-width: 100%; max-height: min(50vh, 420px); border-radius: 6px; }
+.rec-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: rec-dot 1.4s ease-in-out infinite; }
+@keyframes rec-dot { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
 .p-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-fact { display: flex; gap: 8px; font-size: 12px; min-width: 0; }
 .p-fact span { flex: none; width: 52px; color: var(--muted); }

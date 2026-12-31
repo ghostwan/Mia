@@ -61,6 +61,9 @@ mark('lancement'); let s = await op({ op: 'device', platform: 'ios', action: 'st
 await new Promise((x) => setTimeout(x, 3000));
 let j = await op({ op: 'device', platform: 'ios', action: 'logs' }); console.log(j.lines.join('\n')); const text = j.lines.join('\n');
 assert.ok(j.alive && !j.crash); assert.match(text, /bonjour depuis print/); assert.match(text, /total calculé 3/); assert.match(text, /bonjour depuis NSLog/); assert.ok(!text.includes('abc123secret'));
+mark('photo et vidéo de l’écran'); { const { captureOp, finishCapture } = await import('../../native/capture.mjs'); const seen = []; const shoot = (o) => captureOp({ op: 'capture', platform: 'ios', dir, ...o }, () => ({}), () => {}, (x) => seen.push(x));
+  const photo = await shoot({}); console.log(photo); assert.ok(photo.size > 10_000); const film = shoot({ video: true }); const t = setInterval(() => { if (seen.some((x) => x.rec)) { clearInterval(t); setTimeout(() => execFileSync('xcrun', ['simctl', 'ui', 'booted', 'appearance', 'dark']), 1000); setTimeout(finishCapture, 5000); } }, 100);
+  const v = await film; console.log(v); assert.ok(v.size > 5_000 && v.seconds >= 4 && v.seconds < 30); console.log(execFileSync('mdls', ['-name', 'kMDItemContentType', join(homedir(), '.mia/captures', v.file)]).toString()); }
 mark('plantage'); put('Panier/PanierApp.swift', app('let vide: [Int] = []; journal.error("avant le plantage"); if total([]) == 0 { fatalError("panier vide \\(vide.count)") }'));
 r = await op({ op: 'xcode', action: 'build' }); assert.ok(r.done); s = await op({ op: 'device', platform: 'ios', action: 'start' }); console.log(s.crash);
 assert.ok(!s.alive); assert.match(s.crash, /panier vide/); assert.match(s.crash, /PanierApp\.swift:10/);

@@ -1252,7 +1252,7 @@ function assistantNode(msg, { streaming = false } = {}) {
   node.append(...consultedNodes(msg));
   if (streaming) { const line = el('div', { className: 'live-status' }); if (paintLiveStatus(line, msg)) node.append(line); }
   node.append(body);
-  node.append(...proposalNodes(msg, streaming, { settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null, show: (id) => codePane.focus(id), aside: codePane.able() }));
+  node.append(...proposalNodes(msg, streaming, { settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null, attach: attachShot, show: (id) => codePane.focus(id), aside: codePane.able() }));
   // Le même nœud est réattaché à chaque rendu pour ne pas perdre les corrections en cours.
   if (msg.termNode) node.append(msg.termNode);
   if (msg.confirmNode) {
@@ -2250,7 +2250,7 @@ function askAboutLogs(question, { name, text }) {
 }
 /** Volet du code, en page large (sidepanel/codepane.js). */
 const codePane = mountCodePane({ el, pane: $('code-pane'), button: $('btn-code'), full: () => state.fullPage, settings: () => state.settings, conv: () => state.conv, banner: (t) => showBanner(t), ask: askAboutLogs, send: (text) => send(text), redraw: () => renderConversation({ stay: true }),
-  nodes: () => ({ settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null }) });
+  nodes: () => ({ settle: (p, status) => settleToolAsk(state.conv, p, status), develop: selfRepoDir ? (p) => send(buildRequest(p)) : null, attach: attachShot }) });
 function renderConversation({ stay = false } = {}) {
   codePane.paint();
   const cell = suspendCell();
@@ -4509,6 +4509,8 @@ async function handoff(conv, h) {
   if (!input.value.trim()) { input.value = 'Continue à partir de la prochaine étape.'; autosize(); }
   input.focus();
 }
+/** Photo de l'écran d'un appareil, jointe à la prochaine question. */
+function attachShot(dataUrl, name) { state.attachments.push({ kind: 'image', name, dataUrl }); renderChips(); input.focus(); }
 function codeOf(conv, msg, self = '') {
   return {
     self, // dépôt de Mia (auto-amélioration), ouvert d'office sous le nom « Mia »
@@ -4519,6 +4521,7 @@ function codeOf(conv, msg, self = '') {
       return s.name;
     },
     asked: () => conv.messages.concat(msg).flatMap((m) => (m.code || []).filter((p) => p.kind === 'ask')),
+    captures: () => [...new Set(conv.messages.concat(msg).flatMap((m) => (m.code || []).filter((p) => p.kind === 'capture' && p.status === 'done')))],
     // Page de la forge, remplie ; `copy` : texte trop long pour l'adresse, mis dans le presse-papiers.
     openPage: async (url, copy = '') => { const copied = !!copy && await navigator.clipboard.writeText(copy).then(() => true, () => false); await openBeside(url); return copied; },
     record: (proposal) => {

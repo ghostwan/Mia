@@ -16,6 +16,7 @@
 - Crédits Copilot presque épuisés : demander une extension sur le portail de votre organisation.
 - Corrigé : une ligne de tableau supprimée puis aussitôt remise pouvait disparaître de nouveau.
 - Expérimental : coder avec Mia, sur Android et iOS, du bug à la merge request (mettez à jour les outils de Mia).
+- Expérimental : photo ou vidéo de l'écran d'un Android ou d'un simulateur iOS (mettez à jour les outils de Mia).
 - Expérimental : en pleine page, le code et les journaux en direct à droite de la conversation, et une fiche par dépôt.
 - Expérimental : skills du dépôt utilisés, ceux de vos catalogues ou de la communauté suggérés.
 - Continuer un sujet dans une nouvelle conversation, résumé à relire (`/suite`).

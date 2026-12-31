@@ -26,6 +26,7 @@ import { codeOp } from './code.mjs';
 import { gradleOp, stopCode } from './gradle.mjs';
 import { commitOp } from './commit.mjs';
 import { xcodeOp } from './xcode.mjs';
+import { captureOp, finishCapture } from './capture.mjs';
 
 // Chemin relatif au dépôt, toujours avec « / » (git et l'extension l'attendent, Windows compris).
 const relPath = (from, to) => relative(from, to).split(sep).join('/');
@@ -1563,10 +1564,12 @@ function onExtensionMessage(msg) {
     let rows = []; let flush = null; let lost = 0;
     const out = () => { clearTimeout(flush); flush = null; if (!rows.length) return; send({ codeLog: { rows, ...(lost ? { lost } : {}) } }); rows = []; lost = 0; };
     const emit = (row) => { if (row.reset) rows = []; rows.push(row.text ? { ...row, text: row.text.slice(0, 800) } : row); if (rows.length > 800) { lost += rows.length - 800; rows = rows.slice(-800); } flush ||= setTimeout(out, 200); };
+    emit.data = (base64) => send({ codeData: base64 }); // fichier rendu par morceaux (aperçu d'une capture)
     const over = (r) => { out(); clearTimeout(timer); send({ codeResult: r }); };
-    Promise.resolve().then(() => xcodeOp(msg.code, loginShellEnv, progress, emit) ?? gradleOp(msg.code, loginShellEnv, progress, emit) ?? commitOp(msg.code, loginShellEnv, progress) ?? codeOp(msg.code, loginShellEnv)).then((r) => over({ ok: true, ...r }), (e) => over({ ok: false, error: e.message }));
+    Promise.resolve().then(() => captureOp(msg.code, loginShellEnv, progress, emit) ?? xcodeOp(msg.code, loginShellEnv, progress, emit) ?? gradleOp(msg.code, loginShellEnv, progress, emit) ?? commitOp(msg.code, loginShellEnv, progress) ?? codeOp(msg.code, loginShellEnv)).then((r) => over({ ok: true, ...r }), (e) => over({ ok: false, error: e.message }));
   }
   else if (msg.codeStop) stopCode();
+  else if (msg.codeFinish) finishCapture();
   else if (msg.diag) {
     try { send({ diagResult: { ok: true, ...diagOp() } }); } catch (e) { send({ diagResult: { ok: false, error: e.message } }); }
   }

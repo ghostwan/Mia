@@ -160,6 +160,14 @@ async function chooseDevice(wanted, env) {
   if (!s) { const c = missingSim(await simctl(env), []); throw new Error(c ? `iOS ${c.os} est installé, mais aucun iPhone simulé n'est créé : code_xcode, action simulator le crée en quelques secondes, sans rien télécharger.` : "Aucun simulateur iOS installé : propose de l'installer (code_xcode, action simulator, plusieurs Go), ou de brancher un iPhone."); }
   return s;
 }
+/** Simulateur allumé dont on veut l'écran ; un iPhone branché n'a pas de commande pour cela. */
+export async function simulatorOn(req, shellEnv, progress) {
+  const root = await rootOf(req.dir); const { env } = await xcodeEnv(shellEnv); progress('recherche du simulateur');
+  const sim = await chooseDevice(req.device, env);
+  if (sim.real) throw new Error("Mia ne filme pas l'écran d'un iPhone branché, seulement un simulateur. Sur le Mac : QuickTime, Nouvel enregistrement vidéo, puis choisir l'iPhone comme caméra ; ou l'enregistrement de l'écran de l'iPhone.");
+  if (!sim.booted) throw new Error(`Le simulateur ${sim.name} est éteint : lance d'abord l'application (code_xcode, action run, ou code_app).`);
+  return { root, env, sim };
+}
 async function boot(sim, env, progress) {
   if (sim.booted) return;
   progress(`démarrage du simulateur ${sim.name}`);

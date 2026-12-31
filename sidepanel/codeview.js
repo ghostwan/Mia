@@ -3,6 +3,7 @@
 import { highlightCode } from '../lib/highlight.js';
 import { readPatch, patchCounts, statusText } from '../lib/code.js';
 import { askStatus } from '../lib/codeask.js';
+import { captureNode } from './capture.js';
 import { icon } from './icons.js';
 
 const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
@@ -116,14 +117,15 @@ function runNode(p) {
   return box;
 }
 /** Propositions d'une réponse ; pendant qu'elle s'écrit, celle qui attend est déjà dans sa carte. */
-export const proposalNodes = (msg, streaming, { settle, develop, show, aside = false } = {}) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
+export const proposalNodes = (msg, streaming, { settle, develop, attach, show, aside = false } = {}) => (msg.code || []).filter((p) => !streaming || p.status !== 'wait').map((p) => {
   // Page large : une ligne du fil ouvre son détail dans le volet du code au lieu de se déplier.
-  const node = keptNode(p, settle, develop); const line = show && node.querySelector(':scope > summary, :scope > .p-line');
+  const node = keptNode(p, settle, develop, attach); const line = show && node.querySelector(':scope > summary, :scope > .p-line');
   line?.addEventListener('click', (e) => { if (show(p.id)) e.preventDefault(); });
   if (aside && node.tagName === 'DETAILS') node.open = false; // déplié dans le volet, pas ici
   return node;
 });
-function keptNode(p, settle, develop) {
+function keptNode(p, settle, develop, attach) {
+  if (p.kind === 'capture') return captureNode(p, { attach });
   if (p.kind === 'run') return runNode(p);
   if (p.kind === 'note') return el('div', { className: 'proposal-kept run note', title: `${p.repo} : ${p.text}` }, el('div', { className: 'p-line' }, icon('book'), el('span', { className: 'p-name', textContent: p.text }), el('small', { textContent: p.title })));
   if (p.kind === 'ask') return askNode(p, settle, develop);
