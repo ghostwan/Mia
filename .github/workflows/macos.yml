@@ -3,6 +3,12 @@
 name: iOS
 on:
   workflow_dispatch:
+    inputs:
+      machine:
+        description: 'Autre type de machine si aucune n’est libre'
+        type: choice
+        options: [macos-15, macos-15-intel, macos-26]
+        default: macos-15
   push:
     branches: [master]
     paths:
@@ -14,7 +20,7 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: ${{ inputs.machine || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
