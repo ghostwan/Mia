@@ -325,6 +325,9 @@ async function simPid(env, serial, id) {
   const r = await run('xcrun', ['simctl', 'spawn', serial, 'launchctl', 'list'], { env, timeout: 30_000 }); if (r.code !== 0 || !/^PID\s/m.test(r.std)) return null;
   const l = r.std.split(/\r?\n/).find((x) => x.includes(`UIKitApplication:${id}[`)); return Number(/^\s*(\d+)\s/.exec(l || '')?.[1] || 0);
 }
+const launched = (text, id) => Number(new RegExp(`^${id.replace(/\./g, '\\.')}: (\\d+)\\s*$`, 'm').exec(text)?.[1] || 0);
+/** Plantage : la phrase de la console (message de l'erreur) et le rapport du Mac (pile), l'un pouvant manquer ou taire la cause. */
+const bothCrash = (said, report) => (!said || !report || report.includes(said.split('\n')[0].replace(/^.*?Fatal error: /, '')) ? report || said : `${said}\n\n${report}`);
 const consoleOf = (root) => { try { return readFileSync(own(root, 'console'), 'utf8').slice(-2_000_000); } catch { return ''; } };
 /** Ce que la console dit d'un arrêt brutal (seule source pour un iPhone). */
 const consoleCrash = (text) => { const lines = text.split(/\r?\n/); const i = lines.findLastIndex((l) => /Fatal error: |\*\*\* Terminating app due to|precondition failed/i.test(l)); return i < 0 ? '' : lines.slice(i, i + 12).join('\n').slice(0, 2000); };
@@ -342,31 +345,36 @@ async function start(req, shellEnv, progress) {
   const args = device.real ? ['devicectl', 'device', 'process', 'launch', '--console', '--terminate-existing', '--environment-variables', '{"OS_ACTIVITY_DT_MODE":"enable","NSUnbufferedIO":"YES"}', '--device', device.core, app.id]
     : ['simctl', 'launch', '--console-pty', '--terminate-running-process', device.serial, app.id];
   const child = spawn('xcrun', args, { env, detached: true, stdio: ['ignore', fd, fd] }); closeSync(fd); let ended = false; child.on('exit', () => { ended = true; }); child.on('error', () => { ended = true; }); child.unref();
-  let pid = 0; const limit = Date.now() + 90_000;
-  while (Date.now() < limit && !ended) { const t = consoleOf(root); pid = Number(new RegExp(`^${app.id.replace(/\./g, '\\.')}: (\\d+)`, 'm').exec(t)?.[1] || 0); if (pid || (device.real && /Launched application/i.test(t))) break; await wait(300); }
+  // « simctl launch --console-pty » n'écrit le numéro de l'application qu'à sa fermeture (vu sur un vrai Mac) : il se demande au simulateur.
+  let pid = 0; let limit = Date.now() + 90_000; let mute = false;
+  while (Date.now() < limit && !ended) {
+    if (device.real) { if (/Launched application/i.test(consoleOf(root))) break; } else if ((pid = launched(consoleOf(root), app.id))) break;
+    else if (!mute) { const p = await simPid(env, device.serial, app.id); if (p) { pid = p; break; } if (p === null) { mute = true; limit = Math.min(limit, Date.now() + 10_000); } }
+    await wait(300);
+  }
   await wait(4000); // le temps qu'un plantage au démarrage se voie
   const told = device.real ? null : await simPid(env, device.serial, app.id); if (told) pid = told;
   const live = told !== null ? told > 0 : !device.real && pid ? alive(pid) : !ended;
   writeFileSync(own(root, 'ios.json'), JSON.stringify({ ...saved(root), last: { serial: device.serial, real: !!device.real, name: device.name, pid, helper: child.pid, since, id: app.id, exec: app.exec } }), { mode: 0o600 });
-  let crash = ''; if (!live) { for (let i = 0; i < 16 && !crash && !device.real; i++) { crash = crashSince(app, since - 2000); if (!crash) await wait(500); } crash ||= consoleCrash(consoleOf(root)); }
+  let crash = ''; if (!live) { for (let i = 0; i < 16 && !crash && !device.real; i++) { crash = crashSince(app, since - 2000); if (!crash) await wait(500); } crash = bothCrash(consoleCrash(consoleOf(root)), crash); }
   return { app: app.id, serial: device.name, alive: live, crash: maskSecrets(crash, true), said: live || crash ? '' : maskSecrets(consoleOf(root).trim().slice(-1000), true) };
 }
 
 async function logs(req, shellEnv, progress) {
   const root = await rootOf(req.dir); const last = saved(root).last; if (!last) throw new Error("L'application n'a pas encore été lancée par Mia : code_xcode, action run.");
-  const { env } = await xcodeEnv(shellEnv); const out = consoleOf(root).split(/\r?\n/).filter((l) => l.trim()); let system = []; const notes = [];
+  const { env } = await xcodeEnv(shellEnv); const out = consoleOf(root).split(/\r?\n/).filter((l) => l.trim() && !launched(l, last.id)); let system = []; const notes = [];
   const high = /^[WE]/i.test(req.level || ''); const mid = /^I/i.test(req.level || '');
   if (!last.real) {
     progress('lecture du journal système');
     const minutes = Math.min(120, Math.ceil((Date.now() - last.since) / 60_000) + 1);
     const r = await run('xcrun', ['simctl', 'spawn', last.serial, 'log', 'show', '--style', 'compact', '--last', `${minutes}m`, ...(high ? [] : ['--info', ...(mid ? [] : ['--debug'])]), '--predicate', ownLines(last.exec)], { env, timeout: 3 * 60_000 });
-    if (r.stopped) return { stopped: true }; system = r.std.split(/\r?\n/).filter((l) => /^\d{4}-\d\d-\d\d /.test(l) && (!high || /^\S+ \S+ +[EF] /.test(l)));
+    if (r.stopped) return { stopped: true }; system = r.std.split(/\r?\n/).filter((l) => /^\d{4}-\d\d-\d\d /.test(l) && !/^\S+ \S+ +A /.test(l) && (!high || /^\S+ \S+ +[EF] /.test(l)));
     if (r.code !== 0) notes.push(`Journal système illisible${r.late ? ' (plus de 3 minutes)' : ''} : ${r.out.trim().slice(-300)}`); else if (!system.length) notes.push(`Journal système lu : rien de l’application sur ${minutes} min${high ? ' à ce niveau' : ''}.`);
   }
   const lines = [...(high && system.length ? [] : [...(out.length ? ['--- Console (print, erreurs Swift) ---'] : []), ...out]), ...(system.length ? ['--- Journal système ---', ...system] : [])].map((l) => maskSecrets(l, true));
   const app = { id: last.id, exec: last.exec }; const told = last.real ? null : await simPid(env, last.serial, last.id); const live = told !== null ? told > 0 : alive(last.real ? last.helper : last.pid);
   if (!last.real && live && !alive(last.helper)) notes.push('La console (print) ne suit plus l’application : relancée hors de Mia, ou liaison coupée. code_app, action restart la rouvre.');
-  return { app: last.id, serial: last.name, alive: live, crash: maskSecrets((last.real ? '' : crashSince(app, last.since - 2000)) || (live ? '' : consoleCrash(out.join('\n'))), true), notes, ...pick(lines, req) };
+  return { app: last.id, serial: last.name, alive: live, crash: maskSecrets(bothCrash(consoleCrash(out.join('\n')), last.real ? '' : crashSince(app, last.since - 2000)), true), notes, ...pick(lines, req) };
 }
 
 /** Ce qu'écrit l'application, sans le bavardage des bibliothèques d'Apple (os_log, Logger, NSLog). */
@@ -381,7 +389,7 @@ async function tail(req, shellEnv, emit) {
   let stream = Promise.resolve();
   if (!last.real) {
     const LEVEL = { Db: 'D', I: 'I', Df: 'I', E: 'E', F: 'F' };
-    stream = run('xcrun', ['simctl', 'spawn', last.serial, 'log', 'stream', '--style', 'compact', '--level', 'debug', '--predicate', ownLines(last.exec)], { env, timeout: 12 * 3600_000, onLine: (l) => { const m = /^\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)\.\d+ +(\w+) +(.*)$/.exec(l); if (m) emit({ level: LEVEL[m[2]] || 'I', at: m[1], text: maskSecrets(m[3], true) }); } });
+    stream = run('xcrun', ['simctl', 'spawn', last.serial, 'log', 'stream', '--style', 'compact', '--level', 'debug', '--predicate', ownLines(last.exec)], { env, timeout: 12 * 3600_000, onLine: (l) => { const m = /^\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)\.\d+ +(\w+) +(.*)$/.exec(l); if (m && m[2] !== 'A') emit({ level: LEVEL[m[2]] || 'I', at: m[1], text: maskSecrets(m[3], true) }); } });
   }
   await files; clearInterval(watch); mark.end(); if (moved) return { ended: true, again: true }; await stream; return { ended: true };
 }
