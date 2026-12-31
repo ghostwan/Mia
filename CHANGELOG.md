@@ -24,6 +24,7 @@
 - « Mia s'améliore elle-même » : elle committe au nom de « Mia », et propose une pull request sans droit sur `master`.
 - Expérimental : créneaux de travail avec Mia, d'après votre agenda libre et ce qui presse.
 - Expérimental : sur le téléphone, le Codespace reste allumé tant que vous utilisez Mia.
+- Corrigé : avec Copilot CLI, une commande sans fin (journaux en direct) bloquait la réponse.
 
 ## 2.5.0 — 29/12/2026
 - Mes sujets refait : une ligne par sujet, le détail en conversation, étapes propres à chacun.

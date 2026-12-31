@@ -118,7 +118,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
       const result = (toolCallId, t) => upd({ sessionUpdate: 'tool_call_update', toolCallId, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: t } }] });
       cancelled.delete(sessionId);
       upd({ sessionUpdate: 'tool_call', toolCallId: 'b1', title: 'grep -r motif', kind: 'execute', status: 'pending', rawInput: { command: 'grep -r motif' } });
-      result('b1', '<command with shellId: 7 is still running after 30 seconds. The command is still running.>');
+      result('b1', '<command started in background with shellId: 7>');
       say('Réponse complète. ');
       for (let i = 0; i < (back === 'PLAN' ? 90 : 600) && !cancelled.has(sessionId); i++) await new Promise((r) => setTimeout(r, 100));
       if (cancelled.has(sessionId)) { cancelled.delete(sessionId); return out({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'cancelled' } }); }
