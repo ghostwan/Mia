@@ -1955,6 +1955,7 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
 - **Ouvrir un dépôt** : « ouvre le dépôt X » (nom, chemin ou adresse git). Après votre accord, Mia récupère son état et vous dit sa
   branche, son retard et le travail en cours, sans toucher aux fichiers. S'il n'est pas sur l'ordinateur, elle propose de le cloner.
   Plusieurs dépôts peuvent être ouverts dans une même conversation.
+  Une conversation commencée avant d'activer la fonction en profite aussi, dès le message suivant.
 - **Mettre à jour** : Mia le propose. Avec du travail en cours ou des commits pas envoyés, elle ne touche à rien et le dit.
 - **Dépôt déplacé** : si son adresse ne répond plus, Mia peut chercher la nouvelle dans vos réunions, vos pages ou vos messages. Elle
   l'essaie avant de vous proposer d'en changer.
