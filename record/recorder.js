@@ -1160,8 +1160,10 @@ $('rec-float').addEventListener('click', openFloating);
 const ASK_NAMES = () => (state.mia?.todoTriggers || 'Mia').split(',').map((n) => n.trim()).filter(Boolean);
 const askOn = (session) => !!(session?.ask && session.transcriber);
 
+const askSetting = () => (state.mia?.meetingAsk?.mode === 'chat' ? 'chat' : 'voice');
+
 function setupAsk(session) {
-  session.askMode = state.mia?.meetingAsk?.mode === 'chat' ? 'chat' : 'voice';
+  session.askMode = session.askSetting = askSetting();
   session.ttsUntil = 0;
   session.awaitAsk = null;
   Object.assign(session, { ask: $('opt-ask').checked, leads: $('opt-leads').checked, leadsFrom: 0, leadsAt: 0, leadsSeen: [], leadsShown: [], leadsRun: null });
@@ -1182,12 +1184,19 @@ function paintAskMode(session) {
   $('rec-ask-mode').hidden = !session.ask;
   $('rec-ask-mode').textContent = session.askMode === 'voice' ? 'Réponse à voix haute' : 'Réponse dans le chat';
 }
-$('rec-ask-mode').addEventListener('click', () => {
-  if (!rec) return;
-  rec.askMode = rec.askMode === 'voice' ? 'chat' : 'voice';
-  if (rec.askMode === 'chat') rec.voice?.stop();
-  paintAskMode(rec);
-});
+function setAskMode(session, mode) {
+  session.askMode = mode;
+  if (mode === 'chat') session.voice?.stop();
+  paintAskMode(session);
+}
+$('rec-ask-mode').addEventListener('click', () => { if (rec) setAskMode(rec, rec.askMode === 'voice' ? 'chat' : 'voice'); });
+/** « Réponse par défaut » changée dans les réglages pendant la réunion : suivie aussitôt. Un autre réglage ne touche pas au choix fait ici. */
+function followAskSetting(session) {
+  const mode = askSetting();
+  if (session.askSetting === mode) return;
+  session.askSetting = mode;
+  setAskMode(session, mode);
+}
 
 $('live-ask').addEventListener('change', (e) => {
   if (!rec) return;
@@ -1901,7 +1910,7 @@ async function followMeetings(list) {
 
 // Combinaisons modifiées ailleurs (réglages, page Sprint, synchronisation).
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); paintAsk(); paintTab(); if (rec) paintTeamsRow(rec); });
+  if (area === 'local' && changes.settings && state.mia) getSettings().then((s) => { state.mia = s; renderCombos(); paintAsk(); paintTab(); if (rec) { paintTeamsRow(rec); followAskSetting(rec); } });
   if (area === 'local' && changes.githubSyncStatus && state.meetings) loadSynced().then(() => { renderMeetings(); if (state.shownId) showMeeting(state.shownId); });
   if (area === 'local' && changes.recMeetings && state.meetings) followMeetings(changes.recMeetings.newValue || []);
   // Compte rendu publié par le chat : le lien est relevé sans attendre un clic.

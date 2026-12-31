@@ -1529,7 +1529,8 @@ dictée (Mia répond seulement « C'est noté »). Le nom dit seul, puis la ques
 
 Dans la conversation d'une réunion (« Tout en conversation »), questions et recherches y arrivent. Depuis la page
 d'enregistrement, elles vont dans une conversation « Questions — … » du panneau, avec les 10 dernières minutes ; le panneau
-s'ouvre au besoin. Le mode de réponse par défaut (voix ou chat) se règle dans l'onglet *Transcription*.
+s'ouvre au besoin. Le mode de réponse par défaut (voix ou chat) se règle dans l'onglet *Transcription* ; changé pendant
+une réunion, il s'applique aussitôt.
 
 Deux façons de répondre, au choix dans les réglages et modifiable pendant la réunion (bouton de
 l'enregistreur) : **à voix haute**, une ou deux phrases lues par une voix de l'ordinateur (macOS, Windows, ou

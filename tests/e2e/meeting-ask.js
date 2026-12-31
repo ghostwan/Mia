@@ -95,6 +95,15 @@ const check = (label, ok) => { console.log(label, ok); if (ok !== true) { consol
     await rec.click('.lead .go');
     check('piste choisie : recherche dans le chat', await until(searched) && await rec.isHidden('#rec-leads'));
 
+    // Réglage « Réponse par défaut » changé pendant la réunion : suivi aussitôt ; un autre réglage ne touche pas au choix fait ici.
+    const setting = (patch) => sw.evaluate(async (p) => { const { settings } = await chrome.storage.local.get('settings'); await chrome.storage.local.set({ settings: { ...settings, ...p } }); }, patch);
+    const mode = (text) => rec.waitForFunction((t) => document.getElementById('rec-ask-mode').textContent === t, text, { timeout: 5000 }).then(() => true, () => false);
+    await setting({ meetingAsk: { mode: 'chat' } });
+    check('réglage passé à « chat » en pleine réunion : suivi', await mode('Réponse dans le chat'));
+    await rec.click('#rec-ask-mode');
+    await setting({ todoTriggers: 'Mia' }); await rec.waitForTimeout(500);
+    check('autre réglage changé : le choix du bouton reste', await mode('Réponse à voix haute'));
+
     // Bascule « dans le chat » : plus rien n'est lu.
     await rec.click('#rec-ask-mode');
     check('bascule : réponse dans le chat', (await rec.textContent('#rec-ask-mode')) === 'Réponse dans le chat');
