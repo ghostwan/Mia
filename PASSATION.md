@@ -140,8 +140,9 @@ se lit dans le code (`grep` du nom cité).
   vrai dépôt lancés par l'hôte, signature GPG ou SSH, modèles de groupe rendus par l'API GitLab, page de création de la vraie instance (modèle
   par défaut du projet, longueur d'adresse acceptée). iOS (l'utilisateur connaît
   Android, pas iOS) : essai sur le Mac de l'utilisateur le 30/12/2026 : gros projet compilé, lancé,
-  testé et planté sur simulateur OK. À revoir depuis : création d'un simulateur, macros, clé SSH, « en cours » faux (numéro lu dans le
-  simulateur) ; iPhone réel jamais essayé (`devicectl` : installation, `--console`, signature), projet à CocoaPods ou Tuist.
+  testé et planté sur simulateur OK. Parcours complet vérifié par le workflow « iOS » (31/12/2026, Xcode 16.4 : création du simulateur,
+  lancement, journaux, plantage, erreurs, tests). À voir en réel : accord des macros, acceptation d'une clé SSH, rapport `.ips` d'un plantage
+  sur simulateur (absent de cette machine : seule la phrase de la console y donnait la cause) ; iPhone réel jamais essayé (`devicectl` : installation, `--console`, signature), projet à CocoaPods ou Tuist.
   Fiche : un vrai modèle note-t-il l'utile, et assez peu ? Pages larges : usage réel à deux écrans.
   Demandes d'outils : un vrai modèle en fait-il à bon escient, et le prompt reste-t-il général ?
 - **Conversation temporaire** (29/12/2026) : emplacement réel des sessions de Copilot CLI et de Claude Code (`sessionForget`), et ce que ces
