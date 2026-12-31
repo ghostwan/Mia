@@ -62,7 +62,7 @@ echo "adb: $*" >> "${sdk}/appels.log"
 case "$*" in
   devices*) printf 'List of devices attached\\nABC123\\tdevice product:x model:Pixel_8 device:y\\n';;
   *'pidof screenrecord'*) cat "${sdk}/filme" 2>/dev/null;;
-  *'shell screenrecord'*) [ -f "${sdk}/sans-video" ] && { echo "Unable to get output buffers"; exit 1; }; sleep 0.4; echo 5151 > "${sdk}/filme"; while [ -f "${sdk}/filme" ]; do sleep 0.1; done; printf 'ftypisom moov images' > "${sdk}/distant";;
+  *'shell screenrecord'*) [ -f "${sdk}/sans-video" ] && { echo "Unable to get output buffers"; exit 1; }; sleep 0.4; echo 5151 > "${sdk}/filme"; while [ -f "${sdk}/filme" ]; do sleep 0.1; done; sleep 1.2; printf 'ftypisom moov images' > "${sdk}/distant";;
   *'kill -2 5151'*) rm -f "${sdk}/filme";;
   *screencap*) printf '%s' '${PIXEL}' | base64 -d > "${sdk}/distant";;
   *' pull '*) for f in "$@"; do :; done; cp "${sdk}/distant" "$f";;

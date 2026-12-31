@@ -29,7 +29,7 @@ await assert.rejects(op({ op: 'captureRead', file: 'ailleurs.png' }), /pas sur c
 
 let seen = []; const film = () => { seen = []; return op({ op: 'capture', platform: 'android', video: true }, (x) => seen.push(x)); };
 let going = film(); await until(() => seen.some((x) => x.rec)); finishCapture(); r = await going;
-assert.ok(/\.mp4$/.test(r.file) && !r.full && readFileSync(join(folder, r.file), 'utf8').includes('moov')); assert.match(calls(), /screenrecord --time-limit 180 --bit-rate 4000000/); assert.match(calls(), /kill -2 5151/); assert.match(calls(), /rm -f \/data\/local\/tmp\/mia-capture-\d+\.mp4/);
+assert.ok(/\.mp4$/.test(r.file) && r.seconds === 0 && !r.full && readFileSync(join(folder, r.file), 'utf8').includes('moov')); assert.match(calls(), /screenrecord --time-limit 180 --bit-rate 4000000/); assert.match(calls(), /kill -2 5151/); assert.match(calls(), /rm -f \/data\/local\/tmp\/mia-capture-\d+\.mp4/);
 writeFileSync(join(sdk, 'sans-video'), ''); await assert.rejects(film(), /ne filme pas[\s\S]*output buffers/); rmSync(join(sdk, 'sans-video'));
 const kept = readdirSync(folder).length; going = film(); await until(() => seen.some((x) => x.rec)); stopCode(); assert.ok((await going).stopped); assert.strictEqual(readdirSync(folder).length, kept, 'coupée net : rien n’est gardé'); rmSync(join(sdk, 'filme'), { force: true });
 

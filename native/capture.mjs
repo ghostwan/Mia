@@ -38,8 +38,10 @@ async function recordUntil(done, ready, stop, emit) {
     if (first === 'fini') return { early: true, r: await done };
     const since = Date.now(); emit({ rec: true });
     timer = setTimeout(asked, MAX_S * 1000);
-    if (await Promise.race([wanted.then(() => 'arrêt'), done.then(() => 'fini')]) === 'arrêt') await stop();
-    const r = await done; const seconds = Math.round((Date.now() - since) / 1000);
+    const how = await Promise.race([wanted.then(() => 'arrêt'), done.then(() => 'fini')]);
+    const seconds = Math.round((Date.now() - since) / 1000); // avant la fermeture du fichier, parfois longue
+    if (how === 'arrêt') await stop();
+    const r = await done;
     return { r, seconds: Math.min(seconds, MAX_S), full: seconds >= MAX_S - 1 };
   } finally { clearTimeout(timer); ending = null; }
 }
