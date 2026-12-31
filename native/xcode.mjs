@@ -174,7 +174,8 @@ async function boot(sim, env, progress) {
 /** Sortie de xcodebuild → erreurs à leur ligne, tests, cause. */
 export function parseXcode(out, root = '') {
   const errors = []; const seen = new Set(); const failures = []; const tests = new Map(); const warned = new Set(); const wrong = [];
-  const short = (f) => { const r = root && relative(root, f); return r && !r.startsWith('..') ? r.split(sep).join('/') : f; };
+  // /var et /tmp sont des liens vers /private sur macOS : Xcode écrit les uns, git les autres.
+  const short = (f) => { const r = root && relative(root, root.startsWith('/private/') && !f.startsWith('/private/') ? `/private${f}` : f); return r && !r.startsWith('..') ? r.split(sep).join('/') : f; };
   const fail = (test, message, at) => { const k = `${test}${message}${at}`; if (!seen.has(k)) { seen.add(k); failures.push({ test, message: message.trim().slice(0, 600), at: at ? [at] : [] }); } };
   const clean = (n) => n.replace(/^-\[(\S+) (\S+)\]$/, '$1.$2').replace(/^"(.*)"$/, '$1').replace(/\(\)$/, '');
   for (const l of out.split(/\r?\n/)) {

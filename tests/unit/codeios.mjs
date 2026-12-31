@@ -27,6 +27,7 @@ Test case 'T.testB()' passed on 'Clone 1 of iPhone 16 - App (123)' (0.0 seconds)
 xcodebuild: error: Unable to find a device`, '/p');
 assert.deepStrictEqual(p.errors, [{ file: 'App/A.swift', line: 10, col: 5, message: "cannot find 'x' in scope" }]); assert.ok(p.warnings === 1 && /Unable to find/.test(p.wrong));
 assert.deepStrictEqual([p.tests.total, p.tests.failed, p.tests.failures.map((f) => [f.test, f.at[0]])], [4, 2, [['AppTests.T.testA', 'T/T.swift:5'], ['moderne', 'T.swift:8']]]);
+assert.strictEqual(parseXcode('/var/x/App/A.swift:1:2: error: raté', '/private/var/x').errors[0].file, 'App/A.swift');
 assert.match(parseXcode("error: Signing for \"App\" requires a development team.").wrong, /Première fois : ouvrir le projet dans Xcode/);
 const ips = `{"bundleID":"fr.exemple.App","app_name":"App"}\n${JSON.stringify({ procName: 'App', exception: { type: 'EXC_BREAKPOINT', signal: 'SIGTRAP' }, asi: { 'libswiftCore.dylib': ['App/A.swift:12: Fatal error: panier vide'] }, faultingThread: 0, threads: [{ frames: [{ imageIndex: 0, symbol: '_assertionFailure' }, { imageIndex: 1, symbol: 'PanierVue.total()', sourceFile: 'A.swift', sourceLine: 12 }] }], usedImages: [{ name: 'libswiftCore.dylib' }, { name: 'App.debug.dylib' }] })}`;
 assert.ok(readCrash(ips).app === 'fr.exemple.App' && /EXC_BREAKPOINT[\s\S]*panier vide[\s\S]*code de l’application :\n  App\.debug\.dylib PanierVue\.total\(\) \(A\.swift:12\)/.test(readCrash(ips).text)); assert.strictEqual(readCrash('illisible'), null);
