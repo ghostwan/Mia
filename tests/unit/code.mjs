@@ -165,7 +165,9 @@ assert.match(codeNote({ code: said }), /app\/app\/Main\.kt, appliquée/); assert
 await assert.rejects(tools.code_set_remote.check({ url: 'https://moi:jeton@x.fr/a.git' }, ctx), /identifiant/);
 assert.ok(!JSON.stringify(store).includes('secret') && (await openRepos('c2')).length === 0);
 assert.strictEqual(await addRepo('c1', { name: 'app', dir: '/ailleurs/app', url: '' }), 'ailleurs/app');
-assert.strictEqual(codePrompt({}), ''); assert.match(codePrompt({ experimental: { code: true } }, []), /code_open[\s\S]*pas par ton terminal[\s\S]*plus haut dans cette conversation/, 'conversation commencée avant la fonction'); assert.match(codePrompt({ experimental: { code: true } }, await openRepos('c1')), /en binôme[\s\S]*app \(/);
+assert.strictEqual(codePrompt({}), '');
+{ const { sessionPreamble } = await import('../../lib/acp.js'); const t = (c) => sessionPreamble(codePrompt({ experimental: { code: c } }, []), [], { shellWrite: true }); assert.ok(/Exception : [^.]*code_\*/.test(t(true)) && !/Exception/.test(t(false)), 'le terminal permis à la CLI ne contredit pas les outils de code'); }
+ assert.match(codePrompt({ experimental: { code: true } }, []), /code_open[\s\S]*pas par ton terminal[\s\S]*plus haut dans cette conversation/, 'conversation commencée avant la fonction'); assert.match(codePrompt({ experimental: { code: true } }, await openRepos('c1')), /en binôme[\s\S]*app \(/);
 assert.match(filesText(Array.from({ length: 900 }, (_, i) => `m${i % 3}/src/f${i}.kt`), 900), /m0\/src\/ : 300/);
 
 // ---------- Message de l'hôte natif ----------
