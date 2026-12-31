@@ -208,6 +208,13 @@ Une conversation longue alourdit chaque requête. Tapez **`/compact`** (avec une
 faire) et n'envoie plus que ce résumé et la suite au modèle. Les anciens messages restent lisibles, légèrement
 grisés ; un séparateur « Conversation compactée » (avec sa date) marque l'endroit, et le résumé s'y déplie. En mode Copilot CLI, une nouvelle session repart du résumé.
 
+### Continuer dans une nouvelle conversation
+
+Avec *Développer avec Mia*. « Ouvre une nouvelle conversation pour ce bug », ou **`/suite`** (avec le sujet, ex. : `/suite le bug de la
+permission`), ou **Nouvelle conversation…** dans le détail de la jauge de contexte : Mia écrit de quoi reprendre (symptôme, faits, pistes écartées,
+copie de travail, prochaine étape), vous corrigez, et la conversation s'ouvre avec les mêmes dépôts. Mia n'y sait que ce résumé. L'ancienne ne
+change pas ; un lien y ramène.
+
 ### Vider une conversation
 
 Tapez **`/clear`** pour effacer tous les échanges de la conversation affichée et repartir de zéro : le modèle n'en

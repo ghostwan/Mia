@@ -1085,3 +1085,6 @@ body.with-code { padding-right: var(--code-w); }
 .work-bar button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; }
 .work-bar button:hover { border-color: var(--accent); }
 .work-title { margin-top: 8px; }
+.compact-sep .origin { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; cursor: pointer; }
+.compact-sep .origin:hover:not(:disabled) { text-decoration: underline; }
+.compact-sep .origin:disabled { color: var(--muted); cursor: default; }

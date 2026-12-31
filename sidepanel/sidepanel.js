@@ -68,6 +68,7 @@ import { showVisuals, slug as fileSlug } from './visuals.js';
 import { enableLiveTables } from './livetable.js';
 import { mountFocus } from './focus.js';
 import { mountDocs } from './docview.js';
+import { handoffMessage } from '../lib/handoff.js';
 import { codeOn, codePrompt, codeNote, openRepos, addRepo } from '../lib/code.js';
 import { notePlaces, placeReport, withPlace } from '../lib/codeplace.js';
 import { buildRequest } from '../lib/codeask.js';
@@ -2136,6 +2137,11 @@ function compactNode(msg) {
   const body = el('div', { className: 'body' });
   body.innerHTML = renderMarkdown(msg.text || '');
   const when = msg.at ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(msg.at) : '';
+  if (msg.from) { // reprise d'une autre conversation (lib/handoff.js) : résumé ouvert, et de quoi revenir à l'origine
+    const back = el('button', { type: 'button', className: 'origin', textContent: 'Conversation d’origine', title: msg.from.title || '' });
+    back.addEventListener('click', async () => { const c = (await getConversations()).find((x) => x.id === msg.from.id); if (c) await showConversation(c); else { back.disabled = true; back.textContent = 'Conversation d’origine introuvable ici'; } });
+    return el('div', { className: 'msg compact-sep' }, el('details', { open: true }, el('summary', {}, icon('compact', 'i'), el('span', { textContent: 'Repris d’une autre conversation' }), ...(when ? [el('small', { textContent: when })] : []), el('em', { textContent: 'Voir le résumé' })), body, back));
+  }
   return el('div', { className: 'msg compact-sep', title: 'Les échanges au-dessus restent lisibles mais ne sont plus envoyés au modèle : il repart de ce résumé.' },
     el('details', {}, el('summary', {}, icon('compact', 'i'), el('span', { textContent: 'Conversation compactée' }),
       ...(when ? [el('small', { textContent: when })] : []), el('em', { textContent: 'Voir le résumé' })), body));
@@ -3689,7 +3695,7 @@ async function runTurn(conv, started = Date.now(), { prepare, task, resume, repl
     const toolkit = await getToolkit(settings, { excludeConvId: conv.id, temp: !!conv.temp, person: conv.personName, markConv, renameConv, access: siteAccess(conv),
       show: (v) => { msg.visuals = { ...msg.visuals, [v.id]: v }; renderLive(conv); }, docs: () => docsOf(conv.messages),
       doc: { text: () => docs.docOf(conv)?.text ?? null, edit: (args) => docs.edit(conv, args, msg) },
-      code, discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
+      code, ...(conv.temp ? {} : { handoff: (h) => handoff(conv, h) }), discuss: (name) => discussFromTool(conv, name), signal, guard: guardOf(conv, settings),
       consulted: (read) => { msg.consulted = addConsulted(msg.consulted, read); renderLive(conv); },
       // Outil long : son avancement remplace le libellé de l'étape en cours.
       progress: (text) => { const step = msg.steps?.findLast((s) => typeof s === 'object' && s.state === 'run' && !s.tech); if (step && step.text !== text) { step.text = text; renderLive(conv); } } });
@@ -4320,6 +4326,8 @@ async function fillMeterPop({ refresh = false } = {}) {
   const compactSkill = state.skills?.find((s) => s.local === 'compact') || builtinSkill('compact');
   const compact = el('button', { className: 'primary', textContent: 'Compacter la conversation', title: 'Résume la conversation : les échanges restent lisibles, le modèle repart du résumé.' });
   compact.addEventListener('click', () => { pop.hidden = true; compactConversation(conv, compactSkill, ''); });
+  const move = el('button', { textContent: 'Nouvelle conversation…', title: 'Mia résume le sujet en cours, vous relisez, et la suite se passe dans une conversation légère.' });
+  move.addEventListener('click', () => { pop.hidden = true; if (state.conv === conv) send('/suite'); });
   const canCompact = !conv.abort && !conv.live && modelMessages(conv).some((m) => !m.compact && !m.error);
   const history = el('button', { textContent: 'Historique', title: 'Consommation en tokens par jour, mois ou trimestre : ce qui consomme, et comment réduire' });
   history.addEventListener('click', () => { pop.hidden = true; openPage(chrome.runtime.getURL('usage/usage.html')); });
@@ -4338,7 +4346,7 @@ async function fillMeterPop({ refresh = false } = {}) {
     el('h4', { textContent: `Contexte de la conversation : ${pct(u.ratio)}` }), parts.length ? seg(parts) : bar(u.ratio),
     el('div', { className: 'sub', textContent: u.exact ? `${fmtNb(u.used)} tokens sur ${fmtNb(u.window)}, annoncés par ${cliName(state.settings)}.` : `${u.estimated ? 'Environ ' : ''}${fmtNb(u.used)} tokens sur ${fmtNb(u.window)}${u.estimated ? ' (estimation : le fournisseur ne donne pas le compte exact)' : ''}. Fenêtre supposée du modèle.` }),
     ...(parts.length ? [legend(parts)] : []),
-    el('div', { className: 'row' }, ...(canCompact ? [compact] : []), history));
+    el('div', { className: 'row' }, ...(canCompact ? [compact, ...(codeOn(state.settings) && !conv.temp ? [move] : [])] : []), history));
   // Tokens et requêtes premium de la conversation (rapportés par le fournisseur).
   const done = [...conv.messages, ...(conv.live ? [conv.live] : [])].filter((m) => m.role === 'assistant');
   const sum = (k) => done.reduce((n, m) => n + (m.tokens?.[k] || 0), 0);
@@ -4491,6 +4499,16 @@ function guardOf(conv, settings = state.settings) {
  * Dépôts ouverts dans une conversation et propositions de la réponse en cours, pour les outils de code (lib/code.js). Conversation
  * temporaire : rien n'est noté, ses dépôts ne vivent que dans cette page.
  */
+/** Nouvelle conversation qui reprend un sujet de `conv` (résumé relu par l'utilisateur) : mêmes dépôts, même modèle, même confidentialité. */
+async function handoff(conv, h) {
+  const next = { ...newConv('global'), title: h.title, messages: [handoffMessage(h, { id: conv.id, title: conv.title || '' })], ...(conv.private ? { private: true } : {}), ...(conv.modelProvider ? { model: conv.model, modelProvider: conv.modelProvider } : {}) };
+  for (const r of await openRepos(conv.id)) await addRepo(next.id, r);
+  await saveConversation(next);
+  const here = state.conv === conv; if (!here) return; // parti ailleurs entre-temps : elle attend dans l'historique
+  await setMode('global', { conv: openConv(next) });
+  if (!input.value.trim()) { input.value = 'Continue à partir de la prochaine étape.'; autosize(); }
+  input.focus();
+}
 function codeOf(conv, msg, self = '') {
   return {
     self, // dépôt de Mia (auto-amélioration), ouvert d'office sous le nom « Mia »
