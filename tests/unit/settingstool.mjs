@@ -187,6 +187,8 @@ assert.ok(!/s'ajoute/.test(await refused({ setting: 'fullPageWidth', value: 'én
 
 // Liste entière : valeurs présentes, sans le détail des choix, sous la limite des résultats.
 const whole = await T.settings_list.run({});
+const dev = await T.settings_list.run({ query: 'développeur' }); assert.match(dev, /existent et se changent à la main[\s\S]*Développer avec Mia[^\n]*: désactivé ; Réglages → Fonctions/); assert.match(await T.settings_list.run({ query: 'mode développeur' }), /Développer avec Mia/);
+assert.ok(!/https?:/.test(await T.settings_list.run({ query: 'portail extension raccourci adresse' })), 'adresse réglée à la main : jamais donnée');
 assert.match(whole, /- fullPageWidth — Largeur du chat en pleine page : Normale \(860 px\)\n/);
 assert.ok(!/\[choix/.test(whole) && /rappelle settings_list avec query/.test(whole));
 assert.ok(whole.length < 12000, `liste entière sous la limite des résultats (${whole.length})`);
