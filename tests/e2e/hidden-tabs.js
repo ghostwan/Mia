@@ -1,6 +1,6 @@
 // Onglets de Mia en arrière-plan : recherche dans Outlook sans changer l'onglet affiché ni ouvrir de fenêtre, outils en parallèle
 // sur un seul onglet, case décochée (onglet de l'utilisateur), onglet fermé en route, page de Mia fermée ou plantée en pleine tâche,
-// connexion demandée (notification, bandeau, page neuve au clic, retour à l'onglet d'avant), agenda.
+// connexion demandée (notification, bandeau, page neuve au clic, retour à l'onglet d'avant), page « déconnecté » de Microsoft, agenda.
 const { chromium } = require('playwright'); const https = require('https');
 const { EXT, ID, tmp, shot, certs, verify, same } = require('../lib');
 let needLogin = false;
@@ -83,6 +83,25 @@ const i = document.querySelector('input'); i.onkeydown = (e) => { if (e.key === 
   const done = await state();
   same('   connexion faite : tout se referme', [done.notes, (await miaTabs()).length, done.windows], [0, 0, 1]);
   verify('   retour à l’onglet d’avant', await panel.evaluate(async () => (await chrome.tabs.getCurrent()).active), '| bandeau retiré', await panel.isHidden('#login-note'));
+
+  // « Vous vous êtes déconnecté de votre compte » : page sans issue, dans l'onglet de connexion comme dans celui d'où venait l'utilisateur.
+  const OUT = 'https://login.microsoftonline.com/common/oauth2/v2.0/logoutsession?x=1';
+  same('page « déconnecté » reconnue', await ext.evaluate(async (urls) => { const { signedOut } = await import('/lib/worktabs.js'); return urls.map(signedOut); },
+    [OUT, 'https://login.microsoftonline.com/common/oauth2/logout', 'https://login.live.com/logout.srf?id=1', 'https://login.microsoftonline.com/common/oauth2/authorize?next=/logout', 'https://outlook.office.com/mail/', undefined]), [true, true, true, false, false, false]);
+  needLogin = true; const dead = await ctx.newPage(); await dead.goto(OUT); await dead.bringToFront();
+  const opening = ctx.waitForEvent('page');
+  await ext.evaluate(async () => { const w = await import('/lib/worktabs.js'); await w.askLogin('outlook', null); await w.showLogin('outlook'); });
+  const signIn = await opening; await signIn.waitForURL(/authorize/);
+  await signIn.goto(OUT); await signIn.waitForURL(/authorize/, { timeout: 15000 });
+  verify('   après la connexion : Outlook rouvert, connexion redemandée', /authorize/.test(signIn.url()));
+  await signIn.goto(OUT); await signIn.waitForTimeout(3500);
+  verify('   une seule fois, pas de boucle', /logoutsession/.test(signIn.url()));
+  await ext.evaluate(async () => (await import('/lib/worktabs.js')).showLogin('outlook')); await signIn.waitForURL(/authorize/, { timeout: 15000 });
+  verify('   nouveau clic : page de connexion, pas « déconnecté »', /authorize/.test(signIn.url()));
+  needLogin = false; const closed = signIn.waitForEvent('close'); await signIn.goto('https://outlook.office.com/mail/'); await closed;
+  await dead.waitForURL('https://outlook.office.com/mail/', { timeout: 15000 });
+  verify('   connecté : l’onglet « déconnecté » d’avant rouvre Outlook', await dead.evaluate(() => document.visibilityState) === 'visible');
+  await dead.close();
 
   // Agenda : même invitation, et relu tout seul une fois la connexion faite.
   needLogin = true;

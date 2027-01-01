@@ -11,7 +11,7 @@ import { buildSystemPrompt, splitMemories } from './lib/prompt.js';
 import { convEdited, migrateConversations } from './lib/convstore.js';
 import { sweepTempSessions } from './lib/tempchat.js';
 import { syncNow, anySyncConfigured, SYNCED_SECTIONS } from './lib/sync.js';
-import { LOGIN_NOTE, loginDone, showLogin, SWEEP, sweepMiaTabs } from './lib/worktabs.js';
+import { LOGIN_NOTE, leaveSignedOut, loginDone, showLogin, SWEEP, sweepMiaTabs } from './lib/worktabs.js';
 import { servePulse } from './lib/pulse.js';
 import { openDueMeetings, dashboardEnabled, meetingPageUrl, findEvent, todayEvents } from './lib/dashboard.js';
 import { checkShortcuts } from './lib/shortcuts.js';
@@ -593,6 +593,7 @@ servePulse();
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === SWEEP) sweepMiaTabs(); });
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.status !== 'complete' || !/^https:/.test(tab.url || '')) return;
+  await leaveSignedOut(tab);
   if (await loginDone(tab) !== 'outlook') return;
   await chrome.storage.session.remove('agendaFailed');
   if (dashboardEnabled(await getSettings())) todayEvents().catch((e) => console.warn('Agenda après connexion', e.message));

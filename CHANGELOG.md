@@ -27,6 +27,7 @@
 - Expérimental : sur le téléphone, le Codespace reste allumé tant que vous utilisez Mia.
 - Corrigé : avec Copilot CLI, une commande sans fin (journaux en direct) bloquait la réponse.
 - GitLab : Mia peut lancer un pipeline, après votre accord (jeton à recréer).
+- Corrigé : se reconnecter à Outlook ou Teams ne laisse plus sur la page « Vous vous êtes déconnecté ».
 
 ## 2.5.0 — 29/12/2026
 - Mes sujets refait : une ligne par sujet, le détail en conversation, étapes propres à chacun.
