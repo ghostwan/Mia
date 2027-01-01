@@ -127,7 +127,7 @@ export const proposalNodes = (msg, streaming, { settle, develop, attach, show, a
 function keptNode(p, settle, develop, attach) {
   if (p.kind === 'capture') return captureNode(p, { attach });
   if (p.kind === 'run') return runNode(p);
-  if (p.kind === 'note') return el('div', { className: 'proposal-kept run note', title: `${p.repo} : ${p.text}` }, el('div', { className: 'p-line' }, icon('book'), el('span', { className: 'p-name', textContent: p.text }), el('small', { textContent: p.title })));
+  if (p.kind === 'note') return el('div', { className: 'proposal-kept run note', title: `${p.repo} : ${p.text}` }, el('div', { className: 'p-line' }, icon('book'), el('span', { className: 'p-name', textContent: p.text }), el('small', { textContent: `${p.title} · ${p.repo}` })));
   if (p.kind === 'ask') return askNode(p, settle, develop);
   const box = el('details', { className: `proposal-kept ${p.status}`, open: opened.has(p) },
     el('summary', { title: `${p.repo}/${p.path}` }, icon('code'), el('span', { className: 'p-name' }, fileName(p.path)), counts(p.patch), el('small', { textContent: statusText(p) })),

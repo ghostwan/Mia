@@ -15,4 +15,18 @@ await tool.run({ text: 'Drapeau debugPanier' }, ctx); await assert.rejects(tool.
 const other = { repoNotes: [{ ...extra }, { id: 'b', repo: 'mobile/app', text: 'ailleurs', updatedAt: 5 }] }; const m = mergeState({ repoNotes: store.repoNotes, tombstones: store.tombstones }, other, Date.now());
 assert.deepStrictEqual(m.local.repoNotes.map((x) => x.text).sort(), ['SDK 36 requis', 'ailleurs']); const files = toFiles(m.remote); assert.ok(JSON.parse(files['repos.json']).length === 2 && !/repoNotes/.test(files['state.json'])); assert.strictEqual(fromFiles(files).repoNotes?.length ?? fromFiles(files).remote?.repoNotes?.length, 2);
 const none = mergeState({}, {}, 1); assert.ok(!('repoNotes' in none.local) && !('repos.json' in toFiles(none.remote)));
-assert.ok(await removeNote(n.id) && !(await notesOf(old)).length); console.log('Fiche par dépôt : OK');
+assert.ok(await removeNote(n.id) && !(await notesOf(old)).length);
+// Projet passé dans un autre groupe : la fiche suit l'adresse distante, et l'ordinateur resté à l'ancienne la retrouve, ses nouvelles notes aussi.
+const { addRepo, openRepos } = await import('../../lib/code.js'); const { sheetsElsewhere, moveNotes } = await import('../../lib/reponotes.js'); const texts = async (r) => (await notesOf(r)).map((x) => x.text);
+store.repoNotes = []; const was = { name: 'app', dir: '/a/app', url: 'git@x.test:mobile/app.git' }; const now = { ...was, url: 'git@y.test:groupe/mobile/app.git' };
+await addRepo('c1', was); const kept = await addNote(was, 'avant'); await addRepo('c2', now); assert.deepStrictEqual(await texts((await openRepos('c2'))[0]), ['avant']);
+assert.deepStrictEqual([store.repoNotes[0].repo, store.repoNotes[0].was, store.repoNotes[0].updatedAt], ['groupe/mobile/app', ['mobile/app'], kept.updatedAt + 1]);
+await addNote(was, 'écrite sous l’ancienne adresse'); assert.deepStrictEqual(await texts(now), ['avant', 'écrite sous l’ancienne adresse']); assert.deepStrictEqual(await texts({ ...was, dir: '/ailleurs/app' }), await texts(now));
+// Un autre projet mis à la même place n'hérite de rien ; renommé au vu de l'utilisateur (code_set_remote), la fiche suit.
+await addRepo('c3', { name: 'autre', dir: '/a/app', url: 'git@x.test:mobile/autre.git' }); assert.deepStrictEqual(await texts({ url: 'git@x.test:mobile/autre.git' }), []);
+await moveNotes(now, { url: 'git@x.test:mobile/renomme.git' }); assert.strictEqual((await texts({ url: 'git@x.test:mobile/renomme.git' })).length, 2);
+// Dépôts ouverts seulement sur l'autre ordinateur : par leur adresse (codeAt), ou par le texte d'une note d'avant ; jamais en double.
+await addNote({ url: 'git@x.test:mobile/lib.git' }, 'de la bibliothèque'); await addNote({ url: 'git@x.test:mobile/vieux.git' }, 'ancienne');
+const away = await sheetsElsewhere([now], [{ key: 'mobile/app', name: 'app' }, { key: 'mobile/lib', name: 'lib' }, { key: 'mobile/vide', name: 'vide' }], [{ repo: 'vieux', text: 'ancienne' }, { repo: 'lib', key: 'mobile/lib', text: 'de la bibliothèque' }]);
+assert.deepStrictEqual(away.map((r) => [r.key, r.name, r.notes.length]), [['mobile/lib', 'lib', 1], ['mobile/vieux', 'vieux', 1]]);
+console.log('Fiche par dépôt : OK');

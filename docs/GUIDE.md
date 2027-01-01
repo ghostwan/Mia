@@ -2030,8 +2030,10 @@ Un binôme pour déboguer ou coder dans vos dépôts git, sans quitter le chat. 
 #### Mémoire, skills et suite
 
 - **Fiche du dépôt** : ce qui a coûté du temps à trouver (script, version, adresse, piège). Mia la complète, le dit sous sa réponse, et la
-  relit à chaque ouverture, même si le dépôt a changé de serveur. Dans le volet, onglet **Fiche** : ajoutez, corrigez, retirez. Dans le
-  panneau : « montre la fiche », « note que… ». Synchronisée ; les secrets reconnus y sont refusés.
+  relit à chaque ouverture. Un dépôt est reconnu à son adresse distante : peu importe son dossier, différent d'un ordinateur à l'autre, et la
+  fiche suit s'il change de serveur ou de groupe. Dans le volet, onglet **Fiche** : ajoutez, corrigez, retirez. Dans le
+  panneau : « montre la fiche », « note que… ». Synchronisée entre vos ordinateurs par votre dépôt privé (`repos.json`), jamais dans le dépôt de code ; les fiches des dépôts ouverts
+  seulement sur l'autre ordinateur s'affichent aussi. Les secrets reconnus y sont refusés.
 - **Skills** (réglage « Skills utilisés ou suggérés », dans la carte *Développer avec Mia*) : Mia suit ceux que l'équipe a rangés dans le dépôt
   (`.github/skills`, `.claude/skills`, `.agents/skills`) et en suggère un au plus par session dans vos catalogues. Avec « Tous, avec Internet », elle
   cherche aussi chez **Apple** (skills livrés avec Xcode 27, lus dans votre Xcode quand un dépôt iOS est ouvert), chez **Google** (`android/skills`) et dans les

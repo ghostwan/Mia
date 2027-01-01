@@ -2,7 +2,7 @@
 // (changement, commit), puis tous les changements et commandes de la conversation, et la fiche des dépôts ouverts. Dans un panneau
 // étroit, rien ne change : cartes et propositions restent dans le fil.
 import { codeOn, openRepos, host } from '../lib/code.js';
-import { notesOf, addNote, editNote, removeNote } from '../lib/reponotes.js';
+import { notesOf, addNote, editNote, removeNote, repoKey, sheetsElsewhere } from '../lib/reponotes.js';
 import { proposalNodes, fileNode, counts } from './codeview.js';
 import { mountLogs } from './logview.js';
 import { icon } from './icons.js';
@@ -11,7 +11,7 @@ import { icon } from './icons.js';
 export function mountCodePane(ctx) {
   const { el, pane, button } = ctx; const wide = matchMedia('(min-width: 1000px)');
   const closed = new Set(); const forced = new Set(); // conversations dont le volet a été fermé, ou ouvert, à la main
-  let tab = 'changes'; let sig = ''; let shown = ''; let repos = []; let reposOf = ''; let editing = ''; let focusId = '';
+  let tab = 'changes'; let sig = ''; let shown = ''; let repos = []; let away = []; let reposOf = ''; let editing = ''; let focusId = '';
 
   const logs = mountLogs({ el, repos: () => reposFor(ctx.conv()), ask: ctx.ask, banner: ctx.banner });
   // Bord gauche à glisser : largeur gardée en part de la fenêtre, propre à cet ordinateur (elle dépend de l'écran). Double-clic : par défaut.
@@ -35,7 +35,8 @@ export function mountCodePane(ctx) {
   async function loadRepos(conv) {
     const list = conv.temp ? conv.tempRepos || [] : await openRepos(conv.id).catch(() => []);
     const next = await Promise.all(list.map(async (r) => ({ ...r, notes: await notesOf(r).catch(() => []) })));
-    if (ctx.conv()?.id !== conv.id) return; repos = next; reposOf = conv.id; sig = ''; paint();
+    const other = await sheetsElsewhere(list, conv.codeAt, entries(conv).filter(({ p }) => p.kind === 'note').map(({ p }) => p)).catch(() => []);
+    if (ctx.conv()?.id !== conv.id) return; repos = next; away = other; reposOf = conv.id; sig = ''; paint();
   }
 
   // ---------- Modifications en cours ----------
@@ -68,12 +69,14 @@ export function mountCodePane(ctx) {
     const no = cancel && el('button', { type: 'button', textContent: 'Annuler' }); no?.addEventListener('click', cancel);
     return el('div', { className: 'note-form' }, area, el('div', { className: 'confirm-bar' }, ...(no ? [no] : []), ok));
   }
-  const sheet = (list) => (list.length ? list.map((r) => el('section', { className: 'repo-sheet' }, el('h3', { textContent: r.name, title: r.dir }),
+  // Chemin distant, auquel Mia reconnaît le dépôt d'un ordinateur à l'autre.
+  const sub = (r) => { const key = r.key || repoKey(r); const t = [...(!key.startsWith('dossier:') ? [key] : r.dir ? ['sans dépôt distant'] : []), ...(r.dir ? [] : ['pas ouvert ici'])].join(' · '); return [el('span', { className: 'muted', textContent: t, title: t })]; };
+  const sheet = (list) => (list.length ? [el('p', { className: 'muted', textContent: 'Synchronisée entre vos ordinateurs, d’après l’adresse distante du dépôt.' }), ...list.map((r) => el('section', { className: 'repo-sheet' }, el('h3', { title: r.dir || '' }, r.name, ...sub(r)),
     ...(r.notes.length ? [el('ul', {}, ...r.notes.map((n) => el('li', {}, ...(editing === n.id
       ? [noteForm(n.text, async (t) => { editing = ''; await editNote(n.id, t); }, () => { editing = ''; sig = ''; paint(); })]
       : [el('span', { textContent: n.text }), act('pen', 'Corriger cette note', () => { editing = n.id; sig = ''; paint(); }), act('trash', 'Retirer cette note', () => attempt(() => removeNote(n.id)))]))))]
       : [el('p', { className: 'muted', textContent: 'Rien encore. Mia y note ce qui a coûté du temps à trouver : la fois suivante, elle le sait.' })]),
-    noteForm('', (t) => addNote(r, t)))) : [el('p', { className: 'muted', textContent: 'Aucun dépôt ouvert dans cette conversation.' })]);
+    noteForm('', (t) => addNote(r, t))))] : [el('p', { className: 'muted', textContent: 'Aucun dépôt ouvert dans cette conversation.' })]);
 
   function paint() {
     const conv = ctx.conv(); const has = able() && (reposFor(conv).length > 0 || entries(conv).length > 0);
@@ -82,18 +85,18 @@ export function mountCodePane(ctx) {
     if (tab === 'logs' && !reposFor(conv).length) tab = 'changes';
     logs.show(on && tab === 'logs', conv?.id);
     if (!on) { sig = ''; return; }
-    const list = entries(conv); const card = pending(conv); const sheets = reposFor(conv);
+    const list = entries(conv); const card = pending(conv); const sheets = reposFor(conv); const notes = [...sheets, ...(reposOf === conv.id ? away : [])];
     // Ce qui a pu toucher aux fichiers depuis la dernière lecture.
     const seen = JSON.stringify([conv.id, sheets.map((r) => r.dir), list.filter(({ p }) => p.kind !== 'note' && p.kind !== 'ask').map(({ p }) => [p.id, p.status])]);
     if (tab === 'changes' && seen !== workSeen) { workSeen = seen; loadWork(conv); }
-    const next = JSON.stringify([conv.id, tab, workOf, workRun, workBusy ? 0 : 1, editing, list.map(({ p }) => [p.id, p.status, p.label]), sheets.map((r) => [r.name, r.notes.map((n) => [n.id, n.updatedAt])]), focusId]) + (card ? 'carte' : '');
+    const next = JSON.stringify([conv.id, tab, workOf, workRun, workBusy ? 0 : 1, editing, list.map(({ p }) => [p.id, p.status, p.label]), notes.map((r) => [r.name, r.url, r.notes.map((n) => [n.id, n.updatedAt])]), focusId]) + (card ? 'carte' : '');
     if (next === sig && (!card || pane.contains(card))) return; sig = next;
     const pick = (id, text) => { const b = el('button', { type: 'button', role: 'tab', textContent: text }); b.setAttribute('aria-selected', String(tab === id)); b.addEventListener('click', () => { if (id === 'changes' && tab !== id) workSeen = ''; tab = id; focusId = ''; paint(); }); return b; };
-    const count = sheets.reduce((n, r) => n + r.notes.length, 0);
+    const count = notes.reduce((n, r) => n + r.notes.length, 0);
     const head = el('div', { className: 'cp-head' }, el('div', { className: 'cp-tabs', role: 'tablist' }, pick('changes', 'Changements'), ...(sheets.length ? [pick('logs', 'Journaux')] : []), pick('sheet', `Fiche${count ? ` (${count})` : ''}`)), act('x', 'Fermer le volet du code', () => toggle(false)));
     const body = el('div', { className: 'cp-body' });
     if (card) body.append(card); // la carte qui attend, toujours en tête, quel que soit l'onglet
-    if (tab === 'logs') { body.classList.add('with-logs'); body.append(logs.node); } else if (tab === 'sheet') body.append(...sheet(sheets));
+    if (tab === 'logs') { body.classList.add('with-logs'); body.append(logs.node); } else if (tab === 'sheet') body.append(...sheet(notes));
     else {
       const nodes = list.toReversed().flatMap(({ p, m }) => { const [n] = proposalNodes({ code: [p] }, m === conv.live, ctx.nodes()); if (n) n.dataset.code = p.id; return n ? [n] : []; });
       const wanted = nodes.find((n) => n.dataset.code === focusId) || (!card && nodes.find((n) => n.tagName === 'DETAILS')); if (wanted?.tagName === 'DETAILS') wanted.open = true;
