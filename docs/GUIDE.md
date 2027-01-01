@@ -767,7 +767,9 @@ et lit les merge requests (description, discussion, pipeline, modifications). El
 le fonctionnement en citant les fichiers et les lignes. Aucune écriture : ni commentaire, ni commit.
 
 Elle réutilise la session du navigateur ; si votre instance la refuse sur son API, un jeton personnel
-limité à `read_api` sert de repli (gardé sur l'appareil, non synchronisé). La recherche se fait par
+sert de repli (non synchronisé, sauf si vous cochez l'option « jetons et clés »). Le lien des réglages le crée avec le
+droit `api`, qui lit les dépôts et peut déclencher des pipelines ; GitLab n'a pas de droit plus étroit pour cela, et ce
+jeton permet donc aussi d'écrire. Mia, elle, ne fait que lire : `read_api` lui suffit. La recherche se fait par
 projet : indiquez vos projets principaux dans les réglages.
 
 ### Analytics : BigQuery et Datadog

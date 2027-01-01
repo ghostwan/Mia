@@ -207,7 +207,7 @@ const LINKS = {
   'jira-open': () => field('jira-url') || ['jira-url'],
   'confluence-open': () => field('confluence-url') || ['confluence-url'],
   'gitlab-open': () => field('gitlab-url') || ['gitlab-url'],
-  'gitlab-token': () => (field('gitlab-url') ? `${field('gitlab-url')}/-/user_settings/personal_access_tokens?name=Mia&scopes=read_api` : ['gitlab-url']),
+  'gitlab-token': () => (field('gitlab-url') ? `${field('gitlab-url')}/-/user_settings/personal_access_tokens?name=Mia&scopes=api` : ['gitlab-url']),
   'dd-open': () => (field('dd-site') ? `https://${field('dd-site').replace(/^https?:\/\//, '')}` : ['dd-site']),
   'dd-api-keys': () => (field('dd-site') ? `https://${field('dd-site').replace(/^https?:\/\//, '')}/organization-settings/api-keys` : ['dd-site']),
   'dd-app-keys': () => (field('dd-site') ? `https://${field('dd-site').replace(/^https?:\/\//, '')}/personal-settings/application-keys` : ['dd-site']),
