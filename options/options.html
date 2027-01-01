@@ -535,7 +535,7 @@
 
       <div class="svc">
         <label class="check svc-head"><input id="svc-gitlab" class="switch" type="checkbox"> GitLab
-          <span class="hint">Code source en lecture seule : Mia cherche dans le code, lit des fichiers et suit les merge requests, sans rien modifier. Elle réutilise votre session : il suffit d'être connecté à GitLab dans Chrome. Si votre instance refuse la session sur son API, créez un jeton personnel de droit <code>api</code> : il lit les dépôts et peut déclencher des pipelines. GitLab n’a pas de droit plus étroit pour cela : ce jeton permet aussi d’écrire, gardez-le pour vous. Pour la lecture seule, <code>read_api</code> suffit.</span></label>
+          <span class="hint">Mia cherche dans le code, lit des fichiers et suit les merge requests, sans rien modifier. Avec un jeton, elle peut aussi lancer un pipeline, après votre accord. Elle réutilise votre session : il suffit d'être connecté à GitLab dans Chrome. Si votre instance refuse la session sur son API, créez un jeton personnel de droit <code>api</code> : il lit les dépôts et lance des pipelines. GitLab n’a pas de droit plus étroit pour cela : ce jeton permet aussi d’écrire, gardez-le pour vous. Pour la lecture seule, <code>read_api</code> suffit.</span></label>
         <div class="svc-body">
           <label>URL de GitLab
             <span class="row"><input id="gitlab-url" placeholder="https://gitlab.monentreprise.com" spellcheck="false"><button id="gitlab-test">Tester</button></span>

@@ -759,17 +759,20 @@ que sur l'image : quand l'onglet actif est un tableau blanc, Mia joint d'elle-m�
 (dézoomez pour que tout le tableau soit visible). Pour enrichir un compte rendu avec le tableau, tapez `@` puis le
 nom de la conversation qui l'a produit : elle est jointe en entier à votre message.
 
-### GitLab : le code source, en lecture seule
+### GitLab : le code source et les pipelines
 
 Pour « comment fonctionne telle fonctionnalité ? », le code fait foi. Mia cherche un texte dans le
 code de vos projets, lit les fichiers trouvés (par tranches pour les longs), parcourt les dossiers
 et lit les merge requests (description, discussion, pipeline, modifications). Elle explique ensuite
-le fonctionnement en citant les fichiers et les lignes. Aucune écriture : ni commentaire, ni commit.
+le fonctionnement en citant les fichiers et les lignes. Elle n'écrit ni commentaire, ni commit.
+
+Avec un jeton personnel, elle peut aussi **lancer un pipeline** : « lance le pipeline de app-android sur develop ». Une
+carte montre le projet, la branche et les variables, que vous pouvez corriger ; rien ne part sans votre validation.
 
 Elle réutilise la session du navigateur ; si votre instance la refuse sur son API, un jeton personnel
 sert de repli (non synchronisé, sauf si vous cochez l'option « jetons et clés »). Le lien des réglages le crée avec le
-droit `api`, qui lit les dépôts et peut déclencher des pipelines ; GitLab n'a pas de droit plus étroit pour cela, et ce
-jeton permet donc aussi d'écrire. Mia, elle, ne fait que lire : `read_api` lui suffit. La recherche se fait par
+droit `api`, qui lit les dépôts et lance des pipelines ; GitLab n'a pas de droit plus étroit pour cela, et ce
+jeton permet donc aussi d'écrire. Sans pipeline à lancer, `read_api` suffit. La recherche se fait par
 projet : indiquez vos projets principaux dans les réglages.
 
 ### Analytics : BigQuery et Datadog

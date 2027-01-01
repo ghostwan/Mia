@@ -26,7 +26,7 @@
 - Expérimental : créneaux de travail avec Mia, d'après votre agenda libre et ce qui presse.
 - Expérimental : sur le téléphone, le Codespace reste allumé tant que vous utilisez Mia.
 - Corrigé : avec Copilot CLI, une commande sans fin (journaux en direct) bloquait la réponse.
-- GitLab : le jeton proposé lit les dépôts et permet de déclencher des pipelines (à recréer).
+- GitLab : Mia peut lancer un pipeline, après votre accord (jeton à recréer).
 
 ## 2.5.0 — 29/12/2026
 - Mes sujets refait : une ligne par sujet, le détail en conversation, étapes propres à chacun.

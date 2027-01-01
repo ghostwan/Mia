@@ -1,10 +1,17 @@
-// GitLab en lecture seule, sur une fausse instance.
+// GitLab : lectures, et lancement validé d'un pipeline, sur une fausse instance.
 const { chromium } = require('playwright'); const http = require('http'); const path = require('path');
 const { EXT, ID, FIX, PYTHON, hasPython, tmp, shot, certs, verify, same } = require('../lib');
  const hits = []; let needToken = false;
 const FILE = Array.from({ length: 900 }, (_, i) => (i === 119 ? 'class OneClickPay(private val api: PayApi) {' : `// ligne ${i + 1}`)).join('\n');
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'); hits.push({ path: decodeURIComponent(u.pathname) + u.search, method: req.method, token: req.headers['private-token'] || '' });
+  if (req.method === 'POST') {
+    let raw = ''; req.on('data', (d) => { raw += d; }); req.on('end', () => {
+      const body = JSON.parse(raw); hits.at(-1).body = body; const weak = body.ref === 'interdite';
+      res.writeHead(weak ? 403 : 201, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(weak ? { error: 'insufficient_scope' } : { id: 61, status: 'created', web_url: 'https://g/p/61' }));
+    }); return;
+  }
   const json = (o, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
   if (needToken && req.headers['private-token'] !== 'tok') return json({ message: '401 Unauthorized' }, 401);
   const p = decodeURIComponent(u.pathname).replace('/api/v4', '');
@@ -42,6 +49,21 @@ const server = http.createServer((req, res) => {
   verify('que des lectures:', hits.every((h) => h.method === 'GET'), '| sans jeton:', hits.every((h) => !h.token));
   needToken = true; same('session refusée', await tool('gitlab_projects', {}), /^Erreur : Non connecté à GitLab : ouvrez GitLab dans un onglet et connectez-vous/);
   await setup({ token: 'tok' }); same('avec jeton', await tool('gitlab_projects', {}), /^mobile\/app-android \|/);
+  // Pipeline : seulement avec un jeton (la liste d'outils sans jeton est vérifiée plus haut), par une carte, et ce qui est validé part tel quel.
+  verify('avec jeton : outil de lancement', (await tool()).endsWith(',gitlab_run_pipeline'));
+  const pipe = await ext.evaluate(async () => {
+    const { getToolkit } = await import('/lib/tools.js'); const { getSettings } = await import('/lib/storage.js'); const { READ_ONLY } = await import('/lib/routines.js');
+    const kit = await getToolkit({ ...(await getSettings()), features: { services: true } }, {});
+    const card = await kit.confirmation('gitlab_run_pipeline', { project: 'mobile/app-android', ref: 'develop' });
+    return { fields: card.fields.map((f) => f.key), bad: await kit.check('gitlab_run_pipeline', { variables: 'sans valeur' }), good: await kit.check('gitlab_run_pipeline', { variables: 'A=1' }), routine: READ_ONLY.test('gitlab_run_pipeline') };
+  });
+  same('carte : tout se corrige', pipe.fields, ['project', 'ref', 'variables']);
+  verify('variable illisible refusée avant la carte', /« sans valeur » illisible/.test(pipe.bad), '| lisible acceptée', pipe.good === '', '| jamais dans une routine', !pipe.routine);
+  verify('rien lancé avant validation', hits.every((h) => h.method === 'GET'));
+  same('pipeline lancé', await tool('gitlab_run_pipeline', { project: 'mobile/app-android', ref: ' feat/pay ', variables: 'ENV=recette\nURL=https://x/?a=b\n' }), 'Pipeline lancé : #61 sur feat/pay de mobile/app-android, en attente — https://g/p/61');
+  { const h = hits.at(-1); same('requête', [h.method, h.path, h.token, h.body], ['POST', '/api/v4/projects/mobile/app-android/pipeline', 'tok', { ref: 'feat/pay', variables: [{ key: 'ENV', value: 'recette' }, { key: 'URL', value: 'https://x/?a=b' }] }]); }
+  same('jeton read_api : dit quoi faire', await tool('gitlab_run_pipeline', { project: 'mobile/app-android', ref: 'interdite' }), /^Erreur : GitLab a répondu 403 : insufficient_scope\. Le jeton GitLab doit avoir le droit api/);
+  { const n = hits.length; same('sans branche : rien ne part', await tool('gitlab_run_pipeline', { project: 'mobile/app-android', ref: '' }), /^Erreur : Projet et branche/); same('aucune requête', hits.length, n); }
   await ext.reload(); await ext.waitForTimeout(500); await ext.$eval('#gitlab-test', (b) => b.click()); await ext.waitForFunction(() => /✓|✗/.test(document.getElementById('gitlab-result').textContent));
   verify('réglages:', (await ext.textContent('#gitlab-result')) === '✓ Connecté en tant que Erwan Test', '| jeton hors synchro:', await ext.evaluate(async () => { const { mergeState } = await import('/lib/sync.js'); const { getSettings } = await import('/lib/storage.js'); const local = await chrome.storage.local.get(null); return mergeState({ ...local, settings: await getSettings() }, {}).remote.settings?.services?.gitlab?.token === ''; }));
   await ctx.close(); server.close();
